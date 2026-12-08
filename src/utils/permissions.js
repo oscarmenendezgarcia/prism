@@ -31,6 +31,9 @@ const RULES = [
   ['POST',           new RegExp(`^${ISSUE}/comments$`), 'member'],
   ['PATCH',          new RegExp(`^${ISSUE}/comments/[^/]+$`), 'member'],
   ['POST',           new RegExp(`^${ISSUE}/(run|request-changes|close|pr)$`), 'member'],
+  // What an agent does on an issue it takes, which a member may also do for it.
+  ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|unblock|submit)$`), 'member'],
+  ['DELETE',         new RegExp(`^${ISSUE}/claim$`), 'member'],
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
 ];
 
@@ -61,6 +64,46 @@ function runMayRequest(run, method, urlPath) {
   return false;
 }
 
+const AGENT_SPACE = '/api/v1/spaces/([^/]+)';
+const AGENT_READS = [
+  /^\/api\/v1\/spaces$/,
+  new RegExp(`^${AGENT_SPACE}(?:/(?:board|issues|issues/labels|filters))?$`),
+  new RegExp(`^${AGENT_SPACE}/tasks(?:/.*)?$`),
+  /^\/api\/v1\/issues\/[^/]+$/,
+  /^\/api\/v1\/(?:worker-harnesses|auth\/status)$/,
+];
+const AGENT_WRITES = [
+  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks$`)],
+  ['PUT',       new RegExp(`^${AGENT_SPACE}/tasks/[^/]+(?:/move)?$`)],
+  ['PUT PATCH', new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/attachments$`)],
+  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments$`)],
+  ['PATCH',     new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments/[^/]+$`)],
+  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|unblock|submit)$`)],
+  ['DELETE',    new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/claim$`)],
+];
+
+/**
+ * What an agent token may do: what a member does on the issues of its spaces, except
+ * deleting issues or spaces, clearing a board, and anything about accounts or settings.
+ * A token of a viewer's can still only read.
+ *
+ * @param {{ role: string, agent: { spaceIds: string[]|null } }} user
+ * @param {string} method
+ * @param {string} urlPath
+ * @returns {boolean}
+ */
+function agentMayRequest(user, method, urlPath) {
+  const path = urlPath.replace(/^\/api\/v1\/tasks(?=\/|$)/, '/api/v1/spaces/default/tasks');
+  const { spaceIds } = user.agent;
+  const space = new RegExp(`^${AGENT_SPACE}`).exec(path)?.[1];
+  // A search covers every space: only a token for all of them may.
+  if (path === '/api/v1/spaces/default/tasks/search' && urlPath === '/api/v1/tasks/search') return !spaceIds && method === 'GET';
+  if (space && spaceIds && !spaceIds.includes(space)) return false;
+  if (method === 'GET' || method === 'HEAD') return AGENT_READS.some((route) => route.test(path));
+  if (RANK[user.role] < RANK.member) return false;
+  return AGENT_WRITES.some(([methods, route]) => methods.split(' ').includes(method) && route.test(path));
+}
+
 /** With a token, nothing that gives more access: only someone signed in manages accounts. */
 const ACCOUNT_ROUTES = /^\/api\/v1\/(tokens|invites|assignees|users\/)/;
 
@@ -84,10 +127,11 @@ function leastRole(method, urlPath) {
  */
 function mayRequest(user, method, urlPath) {
   if (user.run) return runMayRequest(user.run, method, urlPath);
+  if (user.agent) return agentMayRequest(user, method, urlPath);
   // Whatever a viewer may write of their own, a token for reading may not.
   if (user.readOnly && method !== 'GET' && method !== 'HEAD') return false;
   if (user.viaToken && ACCOUNT_ROUTES.test(urlPath)) return false;
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 
-module.exports = { leastRole, mayRequest, runMayRequest };
+module.exports = { agentMayRequest, leastRole, mayRequest, runMayRequest };

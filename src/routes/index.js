@@ -17,6 +17,7 @@ const { handleSavedFilters }             = require('../handlers/savedFilters');
 const taskRunner                         = require('../services/taskRunner');
 const { handleStatic }                   = require('../handlers/static');
 const { handleGetHarnesses }             = require('../handlers/harnesses');
+const { WORKER_HARNESSES }               = require('../utils/workerHarnesses');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
@@ -62,10 +63,17 @@ const SEARCH_ROUTE          = /^\/api\/v1\/tasks\/search(\?|$)/;
 // Legacy: /api/v1/tasks and everything under it.
 const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
+const WORKER_HARNESSES_ROUTE = /^\/api\/v1\/worker-harnesses$/;
 
 // ---------------------------------------------------------------------------
 // Router factory
 // ---------------------------------------------------------------------------
+
+/** Whether who asks may know of this space: the token of a run or of an agent can be for some. */
+function spaceIsInReach(user, spaceId) {
+  if (user?.run) return spaceId === user.run.spaceId;
+  return !user?.agent?.spaceIds || user.agent.spaceIds.includes(spaceId);
+}
 
 /**
  * Create the main request router.
@@ -102,7 +110,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
         return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
       }
       const found = store.getTaskByKey(issueMatch[1]);
-      if (!found) return sendError(res, 404, 'TASK_NOT_FOUND', `Issue '${issueMatch[1]}' not found`);
+      if (!found || !spaceIsInReach(req.user, found.spaceId)) return sendError(res, 404, 'TASK_NOT_FOUND', `Issue '${issueMatch[1]}' not found`);
       return sendJSON(res, 200, { ...found.task, spaceId: found.spaceId });
     }
 
@@ -270,7 +278,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
       if (method === 'GET') {
         // The token of a run knows of its own space, and no others.
         const spaces = spaceManager.listSpaces();
-        return sendJSON(res, 200, req.user?.run ? spaces.filter((space) => space.id === req.user.run.spaceId) : spaces);
+        return sendJSON(res, 200, spaces.filter((space) => spaceIsInReach(req.user, space.id)));
       }
 
       if (method === 'POST') {
@@ -376,6 +384,12 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // -------------------------------------------------------------------------
     // Harness discovery routes
     // -------------------------------------------------------------------------
+    // The harnesses an agent token can be made for, and what the board calls them.
+    if (WORKER_HARNESSES_ROUTE.test(urlPath)) {
+      if (method === 'GET') return sendJSON(res, 200, { harnesses: WORKER_HARNESSES });
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
     if (HARNESSES_ROUTE.test(urlPath)) {
       if (method === 'GET') return handleGetHarnesses(req, res);
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);

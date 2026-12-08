@@ -18,6 +18,8 @@ const path = require('path');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
+const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
+const { createClaims } = require('./claims');
 const { agentFromOldName } = require('../utils/agents');
 const { FILTER_JOINS, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
@@ -258,6 +260,25 @@ function rowToRun(row) {
   }
 }
 
+/** The claim of a task, as the lists read it along with the task. */
+const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, tc.member_name AS c_member_name,
+  tc.harness AS c_harness, tc.label AS c_label, tc.model AS c_model, tc.branch AS c_branch, tc.client AS c_client,
+  tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
+  tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at`;
+const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id';
+
+/** Who is working on a task, if the claim is still alive: one that went quiet is nobody's. */
+function workerOf(row) {
+  if (row.c_token_id == null || Date.parse(row.c_expires_at) <= Date.now()) return null;
+  return {
+    harness: row.c_harness, harnessLabel: harnessLabel(row.c_harness),
+    member: { id: row.c_member_id, name: row.c_member_name },
+    model: row.c_model ?? null, label: row.c_label ?? null, state: row.c_state,
+    blockReason: row.c_block_reason ?? null, branch: row.c_branch ?? null,
+    claimedAt: row.c_claimed_at, lastSeenAt: row.c_last_seen_at, expiresAt: row.c_expires_at,
+  };
+}
+
 function rowToTask(row) {
   if (!row) return null;
   const task = {
@@ -291,6 +312,10 @@ function rowToTask(row) {
   if (sm !== undefined) task.stageModels = sm;
   const deps = fromJson(row.depends_on);
   if (deps !== undefined) task.dependsOn = deps;
+  task.agentsAllowed = row.agents_allowed !== 0;
+  task.worker = workerOf(row);
+  task.lastWorker = fromJson(row.last_worker) ?? null;
+  task.prUrl = row.pr_url ?? null;
   return task;
 }
 
@@ -304,6 +329,8 @@ function rowToComment(row) {
     ...(row.parent_id != null && { parentId: row.parent_id }),
     resolved: row.resolved === 1,
     ...(row.change_request === 1 && { changeRequest: true }),
+    ...(row.options != null && { options: JSON.parse(row.options) }),
+    ...(row.worker != null && { worker: JSON.parse(row.worker) }),
     createdAt: row.created_at,
     ...(row.updated_at != null && { updatedAt: row.updated_at }),
   };
@@ -428,6 +455,41 @@ function addAccountColumns(db) {
   const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
   if (!has('tasks', 'created_by')) db.exec('ALTER TABLE tasks ADD COLUMN created_by TEXT');
   if (!has('comments', 'author_id')) db.exec('ALTER TABLE comments ADD COLUMN author_id TEXT');
+}
+
+/** What an external agent needs: its kind of token, the claim it holds, and who signs what. */
+function addAgentSchema(db) {
+  const addColumns = (table, columns) => {
+    const existing = new Set(db.pragma(`table_info(${table})`).map((c) => c.name));
+    for (const [name, definition] of Object.entries(columns)) {
+      if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+    }
+  };
+  // The access of a token has a CHECK that cannot change, so a kind is a column of its own.
+  addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
+  addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
+  addColumns('task_history', { actor_meta: 'TEXT' });
+  addColumns('comments', { options: 'TEXT', worker: 'TEXT' });
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS task_claims (
+      task_id      TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+      space_id     TEXT NOT NULL,
+      token_id     TEXT NOT NULL,
+      member_id    TEXT NOT NULL,
+      member_name  TEXT NOT NULL,
+      harness      TEXT NOT NULL,
+      label        TEXT,
+      model        TEXT,
+      branch       TEXT,
+      client       TEXT,
+      state        TEXT NOT NULL CHECK (state IN ('working', 'waiting', 'blocked')),
+      block_reason TEXT,
+      claimed_at   TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      expires_at   TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_claims_expires ON task_claims(expires_at);
+  `);
 }
 
 /** Assignees were free text. Those that meant an agent now say which one, the same way. */
@@ -653,6 +715,7 @@ function createStore(dataDir) {
   db.exec(ACCOUNTS_SQL);
   db.exec(API_TOKENS_SQL);
   addAccountColumns(db);
+  addAgentSchema(db);
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) {
     db.transaction(() => {
       nameAgentsByTheirId(db);
@@ -667,7 +730,7 @@ function createStore(dataDir) {
   // Prepared statements (compiled once, reused for every call)
   // ---------------------------------------------------------------------------
 
-  const TASK_SELECT = 'SELECT t.*, s.key AS space_key FROM tasks t JOIN spaces s ON s.id = t.space_id';
+  const TASK_SELECT = `SELECT t.*, s.key AS space_key, ${CLAIM_COLUMNS} FROM tasks t JOIN spaces s ON s.id = t.space_id ${CLAIM_JOIN}`;
   // SQLite only folds the case of ASCII, and "Ñandú" must find "ñandú".
   db.function('prism_lower', { deterministic: true }, (text) => (text === null ? null : String(text).toLowerCase()));
   /** What filters ask for depends on which fields are used, and there are few combinations. */
@@ -724,14 +787,15 @@ function createStore(dataDir) {
     insertTask: db.prepare(`
       INSERT INTO tasks
         (id, space_id, column, status_id, number, title, type, priority, labels, parent_id, due_date, estimate,
-         description, assigned, attachments, stage_models, rank, created_at, updated_at, depends_on, created_by)
+         description, assigned, attachments, stage_models, rank, created_at, updated_at, depends_on, created_by, agents_allowed)
       VALUES
-        (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `),
     updateTask: db.prepare(`
       UPDATE tasks
          SET title = ?, type = ?, priority = ?, labels = ?, parent_id = ?, due_date = ?, estimate = ?,
-             description = ?, assigned = ?, attachments = ?, stage_models = ?, depends_on = ?, updated_at = ?
+             description = ?, assigned = ?, attachments = ?, stage_models = ?, depends_on = ?, updated_at = ?,
+             agents_allowed = ?
        WHERE space_id = ? AND id = ?
     `),
     updateTaskDependsOn: db.prepare(`
@@ -756,20 +820,22 @@ function createStore(dataDir) {
     deleteTask:  db.prepare('DELETE FROM tasks WHERE space_id = ? AND id = ?'),
     clearSpace:  db.prepare('DELETE FROM tasks WHERE space_id = ?'),
     searchTasks: db.prepare(`
-      SELECT t.*, s.key AS space_key
+      SELECT t.*, s.key AS space_key, ${CLAIM_COLUMNS}
         FROM tasks_fts
         JOIN tasks t ON t.rowid = tasks_fts.rowid
         JOIN spaces s ON s.id = t.space_id
+        ${CLAIM_JOIN}
        WHERE tasks_fts MATCH ?
          AND t.space_id = ?
        ORDER BY rank
        LIMIT ?
     `),
     searchAllTasks: db.prepare(`
-      SELECT t.*, s.key AS space_key, t.space_id AS _space_id, t.column AS _column
+      SELECT t.*, s.key AS space_key, t.space_id AS _space_id, t.column AS _column, ${CLAIM_COLUMNS}
         FROM tasks_fts
         JOIN tasks t ON t.rowid = tasks_fts.rowid
         JOIN spaces s ON s.id = t.space_id
+        ${CLAIM_JOIN}
        WHERE tasks_fts MATCH ?
        ORDER BY rank
        LIMIT ?
@@ -848,13 +914,13 @@ function createStore(dataDir) {
        WHERE t.space_id = ? ORDER BY c.created_at ASC, c.rowid ASC
     `),
     insertComment: db.prepare(`
-      INSERT INTO comments (id, task_id, author, text, type, parent_id, resolved, change_request, created_at, updated_at, author_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO comments (id, task_id, author, text, type, parent_id, resolved, change_request, created_at, updated_at, author_id, options, worker)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `),
     updateComment: db.prepare('UPDATE comments SET text = ?, type = ?, resolved = ?, updated_at = ? WHERE id = ? AND task_id = ?'),
     touchTask: db.prepare('UPDATE tasks SET updated_at = ? WHERE space_id = ? AND id = ?'),
     insertHistory: db.prepare(`
-      INSERT INTO task_history (task_id, actor, field, old_value, new_value, created_at) VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO task_history (task_id, actor, field, old_value, new_value, created_at, actor_meta) VALUES (?, ?, ?, ?, ?, ?, ?)
     `),
     getHistory: db.prepare('SELECT * FROM task_history WHERE task_id = ? ORDER BY id DESC'),
     setParent: db.prepare('UPDATE tasks SET parent_id = ?, updated_at = ? WHERE space_id = ? AND id = ?'),
@@ -1181,8 +1247,9 @@ function createStore(dataDir) {
     return String(value);
   }
 
-  function recordHistory(taskId, actor, field, oldValue, newValue) {
-    stmts.insertHistory.run(taskId, actor ?? 'Prism', field, oldValue, newValue, new Date().toISOString());
+  /** @param {object|null} [meta] - The harness and member behind an agent's act, if it was one. */
+  function recordHistory(taskId, actor, field, oldValue, newValue, meta = null) {
+    stmts.insertHistory.run(taskId, actor ?? 'Prism', field, oldValue, newValue, new Date().toISOString(), toJson(meta && workerSnapshot(meta)));
   }
 
   function getHistory(taskId) {
@@ -1193,6 +1260,7 @@ function createStore(dataDir) {
       oldValue:  row.old_value,
       newValue:  row.new_value,
       createdAt: row.created_at,
+      actorMeta: fromJson(row.actor_meta) ?? null,
     }));
   }
 
@@ -1204,7 +1272,7 @@ function createStore(dataDir) {
    * @param {string} statusId
    * @param {{ actor?: string }} [opts]
    */
-  function insertTask(task, spaceId, statusId, { actor, createdBy } = {}) {
+  function insertTask(task, spaceId, statusId, { actor, actorMeta, createdBy } = {}) {
     db.transaction(() => {
       const status = getStatuses(spaceId).find((s) => s.id === statusId);
       if (!status) {
@@ -1239,9 +1307,10 @@ function createStore(dataDir) {
         task.updatedAt,
         task.dependsOn   !== undefined ? JSON.stringify(task.dependsOn)  : null,
         createdBy ?? null,
+        task.agentsAllowed === false ? 0 : 1,
       ));
       if (createdBy) task.createdBy = createdBy;
-      recordHistory(task.id, actor, 'created', null, null);
+      recordHistory(task.id, actor, 'created', null, null, actorMeta);
       // BUG-001 (QOL-1): expose what the database decided on the caller's task object
       // so POST /tasks 201 responses can see it without re-fetching.
       task.rank     = effectiveRank;
@@ -1261,7 +1330,7 @@ function createStore(dataDir) {
    * Patch keys mirror the task's JS shape (camelCase). Comments have their own calls.
    * Returns null when the task is not found.
    */
-  function updateTask(spaceId, taskId, patch, { actor } = {}) {
+  function updateTask(spaceId, taskId, patch, { actor, actorMeta } = {}) {
     return db.transaction(() => {
       const existing = getTask(spaceId, taskId);
       if (!existing) return null;
@@ -1283,6 +1352,7 @@ function createStore(dataDir) {
         toJson(merged.stageModels ?? null),
         merged.dependsOn   !== undefined ? JSON.stringify(merged.dependsOn)  : null,
         merged.updatedAt,
+        merged.agentsAllowed === false ? 0 : 1,
         spaceId,
         taskId,
       ));
@@ -1291,7 +1361,7 @@ function createStore(dataDir) {
         if (!(field in patch)) continue;
         const before = historyValue(spaceId, field, existing[field]);
         const after  = historyValue(spaceId, field, merged[field]);
-        if (before !== after) recordHistory(taskId, actor, field, before, after);
+        if (before !== after) recordHistory(taskId, actor, field, before, after, actorMeta);
       }
 
       return merged;
@@ -1302,7 +1372,7 @@ function createStore(dataDir) {
    * Move a task to another status, last in it. Moving it where it already is does nothing.
    * Returns the updated task object, or null if not found.
    */
-  function moveTask(spaceId, taskId, statusId, { actor } = {}) {
+  function moveTask(spaceId, taskId, statusId, { actor, actorMeta } = {}) {
     const move = db.transaction(() => {
       const row = stmts.getTask.get(spaceId, taskId);
       if (!row) return null;
@@ -1319,7 +1389,7 @@ function createStore(dataDir) {
       const now = new Date().toISOString();
       stmts.moveTaskWithRank.run(statusId, target.category, max_rank + 1000.0, now, spaceId, taskId);
       const from = statuses.find((s) => s.id === row.status_id);
-      recordHistory(taskId, actor, 'status', from?.name ?? row.status_id, target.name);
+      recordHistory(taskId, actor, 'status', from?.name ?? row.status_id, target.name, actorMeta);
       return getTask(spaceId, taskId);
     });
     return move();
@@ -1337,7 +1407,7 @@ function createStore(dataDir) {
       stmts.insertComment.run(
         comment.id, taskId, comment.author, comment.text, comment.type, comment.parentId ?? null,
         comment.resolved ? 1 : 0, comment.changeRequest ? 1 : 0, comment.createdAt, comment.updatedAt ?? null,
-        comment.authorId ?? null,
+        comment.authorId ?? null, toJson(comment.options), toJson(comment.worker),
       );
       stmts.touchTask.run(comment.createdAt, spaceId, taskId);
     })();
@@ -1489,14 +1559,14 @@ function createStore(dataDir) {
    *   `depIds === undefined` leaves dependencies untouched; `[]` clears them.
    * @returns {{ task: object } | { error: string, code: string }}
    */
-  function updateTaskWithDependencies(spaceId, taskId, { patch, depIds, actor } = {}) {
+  function updateTaskWithDependencies(spaceId, taskId, { patch, depIds, actor, actorMeta } = {}) {
     const apply = db.transaction(() => {
       if (depIds !== undefined) {
-        const depResult = setTaskDependencies(spaceId, taskId, depIds, { actor });
+        const depResult = setTaskDependencies(spaceId, taskId, depIds, { actor, actorMeta });
         if (depResult.error) throw new TaskWriteError(depResult.code, depResult.error);
       }
       if (patch && Object.keys(patch).length > 0) {
-        const updated = updateTask(spaceId, taskId, patch, { actor });
+        const updated = updateTask(spaceId, taskId, patch, { actor, actorMeta });
         if (!updated) throw new TaskWriteError('TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
       }
       return getTask(spaceId, taskId);
@@ -1517,7 +1587,7 @@ function createStore(dataDir) {
    * @param {string[]} depIds
    * @returns {{ task: object } | { error: string, code: string }}
    */
-  function setTaskDependencies(spaceId, taskId, depIds, { actor } = {}) {
+  function setTaskDependencies(spaceId, taskId, depIds, { actor, actorMeta } = {}) {
     // Validate taskId exists
     const taskRow = stmts.getTask.get(spaceId, taskId);
     if (!taskRow) return { error: 'Task not found', code: 'TASK_NOT_FOUND' };
@@ -1546,7 +1616,7 @@ function createStore(dataDir) {
     const before = historyValue(spaceId, 'dependsOn', fromJson(taskRow.depends_on) ?? []);
     const after  = historyValue(spaceId, 'dependsOn', depIds);
     stmts.updateTaskDependsOn.run(depsJson, now, spaceId, taskId);
-    if (before !== after) recordHistory(taskId, actor, 'dependsOn', before, after);
+    if (before !== after) recordHistory(taskId, actor, 'dependsOn', before, after, actorMeta);
 
     const updated = getTask(spaceId, taskId);
     return { task: updated };
@@ -1772,7 +1842,7 @@ function createStore(dataDir) {
     const tables = `FROM tasks t ${FILTER_JOINS} WHERE t.space_id = @space ${sql}`;
     const { total } = prepareOnce(`SELECT COUNT(*) AS total ${tables}`).get({ space: spaceId, ...params });
     const rows = prepareOnce(`
-      SELECT t.*, s.key AS space_key FROM tasks t
+      SELECT t.*, s.key AS space_key, ${CLAIM_COLUMNS} FROM tasks t
         JOIN spaces s ON s.id = t.space_id
         LEFT JOIN statuses st ON st.space_id = t.space_id AND st.id = t.status_id
         ${FILTER_JOINS}
@@ -2157,6 +2227,8 @@ function createStore(dataDir) {
     db.close();
   }
 
+  const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory });
+
   return {
     // Space
     listSpaces,
@@ -2218,6 +2290,17 @@ function createStore(dataDir) {
     listActiveRuns,
     findActiveRunByTaskId,
     deleteRun: deleteRun,
+    // Who works on what
+    claimTask: claims.claim,
+    reportProgress: claims.progress,
+    blockClaim: claims.block,
+    unblockClaim: claims.unblock,
+    claimAsked: claims.asked,
+    claimAnswered: claims.answered,
+    submitClaim: claims.submit,
+    releaseClaim: claims.release,
+    renewClaim: claims.renewClaim,
+    expireClaims: claims.expireClaims,
     // People
     accounts,
     assignees,

@@ -12,6 +12,7 @@ const { sendJSON, sendError, parseBody } = require('../utils/http');
 const { ROLES, normalizeEmail } = require('../services/accounts');
 const { mayRequest } = require('../utils/permissions');
 const { isAgentId, isReservedName } = require('../utils/agents');
+const { WORKER_HARNESS_IDS, harnessLabel, isWorkerHarness } = require('../utils/workerHarnesses');
 
 const COOKIE_PREFIX = 'prism_session';
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
@@ -38,6 +39,7 @@ const PUBLIC_ROUTES = [
 
 const TOKEN_ROUTE = /^\/api\/v1\/tokens\/([^/]+)$/;
 const TOKEN_DAYS = [30, 90, 365];
+const AGENT_TOKEN_DAYS = 90;
 const CLAIM_ROUTE = /^\/api\/v1\/users\/([^/]+)\/claim-assignee$/;
 const USER_ROUTE = /^\/api\/v1\/users\/([^/]+)$/;
 const INVITE_ROUTE = /^\/api\/v1\/invites\/([^/]+)$/;
@@ -151,7 +153,8 @@ function createLoginLimiter({ maxEntries = LOGIN_MAX_ENTRIES } = {}) {
  * @param {Function} [deps.onLostAccess] - Called with the id of an account that can no longer run agents.
  * @param {boolean} [deps.trustProxy] - Take the client's address from X-Forwarded-For.
  */
-function createAuth({ store: { accounts, assignees, renameAssignee }, required, setupCode = null, onSetUp = () => {}, onLostAccess = () => {}, trustProxy = false }) {
+function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onLostAccess = () => {}, trustProxy = false }) {
+  const { accounts, assignees, renameAssignee } = store;
   const limiter = createLoginLimiter();
   let loginsRunning = 0;
 
@@ -341,9 +344,34 @@ function createAuth({ store: { accounts, assignees, renameAssignee }, required, 
     sendJSON(res, 200, { moved: renameAssignee(body.name, user.name) });
   }
 
+  /** The part of a new token that is about an agent, or the answer to send if it is wrong. */
+  function agentTokenFields(body) {
+    if (!isWorkerHarness(body.harness)) return { error: `harness must be one of: ${WORKER_HARNESS_IDS.join(', ')}.` };
+    const label = typeof body.label === 'string' ? body.label.trim() : '';
+    if (body.label !== undefined && body.label !== null && typeof body.label !== 'string') return { error: 'label must be a text.' };
+    if (label.length > NAME_MAX) return { error: `The label must have up to ${NAME_MAX} characters.` };
+    const days = body.days === undefined ? AGENT_TOKEN_DAYS : body.days;
+    if (!TOKEN_DAYS.includes(days)) return { error: `days must be one of: ${TOKEN_DAYS.join(', ')}.` };
+    let spaceIds = null;
+    if (body.spaceIds !== undefined && body.spaceIds !== null) {
+      if (!Array.isArray(body.spaceIds) || body.spaceIds.length === 0 || !body.spaceIds.every((id) => typeof id === 'string' && store.getSpace(id))) {
+        return { error: 'spaceIds must be a list of existing spaces, or left out for all of them.' };
+      }
+      spaceIds = [...new Set(body.spaceIds)];
+    }
+    return { harness: body.harness, label: label || null, days, spaceIds };
+  }
+
   async function handleCreateToken(req, res) {
     const body = await readBody(req, res);
     if (!body) return;
+    if (body.kind === 'agent') {
+      const agent = agentTokenFields(body);
+      if (agent.error) return sendError(res, 400, 'VALIDATION_ERROR', agent.error);
+      const name = agent.label ?? harnessLabel(agent.harness);
+      return sendJSON(res, 201, accounts.createApiToken({ userId: req.user.id, name, access: 'full', kind: 'agent', ...agent }));
+    }
+    if (body.kind !== undefined && body.kind !== 'personal') return sendError(res, 400, 'VALIDATION_ERROR', "kind must be 'personal' or 'agent'.");
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > NAME_MAX) return sendError(res, 400, 'VALIDATION_ERROR', `The name must have 1 to ${NAME_MAX} characters.`);
     if (!['full', 'read'].includes(body.access)) return sendError(res, 400, 'VALIDATION_ERROR', 'access must be full or read.');

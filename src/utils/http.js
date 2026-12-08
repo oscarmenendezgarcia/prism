@@ -7,6 +7,7 @@
 
 const crypto = require('crypto');
 const zlib   = require('zlib');
+const { harnessLabel, isWorkerHarness } = require('./workerHarnesses');
 
 /** Below this, gzip costs more than it saves. */
 const GZIP_MIN_BYTES = 1024;
@@ -103,6 +104,33 @@ function readActor(req, claimed = req.headers?.['x-prism-actor']) {
 }
 
 /**
+ * Who works, when it is an external agent: its harness, in the name of which member. From the
+ * token. A server without accounts has no token, so it takes what the client says, which only
+ * tests do.
+ *
+ * @param {import('http').IncomingMessage} req
+ * @param {{ harness?: string, label?: string, model?: string }} [claimed] - What a client without accounts says.
+ * @returns {{ tokenId: string, harness: string, harnessLabel: string, label: string|null, member: { id: string, name: string } }|null}
+ */
+function readWorker(req, claimed = {}) {
+  const agent = req.user?.agent;
+  if (agent) {
+    return {
+      tokenId: agent.tokenId, harness: agent.harness, harnessLabel: agent.harnessLabel,
+      label: agent.label ?? null, member: { id: req.user.id, name: req.user.name },
+    };
+  }
+  if (!req.user?.unverified) return null;
+  const harness = isWorkerHarness(claimed.harness) ? claimed.harness : 'other';
+  const name = readActor(req);
+  const label = typeof claimed.label === 'string' && claimed.label.trim() ? claimed.label.trim().slice(0, ACTOR_MAX_LEN) : null;
+  return {
+    tokenId: `local:${harness}:${name}:${label ?? ''}`, harness, harnessLabel: harnessLabel(harness),
+    label, member: { id: `local:${name}`, name },
+  };
+}
+
+/**
  * Parse an incoming request body as JSON.
  * Hard limit: 512 KB.
  * Rejects with Error('PAYLOAD_TOO_LARGE') or Error('INVALID_JSON').
@@ -151,4 +179,4 @@ function parseBodyWithLimit(req, maxBytes) {
 }
 
 module.exports = {
-  readActor, sendJSON, sendJSONWithETag, sendError, acceptsGzip, parseBody, parseBodyWithLimit };
+  readActor, readWorker, sendJSON, sendJSONWithETag, sendError, acceptsGzip, parseBody, parseBodyWithLimit };
