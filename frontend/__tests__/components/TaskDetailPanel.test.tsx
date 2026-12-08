@@ -927,3 +927,20 @@ describe('TaskDetailPanel — centered modal layout', () => {
   });
 
 });
+
+describe('TaskDetailPanel — agents', () => {
+  it('should_show_the_working_block_and_toggle_agentsAllowed', () => {
+    const updateTask = vi.fn().mockResolvedValue(true);
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any, updateTask } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.getByTestId('worker-panel')).toBeInTheDocument();
+    const toggle = screen.getByTestId('agents-allowed');
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
+  });
+});

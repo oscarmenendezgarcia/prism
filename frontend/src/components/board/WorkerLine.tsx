@@ -9,8 +9,8 @@ import { useAppStore } from '@/stores/useAppStore';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
 
-/** The text of the last open question, when the card carries its comments. */
-const openQuestion = (task: Task) => task.comments?.filter((c) => c.type === 'question' && !c.resolved).pop()?.text;
+/** The text of an open question: the card carries the first one, and the whole issue its comments. */
+const openQuestion = (task: Task) => task.pendingQuestionText ?? task.comments?.find((c) => c.type === 'question' && !c.resolved)?.text;
 
 const LINE_TONE = { working: 'text-text-secondary', waiting: 'text-warning-on', blocked: 'text-error', stale: 'text-text-tertiary' } as const;
 

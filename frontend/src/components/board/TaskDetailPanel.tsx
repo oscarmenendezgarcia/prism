@@ -28,6 +28,7 @@ import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isOverdue, parentIssueOf, PRIORITIES, TYPES } from '@/utils/issues';
 import { CommentsSection } from '@/components/board/CommentsSection';
+import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { TaskRunPanel } from '@/components/runs/TaskRunPanel';
 import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
@@ -754,6 +755,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
             {/* ── RIGHT: metadata sidebar ────────────────────────────── */}
             <div className={`flex-shrink-0 border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col md:w-[300px] md:border-l ${mobileTab === 'details' ? 'flex-1' : 'hidden md:flex'}`}>
 
+              <WorkerPanel
+                task={detailTask}
+                spaceId={activeSpaceId}
+                canEdit={canEdit && detailLoaded}
+                onChanged={() => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); }}
+              />
+
               {/* A viewer sees every field and can change none, but can open the attachments below. */}
               <fieldset disabled={!canEdit || !detailLoaded} className="contents">
               {/* Status */}
@@ -804,6 +812,22 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onChange={handleAssignedChange}
                   className={DETAIL_FIELD_CLASS}
                 />
+              </div>
+
+              {/* Whether agents may take it */}
+              <div className={SIDE_FIELD}>
+                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
+                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
+                  <input
+                    id="detail-agents-allowed"
+                    type="checkbox"
+                    data-testid="agents-allowed"
+                    checked={detailTask.agentsAllowed !== false}
+                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
+                    className="accent-primary"
+                  />
+                  Allow agents
+                </label>
               </div>
 
               {/* Epic, or the issue this is a sub-task of */}

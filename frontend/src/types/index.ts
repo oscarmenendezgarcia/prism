@@ -376,6 +376,8 @@ export interface UpdateTaskPayload {
   description?: string;
   /** Empty string deletes the field on the server. */
   assigned?: string;
+  /** Whether agents may take it. */
+  agentsAllowed?: boolean;
   priority?: Priority;
   /** [] clears them. */
   labels?: string[];

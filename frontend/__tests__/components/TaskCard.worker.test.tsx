@@ -37,8 +37,7 @@ describe('TaskCard with an agent', () => {
 
   it('should_show_the_question_and_open_the_detail_on_answer', () => {
     card({
-      ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1,
-      comments: [{ id: 'c1', author: 'Codex', text: 'Client or webhook?', type: 'question', resolved: false, createdAt: '' }],
+      ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1, pendingQuestionText: 'Client or webhook?',
     });
     expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
     fireEvent.click(screen.getByTestId('worker-answer'));
