@@ -1,9 +1,10 @@
 # Prism v2 — Backlog
 
-Lo lleva Iris. Actualizado: 08/12/2026. Base: `origin/v2` (1ff45c7). `main` sigue en v1.7.1.
+Lo lleva Iris. **Única fuente** desde el 08/12/2026: incluye el backlog de Dédalo (`~/Projects/prism-v2-plan/BACKLOG.md`, ya retirado). Zeus lo revisa cada día a las 11:00.
+Base: `origin/v2` (1ff45c7, 54 commits por delante de `main`). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227); faltan la 5 (avisos y conexiones) y la 6 (lanzamiento).
 
-Marcas: **[autónomo]** lo hago sin esperar · **[decide Oscar]** necesita respuesta (con mi recomendación).
-Tamaño: S (horas) · M (1-2 días) · L (varios días).
+Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
+Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
 
 ---
 
@@ -12,83 +13,116 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días).
 ### Bloqueante: decidir antes de seguir
 
 1. **¿Se retoma la v2?** [decide Oscar] · S
-   - Contexto: pausada el 7-8/11. No la usabas a diario, no se distinguía de otros trackers y echabas de menos pipelines y Folio.
-   - Ojo: la v2 **quitó** ambos (`43a7c84` cambió los pipelines por un ejecutor de una sola tarea y Folio se recortó; solo quedan restos en el esquema). Apoyarse en ellos es **volver a meterlos**, no solo destacarlos.
-   - Opciones: A) retomar con pipelines y Folio de vuelta (L, cambia el plan) · B) retomar como está, cerrar entregas 5-6 (M-L) · C) no retomar; llevar lo mejor de la v2 (equipo, lista, filtros, rendimiento) a la v1.x.
-   - **Recomiendo A recortada**: restaurar pipelines de varios agentes encima del ejecutor actual y dejar Folio para la v2.1. Es lo que te hacía usar Prism.
-   - Terminado: respuesta tuya A/B/C.
+   - Contexto: pausada el 7/11 («Déjalo pausado, sin nota»). No la usabas a diario y perdió lo que hacía única a la v1 (pipelines, Folio). La v2 los **quitó** (`43a7c84`): apoyarse en ellos es volver a meterlos.
+   - Opciones: A) retomar con pipelines de vuelta (L) · B) cierre mínimo tal cual, solo entregas 1–4 (3-4 días; propuesta de Dédalo) · C) no retomar: archivar la rama o llevar lo mejor (equipo, lista, filtros, rendimiento) a la v1.x.
+   - **Recomiendo A recortada**: pipelines de varios agentes encima del ejecutor actual; Folio para la v2.1. Si no la vas a usar ni enseñar, C es lo honesto.
+   - Terminado: respuesta A/B/C.
 
 2. **Posicionamiento** [decide Oscar] · S
-   - Propuesta de Dédalo: «tracker para un equipo pequeño que cabe en una máquina».
-   - **Recomiendo**: «el tablero donde tu equipo pequeño y sus agentes de IA trabajan juntos, en tu máquina». Une la propuesta de Dédalo con lo que hacía única a la v1. Solo encaja si en la 1 eliges A.
-   - Terminado: frase aprobada; guía README y la entrega 5.
+   - Dédalo: «tracker para un equipo pequeño que cabe en una máquina» (lo sostiene `prism-v2-plan/mercado.html`).
+   - **Recomiendo** (si 1 = A): «el tablero donde tu equipo pequeño y sus agentes de IA trabajan juntos, en tu máquina». Con B, la frase de Dédalo.
+   - Terminado: frase aprobada; guía README y docs.
+
+3. **Alcance de la 2.0: ¿entra la Entrega 5?** [decide Oscar] · S
+   - **Recomiendo no** (coincido con Dédalo): se publica con 1–4 (+ pipelines si 1 = A). Avisos y webhooks a la 2.1.
+   - Terminado: alcance cerrado y fecha estimada.
+
+4. **Cómo se publica** [decide Oscar] · S
+   - La v2 rompe: sin pipelines/Folio/terminal, tareas → incidencias, agentes apagados por defecto.
+   - **Recomiendo**: mismo paquete `prism-kanban`, versión mayor 2.0.0; la 1.7 sigue con `npm i prism-kanban@1`. Antes, `2.0.0-beta.1` en el tag `next` 1-2 semanas. Al integrar en `main`, crear antes la rama `v1.x` desde v1.7.1 solo para arreglos de seguridad.
+   - Terminado: canal y fecha aprobados.
+
+5. **Merge de `v2` a `main`** [decide Oscar] · S
+   - El repo solo permite squash: 54 commits se quedarían en uno.
+   - **Recomiendo**: activar merge commit solo para esa PR y desactivarlo después. Ajuste del repo: lo haces o lo apruebas tú.
+
+6. **El agente corre con todos los permisos del servidor** (puede leer `prism.db` y sus claves) [decide Oscar] · M
+   - **Recomiendo**: publicar avisándolo en README y SECURITY.md (solo equipos de confianza; aislamiento sugerido: usuario aparte o contenedor). El aislamiento real, a «Más adelante».
+
+7. **¿Prueba con gente real antes de publicar?** [decide Oscar] · S
+   - **Recomiendo opcional**: tú y una persona más, 2-3 días, instalación aparte en la Spark (puerto consultado antes con Hefesto). Si no hay nadie, se publica sin ella.
+
+8. **¿Cuál es tu instalación «de producción»?** [decide Oscar] · S
+   - npm publica 1.7.1, pero `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
+   - **Recomiendo**: dime dónde la usas; migraré antes una copia de esa BD.
+
+9. **Imagen Docker en GHCR por release (issue #215)** [decide Oscar] · M
+   - **Recomiendo sí**: el lanzamiento ya exige probar Docker; publicar `ghcr.io/oscarmenendezgarcia/prism:<versión>` en cada tag cuesta poco más.
 
 ### No bloqueantes (se quedan así salvo que digas otra cosa)
 
-3. **Backlog y sprints**: aplazados sin fecha. [decide Oscar] · —
-   - Recomiendo dejarlo fuera de la v2.
-4. **Dependencias en «In review»** bloquean hasta «Done». [decide Oscar] · —
-   - Recomiendo dejarlo así.
-5. **El agente corre con todos los permisos del servidor.** [decide Oscar] · M
-   - Recomiendo para la v2: documentarlo en un SECURITY.md con el aislamiento recomendado (usuario aparte o contenedor) y dejar el aislamiento real para después.
-   - Terminado: SECURITY.md enlazado desde el README.
-6. **Cómo se publica** [decide Oscar] · S
-   - La v2 rompe (sin pipelines ni Folio, tareas → incidencias, agentes apagados por defecto). npm `latest` es 1.7.1.
-   - **Recomiendo**: `2.0.0-beta.1` con tag npm `next` una o dos semanas, luego `2.0.0` en `latest`. Al integrar `v2` en `main`, crear antes la rama `v1.x` desde v1.7.1 solo para arreglos de seguridad.
-   - Terminado: canal y fecha aprobados.
-7. **¿Cuál es la instalación «de producción»?** [decide Oscar] · S
-   - El encargo dice v1.5.0, pero npm publica 1.7.1 y el checkout `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
-   - **Recomiendo**: confirmar dónde la usas; migraré antes una copia de esa BD (la migración ya hace backup `prism.db.before-v2`).
-   - Terminado: ruta de la instancia y OK para migrarla.
-8. **Imagen Docker en GHCR (issue #215) en el lanzamiento** [decide Oscar] · M
-   - **Recomiendo sí**: el plan de lanzamiento ya exige instalar desde cero en Docker; publicar la imagen con el release cuesta poco más.
+- **Backlog y sprints**: aplazados por ti el 31/10. Fuera de la v2.
+- **Dependencias en «In review»** bloquean hasta «Done». Se queda así.
+
+### Checklist para publicar
+
+- [ ] `prism init` registra el MCP donde Claude Code lo lee
+- [ ] Test de migración 1.7 → 2.0 con datos reales y backup previo
+- [ ] README, docs/ y SECURITY.md describen la v2
+- [ ] CHANGELOG 2.0.0 y guía de actualización probada
+- [ ] Docker, proxy inverso, agentes reales y móvil probados
+- [ ] Empaquetado 2.0.0 probado en directorio limpio
+- [ ] PR `v2` → `main` (decisiones 4 y 5)
+- [ ] Tag, release de GitHub y `npm publish` (OK de Oscar)
+- [ ] Limpieza de ramas y worktrees
 
 ---
 
 ## Ahora
 
-- **Limpiar ramas feat/v2-* mergeadas** [autónomo] · S
-  - Terminado: borradas en local (saved-filters, list, perf, motion, team, card-description, polish, cut, issue, phase-*). Las remotas, solo con tu OK.
-- **Arreglar `prism init`** [autónomo] · S
-  - Hoy escribe `mcpServers.prism` en `~/.claude/settings.json` (`bin/init.js:157`), que Claude Code no lee para MCP. Debe registrarlo con `claude mcp add` o en `~/.claude.json`.
-  - Terminado: tras `prism init`, `claude mcp list` muestra prism; test que lo cubre.
 - ~~**Línea base de tests y build en origin/v2**~~ [autónomo] · S — **hecho 08/12**
-  - Backend 157/157 archivos OK · frontend 1206/1206 · build OK (aviso: chunk > 500 kB) · MCP 73/73 con `node --test mcp/tests/*.test.js`. CI de `v2` en verde.
-- ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — **hecho 08/12**, rama local `fix/v2-mcp-test-script` (a4cbbd1), 73/73. Sin push: pendiente de PR a `v2` con tu OK.
-- **Migrar una copia de una BD real de v1** [autónomo] · S — **a medias**
-  - Copia de `~/Projects/Prism/data/prism.db`: migra de versión 0 a 5 sin errores y deja `prism.db.before-v2`. Pero esa BD tiene 1 espacio y 0 tareas, así que no prueba datos reales.
-  - Falta: una BD con datos de verdad (depende de la decisión 7).
-  - Terminado: incidencias, comentarios e historial presentes tras migrar una BD con uso real.
+  - Backend 157/157 archivos · frontend 1206/1206 · MCP 73/73 (`node --test mcp/tests/*.test.js`) · build OK (aviso: chunk > 500 kB). CI de `v2` en verde. Dédalo obtuvo lo mismo.
+- **Arreglar `prism init`** [autónomo] · S
+  - Escribe `mcpServers.prism` en `~/.claude/settings.json` (`bin/init.js:157`), que Claude Code no lee para MCP. Debe usar `claude mcp add` o `~/.claude.json`.
+  - Terminado: con un `HOME` limpio, tras `prism init`, `claude mcp list` muestra prism sin romper otras entradas; test que lo cubre; PR contra `v2` en verde.
+- **`cd mcp && npm test` falla** [autónomo] · S
+  - `node --test tests/` no acepta un directorio en Node 22. CI no lo nota porque usa el glob.
+  - Terminado: el script usa el glob y pasa 73/73.
+- **Migración 1.7 → 2.0 con red de seguridad** [autónomo] · M
+  - Ya existen `migrateToIssues` (`src/services/store.js`) y el backup `prism.db.before-v2` (cubierto en `tests/store.test.js:444`), pero la migración con datos reales solo se probó a mano en octubre.
+  - Terminado: fixture de una BD 1.7 real (tareas, arcs, pipelines, adjuntos) en el repo y test que comprueba incidencias, épicas, comentarios e historial; si falla, el servidor no arranca a medias y explica cómo volver. Además, migrada una copia de `~/Projects/Prism/data/prism.db` (en /tmp, nunca la original) con el resultado anotado aquí.
 - **CHANGELOG 2.0.0 y guía de actualización** [autónomo] · S
-  - Qué desaparece (pipelines, Folio, terminal), backup automático, agentes apagados por defecto, primer admin.
-  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md y `docs/upgrading-to-v2.md`.
-- **docs/ al día** [autónomo] · M
-  - architecture, endpoints, mcp-server e installation aún hablan de pipelines/Folio.
-  - Terminado: sin referencias a lo quitado; endpoints y herramientas MCP coinciden con el código.
+  - Qué entra, qué se va y por qué (pipelines, Folio, terminal), backup automático, agentes apagados por defecto, primer admin, volver a `@1`.
+  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md y `docs/upgrading-to-v2.md`, probada en local desde una instalación 1.7.1 de npm.
+- **docs/ al día y SECURITY.md** [autónomo] · M
+  - architecture, endpoints, mcp-server e installation aún hablan de pipelines/Folio/terminal.
+  - Terminado: sin referencias a lo quitado; endpoints y herramientas MCP coinciden con el código; SECURITY.md con el riesgo de la decisión 6.
+- **Limpiar ramas `feat/v2-*` mergeadas en local** [autónomo] · S
+  - Terminado: borradas en local las 12 (todas a 0 commits por delante de `v2`). Las remotas, tras la PR a `main`.
 
-## Siguiente (depende de las decisiones 1 y 2)
+## Siguiente
 
-- **Entrega 5: avisos y conexiones** · L
-  - Plan: menciones, seguidores, bandeja en la app, email opcional, webhooks, enlazar PR/commits por clave.
-  - [decide Oscar] Recomiendo un mínimo para la v2: bandeja + menciones + webhooks salientes. Email y seguidores, para la v2.1.
-  - Terminado: test de cada uno y webhook probado contra un receptor local.
 - **Pipelines de varios agentes de vuelta** (solo si 1 = A) · L
-  - Terminado: una tarea pasa por ≥2 etapas con relevo y se ve en el tablero; tests.
-- **Entrega 6: README de la v2** [autónomo, tras la 2] · M
-  - Terminado: README y docs/ describen la v2 (equipo, lista, filtros, agentes); nada de la v1 que ya no exista.
-- **Pruebas reales pendientes** [autónomo] · M
-  - Docker (`docker compose up`), proxy inverso real, móvil físico (pediré que lo pruebes tú), opencode/pi/Hermes de verdad si están instalados.
-  - Terminado: informe con qué funciona y qué no; cada fallo, como ítem.
+  - Terminado: una incidencia pasa por ≥2 etapas con relevo y se ve en el tablero; tests.
+- **README de la v2** [autónomo, tras la decisión 2] · M
+  - Terminado: qué es, instalar en un comando, primer admin, agentes como asignados, límites conocidos; capturas nuevas; sin el aviso «v2 in progress».
+- **Probar lo que nunca se probó** [autónomo; el móvil físico lo haces tú] · M
+  - Terminado: Docker arranca con datos persistentes; login y tiempo real detrás de Caddy o nginx; una incidencia asignada a opencode, pi y Hermes se ejecuta de verdad. Cada fallo, PR o nota en «Límites conocidos». Informe con capturas.
+- **Empaquetar 2.0.0** [autónomo] · S
+  - Terminado: `package.json` en 2.0.0 (o beta, según decisión 4); `npm pack` instalado en un directorio limpio: `prism init`, login, crear incidencia, tablero, lista y handshake MCP (`initialize` + `tools/list`). Sin `node_modules` ni datos en el paquete.
+- **Entrega 5 mínima** (solo si la decisión 3 la mete) · L
+  - Bandeja + menciones + webhooks salientes. Terminado: tests y webhook probado contra un receptor local.
+
+## Release (siempre con OK de Oscar)
+
+- **PR `v2` → `main`** [decide Oscar] · S — tras decisiones 4 y 5. Terminado: PR con CI en verde y resumen frente a la 1.7; mergeada por Oscar.
+- **Publicar 2.0.0** [decide Oscar] · S — Terminado: tag `v2.0.0`, release de GitHub con las notas, `npm publish`; `npx prism-kanban@2` arranca en limpio y `npm i prism-kanban@1` instala la 1.7.1.
+- **Limpieza final** [autónomo, tras la PR] · S — ramas `feat/v2-*` y `v2` borradas en remoto; `~/Projects/Prism` vuelve a `main`; se retira el worktree `Prism-v2`.
 
 ## Más adelante
 
 - Folio de vuelta (si 1 = A) · L
-- Email y seguidores (resto de la entrega 5) · M
-- Aislamiento real del agente (contenedor o usuario aparte) · L
+- Entrega 5 completa: email, seguidores, enlazar PR/commits · M-L
+- Aislamiento real del agente (contenedor o usuario sin acceso a `prism.db`) · L
 - Backlog y sprints · L
+- Importador de Jira · M
 - SSO y permisos por espacio · L
 - Adaptador de Codex; PR en GitLab y Gitea · M
+- Partir el bundle del frontend (chunk > 500 kB) · S
 
-## Release (siempre con OK de Oscar)
+---
 
-- PR `v2` → `main`, tag, publicación npm y notas. Sin fecha hasta cerrar lo de arriba.
+## Registro
+
+- 08/12: Dédalo crea su backlog en `prism-v2-plan/` y comprueba tests y build en verde.
+- 08/12: Iris crea este backlog, repite la línea base (verde) y une el de Dédalo aquí. Es la única fuente desde hoy.
