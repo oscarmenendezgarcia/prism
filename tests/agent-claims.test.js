@@ -75,7 +75,7 @@ async function team() {
   const url = (task, rest = '') => `/api/v1/spaces/${space.id}/tasks/${task.id}${rest}`;
 
   return {
-    api, space, ops, server, dataDir, admin: { cookie: admin.cookie, id: admin.json.user.id }, bea, carlos, agentFor, issue, url,
+    api, space, ops, server, dataDir, admin: { cookie: admin.cookie, id: admin.json.user.id }, bea, carlos, join, agentFor, issue, url,
     async close() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
@@ -175,6 +175,15 @@ describe('agent tokens', () => {
     assert.equal((await agent.call('GET', '/api/v1/spaces')).status, 200);
     assert.equal((await t.api('DELETE', `/api/v1/tokens/${agent.id}`, { cookie: t.bea.cookie })).status, 200);
     assert.equal((await agent.call('GET', '/api/v1/spaces')).status, 401);
+  });
+
+  test('the token of a member who is deactivated stops working', async () => {
+    const dora = await t.join('Dora', 'member');
+    const agent = await t.agentFor(dora, { harness: 'pi' });
+    assert.equal((await agent.call('GET', '/api/v1/spaces')).status, 200);
+    assert.equal((await t.api('PATCH', `/api/v1/users/${dora.id}`, { cookie: t.admin.cookie, body: { active: false } })).status, 200);
+    assert.equal((await agent.call('GET', '/api/v1/spaces')).status, 401);
+    assert.equal((await agent.call('GET', `/api/v1/spaces/${t.space.id}/issues?claimable=1`)).status, 401);
   });
 });
 
@@ -390,6 +399,90 @@ describe('the loop of an agent', () => {
     assert.equal((await agent.call('POST', t.url(stuck, '/claim'), { body: {} })).status, 200);
   });
 
+  test('the last progress note is in the worker block, on the issue and in lists', async () => {
+    const task = await t.issue('Progress shown');
+    const agent = await t.agentFor(t.bea, { harness: 'pi' });
+    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).json.worker.lastProgress, null);
+    await agent.call('POST', t.url(task, '/progress'), { body: { text: 'First step' } });
+    const after = (await agent.call('POST', t.url(task, '/progress'), { body: { text: 'Second step' } })).json.worker;
+    assert.equal(after.lastProgress.text, 'Second step');
+    assert.ok(Date.parse(after.lastProgress.at) > 0);
+    const listed = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?harness=pi`, { cookie: t.bea.cookie })).json.tasks.find((x) => x.id === task.id);
+    assert.deepEqual(listed.worker.lastProgress, after.lastProgress);
+    const board = (await t.api('GET', `/api/v1/spaces/${t.space.id}/board`, { cookie: t.bea.cookie })).json;
+    assert.equal(board.columns['in-progress'].tasks.find((card) => card.id === task.id).worker.lastProgress.text, 'Second step');
+    // A long note is kept short for the lists.
+    const long = (await agent.call('POST', t.url(task, '/progress'), { body: { text: 'x'.repeat(2000) } })).json.worker.lastProgress.text;
+    assert.equal(long.length, 500);
+  });
+
+  test('moving the issue to done or to do ends the claim of an agent, unless it moved it', async () => {
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    const other = await t.agentFor(t.bea, { harness: 'gemini' });
+    const released = async (task) => (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history.filter((h) => h.field === 'released');
+
+    const byPerson = await t.issue('Done by a person');
+    await agent.call('POST', t.url(byPerson, '/claim'), { body: {} });
+    const moved = await t.api('PUT', t.url(byPerson, '/move'), { cookie: t.bea.cookie, body: { to: 'done' } });
+    assert.equal(moved.json.task.worker, null);
+    const [byPersonEvent, ...more] = await released(byPerson);
+    assert.equal(more.length, 0);
+    assert.equal(byPersonEvent.actor, 'Bea');
+    assert.equal(byPersonEvent.oldValue, 'Codex · Bea');
+    assert.equal(byPersonEvent.newValue, 'moved');
+    assert.equal(byPersonEvent.actorMeta, null);
+    assert.equal((await agent.call('POST', t.url(byPerson, '/progress'), { body: { text: 'late' } })).json.error.code, 'NOT_CLAIMED');
+
+    const byToken = await t.issue('To do by another agent');
+    await agent.call('POST', t.url(byToken, '/claim'), { body: {} });
+    assert.equal((await other.call('PUT', t.url(byToken, '/move'), { body: { to: 'todo' } })).json.task.worker, null);
+    const [byTokenEvent] = await released(byToken);
+    assert.equal(byTokenEvent.newValue, 'moved');
+    assert.equal(byTokenEvent.actorMeta.harness, 'gemini');
+
+    // Within work, the claim stays.
+    const reviewed = await t.issue('Reviewed by a person');
+    await agent.call('POST', t.url(reviewed, '/claim'), { body: {} });
+    assert.equal((await t.api('PUT', t.url(reviewed, '/move'), { cookie: t.bea.cookie, body: { to: 'in-review' } })).json.task.worker.harness, 'codex');
+
+    // Its own agent moving it to done keeps it, and handing it in then leaves it done.
+    const own = await t.issue('Done by its agent');
+    await agent.call('POST', t.url(own, '/claim'), { body: {} });
+    assert.equal((await agent.call('PUT', t.url(own, '/move'), { body: { to: 'done' } })).json.task.worker.harness, 'codex');
+    assert.equal((await released(own)).length, 0);
+    const submitted = await agent.call('POST', t.url(own, '/submit'), { body: { prUrl: 'https://github.com/acme/web/pull/9' } });
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.json.statusId, 'done');
+    assert.equal(submitted.json.worker, null);
+    assert.equal(submitted.json.lastWorker.pr.number, 9);
+  });
+
+  test('a call on an issue through another space is not found, and writes nothing', async () => {
+    const task = await t.issue('Only in Web');
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    await agent.call('POST', t.url(task, '/claim'), { body: {} });
+    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Waiting' } });
+    const before = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
+    const historyBefore = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history.length;
+    const wrong = (rest) => `/api/v1/spaces/${t.ops.id}/tasks/${task.id}${rest}`;
+    const calls = [
+      ['POST', '/claim', {}], ['POST', '/progress', { text: 'x' }], ['POST', '/block', { reason: 'x' }], ['POST', '/unblock', {}],
+      ['POST', '/submit', { prUrl: 'https://github.com/a/b/pull/2' }], ['DELETE', '/claim', {}],
+    ];
+    for (const [method, rest, body] of calls) {
+      const res = await agent.call(method, wrong(rest), { body });
+      assert.equal(res.status, 404, `${method} ${rest}`);
+      assert.equal(res.json.error.code, 'TASK_NOT_FOUND', `${method} ${rest}`);
+    }
+    assert.equal((await t.api('DELETE', wrong('/claim'), { cookie: t.bea.cookie, body: {} })).status, 404);
+    assert.equal((await t.api('POST', wrong('/unblock'), { cookie: t.bea.cookie, body: {} })).status, 404);
+    const now = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
+    assert.equal(now.worker.state, 'blocked');
+    assert.equal((now.comments ?? []).length, (before.comments ?? []).length);
+    assert.equal(now.statusId, before.statusId);
+    assert.equal((await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history.length, historyBefore);
+  });
+
   test('deleting the issue takes its claim with it', async () => {
     const task = await t.issue('Gone');
     const agent = await t.agentFor(t.bea);
@@ -423,6 +516,10 @@ describe('the lease', () => {
     await sleep(LEASE_MS * 1.5);
     const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
     assert.equal(seen.worker, null);
+    assert.equal(seen.statusId, 'todo', 'it is to do again');
+    assert.ok(!seen.assigned, 'the claim had assigned it, so it is unassigned');
+    const claimable = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?claimable=1`, { cookie: t.bea.cookie })).json;
+    assert.ok(claimable.tasks.some((x) => x.id === task.id), 'and an agent may take it');
     const list = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?harness=codex`, { cookie: t.bea.cookie })).json;
     assert.equal(list.total, 0, 'a claim that expired is nobody\'s');
 
@@ -437,6 +534,64 @@ describe('the lease', () => {
     const taken = await other.call('POST', t.url(task, '/claim'), { body: {} });
     assert.equal(taken.status, 200);
     assert.equal(taken.json.worker.harness, 'gemini');
+  });
+
+  test('an expired claim keeps an assignee it did not set', async () => {
+    const task = await t.issue('Assigned before', { assigned: 'Ana López' });
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).json.assigned, 'Ana López');
+    await sleep(LEASE_MS * 1.5);
+    t.server._store.expireClaims();
+    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
+    assert.equal(seen.statusId, 'todo');
+    assert.equal(seen.assigned, 'Ana López');
+    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
+    assert.equal(history.filter((h) => h.field === 'expired').length, 1);
+  });
+
+  /** Polls the issue the way given, for twice the lease, and says whether the agent still has it. */
+  async function keptBy(poll) {
+    const task = await t.issue('Polled');
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
+    for (let i = 0; i < 5; i += 1) {
+      await sleep(LEASE_MS / 2.5);
+      assert.ok((await poll(agent, task)) < 400, `poll ${i + 1} answered`);
+    }
+    return (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json.worker?.harness === 'codex';
+  }
+
+  test('polling by key keeps it', async () => {
+    assert.ok(await keptBy(async (agent, task) => (await agent.call('GET', `/api/v1/issues/${task.key}`)).status));
+  });
+
+  test('commenting and editing a comment keep it', async () => {
+    let comment = null;
+    assert.ok(await keptBy(async (agent, task) => {
+      if (!comment) {
+        const made = await agent.call('POST', t.url(task, '/comments'), { body: { text: 'Still here', type: 'note' } });
+        comment = made.json;
+        return made.status;
+      }
+      return (await agent.call('PATCH', t.url(task, `/comments/${comment.id}`), { body: { text: `Still here ${Date.now()}` } })).status;
+    }));
+  });
+
+  test('the get of the MCP server keeps it', async () => {
+    process.env.KANBAN_API_URL = `http://127.0.0.1:${t.server.address().port}/api/v1`;
+    const { getTask } = await import('../mcp/kanban-client.js');
+    try {
+      assert.ok(await keptBy(async (agent, task) => {
+        process.env.PRISM_TOKEN = agent.secret;
+        const read = await getTask(task.key, t.space.id);
+        assert.equal(read.id, task.id);
+        assert.equal(read.spaceId, t.space.id);
+        return read.error ? 500 : 200;
+      }));
+    } finally {
+      delete process.env.PRISM_TOKEN;
+      delete process.env.KANBAN_API_URL;
+    }
   });
 });
 
