@@ -92,7 +92,7 @@ Inside the data directory:
 | `pipeline.maxConcurrent` | Max simultaneous pipeline runs |
 | `ui.theme` | UI theme (`dark` or `light`) |
 
-> `prism init` does **not** touch `~/.claude/settings.json` or `~/.claude/agents/` — those are managed by Claude Code itself.
+> `prism init` registers the MCP server for Claude Code by writing `mcpServers.prism` to `~/.claude.json` (user scope, where `claude mcp add --scope user` writes), keeping every other key and server. It also removes the `mcpServers.prism` entry that earlier versions left in `~/.claude/settings.json`, leaving the rest of that file as it was. It does not touch `~/.claude/agents/`.
 
 ---
 

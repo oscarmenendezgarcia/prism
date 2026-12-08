@@ -10,7 +10,7 @@ The Prism Kanban MCP server exposes the Kanban board and pipeline as tools calla
 - **Entry point:** `mcp/mcp-server.js`
 - **Transport:** `StdioServerTransport` — Claude Code manages the process lifecycle
 - **Config:** `KANBAN_API_URL` env var (default: `http://localhost:3000/api/v1`)
-- **Auto-configured via:** `.claude/settings.json`
+- **Auto-configured via:** `prism init`, which writes `mcpServers.prism` to `~/.claude.json` (user scope)
 
 Requires `node server.js` to be running before the MCP server is useful.
 
@@ -146,7 +146,7 @@ page2 = kanban_list_tasks({ limit: 20, cursor: page1.nextCursor })
 
 `nextCursor` is `null` on the last page.
 
-## Configuration (`.claude/settings.json`)
+## Configuration (`~/.claude.json`, or a project's `.mcp.json`)
 
 ```json
 {
