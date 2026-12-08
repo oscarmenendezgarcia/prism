@@ -2,7 +2,7 @@
 
 /**
  * An external agent takes an issue and delivers it, on a server with real accounts: its token,
- * the claim as a lease, the questions and blocks, the PR, and who is shown for it.
+ * the claim as a lease, its blocks, the PR, and who is shown for it.
  * Run with: node --test tests/agent-claims.test.js
  */
 
@@ -192,7 +192,7 @@ describe('the loop of an agent', () => {
   before(async () => { t = await team(); });
   after(() => t.close());
 
-  test('claims, reports, asks, is answered, blocks, unblocks and submits', async () => {
+  test('claims, reports, blocks, works again after a progress note, and submits', async () => {
     const task = await t.issue('Idempotency');
     const agent = await t.agentFor(t.bea, { harness: 'codex', label: 'Codex del portátil' });
 
@@ -220,32 +220,18 @@ describe('the loop of an agent', () => {
     assert.equal(note.author, 'Bea');
     assert.equal(note.worker.harness, 'codex');
 
-    // A question: it waits for a person.
-    const asked = await agent.call('POST', t.url(task, '/comments'), { body: { text: 'Which header?', type: 'question', options: ['Idempotency-Key', 'X-Request-Id'] } });
-    assert.equal(asked.status, 201);
-    assert.deepEqual(asked.json.options, ['Idempotency-Key', 'X-Request-Id']);
-    assert.equal(asked.json.worker.harness, 'codex');
-    let now = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
-    assert.equal(now.worker.state, 'waiting');
-    const waiting = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?waiting=1`, { cookie: t.bea.cookie })).json;
-    assert.deepEqual(waiting.tasks.map((x) => x.id), [task.id]);
-
-    const answer = await t.api('POST', t.url(task, '/comments'), { cookie: t.bea.cookie, body: { text: 'Idempotency-Key', type: 'answer', parentId: asked.json.id } });
-    assert.equal(answer.status, 201);
-    now = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
-    assert.equal(now.worker.state, 'working');
-
-    // A block, lifted by the agent.
+    // A block: it waits for a person, who answers it in its harness.
     const blocked = await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Need staging credentials' } });
     assert.equal(blocked.json.worker.state, 'blocked');
     assert.equal(blocked.json.worker.blockReason, 'Need staging credentials');
-    assert.equal((await agent.call('POST', t.url(task, '/unblock'), { body: {} })).json.worker.state, 'working');
+    const waiting = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?waiting=1`, { cookie: t.bea.cookie })).json;
+    assert.deepEqual(waiting.tasks.map((x) => x.id), [task.id]);
 
-    // Blocked again, lifted by a person.
-    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Still no credentials' } });
-    const byPerson = await t.api('POST', t.url(task, '/unblock'), { cookie: t.bea.cookie, body: {} });
-    assert.equal(byPerson.status, 200);
-    assert.equal(byPerson.json.worker.state, 'working');
+    // Its next progress note puts it back to work.
+    const again = await agent.call('POST', t.url(task, '/progress'), { body: { text: 'Got the credentials' } });
+    assert.equal(again.json.worker.state, 'working');
+    assert.equal(again.json.worker.blockReason, null);
+    assert.deepEqual((await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?waiting=1`, { cookie: t.bea.cookie })).json.tasks, []);
 
     const submitted = await agent.call('POST', t.url(task, '/submit'), { body: { prUrl: 'https://github.com/acme/web/pull/231', summary: 'Added the header and tests.' } });
     assert.equal(submitted.status, 200, JSON.stringify(submitted.json));
@@ -263,17 +249,16 @@ describe('the loop of an agent', () => {
 
     const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
     const fields = history.map((h) => h.field).reverse();
-    for (const field of ['created', 'claimed', 'progress', 'asked', 'blocked', 'unblocked', 'submitted']) assert.ok(fields.includes(field), `${field} in ${fields}`);
+    for (const field of ['created', 'claimed', 'progress', 'blocked', 'submitted']) assert.ok(fields.includes(field), `${field} in ${fields}`);
     const event = (field) => history.find((h) => h.field === field);
     assert.equal(event('claimed').actorMeta.harness, 'codex');
     assert.equal(event('claimed').actorMeta.harnessLabel, 'Codex');
     assert.deepEqual(event('claimed').actorMeta.member, { id: t.bea.id, name: 'Bea' });
     assert.equal(event('claimed').actorMeta.model, 'gpt-5.3-codex');
-    assert.equal(event('progress').newValue, 'Tests written');
-    assert.equal(event('asked').newValue, 'Which header?');
+    assert.equal(history.filter((h) => h.field === 'progress').at(-1).newValue, 'Tests written');
+    assert.equal(event('blocked').newValue, 'Need staging credentials');
     assert.equal(event('submitted').newValue, 'https://github.com/acme/web/pull/231');
     assert.equal(event('created').actorMeta, null);
-    assert.equal(history.filter((h) => h.field === 'unblocked')[0].actorMeta, null, 'the person who unblocked is not an agent');
     assert.equal(history.find((h) => h.field === 'status' && h.newValue === 'In review').actorMeta.harness, 'codex');
 
     // The claim is gone, and the issue cannot be taken again.
@@ -307,8 +292,10 @@ describe('the loop of an agent', () => {
     assert.equal(await bad('/submit', { prUrl: 'javascript:alert(1)' }), 400);
     assert.equal(await bad('/submit', { prUrl: 'not a url' }), 400);
     assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: { model: 5 } })).status, 400);
-    const noQuestion = await agent.call('POST', t.url(task, '/comments'), { body: { text: 'hi', type: 'note', options: ['a'] } });
-    assert.equal(noQuestion.status, 400);
+    const unblock = await agent.call('POST', t.url(task, '/unblock'), { body: {} });
+    assert.ok(unblock.status >= 400, 'there is no unblock: a progress note lifts a block');
+    const note = await agent.call('POST', t.url(task, '/comments'), { body: { text: 'hi', type: 'note', options: ['a'] } });
+    assert.equal(note.json.options, undefined, 'a comment has no options');
     assert.equal((await agent.call('POST', '/api/v1/spaces/nope/tasks/x/claim', { body: {} })).status, 404);
     assert.equal((await agent.call('POST', t.url({ id: 'missing' }, '/claim'), { body: {} })).status, 404);
   });
@@ -466,7 +453,7 @@ describe('the loop of an agent', () => {
     const historyBefore = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history.length;
     const wrong = (rest) => `/api/v1/spaces/${t.ops.id}/tasks/${task.id}${rest}`;
     const calls = [
-      ['POST', '/claim', {}], ['POST', '/progress', { text: 'x' }], ['POST', '/block', { reason: 'x' }], ['POST', '/unblock', {}],
+      ['POST', '/claim', {}], ['POST', '/progress', { text: 'x' }], ['POST', '/block', { reason: 'x' }],
       ['POST', '/submit', { prUrl: 'https://github.com/a/b/pull/2' }], ['DELETE', '/claim', {}],
     ];
     for (const [method, rest, body] of calls) {
@@ -475,7 +462,6 @@ describe('the loop of an agent', () => {
       assert.equal(res.json.error.code, 'TASK_NOT_FOUND', `${method} ${rest}`);
     }
     assert.equal((await t.api('DELETE', wrong('/claim'), { cookie: t.bea.cookie, body: {} })).status, 404);
-    assert.equal((await t.api('POST', wrong('/unblock'), { cookie: t.bea.cookie, body: {} })).status, 404);
     const now = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
     assert.equal(now.worker.state, 'blocked');
     assert.equal((now.comments ?? []).length, (before.comments ?? []).length);
@@ -549,6 +535,35 @@ describe('the lease', () => {
     assert.equal(history.filter((h) => h.field === 'expired').length, 1);
   });
 
+  test('a blocked claim does not expire, and a person can still release it', async () => {
+    const task = await t.issue('Blocked for long');
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    await agent.call('POST', t.url(task, '/claim'), { body: {} });
+    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Which database?' } });
+    await sleep(LEASE_MS * 1.5);
+    assert.equal(t.server._store.expireClaims(), 0);
+    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
+    assert.equal(seen.worker.state, 'blocked');
+    assert.equal(seen.worker.blockReason, 'Which database?');
+    assert.equal(seen.statusId, 'in-progress');
+    const waiting = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?waiting=1`, { cookie: t.bea.cookie })).json;
+    assert.deepEqual(waiting.tasks.map((x) => x.id), [task.id]);
+    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
+    assert.equal(history.filter((h) => h.field === 'expired').length, 0);
+
+    // Answered in its harness, it reports again and has a lease once more.
+    const again = await agent.call('POST', t.url(task, '/progress'), { body: { text: 'Postgres, then' } });
+    assert.equal(again.json.worker.state, 'working');
+    assert.ok(Date.parse(again.json.worker.expiresAt) > Date.now());
+
+    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Stuck again' } });
+    await sleep(LEASE_MS * 1.5);
+    const released = await t.api('DELETE', t.url(task, '/claim'), { cookie: t.bea.cookie, body: {} });
+    assert.equal(released.status, 200);
+    assert.equal(released.json.worker, null);
+    assert.equal(released.json.statusId, 'todo');
+  });
+
   /** Polls the issue the way given, for twice the lease, and says whether the agent still has it. */
   async function keptBy(poll) {
     const task = await t.issue('Polled');
@@ -616,7 +631,7 @@ describe('filters of agents', () => {
 
     await codex.call('POST', t.url(taken, '/claim'), { body: {} });
     await claude.call('POST', t.url(asking, '/claim'), { body: {} });
-    await claude.call('POST', t.url(asking, '/comments'), { body: { text: 'Which one?', type: 'question' } });
+    await claude.call('POST', t.url(asking, '/block'), { body: { reason: 'Which one?' } });
     await codex.call('POST', t.url(delivered, '/claim'), { body: {} });
     await codex.call('POST', t.url(delivered, '/submit'), { body: { prUrl: 'https://github.com/a/b/pull/1' } });
 

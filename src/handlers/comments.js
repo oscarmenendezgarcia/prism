@@ -8,6 +8,8 @@
  *   PATCH /api/v1/spaces/:spaceId/tasks/:taskId/comments/:commentId
  *
  * Comments live in their own table. Persistence delegates to the Store (no direct file I/O).
+ * Questions and answers are only for runs of Prism's own executor: an external agent asks in
+ * its own harness, and says here that it waits for a person with kanban_block_task.
  *
  * Schema of a Comment:
  *   { id, author, text, type: 'note'|'question'|'answer',
@@ -34,8 +36,6 @@ const VALID_COMMENT_TYPES   = ['note', 'question', 'answer'];
 const AUTHOR_MAX_LEN        = 100;
 const TEXT_MAX_LEN          = 5000;
 const COMMENT_MAX_COUNT     = 200;
-const OPTIONS_MAX_COUNT     = 10;
-const OPTION_MAX_LEN        = 200;
 
 // ---------------------------------------------------------------------------
 // POST /…/tasks/:taskId/comments
@@ -65,7 +65,7 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
   }
 
   const errors = [];
-  const { text, type, parentId, options } = body;
+  const { text, type, parentId } = body;
   const author = readActor(req, body.author);
 
   // Only a server without accounts takes the name from the client.
@@ -88,15 +88,6 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
   if (parentId !== undefined) {
     if (typeof parentId !== 'string' || parentId.trim().length === 0) {
       errors.push('parentId must be a non-empty string when provided');
-    }
-  }
-
-  if (options !== undefined) {
-    if (type !== 'question') {
-      errors.push("options are only for a comment of type 'question'");
-    } else if (!Array.isArray(options) || options.length === 0 || options.length > OPTIONS_MAX_COUNT
-      || options.some((o) => typeof o !== 'string' || o.trim().length === 0 || o.trim().length > OPTION_MAX_LEN)) {
-      errors.push(`options must be a list of 1 to ${OPTIONS_MAX_COUNT} texts of up to ${OPTION_MAX_LEN} characters`);
     }
   }
 
@@ -135,7 +126,6 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
       ...(req.user && !req.user.unverified && { authorId: req.user.id }),
       text:     text.trim(),
       type,
-      ...(options !== undefined && { options: [...new Set(options.map((o) => o.trim()))] }),
       ...(agent && { worker: workerSnapshot({ ...agent, model: claimed?.model }) }),
       ...(parentId    !== undefined && { parentId:    parentId.trim() }),
       resolved:   false,
@@ -143,10 +133,6 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
     };
 
     store.addComment(spaceId, taskId, comment);
-
-    // The agent that asks waits for an answer, and a person who answers sends it back to work.
-    if (agent && type === 'question') store.claimAsked(taskId, agent, comment.text);
-    if (!agent && type === 'answer') store.claimAnswered(taskId);
 
     return sendJSON(res, 201, comment);
   } catch (err) {
@@ -253,7 +239,6 @@ async function handleUpdateComment(req, res, store, spaceId, taskId, commentId) 
     store.updateComment(spaceId, taskId, updatedComment);
 
     if (body.resolved === true && existingComment.type === 'question') {
-      store.claimAnswered(taskId);
       taskRunner.questionAnswered(taskId, {
         startedBy: req.user && !req.user.unverified ? { id: req.user.id, name: req.user.name } : null,
       });

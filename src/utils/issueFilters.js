@@ -7,7 +7,7 @@
  *
  * Of agents: harness (those that work on an issue now, or delivered it), workingFor (members
  * whose agents work on it now), claimable (an agent could take it now) and waiting (an agent
- * waits for a person: it asked, or it is blocked).
+ * waits for a person: it is blocked).
  */
 
 const { WORKER_HARNESS_IDS } = require('./workerHarnesses');
@@ -153,9 +153,9 @@ function issueConditions(filters = {}, spaceKey = null) {
     params.fLabel = JSON.stringify(filters.label);
     conditions.push(`EXISTS (SELECT 1 FROM json_each(t.labels) l WHERE l.value IN (SELECT value FROM json_each(@fLabel)))`);
   }
-  // A claim that went quiet is nobody's, whether or not it was removed yet.
-  const live = 'tc.task_id IS NOT NULL AND tc.expires_at > @fNow';
-  if (filters.harness || filters.workingFor || filters.claimable || filters.waiting) params.fNow = new Date().toISOString();
+  // A claim that went quiet is nobody's, whether or not it was removed yet. A blocked one never goes quiet.
+  const live = "tc.task_id IS NOT NULL AND (tc.expires_at > @fNow OR tc.state = 'blocked')";
+  if (filters.harness || filters.workingFor || filters.claimable) params.fNow = new Date().toISOString();
   if (filters.harness) {
     params.fHarness = JSON.stringify(filters.harness);
     conditions.push(`((${live} AND tc.harness IN (SELECT value FROM json_each(@fHarness)))
@@ -165,7 +165,7 @@ function issueConditions(filters = {}, spaceKey = null) {
     params.fWorkingFor = JSON.stringify(filters.workingFor);
     conditions.push(`(${live} AND tc.member_id IN (SELECT value FROM json_each(@fWorkingFor)))`);
   }
-  if (filters.waiting) conditions.push(`(${live} AND tc.state IN ('waiting', 'blocked'))`);
+  if (filters.waiting) conditions.push(`(tc.task_id IS NOT NULL AND tc.state = 'blocked')`);
   if (filters.claimable) {
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
       AND NOT (${live})

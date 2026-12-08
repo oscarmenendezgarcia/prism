@@ -1,10 +1,12 @@
 /**
  * Prism — who is working on an issue: the claim an external agent holds, as a lease.
  *
- * One claim per issue. Any request of the agent that holds it renews it, and one that went
- * quiet for the lease is nobody's: it is removed the next time someone looks, the issue is
- * to do again, and the history says so. Nothing runs on a timer. Someone else moving the
- * issue to done or to do ends the claim too.
+ * One claim per issue, working or blocked. Any request of the agent that holds it renews it,
+ * and one that went quiet for the lease is nobody's: it is removed the next time someone
+ * looks, the issue is to do again, and the history says so. Nothing runs on a timer. A
+ * blocked claim does not expire: the agent waits for a person, who answers it in the agent's
+ * own harness and may take hours; a person can still release it. Its next progress note
+ * puts it back to work. Someone else moving the issue to done or to do ends the claim too.
  *
  * Every call answers `{ task }` or `{ error: { code, message, worker? } }`.
  */
@@ -45,20 +47,17 @@ function pullRequestOf(url) {
 function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory }) {
   const stmts = {
     get:      db.prepare('SELECT * FROM task_claims WHERE task_id = ?'),
-    expired:  db.prepare('SELECT * FROM task_claims WHERE expires_at <= ?'),
+    expired:  db.prepare("SELECT * FROM task_claims WHERE expires_at <= ? AND state != 'blocked'"),
     insert:   db.prepare(`
       INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned)
       VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned)`),
     drop:     db.prepare('DELETE FROM task_claims WHERE task_id = ?'),
-    renew:    db.prepare('UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE task_id = ? AND token_id = ? AND expires_at > ?'),
+    renew:    db.prepare("UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE task_id = ? AND token_id = ? AND (expires_at > ? OR state = 'blocked')"),
     details:  db.prepare('UPDATE task_claims SET model = COALESCE(?, model), branch = COALESCE(?, branch), last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     setState: db.prepare('UPDATE task_claims SET state = ?, block_reason = ?, last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     progressed: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, last_progress_text = ?, last_progress_at = ?,
       last_seen_at = ?, expires_at = ? WHERE task_id = ?`),
-    reopen:   db.prepare('UPDATE task_claims SET state = ?, block_reason = NULL WHERE task_id = ?'),
     openDeps: db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE column != 'done' AND id IN (SELECT value FROM json_each(?))`),
-    openQuestions: db.prepare(`SELECT COUNT(*) AS n FROM comments q WHERE q.task_id = ? AND q.type = 'question' AND q.resolved = 0
-      AND NOT EXISTS (SELECT 1 FROM comments a WHERE a.parent_id = q.id AND a.type = 'answer')`),
     setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = ?, updated_at = ? WHERE id = ?'),
     inSpace:  db.prepare('SELECT 1 FROM tasks WHERE space_id = ? AND id = ?'),
   };
@@ -76,11 +75,14 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     harness: claim.harness, member: { id: claim.member_id, name: claim.member_name }, model: claim.model, label: claim.label,
   });
 
+  /** Whether a claim is still held: a blocked one is, however long it waits. */
+  const isAlive = (claim) => claim.state === 'blocked' || Date.parse(claim.expires_at) > Date.now();
+
   /** The claim of an issue, if it is alive. A dead one is removed, and the history says so. */
   function liveClaim(taskId) {
     const claim = stmts.get.get(taskId);
     if (!claim) return null;
-    if (Date.parse(claim.expires_at) > Date.now()) return claim;
+    if (isAlive(claim)) return claim;
     expire(claim);
     return null;
   }
@@ -124,7 +126,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     if (category !== 'done' && category !== 'todo') return;
     const held = stmts.get.get(taskId);
     if (!held) return;
-    if (Date.parse(held.expires_at) <= Date.now()) {
+    if (!isAlive(held)) {
       expire(held, { moveToTodo: false });
       return;
     }
@@ -209,7 +211,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     addComment(spaceId, taskId, comment);
   }
 
-  /** A note on how it goes. The agent is working again after one. */
+  /** A note on how it goes. A blocked agent is working again after one. */
   function progress(spaceId, taskId, worker, text) {
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
@@ -224,6 +226,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     })();
   }
 
+  /** The agent cannot go on without a person, who answers it in the agent's harness. */
   function block(spaceId, taskId, worker, reason) {
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
@@ -235,47 +238,6 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       recordHistory(taskId, worker.member.name, 'blocked', null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();
-  }
-
-  /**
-   * Work again after a block: the agent itself, or a person who sorted it out.
-   *
-   * @param {{ actor: string, worker?: object|null }} by - The worker, when it is the agent.
-   */
-  function unblock(spaceId, taskId, { actor, worker = null }) {
-    return db.transaction(() => {
-      const missing = notInSpace(spaceId, taskId);
-      if (missing) return missing;
-      let claim = liveClaim(taskId);
-      if (worker) {
-        const own = ownClaim(taskId, worker);
-        if (own.error) return { error: own.error };
-        claim = own.claim;
-      } else if (!claim) {
-        return fail('NOT_CLAIMED', 'Nobody has this issue.');
-      }
-      if (claim.state !== 'blocked') return { task: getTask(spaceId, taskId) };
-      const { now, expiresAt } = times();
-      stmts.setState.run('working', null, now, expiresAt, taskId);
-      recordHistory(taskId, actor, 'unblocked', null, null, worker ? withMeta(claim, worker) : null);
-      return { task: getTask(spaceId, taskId) };
-    })();
-  }
-
-  /** The agent asked a question: it waits for the answer. Called once the question exists. */
-  function asked(taskId, worker, text) {
-    const claim = liveClaim(taskId);
-    if (!claim || claim.token_id !== worker.tokenId) return;
-    const { now, expiresAt } = times();
-    stmts.setState.run('waiting', null, now, expiresAt, taskId);
-    recordHistory(taskId, worker.member.name, 'asked', null, short(text), withMeta(claim, worker));
-  }
-
-  /** Someone answered or resolved a question: if none is left open, the agent is on again. */
-  function answered(taskId) {
-    const claim = liveClaim(taskId);
-    if (!claim || claim.state === 'working' || stmts.openQuestions.get(taskId).n > 0) return;
-    stmts.reopen.run('working', taskId);
   }
 
   /**
@@ -327,7 +289,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     })();
   }
 
-  return { claim, progress, block, unblock, asked, answered, submit, release, renewClaim, expireClaims, endClaimOnMove };
+  return { claim, progress, block, submit, release, renewClaim, expireClaims, endClaimOnMove };
 }
 
 module.exports = { createClaims, leaseMs, pullRequestOf };

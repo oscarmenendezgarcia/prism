@@ -31,7 +31,7 @@ describe('agentMayRequest', () => {
     const allowed = [
       ['POST', `${S}/tasks`], ['PUT', T], ['PUT', `${T}/move`], ['PUT', `${T}/attachments`], ['PATCH', `${T}/attachments`],
       ['POST', `${T}/comments`], ['PATCH', `${T}/comments/c1`],
-      ['POST', `${T}/claim`], ['POST', `${T}/progress`], ['POST', `${T}/block`], ['POST', `${T}/unblock`], ['POST', `${T}/submit`],
+      ['POST', `${T}/claim`], ['POST', `${T}/progress`], ['POST', `${T}/block`], ['POST', `${T}/submit`],
       ['DELETE', `${T}/claim`],
     ];
     for (const [method, path] of allowed) assert.equal(agentMayRequest(user, method, path), true, `${method} ${path}`);
