@@ -2,8 +2,9 @@
  * Prism — who is working on an issue: the claim an external agent holds, as a lease.
  *
  * One claim per issue. Any request of the agent that holds it renews it, and one that went
- * quiet for the lease is nobody's: it is removed the next time someone looks, and the
- * history says so. Nothing runs on a timer.
+ * quiet for the lease is nobody's: it is removed the next time someone looks, the issue is
+ * to do again, and the history says so. Nothing runs on a timer. Someone else moving the
+ * issue to done or to do ends the claim too.
  *
  * Every call answers `{ task }` or `{ error: { code, message, worker? } }`.
  */
@@ -46,18 +47,24 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     get:      db.prepare('SELECT * FROM task_claims WHERE task_id = ?'),
     expired:  db.prepare('SELECT * FROM task_claims WHERE expires_at <= ?'),
     insert:   db.prepare(`
-      INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at)
-      VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt)`),
+      INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned)
+      VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned)`),
     drop:     db.prepare('DELETE FROM task_claims WHERE task_id = ?'),
     renew:    db.prepare('UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE task_id = ? AND token_id = ? AND expires_at > ?'),
     details:  db.prepare('UPDATE task_claims SET model = COALESCE(?, model), branch = COALESCE(?, branch), last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     setState: db.prepare('UPDATE task_claims SET state = ?, block_reason = ?, last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
+    progressed: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, last_progress_text = ?, last_progress_at = ?,
+      last_seen_at = ?, expires_at = ? WHERE task_id = ?`),
     reopen:   db.prepare('UPDATE task_claims SET state = ?, block_reason = NULL WHERE task_id = ?'),
     openDeps: db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE column != 'done' AND id IN (SELECT value FROM json_each(?))`),
     openQuestions: db.prepare(`SELECT COUNT(*) AS n FROM comments q WHERE q.task_id = ? AND q.type = 'question' AND q.resolved = 0
       AND NOT EXISTS (SELECT 1 FROM comments a WHERE a.parent_id = q.id AND a.type = 'answer')`),
     setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = ?, updated_at = ? WHERE id = ?'),
+    inSpace:  db.prepare('SELECT 1 FROM tasks WHERE space_id = ? AND id = ?'),
   };
+
+  /** What a call on an issue answers when the issue is not in the space of its address. */
+  const notInSpace = (spaceId, taskId) => (stmts.inSpace.get(spaceId, taskId) ? null : fail('TASK_NOT_FOUND', `Task with id '${taskId}' not found`));
 
   const times = () => {
     const now = Date.now();
@@ -78,17 +85,52 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     return null;
   }
 
-  function expire(claim) {
-    stmts.drop.run(claim.task_id);
+  /** Back to the first to do status of its space, as an issue nobody works on. */
+  function returnToTodo(spaceId, task, by) {
+    const todo = getStatuses(spaceId).find((s) => s.category === 'todo');
+    if (todo && task.category !== 'todo') moveTask(spaceId, task.id, todo.id, by);
+  }
+
+  /**
+   * A claim that went quiet ends: the issue is to do again, and unassigned if the claim had
+   * assigned it and nobody changed that. `moveToTodo` false when the issue is being moved anyway.
+   */
+  function expire(claim, { moveToTodo = true } = {}) {
+    if (stmts.drop.run(claim.task_id).changes === 0) return;
     recordHistory(claim.task_id, 'Prism', 'expired', `${harnessLabel(claim.harness)} · ${claim.member_name}`, null, workerOfClaim(claim));
+    const task = getTask(claim.space_id, claim.task_id);
+    if (!task) return;
+    if (claim.auto_assigned === 1 && task.assigned === claim.member_name) {
+      updateTask(claim.space_id, claim.task_id, { assigned: undefined, updatedAt: new Date().toISOString() }, { actor: 'Prism' });
+    }
+    if (moveToTodo) returnToTodo(claim.space_id, task, { actor: 'Prism' });
   }
 
   /** Remove every claim that went quiet. Cheap enough to run before a list is read. */
   function expireClaims() {
     const dead = stmts.expired.all(new Date().toISOString());
     if (dead.length === 0) return 0;
-    db.transaction(() => dead.forEach(expire))();
+    db.transaction(() => dead.forEach((claim) => expire(claim)))();
     return dead.length;
+  }
+
+  /**
+   * The issue was moved to done or to do. Unless the agent that holds it did that, its claim
+   * ends: whoever moved it decided it is finished, or not to be worked on now.
+   *
+   * @param {{ actor?: string, actorMeta?: { tokenId?: string }|null }} by - Who moved it.
+   */
+  function endClaimOnMove(taskId, category, { actor, actorMeta } = {}) {
+    if (category !== 'done' && category !== 'todo') return;
+    const held = stmts.get.get(taskId);
+    if (!held) return;
+    if (Date.parse(held.expires_at) <= Date.now()) {
+      expire(held, { moveToTodo: false });
+      return;
+    }
+    if (actorMeta?.tokenId === held.token_id) return;
+    stmts.drop.run(taskId);
+    recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, 'moved', actorMeta);
   }
 
   /** Any request of the agent that holds an issue keeps it. */
@@ -127,10 +169,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
    */
   function claim(spaceId, taskId, worker, { model, branch, client } = {}) {
     return db.transaction(() => {
-      liveClaim(taskId);
-      const task = getTask(spaceId, taskId);
-      if (!task) return fail('TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       const held = liveClaim(taskId);
+      const task = getTask(spaceId, taskId);
       const { now, expiresAt } = times();
       if (held) {
         if (held.token_id !== worker.tokenId) {
@@ -146,7 +188,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       stmts.insert.run({
         taskId, spaceId, tokenId: worker.tokenId, memberId: worker.member.id, memberName: worker.member.name,
         harness: worker.harness, label: worker.label ?? null, model: model ?? null, branch: branch ?? null, client: client ?? null,
-        now, expiresAt,
+        now, expiresAt, autoAssigned: task.assigned ? 0 : 1,
       });
       const actor = worker.member.name;
       const meta = workerSnapshot({ ...worker, model });
@@ -170,10 +212,12 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   /** A note on how it goes. The agent is working again after one. */
   function progress(spaceId, taskId, worker, text) {
     return db.transaction(() => {
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       const own = ownClaim(taskId, worker);
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
-      stmts.setState.run('working', null, now, expiresAt, taskId);
+      stmts.progressed.run(short(text), now, now, expiresAt, taskId);
       note(spaceId, taskId, worker, own.claim, text);
       recordHistory(taskId, worker.member.name, 'progress', null, short(text), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
@@ -182,6 +226,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
 
   function block(spaceId, taskId, worker, reason) {
     return db.transaction(() => {
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       const own = ownClaim(taskId, worker);
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
@@ -198,6 +244,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
    */
   function unblock(spaceId, taskId, { actor, worker = null }) {
     return db.transaction(() => {
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       let claim = liveClaim(taskId);
       if (worker) {
         const own = ownClaim(taskId, worker);
@@ -236,6 +284,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
    */
   function submit(spaceId, taskId, worker, { prUrl, summary }) {
     return db.transaction(() => {
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       const own = ownClaim(taskId, worker);
       if (own.error) return { error: own.error };
       const meta = withMeta(own.claim, worker);
@@ -244,7 +294,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (summary) note(spaceId, taskId, worker, own.claim, summary);
       recordHistory(taskId, actor, 'submitted', null, prUrl, meta);
       const review = reviewStatusOf(getStatuses(spaceId));
-      if (review) moveTask(spaceId, taskId, review.id, { actor, actorMeta: meta });
+      // Its agent may have moved it to done itself: it is not taken back to review.
+      if (review && getTask(spaceId, taskId).category !== 'done') moveTask(spaceId, taskId, review.id, { actor, actorMeta: meta });
       const last = { ...meta, ...(own.claim.branch && { branch: own.claim.branch }), claimedAt: own.claim.claimed_at, submittedAt: now, pr: pullRequestOf(prUrl) };
       stmts.setLast.run(JSON.stringify(last), prUrl, now, taskId);
       stmts.drop.run(taskId);
@@ -258,6 +309,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
    */
   function release(spaceId, taskId, { actor, worker = null, reason = null }) {
     return db.transaction(() => {
+      const missing = notInSpace(spaceId, taskId);
+      if (missing) return missing;
       let held = liveClaim(taskId);
       if (worker) {
         const own = ownClaim(taskId, worker);
@@ -269,14 +322,12 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const meta = worker ? withMeta(held, worker) : null;
       stmts.drop.run(taskId);
       recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, reason && short(reason), meta);
-      const task = getTask(spaceId, taskId);
-      const todo = getStatuses(spaceId).find((s) => s.category === 'todo');
-      if (todo && task.category !== 'todo') moveTask(spaceId, taskId, todo.id, { actor, actorMeta: meta });
+      returnToTodo(spaceId, getTask(spaceId, taskId), { actor, actorMeta: meta });
       return { task: getTask(spaceId, taskId) };
     })();
   }
 
-  return { claim, progress, block, unblock, asked, answered, submit, release, renewClaim, expireClaims };
+  return { claim, progress, block, unblock, asked, answered, submit, release, renewClaim, expireClaims, endClaimOnMove };
 }
 
 module.exports = { createClaims, leaseMs, pullRequestOf };

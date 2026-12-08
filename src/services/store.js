@@ -264,7 +264,8 @@ function rowToRun(row) {
 const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, tc.member_name AS c_member_name,
   tc.harness AS c_harness, tc.label AS c_label, tc.model AS c_model, tc.branch AS c_branch, tc.client AS c_client,
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
-  tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at`;
+  tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
+  tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at`;
 const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id';
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's. */
@@ -276,6 +277,7 @@ function workerOf(row) {
     model: row.c_model ?? null, label: row.c_label ?? null, state: row.c_state,
     blockReason: row.c_block_reason ?? null, branch: row.c_branch ?? null,
     claimedAt: row.c_claimed_at, lastSeenAt: row.c_last_seen_at, expiresAt: row.c_expires_at,
+    lastProgress: row.c_last_progress_at == null ? null : { text: row.c_last_progress_text, at: row.c_last_progress_at },
   };
 }
 
@@ -486,10 +488,15 @@ function addAgentSchema(db) {
       block_reason TEXT,
       claimed_at   TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
-      expires_at   TEXT NOT NULL
+      expires_at   TEXT NOT NULL,
+      auto_assigned      INTEGER NOT NULL DEFAULT 0,
+      last_progress_text TEXT,
+      last_progress_at   TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_task_claims_expires ON task_claims(expires_at);
   `);
+  // Claims made before these columns: whether the claim assigned the issue, and its last note.
+  addColumns('task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
 }
 
 /** Assignees were free text. Those that meant an agent now say which one, the same way. */
@@ -1370,6 +1377,7 @@ function createStore(dataDir) {
 
   /**
    * Move a task to another status, last in it. Moving it where it already is does nothing.
+   * Moving it to done or to do ends the claim of an agent, unless that agent moved it.
    * Returns the updated task object, or null if not found.
    */
   function moveTask(spaceId, taskId, statusId, { actor, actorMeta } = {}) {
@@ -1390,6 +1398,7 @@ function createStore(dataDir) {
       stmts.moveTaskWithRank.run(statusId, target.category, max_rank + 1000.0, now, spaceId, taskId);
       const from = statuses.find((s) => s.id === row.status_id);
       recordHistory(taskId, actor, 'status', from?.name ?? row.status_id, target.name, actorMeta);
+      claims.endClaimOnMove(taskId, target.category, { actor, actorMeta });
       return getTask(spaceId, taskId);
     });
     return move();

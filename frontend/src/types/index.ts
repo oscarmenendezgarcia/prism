@@ -178,6 +178,8 @@ export interface Worker extends WorkerIdentity {
   claimedAt: string;
   lastSeenAt: string;
   expiresAt: string;
+  /** The latest progress note of this claim, cut to 500 characters. Null until it reports one. */
+  lastProgress: { text: string; at: string } | null;
 }
 
 /** Who delivered an issue, kept when the claim ends with a PR. */
