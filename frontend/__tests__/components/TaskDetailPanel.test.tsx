@@ -81,12 +81,14 @@ const TASK_WITH_ATTACHMENTS: Task = {
 
 
 const descriptionView = () => screen.queryByTestId('detail-description-view');
-/** The description's textarea: a description with text shows as Markdown until clicked. */
+/** The description's textarea: a description with text shows as Markdown until Edit is pressed. */
 function editDescription() {
-  const view = descriptionView();
-  if (view) fireEvent.click(view);
+  const edit = screen.queryByTestId('edit-description');
+  if (edit) fireEvent.click(edit);
   return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
 }
+/** A click on the rendered description acts once the browser has settled the selection. */
+const settleClick = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
@@ -110,6 +112,8 @@ beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   resetStore();
   vi.clearAllMocks();
+  // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
 describe('TaskDetailPanel — render state', () => {
@@ -593,8 +597,8 @@ describe('TaskDetailPanel — description as Markdown', () => {
 
   it('clicking the text starts editing the source, and leaving saves it and renders it again', async () => {
     const { updateTask } = show(MARKDOWN);
-    fireEvent.click(screen.getByRole('heading', { name: 'Plan' }));
-    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole('heading', { name: 'Plan' }), { detail: 1 });
+    const textarea = await screen.findByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
     expect(textarea).toHaveValue(MARKDOWN);
     expect(textarea).toHaveFocus();
     expect(textarea.selectionStart).toBe(MARKDOWN.length);
@@ -622,11 +626,32 @@ describe('TaskDetailPanel — description as Markdown', () => {
     expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
   });
 
-  it('clicking a link follows it instead of starting an edit', () => {
+  it('clicking a link follows it instead of starting an edit', async () => {
     show(MARKDOWN);
-    fireEvent.click(screen.getByRole('link', { name: 'docs' }));
+    fireEvent.click(screen.getByRole('link', { name: 'docs' }), { detail: 1 });
+    await settleClick();
     expect(descriptionView()).toBeInTheDocument();
     expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('double-clicking to select a word does not start an edit', async () => {
+    show(MARKDOWN);
+    fireEvent.click(descriptionView()!, { detail: 2 });
+    fireEvent.click(descriptionView()!, { detail: 3 });
+    await settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('a click that leaves text selected does not start an edit', async () => {
+    show(MARKDOWN);
+    // Focus moving to the panel as it opens would clear the selection.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    const view = descriptionView()!;
+    fireEvent.click(view, { detail: 1 });
+    window.getSelection()!.selectAllChildren(view);
+    await settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+    window.getSelection()!.removeAllRanges();
   });
 
   it('Escape leaves the edit, saving it, and keeps the panel open', async () => {
@@ -641,21 +666,45 @@ describe('TaskDetailPanel — description as Markdown', () => {
     await waitFor(() => expect(descriptionView()).toHaveFocus());
   });
 
+  it('switching to another window saves the edit but stays in it', async () => {
+    const { updateTask } = show(MARKDOWN);
+    const textarea = editDescription();
+    fireEvent.change(textarea, { target: { value: 'Half written' } });
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    fireEvent.blur(textarea);
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveValue('Half written');
+    expect(descriptionView()).toBeNull();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Half written' })));
+  });
+
   it('an empty description is the field with its placeholder', () => {
     show('');
     expect(descriptionView()).toBeNull();
     expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveAttribute('placeholder', 'Add a description…');
   });
 
-  it('a viewer reads it rendered, with no way into editing', () => {
+  it('a viewer reads it rendered, with no way into editing', async () => {
     useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
     show(MARKDOWN);
     const view = descriptionView()!;
     expect(view).not.toHaveAttribute('tabindex');
     expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
-    fireEvent.click(view);
+    fireEvent.click(view, { detail: 1 });
     fireEvent.keyDown(view, { key: 'Enter' });
+    await settleClick();
     expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('Escape in a read-only empty description closes the panel, as before', () => {
+    useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
+    const closeDetailPanel = vi.fn();
+    show('', { closeDetailPanel });
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' });
+    expect(textarea).toHaveAttribute('readonly');
+    expect(textarea).not.toHaveAttribute('data-escape-local');
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(closeDetailPanel).toHaveBeenCalled();
   });
 
   it('shows an image as a link to it, so opening the issue requests nothing', () => {

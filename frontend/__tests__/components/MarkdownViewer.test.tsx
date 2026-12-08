@@ -136,6 +136,16 @@ describe('MarkdownViewer — images', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('with allowImages={false}, an image inside a link is its label, not a second link', () => {
+    const { container } = render(<MarkdownViewer content="[![build](https://ci.example/b.svg)](https://ci.example/run)" allowImages={false} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('a a')).toBeNull();
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', 'https://ci.example/run');
+    expect(links[0]).toHaveTextContent('build');
+  });
+
   it('with allowImages={false}, an image without alt text shows its URL', () => {
     render(<MarkdownViewer content="![](https://example.com/c.png)" allowImages={false} />);
     expect(screen.getByRole('link', { name: 'https://example.com/c.png' })).toBeInTheDocument();

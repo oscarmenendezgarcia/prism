@@ -29,12 +29,14 @@ function setup() {
 }
 
 const descriptionView = () => screen.queryByTestId('detail-description-view');
-/** The description's textarea: a description with text shows as Markdown until clicked. */
+/** The description's textarea: a description with text shows as Markdown until Edit is pressed. */
 const description = () => {
-  const view = descriptionView();
-  if (view) fireEvent.click(view);
+  const edit = screen.queryByTestId('edit-description');
+  if (edit) fireEvent.click(edit);
   return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
 };
+/** A click on the rendered description acts once the browser has settled the selection. */
+const settleClick = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 const title = () => screen.getByLabelText(/issue title/i) as HTMLTextAreaElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 const conflict = (theirs: string) => new api.ApiError('x', 409, 'EDIT_CONFLICT', { field: 'description', theirs, by: 'Bea', at: null });
@@ -45,6 +47,8 @@ beforeEach(() => {
   vi.spyOn(api, 'getTaskForPanel').mockResolvedValue(null);
   vi.spyOn(api, 'getUsers').mockResolvedValue([]);
   vi.spyOn(api, 'getTaskRuns').mockResolvedValue({});
+  // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
 describe('what arrives while the panel is open', () => {
@@ -163,6 +167,7 @@ describe('after a conflict', () => {
     await conflictOver();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(useAppStore.getState().resumedEdit).toBeNull());
+    await waitFor(() => expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus());
     arrives({ description: 'From a third' });
     expect(description().value).toBe('Mine');
     vi.mocked(api.updateTask).mockClear();
@@ -244,8 +249,9 @@ describe('a description the board only has the beginning of', () => {
   it('cannot be edited until the whole issue arrives, and says it is loading', async () => {
     const arrive = whole();
     open();
-    fireEvent.click(descriptionView()!);
+    fireEvent.click(descriptionView()!, { detail: 1 });
     fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    await settleClick();
     expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
     expect(descriptionView()).not.toHaveAttribute('tabindex');
     expect(screen.queryByTestId('edit-description')).not.toBeInTheDocument();
@@ -259,8 +265,9 @@ describe('a description the board only has the beginning of', () => {
   it('is not saved by leaving the field or closing the panel before it arrives', async () => {
     whole();
     open();
-    fireEvent.click(descriptionView()!);
+    fireEvent.click(descriptionView()!, { detail: 1 });
     fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    await settleClick();
     fireEvent.blur(descriptionView()!);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
@@ -296,7 +303,8 @@ describe('a description the board only has the beginning of', () => {
     open();
     await act(async () => { await useAppStore.getState().updateTask('t1', { priority: 'high' }); });
     expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
-    fireEvent.click(descriptionView()!);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    await settleClick();
     expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().value).toBe(FULL);

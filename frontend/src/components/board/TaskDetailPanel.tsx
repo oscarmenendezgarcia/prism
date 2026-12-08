@@ -587,8 +587,12 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const handleDescriptionViewClick = (e: React.MouseEvent<HTMLDivElement>) => {
     // A link opens, and selecting text to copy it does not start an edit.
     if ((e.target as HTMLElement).closest('a')) return;
-    if (window.getSelection()?.isCollapsed === false) return;
-    startEditingDescription();
+    if (e.detail > 1) return;
+    // The browser settles the selection a click makes only after the click.
+    setTimeout(() => {
+      if (window.getSelection()?.isCollapsed === false) return;
+      startEditingDescription();
+    });
   };
   const handleDescriptionViewKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Only on the block itself: Enter on a link inside follows the link.
@@ -597,11 +601,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
     startEditingDescription();
   };
   const handleDescriptionBlur = () => {
-    setEditingDescription(false);
+    // Switching to another window saves too, but the edit is still there on coming back.
+    if (document.hasFocus()) setEditingDescription(false);
     handleSaveDescription();
   };
   const handleDescriptionKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== 'Escape') return;
+    // A field that cannot be edited leaves Escape to close the panel.
+    if (e.key !== 'Escape' || !descriptionEditable) return;
     e.preventDefault();
     // Leaving saves, as blur does; focus goes back to the rendered text to carry on from there.
     e.currentTarget.blur();
@@ -762,7 +768,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     onFocus={() => setEditingDescription(true)}
                     onBlur={handleDescriptionBlur}
                     onKeyDown={handleDescriptionKeyDown}
-                    data-escape-local
+                    data-escape-local={descriptionEditable || undefined}
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
