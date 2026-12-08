@@ -67,6 +67,25 @@ describe('IssueList', () => {
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
 
+  it('a working agent goes quiet in its row while no new data comes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const worker = {
+        harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+        branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 9 * 60_000).toISOString(), expiresAt: '', lastProgress: null,
+      } as never;
+      answer([issue(1, { worker })]);
+      render(<IssueList />);
+      const row = await screen.findByTestId('issue-row');
+      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Working · 9m ago');
+      act(() => { vi.advanceTimersByTime(2 * 60_000); });
+      expect(row.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'stale');
+      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('No signal · 11m ago');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('only puts in the page the rows that show', async () => {
     answer(Array.from({ length: 100 }, (_, i) => issue(i)), 10000);
     render(<IssueList />);

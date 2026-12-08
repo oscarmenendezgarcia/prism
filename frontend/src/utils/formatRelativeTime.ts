@@ -5,12 +5,12 @@
  * Intended for Created/Updated metadata fields — pair with formatTimestamp()
  * as the tooltip title for the precise absolute value.
  */
-export function formatRelativeTime(iso: string | null | undefined): string {
+export function formatRelativeTime(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '';
   const then = new Date(iso).getTime();
   if (isNaN(then)) return '';
 
-  const diff = Date.now() - then;
+  const diff = now - then;
   const minutes = Math.floor(diff / 60_000);
 
   if (minutes < 1)   return 'just now';

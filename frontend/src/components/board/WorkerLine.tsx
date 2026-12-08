@@ -6,6 +6,7 @@
 import type { Task } from '@/types';
 import { WorkerChip } from '@/components/shared/WorkerChip';
 import { useAppStore } from '@/stores/useAppStore';
+import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
 
@@ -17,10 +18,11 @@ const LINE_TONE = { working: 'text-text-secondary', waiting: 'text-warning-on', 
 export function WorkerLine({ task }: { task: Task }) {
   const openDetailPanel = useAppStore((s) => s.openDetailPanel);
   const { worker, lastWorker } = task;
+  const now = useNow(60_000, Boolean(worker));
 
   if (worker) {
-    const view = workerView(worker);
-    const seen = formatRelativeTime(worker.lastSeenAt);
+    const view = workerView(worker, now);
+    const seen = formatRelativeTime(worker.lastSeenAt, now);
     const question = view === 'waiting' ? openQuestion(task) : undefined;
     const text = view === 'blocked'
       ? `Blocked${worker.blockReason ? `: ${worker.blockReason}` : ''}`
@@ -29,7 +31,7 @@ export function WorkerLine({ task }: { task: Task }) {
         : `${WORKER_STATE_TEXT[view]} · ${seen}`;
     return (
       <div className="flex flex-col items-start gap-1 min-w-0 w-full" data-testid="worker-line">
-        <WorkerChip worker={worker} view={view} details={[`since ${formatRelativeTime(worker.claimedAt)}`]} />
+        <WorkerChip worker={worker} view={view} details={[`since ${formatRelativeTime(worker.claimedAt, now)}`]} />
         <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${LINE_TONE[view]}`}>{text}</p>
         {view === 'waiting' && (
           <button

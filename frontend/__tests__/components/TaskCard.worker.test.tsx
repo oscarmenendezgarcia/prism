@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { STALE_AFTER_MS } from '../../src/utils/workers';
 import type { Task, Worker, LastWorker } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({ getTaskForPanel: vi.fn().mockResolvedValue(null) }));
@@ -11,12 +12,16 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 const WORKER: Worker = {
   harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: 'gpt-5', label: null,
-  state: 'working', blockReason: null, branch: 'pam/x', claimedAt: ago(30), lastSeenAt: ago(1), expiresAt: ago(-29),
+  state: 'working', blockReason: null, branch: 'pam/x', claimedAt: ago(30), lastSeenAt: ago(1), expiresAt: ago(-29), lastProgress: null,
 };
 const TASK: Task = { id: 't1', title: 'Idempotency keys', type: 'feature', assigned: 'Oscar', createdAt: '', updatedAt: '' };
 
 beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 's1', spaces: [SPACE], mutatingTaskIds: new Set<string>(), openDetailPanel: vi.fn() } as never);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const card = (task: Task) => render(<TaskCard task={task} column="in-progress" />);
@@ -33,6 +38,18 @@ describe('TaskCard with an agent', () => {
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
     expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
+  });
+
+  it('should_go_quiet_and_age_while_no_new_data_comes', () => {
+    vi.useFakeTimers();
+    const minute = 60_000;
+    card({ ...TASK, worker: { ...WORKER, lastSeenAt: new Date(Date.now() - STALE_AFTER_MS + minute).toISOString() } });
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 9m ago');
+    act(() => { vi.advanceTimersByTime(minute); });
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 10m ago');
+    act(() => { vi.advanceTimersByTime(minute); });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 11m ago');
   });
 
   it('should_show_the_question_and_open_the_detail_on_answer', () => {

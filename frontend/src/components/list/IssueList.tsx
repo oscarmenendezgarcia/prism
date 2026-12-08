@@ -14,6 +14,7 @@ import { formatDueDate, isOverdue, priorityOf, statusDotClass, typeOf } from '@/
 import { hasFilters } from '@/utils/issueFilters';
 import { WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { useNow } from '@/hooks/useNow';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
 import { BulkBar } from './BulkBar';
 
@@ -57,18 +58,20 @@ function Assignee({ name }: { name?: string }) {
 
 /** The agent of a row: working on it now, or the one that delivered it. */
 function Agent({ task }: { task: Task }) {
+  const now = useNow(60_000, Boolean(task.worker));
   const who = task.worker ?? task.lastWorker;
   if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
-  return <WorkerChip worker={who} view={task.worker ? workerView(task.worker) : undefined} compact />;
+  return <WorkerChip worker={who} view={task.worker ? workerView(task.worker, now) : undefined} compact />;
 }
 
 /** When the agent last gave a sign, with its state in words. */
 function Signal({ task }: { task: Task }) {
+  const now = useNow(60_000, Boolean(task.worker));
   if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
-  const view = workerView(task.worker);
+  const view = workerView(task.worker, now);
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
-      {WORKER_STATE_TEXT[view]} · {formatRelativeTime(task.worker.lastSeenAt)}
+      {WORKER_STATE_TEXT[view]} · {formatRelativeTime(task.worker.lastSeenAt, now)}
     </span>
   );
 }
