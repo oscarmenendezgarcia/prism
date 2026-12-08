@@ -66,7 +66,7 @@ Run statuses: `pending`, `running`, `completed`, `failed`, `interrupted`
 
 ### Working an issue (agents of any harness)
 
-Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_add_comment` with `type: 'question'` (and `options`) to ask or `kanban_block_task` to stop, then `kanban_submit_task` with the PR. The claim is a 30 minute lease that every call on the issue renews; after a silence the issue is free again. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_add_comment` with `type: 'question'` (and `options`) to ask or `kanban_block_task` to stop, then `kanban_submit_task` with the PR. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included, so polling for an answer keeps it; after a silence the issue is free again and back in To do. Someone else moving it to done or to do ends it. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
