@@ -28,7 +28,13 @@ function setup() {
   render(<><TaskDetailPanel /><EditConflictDialog /></>);
 }
 
-const description = () => screen.getByLabelText(/^description$/i) as HTMLTextAreaElement;
+const descriptionView = () => screen.queryByTestId('detail-description-view');
+/** The description's textarea: a description with text shows as Markdown until clicked. */
+const description = () => {
+  const view = descriptionView();
+  if (view) fireEvent.click(view);
+  return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+};
 const title = () => screen.getByLabelText(/issue title/i) as HTMLTextAreaElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 const conflict = (theirs: string) => new api.ApiError('x', 409, 'EDIT_CONFLICT', { field: 'description', theirs, by: 'Bea', at: null });
@@ -238,8 +244,12 @@ describe('a description the board only has the beginning of', () => {
   it('cannot be edited until the whole issue arrives, and says it is loading', async () => {
     const arrive = whole();
     open();
-    expect(description().readOnly).toBe(true);
-    expect(description()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(descriptionView()!);
+    fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
+    expect(descriptionView()).not.toHaveAttribute('tabindex');
+    expect(screen.queryByTestId('edit-description')).not.toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().readOnly).toBe(false);
     expect(description()).toHaveAttribute('aria-busy', 'false');
@@ -249,10 +259,9 @@ describe('a description the board only has the beginning of', () => {
   it('is not saved by leaving the field or closing the panel before it arrives', async () => {
     whole();
     open();
-    description().focus();
-    fireEvent.blur(description());
-    fireEvent.change(description(), { target: { value: 'typed over a read-only field somehow' } });
-    fireEvent.blur(description());
+    fireEvent.click(descriptionView()!);
+    fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    fireEvent.blur(descriptionView()!);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
     expect(api.updateTask).not.toHaveBeenCalled();
@@ -286,7 +295,9 @@ describe('a description the board only has the beginning of', () => {
     vi.mocked(api.updateTask).mockRejectedValueOnce(new Error('Network'));
     open();
     await act(async () => { await useAppStore.getState().updateTask('t1', { priority: 'high' }); });
-    expect(description().readOnly).toBe(true);
+    expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(descriptionView()!);
+    expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().value).toBe(FULL);
   });

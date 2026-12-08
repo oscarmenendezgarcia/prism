@@ -80,6 +80,14 @@ const TASK_WITH_ATTACHMENTS: Task = {
 };
 
 
+const descriptionView = () => screen.queryByTestId('detail-description-view');
+/** The description's textarea: a description with text shows as Markdown until clicked. */
+function editDescription() {
+  const view = descriptionView();
+  if (view) fireEvent.click(view);
+  return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+}
+
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
     detailTask: null,
@@ -128,10 +136,11 @@ describe('TaskDetailPanel — render state', () => {
     expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
   });
 
-  it('pre-populates description textarea with task description', () => {
+  it('pre-populates the description with the task description', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(descriptionView()).toHaveTextContent(TASK.description!);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
   it('shows the issue key in the header', () => {
@@ -437,10 +446,10 @@ describe('TaskDetailPanel — issue fields', () => {
     const long = { ...TASK, description: 'line\n'.repeat(20) };
     Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', { configurable: true, value: 400 });
     open(long, { todo: [long] });
-    expect(document.getElementById('detail-description')).toHaveStyle({ height: '400px' });
+    expect(editDescription()).toHaveStyle({ height: '400px' });
     act(() => useAppStore.setState({ detailTask: null }));
     act(() => useAppStore.setState({ detailTask: long }));
-    expect(document.getElementById('detail-description')).toHaveStyle({ height: '400px' });
+    expect(editDescription()).toHaveStyle({ height: '400px' });
     delete (HTMLTextAreaElement.prototype as unknown as Record<string, unknown>).scrollHeight;
   });
 
@@ -540,7 +549,7 @@ describe('TaskDetailPanel — save on blur: description', () => {
     const updateTask = vi.fn();
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
-    fireEvent.blur(screen.getByLabelText(/description/i));
+    fireEvent.blur(editDescription());
     expect(updateTask).not.toHaveBeenCalled();
   });
 
@@ -549,7 +558,7 @@ describe('TaskDetailPanel — save on blur: description', () => {
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
 
-    const textarea = screen.getByLabelText(/description/i);
+    const textarea = editDescription();
     // Use fireEvent directly to avoid cross-test focus contamination with userEvent.
     fireEvent.change(textarea, { target: { value: 'Updated description text' } });
     fireEvent.blur(textarea);
@@ -564,9 +573,11 @@ describe('TaskDetailPanel — disabled state during isMutating', () => {
   it('keeps every field enabled while its own save is in flight, so focus stays where it is', () => {
     useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
     render(<TaskDetailPanel />);
-    for (const label of [/title/i, /assignee/i, /description/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
+    for (const label of [/title/i, /assignee/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
       expect(screen.getByLabelText(label)).toBeEnabled();
     }
+    expect(editDescription()).toBeEnabled();
+    expect(editDescription()).not.toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Add a label' })).toBeEnabled();
   });
 
@@ -805,7 +816,7 @@ describe('TaskDetailPanel — centered modal layout', () => {
 
     expect(screen.getByLabelText(/title/i)).toHaveValue(TASK.title);
     expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
   it('renders the comments panel (two-column layout)', () => {
