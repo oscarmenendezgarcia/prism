@@ -6,7 +6,7 @@ Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, 
 
 ## 1. Identidad: token de agente
 
-- Un miembro crea en *Ajustes → Agentes* un token de agente: `harness` (lista cerrada + «otro»), `label` opcional («Codex del portátil»), espacios permitidos, caducidad (90 días por defecto).
+- Un miembro crea en *Ajustes → Agentes* un token de agente: `harness` (lista abierta: por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación, + «otro» con nombre libre), `label` opcional («Codex del portátil»), espacios permitidos, caducidad (90 días por defecto).
 - Se apoya en los tokens de API que ya existen (`createApiToken`, `accounts.js`). Columna nueva `kind = 'agent'` + `harness` + `label` + `space_ids`.
 - Quien llama queda como `{ role: 'agent', harness, member, label }`. El **miembro** lo garantiza el token; el **harness** es lo que el miembro declaró (no se puede verificar). Como pista secundaria se guarda `clientInfo.name` del `initialize` del MCP.
 - El **modelo** lo declara el agente al reclamar (`model`, opcional). Se muestra, no se usa para permisos.
