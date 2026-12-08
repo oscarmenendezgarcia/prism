@@ -133,7 +133,7 @@ describe('the list of issues', () => {
     });
 
     test('every order works, and what has no value goes last both ways', async () => {
-      for (const sort of ['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created']) {
+      for (const sort of ['key', 'title', 'status', 'priority', 'assignee', 'type', 'agent', 'signal', 'epic', 'estimate', 'due', 'updated', 'created']) {
         for (const dir of ['asc', 'desc']) {
           const { status, json } = await list(`?sort=${sort}&dir=${dir}`);
           assert.equal(status, 200, sort);

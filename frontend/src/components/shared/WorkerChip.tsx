@@ -5,7 +5,7 @@
  */
 
 import type { WorkerIdentity } from '@/types';
-import { HARNESS_TONES, WORKER_STATE_TEXT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
+import { HARNESS_TONES, MARK_INK, WORKER_STATE_TEXT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
 
 interface WorkerChipProps {
   worker: WorkerIdentity;
@@ -39,7 +39,7 @@ export function WorkerChip({ worker, view, compact = false, details, className =
       <span
         aria-hidden="true"
         data-testid="worker-mark"
-        className={`flex-shrink-0 grid place-items-center rounded-[5px] font-bold leading-none text-[#0A0A0F] ${compact ? 'w-3.5 h-3.5 text-[9px]' : 'w-[18px] h-[18px] text-[10px]'} ${tone.className}`}
+        className={`flex-shrink-0 grid place-items-center rounded-[5px] font-bold leading-none ${MARK_INK} ${compact ? 'w-3.5 h-3.5 text-[9px]' : 'w-[18px] h-[18px] text-[10px]'} ${tone.className}`}
       >
         {tone.mark}
       </span>

@@ -9,7 +9,7 @@ import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
 import type { ApiToken, WorkerHarnessId } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { HARNESS_TONES } from '@/utils/workers';
+import { HARNESS_TONES, MARK_INK } from '@/utils/workers';
 import { TOKEN_FIELD, TokenSecret } from './TokenSecret';
 
 const DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: 'A year' }] as const;
@@ -100,7 +100,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
           const tone = HARNESS_TONES[token.harness ?? 'other'] ?? HARNESS_TONES.other;
           return (
             <li key={token.id} className="flex items-center gap-3 py-2.5" data-testid="agent-token-row">
-              <span aria-hidden="true" className={`w-[18px] h-[18px] grid place-items-center rounded-[5px] text-[10px] font-bold leading-none text-[#0A0A0F] flex-shrink-0 ${tone.className}`}>{tone.mark}</span>
+              <span aria-hidden="true" className={`w-[18px] h-[18px] grid place-items-center rounded-[5px] text-[10px] font-bold leading-none ${MARK_INK} flex-shrink-0 ${tone.className}`}>{tone.mark}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-text-primary truncate">{token.harnessLabel ?? token.harness}{token.label && <span className="text-text-secondary"> · {token.label}</span>}</p>
                 <p className="text-xs text-text-secondary truncate">

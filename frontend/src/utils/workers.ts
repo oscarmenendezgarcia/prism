@@ -41,6 +41,9 @@ export const HARNESS_TONES: Record<WorkerHarnessId, { mark: string; className: s
   other:         { mark: '?', className: 'bg-[#B8B8C4]' },
 };
 
+/** Dark ink on every monogram: the tones are all light, so one ink reads on all of them. */
+export const MARK_INK = 'text-[#0A0A0F]';
+
 /** How the board names each harness, for a filter token before the list of them has loaded. */
 export const HARNESS_NAMES: Record<WorkerHarnessId, string> = {
   'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', pi: 'pi', hermes: 'Hermes',
