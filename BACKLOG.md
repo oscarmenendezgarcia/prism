@@ -1,87 +1,81 @@
 # Prism v2 — Backlog
 
 Lo lleva Iris. **Única fuente** desde el 08/12/2026: incluye el backlog de Dédalo (`~/Projects/prism-v2-plan/BACKLOG.md`, ya retirado). Zeus lo revisa cada día a las 11:00.
-Base: `origin/v2` (1ff45c7, 54 commits por delante de `main`). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227); faltan la 5 (avisos y conexiones) y la 6 (lanzamiento).
+Base: `origin/v2` (1ff45c7). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227).
 
 Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
 
-**Modo de trabajo (08/12, Oscar vía Zeus):** Iris avanza sola en lo [autónomo] y no informa a Oscar de avances; el estado está aquí y en «Registro». A Oscar solo le llegan, agrupadas, las decisiones de la sección siguiente: boceto/prototipo de harness + miembro, posicionamiento, cómo se publica, merge a `main` y release.
+**Modo de trabajo (08/12, Oscar vía Zeus):** Iris avanza sola en lo [autónomo] y no informa a Oscar de avances; el estado está aquí y en «Registro». A Oscar solo le llegan, agrupadas, las decisiones de la tabla siguiente.
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
 | # | Decisión | Recomendación de Iris |
 |---|---|---|
-| 0 | Aprobar el boceto/prototipo de cómo se ve **harness + miembro** | Lo preparo yo (prototipo navegable con 2-3 variantes); en cuanto esté, enlace aquí |
-| 1 | ¿Se retoma y con qué enfoque? | Probar D (bandeja de mando) 1 semana antes de construir |
-| 2 | Posicionamiento | «El sitio donde ves y decides sobre el trabajo de tus agentes, vengan del harness que vengan» |
-| 3 | ¿Entra la Entrega 5? | No; a la 2.1 |
-| 4 | Cómo se publica | `prism-kanban@2.0.0`, antes `2.0.0-beta.1` en `next` 1-2 semanas |
-| 5 | Merge `v2` → `main` | Merge commit solo para esa PR |
-| 6 | Permisos del agente | Desaparece con D; con B, aviso en README/SECURITY |
-| 7 | Prueba con gente real | Opcional |
-| 9 | Imagen Docker en GHCR | Sí |
+| 0 | Aprobar el boceto de harness + miembro (`workspace/prism-v2-agentes.html` de Iris) | Aprobar: chip «Codex · Pam» con estado en tarjeta, lista y detalle |
+| A | Posicionamiento | «El tablero donde tu equipo y sus agentes, de cualquier harness, cogen trabajo, y siempre ves quién está detrás» |
+| B | Identidad del agente | Token por miembro + harness, creado por el miembro |
+| C | Ejecutor de agentes de la v2 (Prism lanza los CLI en el servidor) | Fuera de la UI y apagado en la 2.0; borrar en la 2.1 (elimina el riesgo de permisos) |
+| D | Reglas del reclamo | Un agente por tarea, caduca a los 30 min sin señal, sin acciones destructivas, preguntas por sondeo |
+| E | ¿Entra la Entrega 5 (webhooks, avisos)? | No; a la 2.1 |
+| F | Cómo se publica | `prism-kanban@2.0.0`; antes `2.0.0-beta.1` en `next` 1-2 semanas con nuestros bots |
+| G | Merge `v2` → `main` | Merge commit solo para esa PR |
+| H | Imagen Docker en GHCR | Sí |
+| I | Prueba con gente real | La beta con nuestros bots cuenta; una persona más, opcional |
+
+---
+
+## Objetivo de la 2.0 (decidido por Oscar el 08/12)
+
+> «Seguimos el enfoque de la v2 de quitar los pipelines, pero hacemos que los agentes de otros harnesses puedan coger esas tareas y se vea qué harness y qué miembro del equipo está trabajando en ella.»
+
+- **Sin pipelines ni Folio.** Se queda la v2: incidencias, equipo, lista, filtros guardados.
+- **Agentes de cualquier harness cogen tareas** por MCP o API, con un token por miembro y harness: reclaman, informan, preguntan o se bloquean, y entregan con PR. Contrato: [`docs/agent-contract.md`](docs/agent-contract.md).
+- **Se ve quién está detrás**: chip «Codex · Pam» con estado (trabajando, te espera, bloqueado, sin señal) en tarjeta, lista y detalle; filtro por harness y por miembro; historial con el actor.
+
+### Brief de diseño (`shape`; supuestos marcados)
+
+- **Quién y cuándo**: Oscar o alguien del equipo abre el tablero para saber qué hacen sus agentes y qué le espera. Modo *Operate*: escanear rápido.
+- **Una sola pieza nueva**: el chip de trabajador = monograma del harness (único sitio con color por harness) + «Harness · Miembro» + punto de estado. El estado también se dice con texto (nunca solo color).
+- **Tarjeta**: el chip sustituye a la línea del asignado; debajo, el último progreso, la pregunta (con Responder) o el motivo del bloqueo. Tras entregar, el chip queda sin punto, como autoría, junto a la PR y su CI.
+- **Lista**: columna «Agente» ordenable y agrupable, y «Última señal».
+- **Detalle**: bloque «Trabajando ahora» arriba de la barra lateral (estado, modelo, desde, caducidad del reclamo, rama; Liberar y Abrir rama). Historial con el chip en cada evento del agente; la pregunta se responde ahí.
+- **Filtro**: facetas Harness y «En nombre de», guardables; atajo «Te esperan».
+- *Supuestos*: el responsable sigue siendo una persona y el agente trabaja en su nombre; un agente por tarea.
 
 ---
 
 ## Para cerrar la v2
 
-### Bloqueante: decidir antes de seguir
+### Decisiones de Oscar (detalle)
 
-1. **¿Se retoma la v2?** [decide Oscar] · S
-   - Contexto: pausada el 7/11 («Déjalo pausado, sin nota»). No la usabas a diario y perdió lo que hacía única a la v1 (pipelines, Folio). La v2 los **quitó** (`43a7c84`): apoyarse en ellos es volver a meterlos.
-   - Dato nuevo (08/12, vía Zeus): los harness (Claude Code, Codex, pi) ya traen subagentes y workflows; los pipelines «dejaron de tener sentido». **Descarto A.** Tu dolor real: tiempo gestionando bots y validando su trabajo.
-   - Sin migración que conservar (decisión 8), todo enfoque arranca con BD limpia y cuesta menos.
-   - Opciones: B) cierre mínimo tal cual: tracker de equipo pequeño (2-3 días; nadie lo usaría a diario) · C) archivar `v2` y quedarse en la v1.7.1 · **D) bandeja de mando de agentes**: los agentes, vengan del harness que vengan, publican por MCP/API «decisión pendiente», «PR para validar», «bloqueado»; tú decides en un sitio y la respuesta vuelve al agente. Reutiliza incidencias, asignados agente, tokens, texto no fiable, lista y filtros guardados. Falta: tipo «decisión» con opciones, PR con estado de CI y diff, y el camino de vuelta (webhook, o sea, la Entrega 5). El ejecutor de agentes se apagaría.
-   - Riesgo de D: se solapa con Codync (tarjetas de decisión, revisión diaria de Zeus) y con GitHub. Solo compensa si quieres un único sitio para varios harness, incluidos los que no pasan por Codync.
-   - **Recomiendo probar D antes de construir** (1 semana, S): la v2 actual en la Spark (puerto con Hefesto); Iris, Dédalo y Ares publican ahí sus decisiones y PRs con el MCP que ya existe. Si la abres a diario → D (M-L; la 2.0 es D). Si no → C. B no lo recomiendo.
-   - Terminado: respuesta B/C/D o «prueba primero».
+0. **Boceto de harness + miembro** [decide Oscar] · S — tablero, filtro, lista y detalle en un HTML. Terminado: OK o correcciones.
+A. **Posicionamiento** · S — sustituye a la de Dédalo («tracker para un equipo pequeño…»). Terminado: frase aprobada; guía README y docs.
+B. **Identidad del agente** · S — el miembro queda garantizado por el token; el harness es declarado (no verificable). Descartado: que el agente diga en cada llamada quién es (suplantable).
+C. **Ejecutor de agentes** · S-M — si sí, tarea [autónomo] «Retirar el ejecutor de la UI» (M). Sustituye a la antigua decisión 6.
+D. **Reglas del reclamo** · S — detalle en el contrato §2.
+E. **Entrega 5** · S — la 2.0 = v2 actual + agentes externos.
+F. **Publicación** · S — la 1.7 sigue en `@1`; rama `v1.x` solo para seguridad.
+G. **Merge** · S — el repo solo permite squash; activar merge commit para esa PR y desactivarlo después.
+H. **Docker en GHCR (#215)** · M — el lanzamiento ya exige probar Docker.
+I. **Prueba con gente real** · S.
 
-2. **Posicionamiento** [decide Oscar] · S
-   - Dédalo: «tracker para un equipo pequeño que cabe en una máquina» (lo sostiene `prism-v2-plan/mercado.html`).
-   - **Recomiendo** (si 1 = D): «el sitio donde ves y decides sobre el trabajo de tus agentes, vengan del harness que vengan». Con B, la frase de Dédalo.
-   - Terminado: frase aprobada; guía README y docs.
-
-3. **Alcance de la 2.0: ¿entra la Entrega 5?** [decide Oscar] · S
-   - **Recomiendo no** (coincido con Dédalo): se publica con 1–4 (+ pipelines si 1 = A). Avisos y webhooks a la 2.1.
-   - Terminado: alcance cerrado y fecha estimada.
-
-4. **Cómo se publica** [decide Oscar] · S
-   - La v2 rompe: sin pipelines/Folio/terminal, tareas → incidencias, agentes apagados por defecto.
-   - **Recomiendo**: mismo paquete `prism-kanban`, versión mayor 2.0.0; la 1.7 sigue con `npm i prism-kanban@1`. Antes, `2.0.0-beta.1` en el tag `next` 1-2 semanas. Al integrar en `main`, crear antes la rama `v1.x` desde v1.7.1 solo para arreglos de seguridad.
-   - Terminado: canal y fecha aprobados.
-
-5. **Merge de `v2` a `main`** [decide Oscar] · S
-   - El repo solo permite squash: 54 commits se quedarían en uno.
-   - **Recomiendo**: activar merge commit solo para esa PR y desactivarlo después. Ajuste del repo: lo haces o lo apruebas tú.
-
-6. **El agente corre con todos los permisos del servidor** (puede leer `prism.db` y sus claves) [decide Oscar] · M
-   - Con D desaparece: Prism deja de ejecutar agentes.
-   - **Recomiendo** (si B): publicar avisándolo en README y SECURITY.md (solo equipos de confianza; aislamiento sugerido: usuario aparte o contenedor). El aislamiento real, a «Más adelante».
-
-7. **¿Prueba con gente real antes de publicar?** [decide Oscar] · S
-   - **Recomiendo opcional**: tú y una persona más, 2-3 días, instalación aparte en la Spark (puerto consultado antes con Hefesto). Si no hay nadie, se publica sin ella.
-
-8. **¿Cuál es tu instalación «de producción»?** [decide Oscar] · S
-   - npm publica 1.7.1, pero `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
-   - **Resuelta 08/12 (vía Zeus)**: la usabas en tu Mac con la 1.7.1, pero «no hace falta migrar nada»: no hay instalación que conservar. No se pide la `prism.db`. La v2 arranca con BD limpia.
-
-9. **Imagen Docker en GHCR por release (issue #215)** [decide Oscar] · M
-   - **Recomiendo sí**: el lanzamiento ya exige probar Docker; publicar `ghcr.io/oscarmenendezgarcia/prism:<versión>` en cada tag cuesta poco más.
+Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
 
 ### No bloqueantes (se quedan así salvo que digas otra cosa)
 
-- **Backlog y sprints**: aplazados por ti el 31/10. Fuera de la v2.
-- **Dependencias en «In review»** bloquean hasta «Done». Se queda así.
+- **Backlog y sprints**: fuera de la v2 (31/10).
+- **Dependencias en «In review»** bloquean hasta «Done».
 
 ### Checklist para publicar
 
 - [ ] `prism init` registra el MCP donde Claude Code lo lee
+- [ ] Contrato de agentes programado y probado con ≥3 harness reales
 - [ ] README, docs/ y SECURITY.md describen la v2
 - [ ] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración)
-- [ ] Docker, proxy inverso, agentes reales y móvil probados
+- [ ] Docker, proxy inverso y móvil probados
 - [ ] Empaquetado 2.0.0 probado en directorio limpio
-- [ ] PR `v2` → `main` (decisiones 4 y 5)
+- [ ] PR `v2` → `main` (F y G)
 - [ ] Tag, release de GitHub y `npm publish` (OK de Oscar)
 - [ ] Limpieza de ramas y worktrees
 
@@ -89,63 +83,60 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ## Ahora
 
-- ~~**Línea base de tests y build en origin/v2**~~ [autónomo] · S — **hecho 08/12**
-  - Backend 157/157 archivos · frontend 1206/1206 · MCP 73/73 (`node --test mcp/tests/*.test.js`) · build OK (aviso: chunk > 500 kB). CI de `v2` en verde. Dédalo obtuvo lo mismo.
-- **Boceto/prototipo harness + miembro** [autónomo; lo aprueba Oscar] · M
-  - Terminado: prototipo navegable (2-3 variantes) de cómo un harness (Claude Code, Codex, pi…) aparece como miembro del equipo y qué publica en el tablero; enlazado en la decisión 0.
+- ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
+- ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12: `workspace/prism-v2-agentes.html` (Iris); pendiente de la decisión 0.
+- **`cd mcp && npm test` falla** [autónomo] · S — *PR #228 contra `v2`*
+  - Terminado: el script usa el glob y pasa 73/73; PR en verde y mergeada en `v2`.
 - **Arreglar `prism init`** [autónomo] · S — *en curso (rama `fix/v2-prism-init`, worktree `prism-wt/init`)*
-  - Escribe `mcpServers.prism` en `~/.claude/settings.json` (`bin/init.js:157`), que Claude Code no lee para MCP. Debe usar `claude mcp add` o `~/.claude.json`.
-  - Terminado: con un `HOME` limpio, tras `prism init`, `claude mcp list` muestra prism sin romper otras entradas; test que lo cubre; PR contra `v2` en verde.
-- **Descripción en Markdown en el detalle** [autónomo] · S — *en curso (rama `feat/v2-description-markdown`)*
-  - Hoy es un textarea sin Markdown (`TaskDetailPanel.tsx:697`). Terminado: se ve renderizado y se edita al pulsar; tests; PR contra `v2`.
-- **`cd mcp && npm test` falla** [autónomo] · S — *PR #228 abierta contra `v2`, CI en curso; la mergeo en verde*
-  - `node --test tests/` no acepta un directorio en Node 22. CI no lo nota porque usa el glob.
-  - Terminado: el script usa el glob y pasa 73/73.
-- ~~**Migración 1.7 → 2.0 con datos reales**~~ — **quitada 08/12** (Oscar: «no hace falta migrar nada»). `migrateToIssues` y su test unitario se quedan como están, sin más inversión.
-- **CHANGELOG 2.0.0** [autónomo] · S
-  - Qué entra, qué se va y por qué (pipelines, Folio, terminal), agentes apagados por defecto, primer admin. La 2.0 es instalación nueva: migrar desde 1.x no está soportado oficialmente; quien quiera la 1.x, `@1`.
-  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md con esa nota (sin guía de actualización).
-- **docs/ al día y SECURITY.md** [autónomo] · M
-  - architecture, endpoints, mcp-server e installation aún hablan de pipelines/Folio/terminal.
-  - Terminado: sin referencias a lo quitado; endpoints y herramientas MCP coinciden con el código; SECURITY.md con el riesgo de la decisión 6.
-- **Limpiar ramas `feat/v2-*` mergeadas en local** [autónomo] · S
-  - Terminado: borradas en local las 12 (todas a 0 commits por delante de `v2`). Las remotas, tras la PR a `main`.
+  - Escribía `mcpServers.prism` en `~/.claude/settings.json`, que Claude Code no lee. Pasa a `~/.claude.json` (ámbito usuario) y limpia la entrada antigua.
+  - Terminado: con `HOME` limpio, `claude mcp list` muestra prism sin tocar otras entradas; tests; PR contra `v2` en verde.
+- **Descripción en Markdown** [autónomo] · S — *en curso (rama `feat/v2-description-markdown`, worktree `prism-wt/markdown`)*
+  - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
+  - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
+- **Tokens de agente (miembro + harness)** [autónomo tras B] · M
+  - Terminado: crear, listar y revocar en Ajustes → Agentes; la API identifica `{harness, member}`; herramientas destructivas prohibidas al rol agente; tests.
+- **Reclamo, progreso, bloqueo y entrega en la API** [autónomo tras D] · M
+  - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
+- **Herramientas MCP del contrato** [autónomo tras la anterior] · M
+  - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
+- **Chip de trabajador en tarjeta, lista y detalle** [autónomo tras la decisión 0] · M
+  - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
+- **Filtro por harness y miembro + «Te esperan»** [autónomo] · S
+  - Terminado: facetas guardables en filtros guardados; tests.
 
 ## Siguiente
 
-- **Pipelines de varios agentes de vuelta** (solo si 1 = A) · L
-  - Terminado: una incidencia pasa por ≥2 etapas con relevo y se ve en el tablero; tests.
-- **README de la v2** [autónomo, tras la decisión 2] · M
-  - Terminado: qué es, instalar en un comando, primer admin, agentes como asignados, límites conocidos; capturas nuevas; sin el aviso «v2 in progress».
-- **Probar lo que nunca se probó** [autónomo; el móvil físico lo haces tú] · M
-  - Terminado: Docker arranca con datos persistentes; login y tiempo real detrás de Caddy o nginx; una incidencia asignada a opencode, pi y Hermes se ejecuta de verdad. Cada fallo, PR o nota en «Límites conocidos». Informe con capturas.
-- **Empaquetar 2.0.0** [autónomo] · S
-  - Terminado: `package.json` en 2.0.0 (o beta, según decisión 4); `npm pack` instalado en un directorio limpio: `prism init`, login, crear incidencia, tablero, lista y handshake MCP (`initialize` + `tools/list`). Sin `node_modules` ni datos en el paquete.
-- **Entrega 5 mínima** (solo si la decisión 3 la mete) · L
-  - Bandeja + menciones + webhooks salientes. Terminado: tests y webhook probado contra un receptor local.
+- **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M
+  - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, preguntan y entregan una tarea con PR en una instalación de prueba.
+- **Retirar el ejecutor de la UI** (si C = sí) · M
+- **CHANGELOG 2.0.0** [autónomo] · S — entra: agentes externos; se va: pipelines, Folio, terminal, ejecutor; instalación nueva.
+- **docs/ al día y SECURITY.md** [autónomo] · M — sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente.
+- **README de la v2** [autónomo, tras A] · M — qué es, instalar en un comando, conectar un agente, capturas nuevas.
+- **Probar Docker, proxy inverso y móvil** [autónomo; el móvil físico, Oscar] · M
+- **Empaquetar 2.0.0** [autónomo] · S — `npm pack` en directorio limpio: `prism init`, login, incidencia, un agente reclama por MCP.
+- **Limpiar ramas `feat/v2-*` mergeadas en local** [autónomo] · S
 
 ## Release (siempre con OK de Oscar)
 
-- **PR `v2` → `main`** [decide Oscar] · S — tras decisiones 4 y 5. Terminado: PR con CI en verde y resumen frente a la 1.7; mergeada por Oscar.
-- **Publicar 2.0.0** [decide Oscar] · S — Terminado: tag `v2.0.0`, release de GitHub con las notas, `npm publish`; `npx prism-kanban@2` arranca en limpio y `npm i prism-kanban@1` instala la 1.7.1.
-- **Limpieza final** [autónomo, tras la PR] · S — ramas `feat/v2-*` y `v2` borradas en remoto; `~/Projects/Prism` vuelve a `main`; se retira el worktree `Prism-v2`.
+- **PR `v2` → `main`** [decide Oscar] · S — tras F y G.
+- **Publicar 2.0.0** [decide Oscar] · S — tag, release, `npm publish`; `npx prism-kanban@2` arranca en limpio; `@1` instala la 1.7.1.
+- **Limpieza final** [autónomo, tras la PR] · S
 
 ## Más adelante
 
-- Folio de vuelta (si 1 = A) · L
-- Entrega 5 completa: email, seguidores, enlazar PR/commits · M-L
-- Aislamiento real del agente (contenedor o usuario sin acceso a `prism.db`) · L
-- Backlog y sprints · L
-- Importador de Jira · M
-- SSO y permisos por espacio · L
-- Adaptador de Codex; PR en GitLab y Gitea · M
-- Partir el bundle del frontend (chunk > 500 kB) · S
+- Webhooks y avisos al agente y a las personas (Entrega 5) · L
+- Varios agentes en la misma tarea (subtareas por agente) · M
+- Verificar el harness (firma o atestación del cliente) · L
+- Borrar el código del ejecutor · M
+- Email, seguidores, enlazar PR/commits automáticamente · M-L
+- Backlog y sprints · L · Importador de Jira · M · SSO y permisos por espacio · L
+- PR en GitLab y Gitea · M · Partir el bundle del frontend · S
 
 ---
 
 ## Registro
 
-- 08/12: Dédalo crea su backlog en `prism-v2-plan/` y comprueba tests y build en verde.
-- 08/12: Iris crea este backlog, repite la línea base (verde) y une el de Dédalo aquí. Es la única fuente desde hoy.
-- 08/12: Oscar (vía Zeus): sin migración. Fuera el test con datos reales y la guía de actualización; decisión 8 resuelta; la v2 arranca limpia.
-- 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba. Añadida la decisión 0 (boceto harness + miembro) y su tarea. En curso: `prism init`, Markdown en la descripción, PR #228.
+- 08/12: Dédalo crea su backlog y comprueba tests y build en verde. Iris lo une aquí; única fuente.
+- 08/12: Oscar (vía Zeus): sin migración; la v2 arranca limpia.
+- 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba.
+- 08/12: Oscar: sin pipelines; agentes de cualquier harness cogen tareas y se ve harness y miembro. Backlog rehecho alrededor de eso; contrato en `docs/agent-contract.md`; boceto en `workspace/prism-v2-agentes.html`. PR #228 abierta.
