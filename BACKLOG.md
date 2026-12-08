@@ -92,6 +92,7 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
   - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
 - **Lista de harness abierta** [autónomo] · S — hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
+  - Ojo (Iris, 08/12): `AGENT_IDS` es también la lista de CLI del ejecutor (`taskRuns.js`, `taskRunner.js`): añadir Codex ahí haría que el ejecutor intente lanzarlo. Y el brief dice que el responsable es una persona y el harness sale del token (#231). Plan: separar «harness conocidos» (tokens, chip, filtros) de «CLI del ejecutor», y que asignar a «Codex» signifique «lo puede coger Codex» en vez de un asignado agente. Se hace sobre `v2` cuando entre #231.
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
 - **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *PR #231 contra `v2` (raíz 964/964, MCP 84/84, build OK, revisada)*
   - Terminado: crear, listar y revocar en Ajustes → Agentes; la API identifica `{harness, member}`; herramientas destructivas prohibidas al rol agente; tests.
