@@ -32,6 +32,8 @@ import type {
   AuthStatus,
   AccountLink,
   ApiToken,
+  AgentTokenPayload,
+  WorkerHarnessId,
   Invite,
   Role,
   SpaceAgents,
@@ -140,6 +142,22 @@ export const getApiTokens = (): Promise<ApiToken[]> => apiFetch<ApiToken[]>('/to
 
 export const createApiToken = (body: { name: string; access: ApiToken['access']; days: number | null }): Promise<ApiToken & { secret: string }> =>
   apiFetch<ApiToken & { secret: string }>('/tokens', { method: 'POST', body: JSON.stringify(body) });
+
+/** A token for an agent of a harness, which acts as whoever makes it. The secret is shown once. */
+export const createAgentToken = (body: AgentTokenPayload): Promise<ApiToken & { secret: string }> =>
+  apiFetch<ApiToken & { secret: string }>('/tokens', { method: 'POST', body: JSON.stringify({ kind: 'agent', ...body }) });
+
+/** The harnesses an agent token can be made for, and what the board calls them. */
+export const getWorkerHarnesses = async (): Promise<Array<{ id: WorkerHarnessId; label: string }>> =>
+  (await apiFetch<{ harnesses: Array<{ id: WorkerHarnessId; label: string }> }>('/worker-harnesses')).harnesses;
+
+/** Free an issue an agent holds («Liberar»): it goes back to To do. */
+export const releaseClaim = (spaceId: string, taskId: string, reason?: string): Promise<Task> =>
+  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/claim`, { method: 'DELETE', body: JSON.stringify(reason ? { reason } : {}) });
+
+/** Say that what blocked an agent is sorted out. */
+export const unblockClaim = (spaceId: string, taskId: string): Promise<Task> =>
+  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/unblock`, { method: 'POST', body: JSON.stringify({}) });
 
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });

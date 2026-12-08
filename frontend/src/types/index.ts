@@ -149,10 +149,53 @@ export interface Comment {
   resolved: boolean;
   createdAt: string;
   updatedAt?: string;
+  /** Answers an agent suggests, on a question. */
+  options?: string[];
+  /** Set on what an agent wrote. */
+  worker?: WorkerIdentity;
+}
+
+/** The harnesses an agent can work from: ids of GET /worker-harnesses. */
+export type WorkerHarnessId = 'claude-code' | 'codex' | 'opencode' | 'pi' | 'hermes' | 'codync' | 'cursor' | 'gemini' | 'other';
+
+/** Who works, or worked, on an issue: an agent of a harness, in the name of a member. */
+export interface WorkerIdentity {
+  harness: WorkerHarnessId;
+  /** What the board calls it: «Codex», «Otro». */
+  harnessLabel: string;
+  member: { id: string; name: string };
+  model: string | null;
+  /** What the member called that agent, such as «Codex del portátil». */
+  label: string | null;
+}
+
+/** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
+export interface Worker extends WorkerIdentity {
+  /** waiting: it asked a question. blocked: it said it cannot go on. */
+  state: 'working' | 'waiting' | 'blocked';
+  blockReason: string | null;
+  branch: string | null;
+  claimedAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+}
+
+/** Who delivered an issue, kept when the claim ends with a PR. */
+export interface LastWorker extends WorkerIdentity {
+  branch?: string;
+  claimedAt: string;
+  submittedAt: string;
+  pr: { url: string; number?: number };
 }
 
 /** A Kanban task. */
 export interface Task {
+  /** Whether agents may take it. Default true. */
+  agentsAllowed?: boolean;
+  worker?: Worker | null;
+  lastWorker?: LastWorker | null;
+  /** The pull request an agent handed in. */
+  prUrl?: string | null;
   /** Id of the account that created it. */
   createdBy?: string;
   id: string;
@@ -246,6 +289,14 @@ export interface IssueFilters {
   label?: string[];
   due?: 'overdue' | 'week' | 'none';
   q?: string;
+  /** Working on it now, or delivered it. */
+  harness?: WorkerHarnessId[];
+  /** Ids of members whose agents work on it now. */
+  workingFor?: string[];
+  /** An agent could take it now. */
+  claimable?: boolean;
+  /** An agent waits for a person: it asked, or is blocked. */
+  waiting?: boolean;
 }
 
 export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
@@ -288,6 +339,8 @@ export interface HistoryEntry {
   oldValue: string | null;
   newValue: string | null;
   createdAt: string;
+  /** Who it was, when an agent did it. */
+  actorMeta?: WorkerIdentity | null;
 }
 
 /** Payload for POST /spaces/:spaceId/tasks */
@@ -474,6 +527,20 @@ export interface ApiToken {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+  kind?: 'personal' | 'agent';
+  /** Of an agent token. */
+  harness?: WorkerHarnessId;
+  harnessLabel?: string;
+  label?: string | null;
+  /** Null: every space. */
+  spaceIds?: string[] | null;
+}
+
+export interface AgentTokenPayload {
+  harness: WorkerHarnessId;
+  label?: string;
+  spaceIds?: string[];
+  days?: 30 | 90 | 365;
 }
 
 export interface AccountLink {
