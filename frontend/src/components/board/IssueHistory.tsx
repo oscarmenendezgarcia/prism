@@ -46,7 +46,13 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
     case 'asked': return <>asked{said(newValue)}</>;
     case 'blocked': return <>is blocked{newValue && <>: {newValue}</>}</>;
     case 'unblocked': return <>unblocked it</>;
-    case 'released': return <>released it{said(newValue)}</>;
+    case 'released': {
+      // A claim ends by a move of the issue, or with the reason of whoever ended it.
+      const why = newValue === 'moved' ? <> by moving it</> : said(newValue);
+      return !actorMeta && oldValue
+        ? <>ended the claim of <b className="font-medium text-text-primary">{oldValue}</b>{why}</>
+        : <>released it{why}</>;
+    }
     case 'expired': return <>lost the issue: no signal for too long{oldValue && <> ({oldValue})</>}</>;
     case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
     default: return null;

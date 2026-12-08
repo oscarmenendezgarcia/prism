@@ -162,6 +162,21 @@ describe('IssueHistory — agents', () => {
     expect(screen.getByRole('link', { name: 'pull request' })).toHaveAttribute('href', 'https://github.com/o/r/pull/9');
   });
 
+  it.each([
+    ['moved', 'Oscar ended the claim of Codex · Pam by moving it', false],
+    ['nobody answered', 'Oscar ended the claim of Codex · Pam nobody answered', true],
+    [null, 'Oscar ended the claim of Codex · Pam', false],
+  ])('a person who ends a claim with %s names whose it was', async (newValue, expected, quoted) => {
+    expect(await lineFor(entry('released', 'Codex · Pam', newValue, 'Oscar'))).toBe(expected);
+    expect(document.querySelector('q') !== null).toBe(quoted);
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+  });
+
+  it('an agent let go by a move reads without quotes', async () => {
+    expect(await lineFor(byAgent('released', 'Codex · Pam', 'moved'))).toContain('released it by moving it');
+    expect(document.querySelector('q')).toBeNull();
+  });
+
   it('does not put a chip on what a person did', async () => {
     await lineFor(entry('created', null, null));
     expect(screen.queryByTestId('worker-chip')).toBeNull();
