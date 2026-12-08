@@ -268,9 +268,9 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at`;
 const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id';
 
-/** Who is working on a task, if the claim is still alive: one that went quiet is nobody's. */
+/** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
 function workerOf(row) {
-  if (row.c_token_id == null || Date.parse(row.c_expires_at) <= Date.now()) return null;
+  if (row.c_token_id == null || (row.c_state !== 'blocked' && Date.parse(row.c_expires_at) <= Date.now())) return null;
   return {
     harness: row.c_harness, harnessLabel: harnessLabel(row.c_harness),
     member: { id: row.c_member_id, name: row.c_member_name },
@@ -331,7 +331,6 @@ function rowToComment(row) {
     ...(row.parent_id != null && { parentId: row.parent_id }),
     resolved: row.resolved === 1,
     ...(row.change_request === 1 && { changeRequest: true }),
-    ...(row.options != null && { options: JSON.parse(row.options) }),
     ...(row.worker != null && { worker: JSON.parse(row.worker) }),
     createdAt: row.created_at,
     ...(row.updated_at != null && { updatedAt: row.updated_at }),
@@ -471,7 +470,7 @@ function addAgentSchema(db) {
   addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
   addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
   addColumns('task_history', { actor_meta: 'TEXT' });
-  addColumns('comments', { options: 'TEXT', worker: 'TEXT' });
+  addColumns('comments', { worker: 'TEXT' });
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_claims (
       task_id      TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
@@ -484,7 +483,7 @@ function addAgentSchema(db) {
       model        TEXT,
       branch       TEXT,
       client       TEXT,
-      state        TEXT NOT NULL CHECK (state IN ('working', 'waiting', 'blocked')),
+      state        TEXT NOT NULL CHECK (state IN ('working', 'blocked')),
       block_reason TEXT,
       claimed_at   TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
@@ -921,8 +920,8 @@ function createStore(dataDir) {
        WHERE t.space_id = ? ORDER BY c.created_at ASC, c.rowid ASC
     `),
     insertComment: db.prepare(`
-      INSERT INTO comments (id, task_id, author, text, type, parent_id, resolved, change_request, created_at, updated_at, author_id, options, worker)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO comments (id, task_id, author, text, type, parent_id, resolved, change_request, created_at, updated_at, author_id, worker)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `),
     updateComment: db.prepare('UPDATE comments SET text = ?, type = ?, resolved = ?, updated_at = ? WHERE id = ? AND task_id = ?'),
     touchTask: db.prepare('UPDATE tasks SET updated_at = ? WHERE space_id = ? AND id = ?'),
@@ -1416,7 +1415,7 @@ function createStore(dataDir) {
       stmts.insertComment.run(
         comment.id, taskId, comment.author, comment.text, comment.type, comment.parentId ?? null,
         comment.resolved ? 1 : 0, comment.changeRequest ? 1 : 0, comment.createdAt, comment.updatedAt ?? null,
-        comment.authorId ?? null, toJson(comment.options), toJson(comment.worker),
+        comment.authorId ?? null, toJson(comment.worker),
       );
       stmts.touchTask.run(comment.createdAt, spaceId, taskId);
     })();
@@ -1697,8 +1696,8 @@ function createStore(dataDir) {
 
   /**
    * What a card shows that is not its own: its epic, its parent, how far along its children
-   * are, whether it is blocked, and its open questions. In a few indexed look-ups, whatever the
-   * size of the space. Same logic as epicOf and parentIssueOf in frontend/src/utils/issues.ts.
+   * are, whether it is blocked, and the first open question comment, which its footer shows.
+   * In a few indexed look-ups, whatever the size of the space. Same logic as epicOf and parentIssueOf in frontend/src/utils/issues.ts.
    */
   function withCardFields(spaceId, spaceKey, tasks) {
     const ids = tasks.map((task) => task.id);
@@ -1712,9 +1711,7 @@ function createStore(dataDir) {
     const questions = new Map();
     if (ids.length > 0) {
       for (const row of stmts.openQuestionsOf.all(JSON.stringify(ids))) {
-        const seen = questions.get(row.task_id);
-        if (seen) seen.count += 1;
-        else questions.set(row.task_id, { count: 1, first: row.text });
+        if (!questions.has(row.task_id)) questions.set(row.task_id, row.text);
       }
     }
 
@@ -1733,8 +1730,7 @@ function createStore(dataDir) {
         parentKey: parent && parent.type !== 'epic' && spaceKey && parent.number != null ? `${spaceKey}-${parent.number}` : null,
         progress: progress.get(task.id) ?? { done: 0, total: 0 },
         ...blockedFields(task, doneIds),
-        pendingQuestions: question?.count ?? 0,
-        ...(question && { pendingQuestionText: question.first.slice(0, BOARD_DESCRIPTION_CHARS) }),
+        ...(question && { pendingQuestionText: question.slice(0, BOARD_DESCRIPTION_CHARS) }),
       };
     });
   }
@@ -2303,9 +2299,6 @@ function createStore(dataDir) {
     claimTask: claims.claim,
     reportProgress: claims.progress,
     blockClaim: claims.block,
-    unblockClaim: claims.unblock,
-    claimAsked: claims.asked,
-    claimAnswered: claims.answered,
     submitClaim: claims.submit,
     releaseClaim: claims.release,
     renewClaim: claims.renewClaim,

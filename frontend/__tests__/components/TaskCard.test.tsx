@@ -332,11 +332,6 @@ describe('TaskCard — issue tags', () => {
     expect(screen.queryByTestId('epic-tag')).not.toBeInTheDocument();
   });
 
-  it('counts its open questions from what the server says, having no comments', () => {
-    render(<TaskCard task={issue({ pendingQuestions: 3 })} column="todo" />);
-    expect(screen.getByText(/3/)).toBeInTheDocument();
-  });
-
   it('shows the labels', () => {
     render(<TaskCard task={issue({ labels: ['ui', 'urgent-fix'] })} column="todo" />);
     const tags = screen.getByTestId('issue-tags');

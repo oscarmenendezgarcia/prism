@@ -463,9 +463,10 @@ describe('working an issue', () => {
 
   it('tools/list has the tools of the loop', async () => {
     const names = (await rpc('tools/list', {}, 900)).result.tools.map((t) => t.name);
-    for (const name of ['kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_unblock_task', 'kanban_submit_task', 'kanban_release_task']) {
+    for (const name of ['kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task', 'kanban_release_task']) {
       assert.ok(names.includes(name), `missing tool: ${name}`);
     }
+    for (const name of ['kanban_unblock_task', 'kanban_answer_comment']) assert.ok(!names.includes(name), `${name} is gone`);
   });
 
   it('kanban_find_issues claimable=true finds what an agent can take', async () => {
@@ -487,17 +488,21 @@ describe('working an issue', () => {
     assert.ok(!claimable.tasks.some((t) => t.id === first.id), 'a claimed issue is not claimable');
   });
 
-  it('kanban_report_progress, kanban_block_task and kanban_unblock_task change its state', async () => {
+  it('kanban_block_task waits for a person, and kanban_report_progress puts it back to work', async () => {
     assert.equal((await call('kanban_report_progress', { id: first.id, text: 'Halfway' }, 920)).data.comments.at(-1).text, 'Halfway');
     assert.equal((await call('kanban_block_task', { id: first.id, reason: 'Need a key' }, 921)).data.worker.state, 'blocked');
     const waiting = (await call('kanban_find_issues', { waiting: true, q: 'Loop' }, 922)).data;
     assert.deepEqual(waiting.tasks.map((t) => t.id), [first.id]);
-    assert.equal((await call('kanban_unblock_task', { id: first.id }, 923)).data.worker.state, 'working');
+    const again = (await call('kanban_report_progress', { id: first.id, text: 'Got the key' }, 923)).data;
+    assert.equal(again.worker.state, 'working');
+    assert.equal(again.worker.blockReason, null);
   });
 
-  it('kanban_add_comment takes options for a question, and the agent waits', async () => {
-    const asked = await call('kanban_add_comment', { spaceId: 'default', taskId: first.id, text: 'Which one?', type: 'question', options: ['A', 'B'], author: 'agent' }, 930);
-    assert.deepEqual(asked.data.options, ['A', 'B']);
+  it('kanban_add_comment leaves a note, and does not change the state of the agent', async () => {
+    const noted = await call('kanban_add_comment', { spaceId: 'default', taskId: first.id, text: 'A note', author: 'agent' }, 930);
+    assert.equal(noted.data.type, 'note');
+    assert.equal(noted.data.options, undefined);
+    assert.equal((await call('kanban_get_task', { id: first.id }, 931)).data.worker.state, 'working');
   });
 
   it('kanban_submit_task hands in the PR and keeps who did it', async () => {

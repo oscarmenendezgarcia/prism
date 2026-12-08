@@ -32,7 +32,7 @@ const RULES = [
   ['PATCH',          new RegExp(`^${ISSUE}/comments/[^/]+$`), 'member'],
   ['POST',           new RegExp(`^${ISSUE}/(run|request-changes|close|pr)$`), 'member'],
   // What an agent does on an issue it takes, which a member may also do for it.
-  ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|unblock|submit)$`), 'member'],
+  ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|submit)$`), 'member'],
   ['DELETE',         new RegExp(`^${ISSUE}/claim$`), 'member'],
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
 ];
@@ -78,7 +78,7 @@ const AGENT_WRITES = [
   ['PUT PATCH', new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/attachments$`)],
   ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments$`)],
   ['PATCH',     new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments/[^/]+$`)],
-  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|unblock|submit)$`)],
+  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|submit)$`)],
   ['DELETE',    new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/claim$`)],
 ];
 

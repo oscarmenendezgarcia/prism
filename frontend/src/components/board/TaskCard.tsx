@@ -24,6 +24,7 @@ import { plainText } from '@/utils/plainText';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
+import { WorkerLine } from '@/components/board/WorkerLine';
 import { TaskRunFooter } from '@/components/runs/TaskRunFooter';
 
 // ---------------------------------------------------------------------------
@@ -92,12 +93,16 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const leftStatus = idx > 0 ? statuses![idx - 1] : undefined;
   const rightStatus = idx >= 0 && idx < statuses!.length - 1 ? statuses![idx + 1] : undefined;
 
-  const pendingQuestions = task.pendingQuestions ?? 0;
-
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
   const agent = agentOf(task.assigned);
+  const hasWorker = Boolean(task.worker || task.lastWorker);
+  // Whoever delivered stands for the assignee only while the issue is still theirs: once it went
+  // to someone else, or back to do, the assignee shows too.
+  const workerReplacesAssignee = Boolean(task.worker) || Boolean(
+    task.lastWorker && task.assigned === task.lastWorker.member.name && task.category !== 'todo',
+  );
   const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -255,10 +260,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           </div>
         )}
 
+        {hasWorker && <div className="mt-2"><WorkerLine task={task} /></div>}
+
         {/* ── Meta row: assigned + sub-tasks + attachments + questions ── */}
-        <div className="flex items-center gap-2 mt-2 flex-wrap min-h-5" data-testid="zone-b">
-          {/* Assigned / Unassigned */}
-          {task.assigned ? (
+        <div className={`flex items-center gap-2 flex-wrap ${hasWorker ? "mt-1" : "mt-2 min-h-5"}`} data-testid="zone-b">
+          {/* An agent working on it, or that delivered it, takes the place of the assignee line. */}
+          {workerReplacesAssignee ? null : /* Assigned / Unassigned */ task.assigned ? (
             <>
               {agent ? (
                 <span className="w-4 h-4 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" aria-hidden="true">
@@ -296,18 +303,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">attachment</span>
               {task.attachments.length}
             </button>
-          )}
-
-          {/* Pending questions */}
-          {pendingQuestions > 0 && (
-            <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-warning/[0.15] text-warning leading-none"
-              data-testid="pending-questions-badge"
-              aria-label={`${pendingQuestions} pending question${pendingQuestions !== 1 ? 's' : ''}`}
-            >
-              <span className="material-symbols-outlined text-[10px] leading-none" aria-hidden="true">help</span>
-              {pendingQuestions}
-            </span>
           )}
 
           {/* Sub-tasks */}

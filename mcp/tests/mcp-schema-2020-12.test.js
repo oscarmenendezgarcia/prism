@@ -307,20 +307,6 @@ describe('TC-004: comment tools — spaceId/taskId use $ref reuse', () => {
     assert.ok(taskIdRef?.includes('TaskId'), `kanban_add_comment.taskId must use TaskId $ref, got: ${taskIdRef}`);
     assert.ok(defs.RequiredSpaceId && defs.TaskId, 'both definitions must be present');
   });
-
-  it('kanban_answer_comment spaceId → RequiredSpaceId, taskId → TaskId', async () => {
-    const tools = await getTools();
-    const tool = findTool(tools, 'kanban_answer_comment');
-    const schema = tool.inputSchema;
-    const defs = schema.definitions ?? schema.$defs ?? {};
-
-    const spaceIdRef = extractRef(schema.properties.spaceId);
-    const taskIdRef  = extractRef(schema.properties.taskId);
-
-    assert.ok(spaceIdRef?.includes('RequiredSpaceId'), `kanban_answer_comment.spaceId must use RequiredSpaceId $ref, got: ${spaceIdRef}`);
-    assert.ok(taskIdRef?.includes('TaskId'), `kanban_answer_comment.taskId must use TaskId $ref, got: ${taskIdRef}`);
-    assert.ok(defs.RequiredSpaceId && defs.TaskId, 'both definitions must be present');
-  });
 });
 
 // ---------------------------------------------------------------------------

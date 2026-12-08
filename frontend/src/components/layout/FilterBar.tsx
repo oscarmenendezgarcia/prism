@@ -7,8 +7,10 @@ import { useRef, useState } from 'react';
 import type { IssueFilters, Status, ViewName } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
 import { useListStore } from '@/stores/useListStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { assigneeLabel } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
+import { HARNESS_NAMES } from '@/utils/workers';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { FilterPanel, DUE_OPTIONS } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
@@ -26,6 +28,7 @@ type FieldName = keyof IssueFilters;
 function useTokens(filters: IssueFilters): { field: FieldName; name: string; value: string }[] {
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const epics = useAppStore((s) => s.epics);
+  const people = useAuthStore((s) => s.people);
   const tokens: { field: FieldName; name: string; value: string }[] = [];
   const add = (field: FieldName, name: string, values: string[] | undefined) => {
     if (values && values.length > 0) tokens.push({ field, name, value: values.join(', ') });
@@ -37,6 +40,10 @@ function useTokens(filters: IssueFilters): { field: FieldName; name: string; val
   add('priority', 'Priority', filters.priority?.map((id) => PRIORITIES.find((p) => p.id === id)?.label ?? id));
   add('epic', 'Epic', filters.epic?.map((id) => (id === '' ? 'No epic' : epics.find((e) => e.id === id)?.title ?? 'Deleted epic')));
   add('label', 'Label', filters.label);
+  add('harness', 'Agent', filters.harness?.map((id) => HARNESS_NAMES[id] ?? id));
+  add('workingFor', 'On behalf of', filters.workingFor?.map((id) => people.find((p) => p.id === id)?.name ?? 'Former member'));
+  if (filters.waiting) tokens.push({ field: 'waiting', name: 'Agents', value: 'Waiting for you' });
+  if (filters.claimable) tokens.push({ field: 'claimable', name: 'Agents', value: 'Open to agents' });
   if (filters.due) tokens.push({ field: 'due', name: 'Due', value: DUE_OPTIONS.find((o) => o.id === filters.due)?.label ?? filters.due });
   return tokens;
 }
@@ -103,6 +110,21 @@ export function FilterBar() {
 
       <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
 
+      <button
+        type="button"
+        onClick={() => setFilters({ ...filters, waiting: filters.waiting ? undefined : true })}
+        aria-pressed={filters.waiting === true}
+        aria-label="Waiting for you"
+        title="Issues where an agent waits for you"
+        data-testid="filter-waiting"
+        className={`flex items-center gap-1 h-7 px-2 rounded-md border text-xs font-medium whitespace-nowrap flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
+          filters.waiting ? 'bg-warning/15 border-warning/40 text-warning-on' : 'bg-surface border-border text-text-secondary hover:border-primary/30 hover:text-text-primary'
+        }`}
+      >
+        <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">hourglass_top</span>
+        <span className="hidden min-[480px]:inline">Waiting for you</span>
+      </button>
+
       <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (
           <span
@@ -114,7 +136,7 @@ export function FilterBar() {
             <span className="truncate">{value}</span>
             <button
               type="button"
-              aria-label={`Remove filter ${name}`}
+              aria-label={`Remove filter ${name}: ${value}`}
               onClick={() => setFilters({ ...filters, [field]: undefined })}
               className="flex items-center text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded transition-colors duration-fast"
             >

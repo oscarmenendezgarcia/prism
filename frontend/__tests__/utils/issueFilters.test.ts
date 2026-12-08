@@ -69,3 +69,28 @@ describe('the address of the page', () => {
     expect(writeLocation('', { ...base, filters: { q: 'x' } })).toContain('space=s1');
   });
 });
+
+describe('agent filters', () => {
+  const agents = { harness: ['codex', 'pi'] as never, workingFor: ['m1'], waiting: true, claimable: true };
+
+  it('keeps them, and leaves out a flag that is off', () => {
+    expect(cleanFilters({ ...agents, waiting: false, claimable: undefined })).toEqual({ harness: ['codex', 'pi'], workingFor: ['m1'] });
+    expect(hasFilters({ waiting: true })).toBe(true);
+    expect(filterCount(agents)).toBe(4);
+  });
+
+  it('serializes as the server reads them', () => {
+    const params = new URLSearchParams();
+    appendFilters(params, agents);
+    expect(params.getAll('harness')).toEqual(['codex', 'pi']);
+    expect(params.getAll('workingFor')).toEqual(['m1']);
+    expect(params.get('waiting')).toBe('1');
+    expect(params.get('claimable')).toBe('1');
+  });
+
+  it('survives the address of the page, and drops a harness the server would refuse', () => {
+    const search = writeLocation('', { space: 's1', view: 'list', filters: agents, sort: DEFAULT_SORT });
+    expect(readLocation(search).filters).toEqual({ harness: ['codex', 'pi'], workingFor: ['m1'], waiting: true, claimable: true });
+    expect(readLocation('?harness=nope&waiting=0').filters).toEqual({});
+  });
+});

@@ -60,7 +60,7 @@ const TASK_RANK_ROUTE               = /^\/tasks\/([^/]+)\/rank$/;
 const TASK_ATTACHMENTS_ROUTE        = /^\/tasks\/([^/]+)\/attachments$/;
 const TASK_ATTACHMENT_CONTENT_ROUTE = /^\/tasks\/([^/]+)\/attachments\/(\d+)$/;
 const TASK_HISTORY_ROUTE            = /^\/tasks\/([^/]+)\/history$/;
-const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|unblock|submit)$/;
+const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|submit)$/;
 const TASK_SINGLE_ROUTE             = /^\/tasks\/([^/]+)$/;
 
 // ---------------------------------------------------------------------------
@@ -1487,7 +1487,7 @@ function createApp(spaceId, store) {
     if (method === 'POST' && claimMatch) {
       const handlers = claimHandlers();
       return { claim: handlers.handleClaim, progress: handlers.handleProgress, block: handlers.handleBlock,
-        unblock: handlers.handleUnblock, submit: handlers.handleSubmit }[claimMatch[2]](req, res, claimMatch[1]);
+        submit: handlers.handleSubmit }[claimMatch[2]](req, res, claimMatch[1]);
     }
     const releaseMatch = /^\/tasks\/([^/]+)\/claim$/.exec(taskPath);
     if (method === 'DELETE' && releaseMatch) return claimHandlers().handleRelease(req, res, releaseMatch[1]);

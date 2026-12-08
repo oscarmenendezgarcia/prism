@@ -1132,3 +1132,36 @@ describe('TaskDetailPanel — centered modal layout', () => {
   });
 
 });
+
+describe('TaskDetailPanel — agents', () => {
+  it('should_show_the_working_block_and_toggle_agentsAllowed', () => {
+    const updateTask = vi.fn().mockResolvedValue(true);
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any, updateTask } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.getByTestId('worker-panel')).toBeInTheDocument();
+    const toggle = screen.getByTestId('agents-allowed');
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
+  });
+
+  it('should_say_on_the_content_tab_that_an_agent_has_it_and_lead_to_details', async () => {
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
+    render(<TaskDetailPanel />);
+    const summary = screen.getByTestId('detail-worker-summary');
+    expect(summary).toHaveTextContent('Waiting for you: Which database? · just now');
+    expect(summary.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
+    expect(summary).toHaveAccessibleName(expect.stringContaining('Codex · Pam'));
+    fireEvent.click(summary);
+    const tab = screen.getByRole('tab', { name: 'Details', selected: true });
+    await waitFor(() => expect(tab).toHaveFocus());
+  });
+});

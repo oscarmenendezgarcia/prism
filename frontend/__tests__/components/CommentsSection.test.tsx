@@ -344,3 +344,29 @@ describe('CommentsSection — answer form', () => {
     expect(screen.queryByTestId('answer-form')).toBeNull();
   });
 });
+
+describe('CommentsSection — notes from an agent', () => {
+  const FROM_AGENT: Comment = {
+    ...NOTE,
+    worker: { harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null },
+  };
+
+  it('should_name_the_agent_once_with_its_mark_and_offer_no_answer', () => {
+    render(<CommentsSection {...makeProps([FROM_AGENT])} />);
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+    expect(screen.getAllByTestId('worker-mark')).toHaveLength(1);
+    expect(screen.getByTestId('comment-author')).toHaveTextContent(`${FROM_AGENT.worker!.harnessLabel} · ${FROM_AGENT.worker!.member.name}`);
+    expect(screen.queryByTestId('answer-form')).toBeNull();
+  });
+});
+
+describe('CommentsSection — dates', () => {
+  it('should_show_how_long_ago_with_the_exact_date_on_hover', () => {
+    const createdAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    render(<CommentsSection {...makeProps([{ ...NOTE, createdAt }])} />);
+    const time = screen.getByText('5m ago');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('title', expect.stringMatching(/\d{4} - \d{2}:\d{2}$/));
+  });
+});
+

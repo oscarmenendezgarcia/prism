@@ -285,16 +285,15 @@ const boardQueryKey = (s: { filters: IssueFilters; columnLimits: Record<string, 
 
 const filterScope = (filters: IssueFilters) => (hasFilters(filters) ? JSON.stringify(filters) : '');
 
-/** Questions open on an issue, as a card shows them, from its comments. */
-function questionsOf(comments: Comment[] | undefined): Pick<Task, 'pendingQuestions' | 'pendingQuestionText'> {
-  const open = (comments ?? []).filter((c) => c.type === 'question' && !c.resolved);
-  return { pendingQuestions: open.length, pendingQuestionText: open[0]?.text };
+/** The first open question of a run of the executor, as its card shows it, from its comments. */
+function questionsOf(comments: Comment[] | undefined): Pick<Task, 'pendingQuestionText'> {
+  return { pendingQuestionText: (comments ?? []).find((c) => c.type === 'question' && !c.resolved)?.text };
 }
 
 /** What the server worked out for a card, which an answer about just that issue does not bring. */
 function cardFields(card: Task): Partial<Task> {
-  const { epic, parentKey, progress, pendingQuestions, pendingQuestionText } = card;
-  return { epic, parentKey, progress, pendingQuestions, pendingQuestionText };
+  const { epic, parentKey, progress, pendingQuestionText } = card;
+  return { epic, parentKey, progress, pendingQuestionText };
 }
 
 /** A column with these ranks put back, in the order they give. */

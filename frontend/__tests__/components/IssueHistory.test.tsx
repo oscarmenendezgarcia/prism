@@ -137,3 +137,46 @@ describe('IssueHistory — list', () => {
     expect(screen.queryByText(/first/)).not.toBeInTheDocument();
   });
 });
+
+describe('IssueHistory — agents', () => {
+  const meta = { harness: 'codex' as const, harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: 'gpt-5.3-codex', label: null };
+  const byAgent = (field: string, oldValue: string | null, newValue: string | null): HistoryEntry => ({ ...entry(field, oldValue, newValue, 'Pam'), actorMeta: meta });
+
+  it.each([
+    ['claimed', null, 'Codex · Pam', 'took it with gpt-5.3-codex'],
+    ['progress', null, 'Tests green', 'reported Tests green'],
+    ['blocked', null, 'No SMTP key', 'is blocked: No SMTP key'],
+    ['released', 'Codex · Pam', 'changed plans', 'released it changed plans'],
+    ['expired', 'Codex · Pam', null, 'lost the issue: no signal for too long (Codex · Pam)'],
+    ['submitted', null, 'https://github.com/o/r/pull/9', 'delivered it pull request'],
+  ])('%s reads as an agent event with its chip', async (field, oldValue, newValue, expected) => {
+    const text = await lineFor(byAgent(field, oldValue, newValue));
+    expect(text).toContain(expected);
+    expect(screen.getByTestId('worker-chip')).toBeInTheDocument();
+  });
+
+  it('links the pull request of a delivery', async () => {
+    await lineFor(byAgent('submitted', null, 'https://github.com/o/r/pull/9'));
+    expect(screen.getByRole('link', { name: 'pull request' })).toHaveAttribute('href', 'https://github.com/o/r/pull/9');
+  });
+
+  it.each([
+    ['moved', 'Oscar ended the claim of Codex · Pam by moving it', false],
+    ['nobody answered', 'Oscar ended the claim of Codex · Pam nobody answered', true],
+    [null, 'Oscar ended the claim of Codex · Pam', false],
+  ])('a person who ends a claim with %s names whose it was', async (newValue, expected, quoted) => {
+    expect(await lineFor(entry('released', 'Codex · Pam', newValue, 'Oscar'))).toBe(expected);
+    expect(document.querySelector('q') !== null).toBe(quoted);
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+  });
+
+  it('an agent let go by a move reads without quotes', async () => {
+    expect(await lineFor(byAgent('released', 'Codex · Pam', 'moved'))).toContain('released it by moving it');
+    expect(document.querySelector('q')).toBeNull();
+  });
+
+  it('does not put a chip on what a person did', async () => {
+    await lineFor(entry('created', null, null));
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+  });
+});

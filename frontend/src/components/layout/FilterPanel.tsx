@@ -20,6 +20,9 @@ export const DUE_OPTIONS: { id: NonNullable<IssueFilters['due']>; label: string 
 
 const NO_STATUSES: Status[] = [];
 
+/** Whatever the server cannot be asked for, so that the facet still shows what is chosen. */
+const NO_HARNESSES: Option[] = [];
+
 interface Option {
   id: string;
   label: string;
@@ -65,6 +68,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
   const people = useAuthStore((s) => s.people);
   const loadPeople = useAuthStore((s) => s.loadPeople);
   const [labels, setLabels] = useState<string[]>([]);
+  const [harnesses, setHarnesses] = useState<Option[]>(NO_HARNESSES);
   const [text, setText] = useState(filters.q ?? '');
   const debouncedText = useDebounce(text, 250);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,12 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
     api.getLabels(activeSpaceId).then((found) => { if (current) setLabels(found); }).catch(() => {});
     return () => { current = false; };
   }, [activeSpaceId]);
+
+  useEffect(() => {
+    let current = true;
+    api.getWorkerHarnesses().then((found) => { if (current) setHarnesses(found.map((h) => ({ id: h.id, label: h.label }))); }).catch(() => {});
+    return () => { current = false; };
+  }, []);
 
   useEffect(() => {
     const { filters: now, setFilters: apply } = useAppStore.getState();
@@ -188,6 +198,27 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
           onChange={(epic) => update({ epic })}
         />
         <Choices title="Label" options={withChosen(labels.map((l) => ({ id: l, label: l })), filters.label)} chosen={filters.label} onChange={(label) => update({ label })} />
+        <Choices
+          title="Agent"
+          options={withChosen(harnesses, filters.harness)}
+          chosen={filters.harness}
+          onChange={(harness) => update({ harness: harness as IssueFilters['harness'] })}
+        />
+        <Choices
+          title="On behalf of"
+          options={withChosen(people.filter((p) => p.active).map((p) => ({ id: p.id, label: p.name })), filters.workingFor, 'Former member')}
+          chosen={filters.workingFor}
+          onChange={(workingFor) => update({ workingFor })}
+        />
+        <fieldset className="min-w-0">
+          <legend className="mb-1 text-[11px] font-medium text-text-secondary">Agents</legend>
+          {([['waiting', 'Waiting for you'], ['claimable', 'Open to agents']] as const).map(([field, label]) => (
+            <label key={field} className="flex items-center gap-2 min-h-7 px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
+              <input type="checkbox" checked={filters[field] === true} onChange={(e) => update({ [field]: e.target.checked || undefined })} className="accent-primary flex-shrink-0" />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         <fieldset className="min-w-0">
           <legend className="mb-1 text-[11px] font-medium text-text-secondary">Due</legend>
           <div className="flex flex-col">

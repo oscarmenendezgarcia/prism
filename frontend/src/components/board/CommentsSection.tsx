@@ -8,6 +8,9 @@
  *   - Answer form: inline textarea + submit, rendered under every open (unresolved) question
  *   - Add-comment form: textarea for loose notes
  *
+ * Questions and answers are only those of a run of Prism's own executor: an external agent
+ * asks in its own harness, and its comments here are notes.
+ *
  * ADR-1 (task-comments): reads task.comments[] (embedded in Task, returned by GET task).
  * Wire-up: caller supplies spaceId/taskId/comments and callbacks so this component stays pure.
  */
@@ -15,6 +18,10 @@
 import React, { useCallback, useState } from 'react';
 import type { Comment } from '@/types';
 import { formatTimestamp } from '@/utils/formatTimestamp';
+import { WorkerMark } from '@/components/shared/WorkerChip';
+import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { useNow } from '@/hooks/useNow';
+import { workerTitle } from '@/utils/workers';
 import { Button } from '@/components/shared/Button';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 
@@ -58,6 +65,7 @@ interface CommentBubbleProps {
 }
 
 function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: CommentBubbleProps) {
+  const now = useNow(60_000);
   const isQuestion = comment.type === 'question';
 
   return (
@@ -65,10 +73,14 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
       className={['flex gap-3', isAnswer ? 'ml-5 pl-3 border-l border-border' : ''].filter(Boolean).join(' ')}
       data-testid="comment-bubble"
     >
-      {/* Avatar */}
-      <div className="w-8 h-8 rounded-full bg-primary/15 text-primary text-[13px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5 select-none">
-        {comment.author[0].toUpperCase()}
-      </div>
+      {/* Avatar: an agent's harness mark, so its name is said once, in the header */}
+      {comment.worker ? (
+        <span className="mt-0.5" title={workerTitle(comment.worker)}><WorkerMark worker={comment.worker} size="avatar" /></span>
+      ) : (
+        <div className="w-8 h-8 rounded-full bg-primary/15 text-primary text-[13px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5 select-none">
+          {comment.author[0].toUpperCase()}
+        </div>
+      )}
 
       {/* Content */}
       <div className={[
@@ -81,12 +93,14 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
       ].join(' ')}>
         {/* Name + timestamp row */}
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-[13px] font-semibold text-text-primary leading-none">
-            {comment.author}
+          <span className="text-[13px] font-semibold text-text-primary leading-none" data-testid="comment-author">
+            {comment.worker
+              ? <>{comment.worker.harnessLabel}<span className="font-normal text-text-tertiary"> · </span><span className="font-normal text-text-secondary">{comment.worker.member.name}</span></>
+              : comment.author}
           </span>
-          <span className="text-[11px] text-text-disabled leading-none">
-            {formatTimestamp(comment.createdAt)}
-          </span>
+          <time dateTime={comment.createdAt} title={formatTimestamp(comment.createdAt)} className="text-[11px] text-text-tertiary leading-none">
+            {formatRelativeTime(comment.createdAt, now)}
+          </time>
 
           {/* Badges */}
           {isQuestion && (
@@ -247,7 +261,7 @@ function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFo
 
   return (
     <div
-      className="ml-11 pl-3 border-l border-border/60 flex items-start gap-2 mt-2"
+      className="ml-11 pl-3 border-l border-border/60 mt-2 flex items-start gap-2"
       data-testid="answer-form"
     >
       <textarea

@@ -5,12 +5,12 @@
  * Intended for Created/Updated metadata fields — pair with formatTimestamp()
  * as the tooltip title for the precise absolute value.
  */
-export function formatRelativeTime(iso: string | null | undefined): string {
+export function formatRelativeTime(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '';
   const then = new Date(iso).getTime();
   if (isNaN(then)) return '';
 
-  const diff = Date.now() - then;
+  const diff = now - then;
   const minutes = Math.floor(diff / 60_000);
 
   if (minutes < 1)   return 'just now';
@@ -29,4 +29,20 @@ export function formatRelativeTime(iso: string | null | undefined): string {
   if (months < 12)   return `${months}mo ago`;
 
   return `${Math.floor(days / 365)}y ago`;
+}
+
+/**
+ * How long until a moment, in the same short units: "in 28m", "in 3h". A moment already past
+ * reads "any moment now". Pair it with formatTimestamp() as the title.
+ */
+export function formatTimeUntil(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return '';
+  const then = new Date(iso).getTime();
+  if (isNaN(then)) return '';
+  const minutes = Math.ceil((then - now) / 60_000);
+  if (minutes <= 0)  return 'any moment now';
+  if (minutes < 60)  return `in ${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24)    return `in ${hours}h`;
+  return `in ${Math.round(hours / 24)}d`;
 }

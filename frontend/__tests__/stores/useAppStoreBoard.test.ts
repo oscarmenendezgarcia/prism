@@ -361,14 +361,14 @@ describe('the panel', () => {
 
   it('on a save, keeps what the server works out for the card and the panel', async () => {
     const shown = card('a', {
-      epic: { id: 'e', title: 'E' }, parentKey: 'K-1', progress: { done: 1, total: 3 }, pendingQuestions: 2,
+      epic: { id: 'e', title: 'E' }, parentKey: 'K-1', progress: { done: 1, total: 3 }, pendingQuestionText: 'Which one?',
       isBlocked: true, blockedByCount: 1,
     });
     useAppStore.setState({ tasks: { todo: [shown] }, detailTask: { ...shown, parent: { id: 'p', title: 'P', type: 'feature' } }, detailLoaded: true });
     vi.mocked(api.updateTask).mockResolvedValue(card('a', { title: 'New', comments: [] }));
     await useAppStore.getState().updateTask('a', { title: 'New' });
     const saved = useAppStore.getState().tasks.todo[0];
-    expect(saved).toMatchObject({ title: 'New', epic: { id: 'e', title: 'E' }, parentKey: 'K-1', progress: { done: 1, total: 3 }, pendingQuestions: 2, isBlocked: true });
+    expect(saved).toMatchObject({ title: 'New', epic: { id: 'e', title: 'E' }, parentKey: 'K-1', progress: { done: 1, total: 3 }, pendingQuestionText: 'Which one?', isBlocked: true });
     expect(saved).not.toHaveProperty('comments');
     expect(useAppStore.getState().detailTask).toMatchObject({ title: 'New', isBlocked: true, parent: { id: 'p' } });
   });
@@ -412,30 +412,28 @@ describe('comments', () => {
     useAppStore.setState({ tasks: { todo: [card('a')] }, detailTask: card('a', { comments: [] }), detailLoaded: true });
   });
 
-  it('go in the panel, and the card only counts the questions', async () => {
+  it('go in the panel, and the card only shows the first open question', async () => {
     vi.mocked(api.createComment).mockResolvedValue(question);
     await useAppStore.getState().addComment('a', { author: 'a', text: 'Which one?', type: 'question' });
     expect(useAppStore.getState().detailTask?.comments).toEqual([question]);
     const shown = useAppStore.getState().tasks.todo[0];
-    expect(shown.pendingQuestions).toBe(1);
     expect(shown.pendingQuestionText).toBe('Which one?');
     expect(shown).not.toHaveProperty('comments');
   });
 
   it('resolving a question takes it off the card', async () => {
-    useAppStore.setState({ tasks: { todo: [card('a', { pendingQuestions: 1, pendingQuestionText: 'Which one?' })] }, detailTask: card('a', { comments: [question] }) });
+    useAppStore.setState({ tasks: { todo: [card('a', { pendingQuestionText: 'Which one?' })] }, detailTask: card('a', { comments: [question] }) });
     vi.mocked(api.updateComment).mockResolvedValue({ ...question, resolved: true });
     await useAppStore.getState().patchComment('a', 'q', { resolved: true });
-    expect(useAppStore.getState().tasks.todo[0].pendingQuestions).toBe(0);
     expect(useAppStore.getState().tasks.todo[0].pendingQuestionText).toBeUndefined();
   });
 
   it('answering one takes it off the card, and adds the answer in the panel', async () => {
-    useAppStore.setState({ tasks: { todo: [card('a', { pendingQuestions: 1 })] }, detailTask: card('a', { comments: [question] }) });
+    useAppStore.setState({ tasks: { todo: [card('a', { pendingQuestionText: 'Which one?' })] }, detailTask: card('a', { comments: [question] }) });
     const answer = { id: 'r', author: 'b', text: 'This one', type: 'answer' as const, parentId: 'q', resolved: false, createdAt: '2' };
     vi.mocked(api.answerQuestion).mockResolvedValue({ question: { ...question, resolved: true }, answer } as never);
     await useAppStore.getState().answerQuestion('a', 'q', 'This one');
-    expect(useAppStore.getState().tasks.todo[0].pendingQuestions).toBe(0);
+    expect(useAppStore.getState().tasks.todo[0].pendingQuestionText).toBeUndefined();
     expect(useAppStore.getState().detailTask?.comments?.map((c) => c.id)).toEqual(['q', 'r']);
   });
 });

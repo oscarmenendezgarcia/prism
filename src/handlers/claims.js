@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * What an external agent does with an issue: claim it, report, ask, get blocked, hand it in
- * or let it go. The state lives in services/claims.js. Here is who may, and what is asked.
+ * What an external agent does with an issue: claim it, report, say it waits for a person,
+ * hand it in or let it go. The state lives in services/claims.js. Here is who may, and what
+ * is asked. A progress note after a block puts the agent back to work.
  *
  *   POST   …/tasks/:id/claim     { model?, branch? }
  *   POST   …/tasks/:id/progress  { text }
  *   POST   …/tasks/:id/block     { reason }
- *   POST   …/tasks/:id/unblock
  *   POST   …/tasks/:id/submit    { prUrl, summary? }
  *   DELETE …/tasks/:id/claim     { reason? }
  *
@@ -108,19 +108,6 @@ function createClaimHandlers({ store, spaceId, present }) {
     if (asked) reply(res, store.blockClaim(spaceId, taskId, asked.worker, asked.body.reason.trim()));
   }
 
-  /** The agent itself, or a person who sorted what blocked it. */
-  async function handleUnblock(req, res, taskId) {
-    const body = await readBody(req, res);
-    if (!body) return;
-    const actor = readActor(req);
-    if (req.user?.agent || (req.user?.unverified && body.harness)) {
-      const worker = workerOf(req, res, body);
-      if (worker) reply(res, store.unblockClaim(spaceId, taskId, { actor, worker }));
-      return;
-    }
-    reply(res, store.unblockClaim(spaceId, taskId, { actor }));
-  }
-
   async function handleSubmit(req, res, taskId) {
     const asked = await prepare(req, res, [['prUrl', URL_MAX, true], ['summary', TEXT_MAX]]);
     if (!asked) return;
@@ -144,7 +131,7 @@ function createClaimHandlers({ store, spaceId, present }) {
     reply(res, store.releaseClaim(spaceId, taskId, { actor, reason }));
   }
 
-  return { handleClaim, handleProgress, handleBlock, handleUnblock, handleSubmit, handleRelease };
+  return { handleClaim, handleProgress, handleBlock, handleSubmit, handleRelease };
 }
 
 module.exports = { createClaimHandlers };
