@@ -54,12 +54,11 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días).
   - Terminado: tras `prism init`, `claude mcp list` muestra prism; test que lo cubre.
 - ~~**Línea base de tests y build en origin/v2**~~ [autónomo] · S — **hecho 08/12**
   - Backend 157/157 archivos OK · frontend 1206/1206 · build OK (aviso: chunk > 500 kB) · MCP 73/73 con `node --test mcp/tests/*.test.js`. CI de `v2` en verde.
-- **`cd mcp && npm test` falla** [autónomo] · S
-  - `node --test tests/` no acepta un directorio en Node 22 (MODULE_NOT_FOUND). CI no lo nota porque usa el glob.
-  - Terminado: el script usa el glob y pasa 73/73.
-- **Migrar una copia de una BD real de v1** [autónomo] · S
-  - Con `~/Projects/Prism/data/prism.db` (copia en /tmp, nunca la original).
-  - Terminado: arranca, incidencias/comentarios/historial presentes, backup creado; resultado anotado aquí.
+- ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — **hecho 08/12**, rama local `fix/v2-mcp-test-script` (a4cbbd1), 73/73. Sin push: pendiente de PR a `v2` con tu OK.
+- **Migrar una copia de una BD real de v1** [autónomo] · S — **a medias**
+  - Copia de `~/Projects/Prism/data/prism.db`: migra de versión 0 a 5 sin errores y deja `prism.db.before-v2`. Pero esa BD tiene 1 espacio y 0 tareas, así que no prueba datos reales.
+  - Falta: una BD con datos de verdad (depende de la decisión 7).
+  - Terminado: incidencias, comentarios e historial presentes tras migrar una BD con uso real.
 - **CHANGELOG 2.0.0 y guía de actualización** [autónomo] · S
   - Qué desaparece (pipelines, Folio, terminal), backup automático, agentes apagados por defecto, primer admin.
   - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md y `docs/upgrading-to-v2.md`.
