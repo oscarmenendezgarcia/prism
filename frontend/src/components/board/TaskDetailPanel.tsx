@@ -734,7 +734,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   type="button"
                   data-testid="detail-worker-summary"
                   onClick={() => { setMobileTab('details'); requestAnimationFrame(() => detailsTabRef.current?.focus()); }}
-                  className="md:hidden -mt-2 -mb-5 py-2 self-start flex items-center gap-1 max-w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="md:hidden -mt-2 -mb-5 py-2 self-start flex items-center gap-1 max-w-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
                   <WorkerLineCompact task={issue} />
                   <span className="material-symbols-outlined text-base leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>

@@ -1,0 +1,90 @@
+import { jsxs as _jsxs, jsx as _jsx } from "react/jsx-runtime";
+/**
+ * The issues under this one: an epic's issues, or an issue's sub-tasks.
+ */
+import { useEffect, useState } from 'react';
+import * as api from '@/api/client';
+import { Button } from '@/components/shared/Button';
+import { useAppStore } from '@/stores/useAppStore';
+import { useCanEdit } from '@/stores/useAuthStore';
+import { parentIssueOf, statusDotClass } from '@/utils/issues';
+/** How many of them show, and how many more each "Show more" brings: an epic can have thousands. */
+const CHILDREN_STEP = 200;
+/** The most the server gives at once. */
+const CHILDREN_MAX = 1000;
+export function ChildIssues({ task, spaceId, readOnly = false }) {
+    const canEdit = useCanEdit() && !readOnly;
+    const boardVersion = useAppStore((s) => s.boardVersion);
+    const openDetailPanel = useAppStore((s) => s.openDetailPanel);
+    const loadBoard = useAppStore((s) => s.loadBoard);
+    const keepOnBoard = useAppStore((s) => s.keepOnBoard);
+    const showToast = useAppStore((s) => s.showToast);
+    const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === spaceId)?.statuses) ?? [];
+    const [adding, setAdding] = useState(false);
+    const [title, setTitle] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [limit, setLimit] = useState(CHILDREN_STEP);
+    const [added, setAdded] = useState(0);
+    const [list, setList] = useState(null);
+    // A sub-task cannot have sub-tasks of its own. Nor something not known to be anything else.
+    const canHaveChildren = parentIssueOf(task) === null;
+    // Again whenever the board changes, which is how a child's change gets here.
+    useEffect(() => {
+        if (!canHaveChildren)
+            return undefined;
+        let current = true;
+        void (async () => {
+            try {
+                const page = await api.getChildren(spaceId, task.id, limit);
+                if (current && page)
+                    setList(page);
+            }
+            catch {
+                // The next change of the board tries again.
+            }
+        })();
+        return () => { current = false; };
+    }, [canHaveChildren, spaceId, task.id, limit, boardVersion, added]);
+    if (!canHaveChildren)
+        return null;
+    const isEpic = task.type === 'epic';
+    const children = list?.tasks ?? [];
+    const done = list?.done ?? 0;
+    const total = list?.total ?? 0;
+    if (!canEdit && children.length === 0)
+        return null;
+    const add = async () => {
+        const trimmed = title.trim();
+        if (!trimmed || saving)
+            return;
+        setSaving(true);
+        try {
+            const created = await api.createTask(spaceId, { title: trimmed, type: isEpic ? 'feature' : 'chore', parentId: task.id });
+            keepOnBoard(created.id);
+            setTitle('');
+            setAdded((n) => n + 1);
+            await loadBoard();
+        }
+        catch (err) {
+            showToast(err.message, 'error');
+        }
+        finally {
+            setSaving(false);
+        }
+    };
+    return (_jsxs("div", { className: "flex flex-col gap-1.5", "data-testid": "child-issues", children: [_jsxs("span", { className: "text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]", children: [isEpic ? 'Issues in this epic' : 'Sub-tasks', total > 0 && ` · ${done} of ${total}${isEpic ? ' done' : ''}`] }), isEpic && total > 0 && (_jsx("progress", { className: "block w-full h-1 rounded-full overflow-hidden appearance-none [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary", max: total, value: done, "aria-label": "Issues done" })), children.map((child) => {
+                const status = statuses.find((s) => s.id === child.statusId);
+                return (_jsxs("button", { type: "button", onClick: () => openDetailPanel(child), "data-testid": "child-issue", className: "flex items-center gap-2 px-2.5 py-2 rounded-lg border border-border/40 text-left hover:border-primary/40 hover:bg-surface-variant/50 focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast", children: [status && _jsx("span", { className: `w-2 h-2 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`, title: status.name, "aria-label": status.name }), _jsx("span", { className: "font-mono text-[11px] font-semibold text-text-secondary flex-shrink-0", children: child.key }), _jsx("span", { className: `text-sm truncate ${child.category === 'done' ? 'line-through text-text-disabled' : 'text-text-primary'}`, children: child.title })] }, child.id));
+            }), children.length < total && limit < CHILDREN_MAX && (_jsx(Button, { type: "button", variant: "ghost", size: "sm", onClick: () => setLimit((n) => n + CHILDREN_STEP), "data-testid": "show-more-children", className: "self-start -ml-2", children: "Show more" })), !canEdit ? null : adding ? (_jsx("input", { type: "text", autoFocus: true, "data-escape-local": true, value: title, maxLength: 200, disabled: saving, placeholder: isEpic ? 'Title of the new issue' : 'Title of the sub-task', "aria-label": isEpic ? 'New issue title' : 'New sub-task title', onChange: (e) => setTitle(e.target.value), onBlur: () => { if (!title.trim())
+                    setAdding(false); }, onKeyDown: (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void add();
+                    }
+                    if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setTitle('');
+                        setAdding(false);
+                    }
+                }, className: "w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60" })) : (_jsxs(Button, { type: "button", variant: "ghost", size: "sm", onClick: () => setAdding(true), "data-testid": "add-child-issue", className: "self-start -ml-2", children: [_jsx("span", { className: "material-symbols-outlined text-sm leading-none", "aria-hidden": "true", children: "add" }), isEpic ? 'Add issue' : 'Add sub-task'] }))] }));
+}

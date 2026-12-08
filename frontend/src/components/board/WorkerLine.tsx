@@ -63,26 +63,23 @@ export function WorkerLine({ task }: { task: Task }) {
   return null;
 }
 
-/** The chip and its state in one line, for where there is no room for more (the top of a detail on mobile). */
+/**
+ * The chip and, under it, its state, for the top of a detail on mobile. The chip keeps its own
+ * line so it never shrinks; the state below takes two lines at most.
+ */
 export function WorkerLineCompact({ task }: { task: Task }) {
   const now = useNow(60_000, Boolean(task.worker));
   const who = task.worker ?? task.lastWorker;
   if (!who) return null;
   const view = task.worker ? workerView(task.worker, now) : undefined;
   const seen = task.worker ? formatRelativeTime(task.worker.lastSeenAt, now) : '';
+  const state = view === 'blocked'
+    ? `${workerStateLine(task.worker!, view)} · ${seen}`
+    : view ? `${WORKER_STATE_TEXT[view]} · ${seen}` : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`;
   return (
-    <span className="flex items-center gap-2 min-w-0" data-testid="worker-line-compact">
-      <WorkerChip worker={who} view={view} className="min-w-0" />
-      {view === 'blocked' ? (
-        <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`}>
-          <span className="truncate">{workerStateLine(task.worker!, view)}</span>
-          <span className="flex-shrink-0 whitespace-pre"> · {seen}</span>
-        </span>
-      ) : (
-        <span className={`truncate text-xs ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>
-          {view ? `${WORKER_STATE_TEXT[view]} · ${seen}` : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`}
-        </span>
-      )}
+    <span className="flex flex-col items-start gap-1 min-w-0 text-left" data-testid="worker-line-compact">
+      <WorkerChip worker={who} view={view} className="flex-shrink-0" />
+      <span data-testid="worker-line-compact-state" className={`line-clamp-2 text-xs leading-snug ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>{state}</span>
     </span>
   );
 }

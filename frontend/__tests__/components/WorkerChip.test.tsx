@@ -51,3 +51,17 @@ describe('workerView', () => {
     expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, now)).toBe('blocked');
   });
 });
+
+describe('WorkerLineCompact', () => {
+  it('should_keep_the_chip_whole_and_put_the_reason_on_its_own_line', async () => {
+    const { WorkerLineCompact } = await import('../../src/components/board/WorkerLine');
+    const worker = { ...codex, state: 'blocked', blockedReason: 'Show "insufficient funds" to the customer, or a generic decline? Asked in my session.', claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date().toISOString() };
+    render(<WorkerLineCompact task={{ id: 't1', title: 'x', worker } as never} />);
+    const chip = screen.getByTestId('worker-chip');
+    expect(chip.className).toContain('flex-shrink-0');
+    expect(chip.className).not.toContain('min-w-0');
+    const state = screen.getByTestId('worker-line-compact-state');
+    expect(chip.contains(state)).toBe(false);
+    expect(state.className).toContain('line-clamp-2');
+  });
+});
