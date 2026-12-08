@@ -12,7 +12,6 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 | # | Decisión | Recomendación de Iris |
 |---|---|---|
-| 0 | Elegir variante de **harness + miembro** (prototipo con 3 variantes: `workspace/prism-v2-variantes.html` de Iris; teclas 1·2·3) | **A · chip «Codex · Pam»** con punto de estado. B (avatar del miembro con insignia del harness) si prefieres que mande la persona; C (franja con modelo y última señal) es la más informativa pero alarga las tarjetas |
 | A | Posicionamiento | «El tablero donde tu equipo y sus agentes, de cualquier harness, cogen trabajo, y siempre ves quién está detrás» |
 | B | Identidad del agente | Token por miembro + harness, creado por el miembro |
 | C | Ejecutor de agentes de la v2 (Prism lanza los CLI en el servidor) | Fuera de la UI y apagado en la 2.0; borrar en la 2.1 (elimina el riesgo de permisos) |
@@ -50,7 +49,6 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones de Oscar (detalle)
 
-0. **Variante de harness + miembro** [decide Oscar] · S — prototipo navegable `workspace/prism-v2-variantes.html` (Iris): A chip compuesto, B avatar con insignia, C franja de agente; las tres sobre el bloque `worker` del contrato (harness, miembro, modelo, estado), en tablero, lista con filtros por harness y miembro, e historial del detalle. Boceto previo de una sola variante: `prism-v2-agentes.html` (= A). Terminado: variante elegida (o mezcla) y correcciones.
 A. **Posicionamiento** · S — sustituye a la de Dédalo («tracker para un equipo pequeño…»). Terminado: frase aprobada; guía README y docs.
 B. **Identidad del agente** · S — el miembro queda garantizado por el token; el harness es declarado (no verificable). Descartado: que el agente diga en cada llamada quién es (suplantable).
 C. **Ejecutor de agentes** · S-M — si sí, tarea [autónomo] «Retirar el ejecutor de la UI» (M). Sustituye a la antigua decisión 6.
@@ -61,7 +59,7 @@ G. **Merge** · S — el repo solo permite squash; activar merge commit para esa
 H. **Docker en GHCR (#215)** · M — el lanzamiento ya exige probar Docker.
 I. **Prueba con gente real** · S.
 
-Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
+Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto de estado** (Oscar vía Zeus, 08/12) · ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
 
 ### No bloqueantes (se quedan así salvo que digas otra cosa)
 
@@ -85,7 +83,7 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 ## Ahora
 
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
-- ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12: boceto `workspace/prism-v2-agentes.html` y prototipo con 3 variantes `workspace/prism-v2-variantes.html` (Iris); pendiente de la decisión 0.
+- ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12; Oscar eligió la **variante A** (chip «Codex · Pam» con punto de estado).
 - ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — hecho 08/12: PR #228 mergeada en `v2`.
 - **Arreglar `prism init`** [autónomo] · S — *PR #229 contra `v2` (init 12/12, backend 938/938, revisada); la mergeo en verde*
   - Escribía `mcpServers.prism` en `~/.claude/settings.json`, que Claude Code no lee. Pasa a `~/.claude.json` (ámbito usuario) y limpia la entrada antigua.
@@ -95,13 +93,13 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
 - **Lista de harness abierta** [autónomo] · S — hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
-- **Tokens de agente (miembro + harness)** [autónomo tras B] · M
+- **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *en curso: rama `feat/v2-agent-claim` (worktree `prism-wt/agents`), 7 commits, sin PR aún*
   - Terminado: crear, listar y revocar en Ajustes → Agentes; la API identifica `{harness, member}`; herramientas destructivas prohibidas al rol agente; tests.
-- **Reclamo, progreso, bloqueo y entrega en la API** [autónomo tras D] · M
+- **Reclamo, progreso, bloqueo y entrega en la API** [autónomo; con la recomendación de D] · M — *en curso en `feat/v2-agent-claim`*
   - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
-- **Herramientas MCP del contrato** [autónomo tras la anterior] · M
+- **Herramientas MCP del contrato** [autónomo] · M — *en curso en `feat/v2-agent-claim`*
   - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
-- **Chip de trabajador en tarjeta, lista y detalle** [autónomo tras la decisión 0] · M
+- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *en curso: rama `feat/v2-worker-chip` (worktree `prism-wt/chip`, apilada sobre `feat/v2-agent-claim`): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes*
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
 - **Filtro por harness y miembro + «Te esperan»** [autónomo] · S
   - Terminado: facetas guardables en filtros guardados; tests.
@@ -111,7 +109,7 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
   - Correcciones: si una persona cambia un campo cuyo último valor puso un agente o la barra, el evento guarda `corrects_id` → par (propuesta, corrección) listo para entrenar. Export JSONL de esos pares.
   - Terminado: migración idempotente (BD limpia); API, MCP y UI escriben el tipo correcto; el historial del detalle muestra el chip; tests de los cuatro tipos, de `corrects_id` y de que `X-Prism-Actor` no puede hacerse pasar por miembro.
 
-## Después del contrato y del chip A (aprobado por Oscar vía Zeus, 08/12)
+## Después del contrato y del chip A (chip A elegido; aprobado por Oscar vía Zeus, 08/12)
 
 - **Barra de comandos ⌘K en lenguaje natural** [autónomo; ¿entra en la 2.0? → decisión J] · L
   - Escribe «crea una tarea para arreglar el login en móvil antes del viernes y que la coja Codex», «mueve la de login a review y asígnasela a Pam», «¿qué tiene bloqueado Codex?», «etiqueta las nuevas». El modelo traduce a acciones del tablero; **se enseña el plan antes de aplicarlo**; todo lo que borra pide confirmación siempre.
@@ -164,3 +162,4 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 - 08/12: prototipo con 3 variantes de harness + miembro (`workspace/prism-v2-variantes.html`); decisión 0 pasa a «elegir variante» (recomiendo A). Anotado el modelo diminuto de Prometeo en «Más adelante» (no bloquea).
 - 08/12: Oscar (vía Zeus) aprueba la barra ⌘K en lenguaje natural y el actor tipado en `task_history`. Comprobado: hoy el actor es texto libre y no distingue persona, agente ni modelo → ítem en «Ahora». ⌘K y tagger, tras el contrato y el chip A. Nueva decisión J.
 - 08/12: hallazgos de Prometeo (vía Zeus): lista de harness abierta (falta Codex) pasa a «Ahora»; reglas de fechas y asignado anotadas en la barra de comandos.
+- 08/12: Oscar (vía Zeus) elige la **variante A** (chip «Codex · Pam» con punto de estado): decisión 0 cerrada. Contrato (`feat/v2-agent-claim`) y chip (`feat/v2-worker-chip`) ya en marcha; B y D se aplican con mi recomendación salvo que Oscar diga otra cosa. J sigue abierta.
