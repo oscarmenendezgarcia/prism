@@ -6,6 +6,22 @@ Base: `origin/v2` (1ff45c7, 54 commits por delante de `main`). `main` y npm `pri
 Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
 
+**Modo de trabajo (08/12, Oscar vía Zeus):** Iris avanza sola en lo [autónomo] y no informa a Oscar de avances; el estado está aquí y en «Registro». A Oscar solo le llegan, agrupadas, las decisiones de la sección siguiente: boceto/prototipo de harness + miembro, posicionamiento, cómo se publica, merge a `main` y release.
+
+### Decisiones pendientes de Oscar (resumen para Zeus)
+
+| # | Decisión | Recomendación de Iris |
+|---|---|---|
+| 0 | Aprobar el boceto/prototipo de cómo se ve **harness + miembro** | Lo preparo yo (prototipo navegable con 2-3 variantes); en cuanto esté, enlace aquí |
+| 1 | ¿Se retoma y con qué enfoque? | Probar D (bandeja de mando) 1 semana antes de construir |
+| 2 | Posicionamiento | «El sitio donde ves y decides sobre el trabajo de tus agentes, vengan del harness que vengan» |
+| 3 | ¿Entra la Entrega 5? | No; a la 2.1 |
+| 4 | Cómo se publica | `prism-kanban@2.0.0`, antes `2.0.0-beta.1` en `next` 1-2 semanas |
+| 5 | Merge `v2` → `main` | Merge commit solo para esa PR |
+| 6 | Permisos del agente | Desaparece con D; con B, aviso en README/SECURITY |
+| 7 | Prueba con gente real | Opcional |
+| 9 | Imagen Docker en GHCR | Sí |
+
 ---
 
 ## Para cerrar la v2
@@ -75,10 +91,14 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 - ~~**Línea base de tests y build en origin/v2**~~ [autónomo] · S — **hecho 08/12**
   - Backend 157/157 archivos · frontend 1206/1206 · MCP 73/73 (`node --test mcp/tests/*.test.js`) · build OK (aviso: chunk > 500 kB). CI de `v2` en verde. Dédalo obtuvo lo mismo.
-- **Arreglar `prism init`** [autónomo] · S
+- **Boceto/prototipo harness + miembro** [autónomo; lo aprueba Oscar] · M
+  - Terminado: prototipo navegable (2-3 variantes) de cómo un harness (Claude Code, Codex, pi…) aparece como miembro del equipo y qué publica en el tablero; enlazado en la decisión 0.
+- **Arreglar `prism init`** [autónomo] · S — *en curso (rama `fix/v2-prism-init`, worktree `prism-wt/init`)*
   - Escribe `mcpServers.prism` en `~/.claude/settings.json` (`bin/init.js:157`), que Claude Code no lee para MCP. Debe usar `claude mcp add` o `~/.claude.json`.
   - Terminado: con un `HOME` limpio, tras `prism init`, `claude mcp list` muestra prism sin romper otras entradas; test que lo cubre; PR contra `v2` en verde.
-- **`cd mcp && npm test` falla** [autónomo] · S
+- **Descripción en Markdown en el detalle** [autónomo] · S — *en curso (rama `feat/v2-description-markdown`)*
+  - Hoy es un textarea sin Markdown (`TaskDetailPanel.tsx:697`). Terminado: se ve renderizado y se edita al pulsar; tests; PR contra `v2`.
+- **`cd mcp && npm test` falla** [autónomo] · S — *PR #228 abierta contra `v2`, CI en curso; la mergeo en verde*
   - `node --test tests/` no acepta un directorio en Node 22. CI no lo nota porque usa el glob.
   - Terminado: el script usa el glob y pasa 73/73.
 - ~~**Migración 1.7 → 2.0 con datos reales**~~ — **quitada 08/12** (Oscar: «no hace falta migrar nada»). `migrateToIssues` y su test unitario se quedan como están, sin más inversión.
@@ -128,3 +148,4 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 - 08/12: Dédalo crea su backlog en `prism-v2-plan/` y comprueba tests y build en verde.
 - 08/12: Iris crea este backlog, repite la línea base (verde) y une el de Dédalo aquí. Es la única fuente desde hoy.
 - 08/12: Oscar (vía Zeus): sin migración. Fuera el test con datos reales y la guía de actualización; decisión 8 resuelta; la v2 arranca limpia.
+- 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba. Añadida la decisión 0 (boceto harness + miembro) y su tarea. En curso: `prism init`, Markdown en la descripción, PR #228.
