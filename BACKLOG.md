@@ -32,6 +32,16 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días).
 5. **El agente corre con todos los permisos del servidor.** [decide Oscar] · M
    - Recomiendo para la v2: documentarlo en un SECURITY.md con el aislamiento recomendado (usuario aparte o contenedor) y dejar el aislamiento real para después.
    - Terminado: SECURITY.md enlazado desde el README.
+6. **Cómo se publica** [decide Oscar] · S
+   - La v2 rompe (sin pipelines ni Folio, tareas → incidencias, agentes apagados por defecto). npm `latest` es 1.7.1.
+   - **Recomiendo**: `2.0.0-beta.1` con tag npm `next` una o dos semanas, luego `2.0.0` en `latest`. Al integrar `v2` en `main`, crear antes la rama `v1.x` desde v1.7.1 solo para arreglos de seguridad.
+   - Terminado: canal y fecha aprobados.
+7. **¿Cuál es la instalación «de producción»?** [decide Oscar] · S
+   - El encargo dice v1.5.0, pero npm publica 1.7.1 y el checkout `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
+   - **Recomiendo**: confirmar dónde la usas; migraré antes una copia de esa BD (la migración ya hace backup `prism.db.before-v2`).
+   - Terminado: ruta de la instancia y OK para migrarla.
+8. **Imagen Docker en GHCR (issue #215) en el lanzamiento** [decide Oscar] · M
+   - **Recomiendo sí**: el plan de lanzamiento ya exige instalar desde cero en Docker; publicar la imagen con el release cuesta poco más.
 
 ---
 
@@ -42,8 +52,20 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días).
 - **Arreglar `prism init`** [autónomo] · S
   - Hoy escribe `mcpServers.prism` en `~/.claude/settings.json` (`bin/init.js:157`), que Claude Code no lee para MCP. Debe registrarlo con `claude mcp add` o en `~/.claude.json`.
   - Terminado: tras `prism init`, `claude mcp list` muestra prism; test que lo cubre.
-- **Línea base de tests y build en origin/v2** [autónomo] · S
-  - Terminado: `npm test`, `node --test mcp/tests/*.test.js`, tests y build del frontend, con resultado anotado aquí.
+- ~~**Línea base de tests y build en origin/v2**~~ [autónomo] · S — **hecho 08/12**
+  - Backend 157/157 archivos OK · frontend 1206/1206 · build OK (aviso: chunk > 500 kB) · MCP 73/73 con `node --test mcp/tests/*.test.js`. CI de `v2` en verde.
+- **`cd mcp && npm test` falla** [autónomo] · S
+  - `node --test tests/` no acepta un directorio en Node 22 (MODULE_NOT_FOUND). CI no lo nota porque usa el glob.
+  - Terminado: el script usa el glob y pasa 73/73.
+- **Migrar una copia de una BD real de v1** [autónomo] · S
+  - Con `~/Projects/Prism/data/prism.db` (copia en /tmp, nunca la original).
+  - Terminado: arranca, incidencias/comentarios/historial presentes, backup creado; resultado anotado aquí.
+- **CHANGELOG 2.0.0 y guía de actualización** [autónomo] · S
+  - Qué desaparece (pipelines, Folio, terminal), backup automático, agentes apagados por defecto, primer admin.
+  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md y `docs/upgrading-to-v2.md`.
+- **docs/ al día** [autónomo] · M
+  - architecture, endpoints, mcp-server e installation aún hablan de pipelines/Folio.
+  - Terminado: sin referencias a lo quitado; endpoints y herramientas MCP coinciden con el código.
 
 ## Siguiente (depende de las decisiones 1 y 2)
 
