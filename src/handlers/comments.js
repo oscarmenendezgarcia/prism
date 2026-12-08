@@ -18,7 +18,8 @@
 
 const path = require('path');
 
-const { sendJSON, sendError, parseBody, readActor } = require('../utils/http');
+const { sendJSON, sendError, parseBody, readActor, readWorker } = require('../utils/http');
+const { workerSnapshot } = require('../utils/workerHarnesses');
 // Required at module level (not lazily) so that the same initialized instance
 // (with _store set by pipelineManager.init) is used across all handler calls.
 // Lazy require inside handlers risks getting an uninitialized module instance
@@ -33,6 +34,8 @@ const VALID_COMMENT_TYPES   = ['note', 'question', 'answer'];
 const AUTHOR_MAX_LEN        = 100;
 const TEXT_MAX_LEN          = 5000;
 const COMMENT_MAX_COUNT     = 200;
+const OPTIONS_MAX_COUNT     = 10;
+const OPTION_MAX_LEN        = 200;
 
 // ---------------------------------------------------------------------------
 // POST /…/tasks/:taskId/comments
@@ -62,7 +65,7 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
   }
 
   const errors = [];
-  const { text, type, parentId } = body;
+  const { text, type, parentId, options } = body;
   const author = readActor(req, body.author);
 
   // Only a server without accounts takes the name from the client.
@@ -85,6 +88,15 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
   if (parentId !== undefined) {
     if (typeof parentId !== 'string' || parentId.trim().length === 0) {
       errors.push('parentId must be a non-empty string when provided');
+    }
+  }
+
+  if (options !== undefined) {
+    if (type !== 'question') {
+      errors.push("options are only for a comment of type 'question'");
+    } else if (!Array.isArray(options) || options.length === 0 || options.length > OPTIONS_MAX_COUNT
+      || options.some((o) => typeof o !== 'string' || o.trim().length === 0 || o.trim().length > OPTION_MAX_LEN)) {
+      errors.push(`options must be a list of 1 to ${OPTIONS_MAX_COUNT} texts of up to ${OPTION_MAX_LEN} characters`);
     }
   }
 
@@ -113,6 +125,9 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
       }
     }
 
+    // An agent's comments say which harness it is. Without accounts, a body that says so does.
+    const agent = req.user?.agent || (req.user?.unverified && body.harness) ? readWorker(req, body) : null;
+    const claimed = agent ? store.getTask(spaceId, taskId)?.worker : null;
     const now     = new Date().toISOString();
     const comment = {
       id:       crypto.randomUUID(),
@@ -120,12 +135,18 @@ async function handleCreateComment(req, res, store, spaceId, taskId) {
       ...(req.user && !req.user.unverified && { authorId: req.user.id }),
       text:     text.trim(),
       type,
+      ...(options !== undefined && { options: [...new Set(options.map((o) => o.trim()))] }),
+      ...(agent && { worker: workerSnapshot({ ...agent, model: claimed?.model }) }),
       ...(parentId    !== undefined && { parentId:    parentId.trim() }),
       resolved:   false,
       createdAt:  now,
     };
 
     store.addComment(spaceId, taskId, comment);
+
+    // The agent that asks waits for an answer, and a person who answers sends it back to work.
+    if (agent && type === 'question') store.claimAsked(taskId, agent, comment.text);
+    if (!agent && type === 'answer') store.claimAnswered(taskId);
 
     return sendJSON(res, 201, comment);
   } catch (err) {
@@ -213,7 +234,7 @@ async function handleUpdateComment(req, res, store, spaceId, taskId, commentId) 
     const now             = new Date().toISOString();
     const existingComment = comments[commentIndex];
     // Resolving its own question would bring the agent back with nobody having answered.
-    if (req.user?.role === 'agent' && 'resolved' in body) {
+    if ((req.user?.role === 'agent' || req.user?.agent) && 'resolved' in body) {
       return sendError(res, 403, 'FORBIDDEN', 'An agent cannot resolve comments.');
     }
     // Anyone who can write can resolve a question. The words are their author's.
@@ -232,6 +253,7 @@ async function handleUpdateComment(req, res, store, spaceId, taskId, commentId) 
     store.updateComment(spaceId, taskId, updatedComment);
 
     if (body.resolved === true && existingComment.type === 'question') {
+      store.claimAnswered(taskId);
       taskRunner.questionAnswered(taskId, {
         startedBy: req.user && !req.user.unverified ? { id: req.user.id, name: req.user.name } : null,
       });
