@@ -14,13 +14,15 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 1. **¿Se retoma la v2?** [decide Oscar] · S
    - Contexto: pausada el 7/11 («Déjalo pausado, sin nota»). No la usabas a diario y perdió lo que hacía única a la v1 (pipelines, Folio). La v2 los **quitó** (`43a7c84`): apoyarse en ellos es volver a meterlos.
-   - Opciones: A) retomar con pipelines de vuelta (L) · B) cierre mínimo tal cual, solo entregas 1–4 (3-4 días; propuesta de Dédalo) · C) no retomar: archivar la rama o llevar lo mejor (equipo, lista, filtros, rendimiento) a la v1.x.
-   - **Recomiendo A recortada**: pipelines de varios agentes encima del ejecutor actual; Folio para la v2.1. Si no la vas a usar ni enseñar, C es lo honesto.
-   - Terminado: respuesta A/B/C.
+   - Dato nuevo (08/12, vía Zeus): los harness (Claude Code, Codex, pi) ya traen subagentes y workflows; los pipelines «dejaron de tener sentido». **Descarto A.** Tu dolor real: tiempo gestionando bots y validando su trabajo.
+   - Opciones: B) cierre mínimo tal cual: tracker de equipo pequeño (3-4 días; nadie lo usaría a diario) · C) archivar `v2` y quedarse en la v1.7.1 · **D) bandeja de mando de agentes**: los agentes, vengan del harness que vengan, publican por MCP/API «decisión pendiente», «PR para validar», «bloqueado»; tú decides en un sitio y la respuesta vuelve al agente. Reutiliza incidencias, asignados agente, tokens, texto no fiable, lista y filtros guardados. Falta: tipo «decisión» con opciones, PR con estado de CI y diff, y el camino de vuelta (webhook, o sea, la Entrega 5). El ejecutor de agentes se apagaría.
+   - Riesgo de D: se solapa con Codync (tarjetas de decisión, revisión diaria de Zeus) y con GitHub. Solo compensa si quieres un único sitio para varios harness, incluidos los que no pasan por Codync.
+   - **Recomiendo probar D antes de construir** (1 semana, S): la v2 actual en la Spark (puerto con Hefesto); Iris, Dédalo y Ares publican ahí sus decisiones y PRs con el MCP que ya existe. Si la abres a diario → D (M-L; la 2.0 es D). Si no → C. B no lo recomiendo.
+   - Terminado: respuesta B/C/D o «prueba primero».
 
 2. **Posicionamiento** [decide Oscar] · S
    - Dédalo: «tracker para un equipo pequeño que cabe en una máquina» (lo sostiene `prism-v2-plan/mercado.html`).
-   - **Recomiendo** (si 1 = A): «el tablero donde tu equipo pequeño y sus agentes de IA trabajan juntos, en tu máquina». Con B, la frase de Dédalo.
+   - **Recomiendo** (si 1 = D): «el sitio donde ves y decides sobre el trabajo de tus agentes, vengan del harness que vengan». Con B, la frase de Dédalo.
    - Terminado: frase aprobada; guía README y docs.
 
 3. **Alcance de la 2.0: ¿entra la Entrega 5?** [decide Oscar] · S
@@ -37,14 +39,15 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
    - **Recomiendo**: activar merge commit solo para esa PR y desactivarlo después. Ajuste del repo: lo haces o lo apruebas tú.
 
 6. **El agente corre con todos los permisos del servidor** (puede leer `prism.db` y sus claves) [decide Oscar] · M
-   - **Recomiendo**: publicar avisándolo en README y SECURITY.md (solo equipos de confianza; aislamiento sugerido: usuario aparte o contenedor). El aislamiento real, a «Más adelante».
+   - Con D desaparece: Prism deja de ejecutar agentes.
+   - **Recomiendo** (si B): publicar avisándolo en README y SECURITY.md (solo equipos de confianza; aislamiento sugerido: usuario aparte o contenedor). El aislamiento real, a «Más adelante».
 
 7. **¿Prueba con gente real antes de publicar?** [decide Oscar] · S
    - **Recomiendo opcional**: tú y una persona más, 2-3 días, instalación aparte en la Spark (puerto consultado antes con Hefesto). Si no hay nadie, se publica sin ella.
 
 8. **¿Cuál es tu instalación «de producción»?** [decide Oscar] · S
    - npm publica 1.7.1, pero `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
-   - **Recomiendo**: dime dónde la usas; migraré antes una copia de esa BD.
+   - **Respondido 08/12 (vía Zeus)**: la usabas en tu Mac, con la 1.7.1. Pendiente: **copia de la `prism.db` del Mac** para probar la migración 1.7 → 2.0 (no hace falta si la decisión 1 es C).
 
 9. **Imagen Docker en GHCR por release (issue #215)** [decide Oscar] · M
    - **Recomiendo sí**: el lanzamiento ya exige probar Docker; publicar `ghcr.io/oscarmenendezgarcia/prism:<versión>` en cada tag cuesta poco más.
