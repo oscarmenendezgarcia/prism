@@ -85,12 +85,11 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
 - ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12: boceto `workspace/prism-v2-agentes.html` y prototipo con 3 variantes `workspace/prism-v2-variantes.html` (Iris); pendiente de la decisión 0.
-- **`cd mcp && npm test` falla** [autónomo] · S — *PR #228 contra `v2`*
-  - Terminado: el script usa el glob y pasa 73/73; PR en verde y mergeada en `v2`.
-- **Arreglar `prism init`** [autónomo] · S — *en curso (rama `fix/v2-prism-init`, worktree `prism-wt/init`)*
+- ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — hecho 08/12: PR #228 mergeada en `v2`.
+- **Arreglar `prism init`** [autónomo] · S — *PR #229 contra `v2` (init 12/12, backend 938/938, revisada); la mergeo en verde*
   - Escribía `mcpServers.prism` en `~/.claude/settings.json`, que Claude Code no lee. Pasa a `~/.claude.json` (ámbito usuario) y limpia la entrada antigua.
   - Terminado: con `HOME` limpio, `claude mcp list` muestra prism sin tocar otras entradas; tests; PR contra `v2` en verde.
-- **Descripción en Markdown** [autónomo] · S — *en curso (rama `feat/v2-description-markdown`, worktree `prism-wt/markdown`)*
+- **Descripción en Markdown** [autónomo] · S — *PR #230 contra `v2` (frontend 1225/1225, build OK, revisada; imágenes como enlaces). Falta mirarla en navegador antes de mergear*
   - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
 - **Tokens de agente (miembro + harness)** [autónomo tras B] · M
@@ -140,5 +139,5 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 - 08/12: Dédalo crea su backlog y comprueba tests y build en verde. Iris lo une aquí; única fuente.
 - 08/12: Oscar (vía Zeus): sin migración; la v2 arranca limpia.
 - 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba.
-- 08/12: Oscar: sin pipelines; agentes de cualquier harness cogen tareas y se ve harness y miembro. Backlog rehecho alrededor de eso; contrato en `docs/agent-contract.md`; boceto en `workspace/prism-v2-agentes.html`. PR #228 abierta.
+- 08/12: Oscar: sin pipelines; agentes de cualquier harness cogen tareas y se ve harness y miembro. Backlog rehecho alrededor de eso; contrato en `docs/agent-contract.md`; boceto en `workspace/prism-v2-agentes.html`. PR #228 mergeada; #229 (prism init) y #230 (Markdown) abiertas.
 - 08/12: prototipo con 3 variantes de harness + miembro (`workspace/prism-v2-variantes.html`); decisión 0 pasa a «elegir variante» (recomiendo A). Anotado el modelo diminuto de Prometeo en «Más adelante» (no bloquea).
