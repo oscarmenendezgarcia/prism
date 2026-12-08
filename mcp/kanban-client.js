@@ -25,6 +25,14 @@ import http from 'node:http';
 const BASE_URL   = process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1';
 const TIMEOUT_MS = 5000;
 
+/** The harness that runs this server, as it said in `initialize`: a hint of who is working. */
+let clientName = null;
+
+/** @param {string|undefined} name */
+export function setClientName(name) {
+  clientName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : null;
+}
+
 // ---------------------------------------------------------------------------
 // Internal HTTP helper
 // ---------------------------------------------------------------------------
@@ -66,6 +74,7 @@ function request(method, path, body = null) {
         'Content-Type': 'application/json; charset=utf-8',
         ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
         'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
+        ...(clientName && { 'X-Prism-Client': clientName }),
         ...(process.env.PRISM_TOKEN && { Authorization: `Bearer ${process.env.PRISM_TOKEN}` }),
       },
     };
@@ -92,6 +101,8 @@ function request(method, path, body = null) {
             error:   true,
             code:    apiError.code    ?? 'API_ERROR',
             message: apiError.message ?? `Request failed with status ${res.statusCode}`,
+            // Who has an issue that is taken.
+            ...(apiError.worker && { worker: apiError.worker }),
           });
           return;
         }
@@ -365,12 +376,13 @@ export async function deleteSpace(id) {
 /**
  * Create a comment on a task.
  *
- * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string }} params
+ * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string, options?: string[] }} params
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId }) {
+export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId, options }) {
   const body = { text, type, author };
   if (parentId    !== undefined) body.parentId    = parentId;
+  if (options     !== undefined) body.options     = options;
   return request('POST', `/spaces/${spaceId}/tasks/${taskId}/comments`, body);
 }
 
@@ -402,6 +414,37 @@ export async function answerComment({ spaceId, taskId, commentId, answer, author
   if (resolvedQuestion.error) return resolvedQuestion;
 
   return { answerComment, resolvedQuestion };
+}
+
+// ---------------------------------------------------------------------------
+// Working an issue: claim, report, block, hand in, let go
+// ---------------------------------------------------------------------------
+
+const taskPath = (spaceId, id) => `${tasksBasePath(spaceId)}/${encodeURIComponent(id)}`;
+
+/** Take an issue. @returns {Promise<object>} The issue, or CLAIMED with who has it. */
+export function claimTask({ id, spaceId, model, branch }) {
+  return request('POST', `${taskPath(spaceId, id)}/claim`, { ...(model && { model }), ...(branch && { branch }) });
+}
+
+export function reportProgress({ id, spaceId, text }) {
+  return request('POST', `${taskPath(spaceId, id)}/progress`, { text });
+}
+
+export function blockTask({ id, spaceId, reason }) {
+  return request('POST', `${taskPath(spaceId, id)}/block`, { reason });
+}
+
+export function unblockTask({ id, spaceId }) {
+  return request('POST', `${taskPath(spaceId, id)}/unblock`, {});
+}
+
+export function submitTask({ id, spaceId, prUrl, summary }) {
+  return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }) });
+}
+
+export function releaseTask({ id, spaceId, reason }) {
+  return request('DELETE', `${taskPath(spaceId, id)}/claim`, reason ? { reason } : {});
 }
 
 // ---------------------------------------------------------------------------
