@@ -13,7 +13,7 @@ const HARNESS_IDS: string[] = ['claude-code', 'codex', 'opencode', 'pi', 'hermes
 const DUE = ['overdue', 'week', 'none'] as const;
 /** What the server takes as text. */
 const TEXT_MAX = 200;
-const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created'];
+const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'assignee', 'type', 'agent', 'signal', 'epic', 'estimate', 'due', 'updated', 'created'];
 
 export const DEFAULT_SORT: ListSort = { field: 'key', dir: 'desc' };
 

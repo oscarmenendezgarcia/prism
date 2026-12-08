@@ -23,6 +23,7 @@ vi.mock('@/api/client', async (original) => ({
   deleteSavedFilter: vi.fn(),
   getBoard: vi.fn(async () => null),
   getAssignees: vi.fn(async () => []),
+  getWorkerHarnesses: vi.fn(async () => []),
 }));
 
 const statuses = [{ id: 'todo', name: 'To do', category: 'todo' }, { id: 'done', name: 'Done', category: 'done' }] as const;
@@ -49,6 +50,21 @@ describe('IssueList', () => {
     for (const text of ['WEB-1', 'Issue 1', 'To do', 'High', 'Ana López', 'Bug', 'Checkout', '5']) {
       expect(row.textContent).toContain(text);
     }
+  });
+
+  it('shows the agent of a row and when it last gave a sign', async () => {
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'waiting', blockReason: null,
+      branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 12 * 60_000).toISOString(), expiresAt: '',
+    } as never;
+    answer([issue(1, { worker }), issue(2)]);
+    render(<IssueList />);
+    const rows = await screen.findAllByTestId('issue-row');
+    expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
+    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you · 12m ago');
+    expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
+    fireEvent.click(screen.getByTestId('sort-agent'));
+    expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
 
   it('only puts in the page the rows that show', async () => {
@@ -296,6 +312,26 @@ describe('SavedFilters', () => {
     expect(screen.queryByTestId('saved-filters-panel')).toBeNull();
   });
 
+  it('keeps the agent filters, and applies them', async () => {
+    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ name: 'Pam agents', filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } })]);
+    render(<Saved />);
+    await openPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pam agents' }));
+    expect(useAppStore.getState().filters).toEqual({ harness: ['codex'], workingFor: ['m1'], waiting: true });
+    await waitFor(() => expect(screen.getByTestId('saved-filters-button').textContent).toContain('Pam agents'));
+  });
+
+  it('saves the agent filters with the rest', async () => {
+    useAppStore.setState({ filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } });
+    vi.mocked(api.createSavedFilter).mockResolvedValue(saved({}));
+    render(<Saved />);
+    await openPanel();
+    fireEvent.click(screen.getByTestId('save-filter'));
+    fireEvent.change(await screen.findByTestId('saved-filter-name'), { target: { value: 'Agents' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.createSavedFilter).toHaveBeenCalledWith('s', { name: 'Agents', shared: false, filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } }));
+  });
+
   it('values in another order are the same filter', async () => {
     useAppStore.setState({ filters: { status: ['b', 'a'] } });
     vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ name: 'AB', filters: { status: ['a', 'b'] } })]);
@@ -460,5 +496,35 @@ describe('SavedFilters', () => {
     vi.mocked(api.getSavedFilters).mockResolvedValue([]);
     act(() => useAppStore.setState({ activeSpaceId: 'other' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Urgent' })).toBeNull());
+  });
+});
+
+describe('agent filters in the bar', () => {
+  beforeEach(() => {
+    vi.mocked(api.getWorkerHarnesses).mockResolvedValue([{ id: 'codex', label: 'Codex' }, { id: 'pi', label: 'pi' }]);
+    useAuthStore.setState({ people: [{ id: 'm1', name: 'Pam', email: '', role: 'member', active: true }], loadPeople: vi.fn(async () => {}) } as never);
+    useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
+  });
+
+  it('has a shortcut for what waits for you', () => {
+    render(<FilterBar />);
+    const shortcut = screen.getByTestId('filter-waiting');
+    expect(shortcut).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(shortcut);
+    expect(useAppStore.getState().filters).toEqual({ waiting: true });
+    expect(screen.getByTestId('filter-token-waiting').textContent).toContain('Waiting for you');
+    fireEvent.click(screen.getByTestId('filter-waiting'));
+    expect(useAppStore.getState().filters.waiting).toBeUndefined();
+  });
+
+  it('chooses an agent and a member from the panel', async () => {
+    render(<FilterBar />);
+    fireEvent.click(screen.getByTestId('filter-button'));
+    fireEvent.click(await screen.findByLabelText('Codex'));
+    fireEvent.click(screen.getAllByLabelText('Pam')[1]); // the second Pam: the first is an assignee
+    fireEvent.click(screen.getByLabelText('Open to agents'));
+    expect(useAppStore.getState().filters).toEqual({ harness: ['codex'], workingFor: ['m1'], claimable: true });
+    expect(screen.getByTestId('filter-token-harness').textContent).toContain('Codex');
+    expect(screen.getByTestId('filter-token-workingFor').textContent).toContain('Pam');
   });
 });

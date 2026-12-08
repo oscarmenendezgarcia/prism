@@ -301,7 +301,7 @@ export interface IssueFilters {
   waiting?: boolean;
 }
 
-export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
+export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'agent' | 'signal' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
 
 export interface ListSort {
   field: ListSortField;

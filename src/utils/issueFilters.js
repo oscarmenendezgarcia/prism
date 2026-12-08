@@ -202,6 +202,8 @@ const SORTS = {
   priority: { by: `CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END` },
   assignee: { by: 'prism_lower(t.assigned)', nullable: true },
   type:     { by: 't.type' },
+  agent:    { by: 'tc.harness', nullable: true },
+  signal:   { by: 'tc.last_seen_at', nullable: true },
   epic:     { by: `prism_lower(CASE WHEN t.type = 'epic' THEN NULL WHEN p.type = 'epic' THEN p.title WHEN g.type = 'epic' THEN g.title END)`, nullable: true },
   estimate: { by: 't.estimate', nullable: true },
   due:      { by: 't.due_date', nullable: true },

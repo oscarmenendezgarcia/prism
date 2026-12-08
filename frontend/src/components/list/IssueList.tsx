@@ -12,6 +12,9 @@ import { agentOf, assigneeLabel } from '@/utils/agents';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { formatDueDate, isOverdue, priorityOf, statusDotClass, typeOf } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
+import { WorkerChip } from '@/components/shared/WorkerChip';
+import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
 import { BulkBar } from './BulkBar';
 
 /** Must match the h-11 of a row. */
@@ -27,6 +30,8 @@ const COLUMNS: { field: ListSortField; label: string; className: string }[] = [
   { field: 'priority', label: 'Priority', className: 'hidden md:table-cell w-24' },
   { field: 'assignee', label: 'Assignee', className: 'w-12 md:w-40' },
   { field: 'type',     label: 'Type',     className: 'hidden lg:table-cell w-24' },
+  { field: 'agent',    label: 'Agent',    className: 'hidden lg:table-cell w-44' },
+  { field: 'signal',   label: 'Last signal', className: 'hidden xl:table-cell w-48' },
   { field: 'epic',     label: 'Epic',     className: 'hidden lg:table-cell w-36' },
   { field: 'estimate', label: 'Pts',      className: 'hidden xl:table-cell w-14' },
   { field: 'due',      label: 'Due',      className: 'hidden xl:table-cell w-24' },
@@ -46,6 +51,24 @@ function Assignee({ name }: { name?: string }) {
         </span>
       )}
       <span className="hidden md:inline truncate text-xs text-text-secondary">{assigneeLabel(name)}</span>
+    </span>
+  );
+}
+
+/** The agent of a row: working on it now, or the one that delivered it. */
+function Agent({ task }: { task: Task }) {
+  const who = task.worker ?? task.lastWorker;
+  if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
+  return <WorkerChip worker={who} view={task.worker ? workerView(task.worker) : undefined} compact />;
+}
+
+/** When the agent last gave a sign, with its state in words. */
+function Signal({ task }: { task: Task }) {
+  if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
+  const view = workerView(task.worker);
+  return (
+    <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
+      {WORKER_STATE_TEXT[view]} · {formatRelativeTime(task.worker.lastSeenAt)}
     </span>
   );
 }
@@ -111,6 +134,8 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
       </td>
       <td className="px-2"><Assignee name={task.assigned} /></td>
       <td className="hidden lg:table-cell px-2 text-xs text-text-secondary"><span className="block truncate">{typeOf(task.type).label}</span></td>
+      <td className="hidden lg:table-cell px-2" data-testid="agent-cell"><Agent task={task} /></td>
+      <td className="hidden xl:table-cell px-2" data-testid="signal-cell"><Signal task={task} /></td>
       <td className="hidden lg:table-cell px-2 text-xs text-text-secondary" title={task.epic?.title}><span className="block truncate">{task.epic?.title}</span></td>
       <td className="hidden xl:table-cell px-2 font-mono text-[11px] text-text-secondary">{task.estimate}</td>
       <td className={`hidden xl:table-cell px-2 text-xs whitespace-nowrap ${overdue ? 'text-error' : 'text-text-secondary'}`}>{task.dueDate && formatDueDate(task.dueDate)}</td>

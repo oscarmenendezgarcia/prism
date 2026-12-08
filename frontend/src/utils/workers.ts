@@ -41,6 +41,12 @@ export const HARNESS_TONES: Record<WorkerHarnessId, { mark: string; className: s
   other:         { mark: '?', className: 'bg-[#B8B8C4]' },
 };
 
+/** How the board names each harness, for a filter token before the list of them has loaded. */
+export const HARNESS_NAMES: Record<WorkerHarnessId, string> = {
+  'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', pi: 'pi', hermes: 'Hermes',
+  codync: 'Codync', cursor: 'Cursor', gemini: 'Gemini CLI', other: 'Other',
+};
+
 /** «Codex · Pam». */
 export const workerName = (who: Pick<WorkerIdentity, 'harnessLabel' | 'member'>) => `${who.harnessLabel} · ${who.member.name}`;
 
