@@ -1,0 +1,68 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { TaskCard } from '../../src/components/board/TaskCard';
+import { useAppStore } from '../../src/stores/useAppStore';
+import type { Task, Worker, LastWorker } from '../../src/types';
+
+vi.mock('../../src/api/client', () => ({ getTaskForPanel: vi.fn().mockResolvedValue(null) }));
+
+const SPACE = { id: 's1', name: 'S', statuses: [{ id: 'in-progress', name: 'In progress', category: 'in-progress' as const }], createdAt: '', updatedAt: '' };
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+const WORKER: Worker = {
+  harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: 'gpt-5', label: null,
+  state: 'working', blockReason: null, branch: 'pam/x', claimedAt: ago(30), lastSeenAt: ago(1), expiresAt: ago(-29),
+};
+const TASK: Task = { id: 't1', title: 'Idempotency keys', type: 'feature', assigned: 'Oscar', createdAt: '', updatedAt: '' };
+
+beforeEach(() => {
+  useAppStore.setState({ activeSpaceId: 's1', spaces: [SPACE], mutatingTaskIds: new Set<string>(), openDetailPanel: vi.fn() } as never);
+});
+
+const card = (task: Task) => render(<TaskCard task={task} column="in-progress" />);
+
+describe('TaskCard with an agent', () => {
+  it('should_show_chip_and_state_text_instead_of_the_assignee', () => {
+    card({ ...TASK, worker: WORKER });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'working');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 1m ago');
+    expect(screen.queryByTestId('assigned-name')).toBeNull();
+  });
+
+  it('should_say_no_signal_when_a_working_agent_is_quiet', () => {
+    card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26) } });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
+  });
+
+  it('should_show_the_question_and_open_the_detail_on_answer', () => {
+    card({
+      ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1,
+      comments: [{ id: 'c1', author: 'Codex', text: 'Client or webhook?', type: 'question', resolved: false, createdAt: '' }],
+    });
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
+    fireEvent.click(screen.getByTestId('worker-answer'));
+    expect(useAppStore.getState().openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
+  });
+
+  it('should_show_the_block_reason_and_no_answer_button', () => {
+    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'SMTP key missing' } });
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Blocked: SMTP key missing');
+    expect(screen.queryByTestId('worker-answer')).toBeNull();
+  });
+
+  it('should_show_authorship_without_dot_and_the_pr_link_after_submit', () => {
+    const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
+    card({ ...TASK, worker: null, lastWorker, prUrl: 'https://github.com/o/r/pull/231' });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'authorship');
+    expect(screen.queryByTestId('worker-dot')).toBeNull();
+    expect(screen.getByTestId('worker-pr')).toHaveAttribute('href', 'https://github.com/o/r/pull/231');
+    expect(screen.getByTestId('worker-pr')).toHaveTextContent('PR #231');
+  });
+
+  it('should_keep_the_assignee_line_without_an_agent', () => {
+    card(TASK);
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+    expect(screen.getByTestId('assigned-name')).toHaveTextContent('Oscar');
+  });
+});

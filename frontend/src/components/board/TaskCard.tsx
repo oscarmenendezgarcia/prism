@@ -24,6 +24,7 @@ import { plainText } from '@/utils/plainText';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
+import { WorkerLine } from '@/components/board/WorkerLine';
 import { TaskRunFooter } from '@/components/runs/TaskRunFooter';
 
 // ---------------------------------------------------------------------------
@@ -98,6 +99,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
   const agent = agentOf(task.assigned);
+  const hasWorker = Boolean(task.worker || task.lastWorker);
   const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -255,10 +257,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           </div>
         )}
 
+        {hasWorker && <div className="mt-2"><WorkerLine task={task} /></div>}
+
         {/* ── Meta row: assigned + sub-tasks + attachments + questions ── */}
-        <div className="flex items-center gap-2 mt-2 flex-wrap min-h-5" data-testid="zone-b">
-          {/* Assigned / Unassigned */}
-          {task.assigned ? (
+        <div className={`flex items-center gap-2 flex-wrap ${hasWorker ? "mt-1" : "mt-2 min-h-5"}`} data-testid="zone-b">
+          {/* An agent working on it, or that delivered it, takes the place of the assignee line. */}
+          {hasWorker ? null : /* Assigned / Unassigned */ task.assigned ? (
             <>
               {agent ? (
                 <span className="w-4 h-4 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" aria-hidden="true">
