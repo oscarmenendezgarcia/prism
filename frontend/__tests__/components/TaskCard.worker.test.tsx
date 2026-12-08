@@ -74,9 +74,9 @@ describe('TaskCard with an agent', () => {
     card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) }, pendingQuestionText: 'An executor question' });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
     const status = screen.getByTestId('worker-status');
-    expect(status).toHaveTextContent('Waiting for you: Client or webhook? · since 5m ago');
+    expect(status).toHaveTextContent('Waiting for you: Client or webhook? · 5m ago');
     // The time is a span of its own beside the reason, so a long reason never cuts it.
-    expect(screen.getByTestId('worker-waiting-since')).toHaveTextContent('· since 5m ago');
+    expect(screen.getByTestId('worker-waiting-since')).toHaveTextContent('· 5m ago');
     expect(screen.getByTestId('worker-waiting-since')).toHaveClass('flex-shrink-0');
     expect(status).toHaveClass('text-warning-on');
     expect(screen.queryByRole('button', { name: /answer/i })).toBeNull();
@@ -86,7 +86,7 @@ describe('TaskCard with an agent', () => {
   it('should_say_it_waits_for_you_even_without_a_reason', () => {
     card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you · since 2h ago$/);
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you · 2h ago$/);
   });
 
   it('should_show_authorship_without_dot_and_the_pr_link_after_submit', () => {

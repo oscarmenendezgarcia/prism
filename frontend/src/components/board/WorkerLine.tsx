@@ -30,7 +30,7 @@ export function WorkerLine({ task }: { task: Task }) {
         ) : waiting ? (
           <p data-testid="worker-status" className={`flex items-end min-w-0 max-w-full text-xs leading-snug ${WORKER_STATE_TONE.blocked}`}>
             <span className="min-w-0 line-clamp-2" title={waiting}>{waiting}</span>
-            <span data-testid="worker-waiting-since" className="flex-shrink-0 whitespace-pre"> · since {seen}</span>
+            <span data-testid="worker-waiting-since" className="flex-shrink-0 whitespace-pre"> · {seen}</span>
           </p>
         ) : (
           <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${WORKER_STATE_TONE[view]}`}>{`${WORKER_STATE_TEXT[view]} · ${seen}`}</p>
@@ -76,7 +76,7 @@ export function WorkerLineCompact({ task }: { task: Task }) {
       {view === 'blocked' ? (
         <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`}>
           <span className="truncate">{workerStateLine(task.worker!, view)}</span>
-          <span className="flex-shrink-0 whitespace-pre"> · since {seen}</span>
+          <span className="flex-shrink-0 whitespace-pre"> · {seen}</span>
         </span>
       ) : (
         <span className={`truncate text-xs ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>

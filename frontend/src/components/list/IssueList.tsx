@@ -77,7 +77,7 @@ function Signal({ task }: { task: Task }) {
     return (
       <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`} title={line}>
         <span className="truncate">{line}</span>
-        <span className="flex-shrink-0 whitespace-pre"> · since {formatRelativeTime(task.worker.lastSeenAt, now)}</span>
+        <span className="flex-shrink-0 whitespace-pre"> · {formatRelativeTime(task.worker.lastSeenAt, now)}</span>
       </span>
     );
   }

@@ -105,7 +105,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         <dt className="text-text-tertiary">State</dt>
         <dd data-testid="worker-state" className={`m-0 min-w-0 break-words ${WORKER_STATE_TONE[view]}`}>
           {view === 'blocked'
-            ? `${workerStateLine(live, view)} · since ${sinceSign}`
+            ? `${workerStateLine(live, view)} · ${sinceSign}`
             : `${WORKER_STATE_TEXT[view]}${view === 'stale' ? ` for ${sinceSign.replace(' ago', '')}` : ` · last signal ${sinceSign}`}`}
         </dd>
         {live.label && <Fact term="Agent">{live.label}</Fact>}
