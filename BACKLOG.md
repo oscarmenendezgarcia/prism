@@ -93,17 +93,17 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
 - **Lista de harness abierta** [autónomo] · S — hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
-- **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *en curso: rama `feat/v2-agent-claim` (worktree `prism-wt/agents`), 7 commits, sin PR aún*
+- **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *PR #231 contra `v2` (raíz 964/964, MCP 84/84, build OK, revisada)*
   - Terminado: crear, listar y revocar en Ajustes → Agentes; la API identifica `{harness, member}`; herramientas destructivas prohibidas al rol agente; tests.
-- **Reclamo, progreso, bloqueo y entrega en la API** [autónomo; con la recomendación de D] · M — *en curso en `feat/v2-agent-claim`*
+- **Reclamo, progreso, bloqueo y entrega en la API** [autónomo; con la recomendación de D] · M — *PR #231*
   - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
-- **Herramientas MCP del contrato** [autónomo] · M — *en curso en `feat/v2-agent-claim`*
+- **Herramientas MCP del contrato** [autónomo] · M — *PR #231*
   - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
-- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *en curso: rama `feat/v2-worker-chip` (worktree `prism-wt/chip`, apilada sobre `feat/v2-agent-claim`): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes*
+- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *PR #232 contra `v2`, apilada sobre #231 (965/965 tests): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes. Falta mirarla en navegador con `impeccable`*
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
-- **Filtro por harness y miembro + «Te esperan»** [autónomo] · S
+- **Filtro por harness y miembro + «Te esperan»** [autónomo] · S — *API en #231, UI en #232*
   - Terminado: facetas guardables en filtros guardados; tests.
-- **Actor tipado en `task_history` desde el día 1** [autónomo; aprobado por Oscar vía Zeus 08/12] · M — *va con los tokens de agente para que ningún evento nazca sin tipo*
+- **Actor tipado en `task_history` desde el día 1** [autónomo; aprobado por Oscar vía Zeus 08/12] · M — *parcial: #231 guarda `actorMeta` (harness, miembro) en los eventos de agente; falta `actor_kind` en todos los eventos, `corrects_id` y que `X-Prism-Actor` no suplante*
   - Hoy `task_history.actor` es texto libre (nombre del usuario, cabecera `X-Prism-Actor` declarable, o «API»/«Prism»): no distingue persona, agente ni modelo.
   - Añadir `actor_kind` (`member` | `agent` | `command_bar` | `system`), `member_id`, `harness`, `model` y `request_id` (agrupa las acciones de una misma orden ⌘K); el tipo sale del token o la sesión, nunca de la cabecera.
   - Correcciones: si una persona cambia un campo cuyo último valor puso un agente o la barra, el evento guarda `corrects_id` → par (propuesta, corrección) listo para entrenar. Export JSONL de esos pares.
@@ -163,3 +163,4 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 - 08/12: Oscar (vía Zeus) aprueba la barra ⌘K en lenguaje natural y el actor tipado en `task_history`. Comprobado: hoy el actor es texto libre y no distingue persona, agente ni modelo → ítem en «Ahora». ⌘K y tagger, tras el contrato y el chip A. Nueva decisión J.
 - 08/12: hallazgos de Prometeo (vía Zeus): lista de harness abierta (falta Codex) pasa a «Ahora»; reglas de fechas y asignado anotadas en la barra de comandos.
 - 08/12: Oscar (vía Zeus) elige la **variante A** (chip «Codex · Pam» con punto de estado): decisión 0 cerrada. Contrato (`feat/v2-agent-claim`) y chip (`feat/v2-worker-chip`) ya en marcha; B y D se aplican con mi recomendación salvo que Oscar diga otra cosa. J sigue abierta.
+- 08/12 (tarde): PRs abiertas contra `v2`: #229 (prism init), #230 (Markdown), #231 (contrato de agentes, API + MCP), **#232 (chip y UI de agentes, apilada sobre #231; 965/965 tests)**. Orden de merge: #231 → #232. Rama `chore/v2-backlog` subida a origin: este fichero ya no depende de una máquina. Sin PR aún: lista de harness abierta (Codex) y el resto del actor tipado.
