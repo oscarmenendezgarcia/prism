@@ -8,7 +8,7 @@
  *   1. ensureDataDir   — create <dataDir> tree + write default settings.json
  *   2. startServer     — spawn server.js detached + write <dataDir>/prism.pid (skipped with --no-start)
  *   3. waitForServer   — poll /api/v1/auth/status until 200 (6 s budget)
- *   4. registerMcp     — merge mcpServers.prism into ~/.claude/settings.json (atomic)
+ *   4. registerMcp     — merge mcpServers.prism into ~/.claude.json (user scope, atomic)
  *   5. verifyClaude    — run `claude mcp list` as advisory check
  *
  * Exit codes:
@@ -78,10 +78,12 @@ function isPidAlive(pid) {
  * A crash mid-write leaves only the .tmp file — never a partial target.
  * @param {string} filePath
  * @param {object} obj
+ * @param {number} [mode] - permission bits for the written file
  */
-function atomicWriteJson(filePath, obj) {
+function atomicWriteJson(filePath, obj, mode) {
   const tmp = filePath + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', mode === undefined ? 'utf8' : { encoding: 'utf8', mode });
+  if (mode !== undefined) fs.chmodSync(tmp, mode);
   fs.renameSync(tmp, filePath);
 }
 
@@ -154,63 +156,93 @@ async function waitForServer(port, timeoutMs = SERVER_BOOT_BUDGET_MS) {
 // ---------------------------------------------------------------------------
 
 /**
- * Merges `mcpServers.prism` into `~/.claude/settings.json` atomically.
+ * Reads a JSON object file. Returns `{}` when the file is absent or empty.
+ * Throws a SyntaxError when it holds malformed JSON.
+ * @param {string} filePath
+ * @returns {{ data: object, existed: boolean }}
+ */
+function readJsonIfPresent(filePath) {
+  if (!fs.existsSync(filePath)) return { data: {}, existed: false };
+  const raw = fs.readFileSync(filePath, 'utf8').trim();
+  return { data: raw.length > 0 ? JSON.parse(raw) : {}, existed: true };
+}
+
+/**
+ * Removes `mcpServers.prism` from `~/.claude/settings.json`, where earlier
+ * versions of `prism init` wrote it (Claude Code never read it there).
+ * Leaves every other key intact; does nothing when the file is absent,
+ * malformed, or has no such entry.
+ *
+ * @param {string} homedir
+ * @returns {boolean} true when the legacy entry was removed
+ */
+function removeLegacyMcpEntry(homedir) {
+  const legacyPath = path.join(homedir, '.claude', 'settings.json');
+  let legacy;
+  try {
+    legacy = readJsonIfPresent(legacyPath);
+  } catch {
+    return false;
+  }
+  const servers = legacy.data.mcpServers;
+  if (!servers || !Object.prototype.hasOwnProperty.call(servers, MCP_KEY)) return false;
+
+  delete servers[MCP_KEY];
+  atomicWriteJson(legacyPath, legacy.data, fs.statSync(legacyPath).mode & 0o777);
+  return true;
+}
+
+/**
+ * Merges `mcpServers.prism` into `~/.claude.json` (Claude Code's user-scope
+ * MCP servers, the same place `claude mcp add --scope user` writes) atomically.
  * Preserves all existing top-level keys and sibling `mcpServers.*` entries.
  * Aborts (without writing) when the file exists but contains malformed JSON.
+ * Then removes the legacy entry from `~/.claude/settings.json`, if any.
  *
  * @param {string} packageRoot  - absolute path to the installed package
  * @param {string} homedir      - user home directory (injectable for tests)
  * @returns {{ action: 'created' | 'updated' | 'unchanged' }}
  */
 function registerMcp(packageRoot, homedir) {
-  const claudeDir    = path.join(homedir, '.claude');
-  const settingsPath = path.join(claudeDir, 'settings.json');
-  const mcpServerPath = path.resolve(packageRoot, 'mcp', 'mcp-server.js');
+  const claudeJsonPath = path.join(homedir, '.claude.json');
+  const mcpServerPath  = path.resolve(packageRoot, 'mcp', 'mcp-server.js');
 
-  // Ensure ~/.claude/ exists
-  fs.mkdirSync(claudeDir, { recursive: true });
-
-  // Read existing settings (or start with empty object)
-  let settings = {};
-  let fileExisted = false;
-
-  if (fs.existsSync(settingsPath)) {
-    fileExisted = true;
-    const raw = fs.readFileSync(settingsPath, 'utf8').trim();
-    if (raw.length > 0) {
-      try {
-        settings = JSON.parse(raw);
-      } catch {
-        // Malformed — abort this step to avoid overwriting user data
-        console.error(
-          `[init] mcp        : ERROR — ${settingsPath} contains invalid JSON.\n` +
-          `                    Fix the file manually, then re-run prism init.`
-        );
-        return { action: 'unchanged' };
-      }
-    }
+  let config, fileExisted;
+  try {
+    ({ data: config, existed: fileExisted } = readJsonIfPresent(claudeJsonPath));
+  } catch {
+    // Malformed — abort this step to avoid overwriting user data
+    console.error(
+      `[init] mcp        : ERROR — ${claudeJsonPath} contains invalid JSON.\n` +
+      `                    Fix the file manually, then re-run prism init.`
+    );
+    return { action: 'unchanged' };
   }
 
-  // Determine current mcp entry (if any)
-  const existing = settings.mcpServers && settings.mcpServers[MCP_KEY];
+  const existing = config.mcpServers && config.mcpServers[MCP_KEY];
   const newEntry = { command: 'node', args: [mcpServerPath] };
 
+  let action;
   if (
     existing &&
     existing.command === newEntry.command &&
     Array.isArray(existing.args) &&
     existing.args[0] === mcpServerPath
   ) {
-    return { action: 'unchanged' };
+    action = 'unchanged';
+  } else {
+    // Merge: preserve all top-level keys + all other mcpServers entries
+    config.mcpServers = Object.assign({}, config.mcpServers || {}, {
+      [MCP_KEY]: newEntry,
+    });
+    // ~/.claude.json holds account data: keep its mode, or create it private.
+    const mode = fileExisted ? fs.statSync(claudeJsonPath).mode & 0o777 : 0o600;
+    atomicWriteJson(claudeJsonPath, config, mode);
+    action = fileExisted ? 'updated' : 'created';
   }
 
-  // Merge: preserve all top-level keys + all other mcpServers entries
-  settings.mcpServers = Object.assign({}, settings.mcpServers || {}, {
-    [MCP_KEY]: newEntry,
-  });
-
-  atomicWriteJson(settingsPath, settings);
-  return { action: fileExisted ? 'updated' : 'created' };
+  removeLegacyMcpEntry(homedir);
+  return { action };
 }
 
 // ---------------------------------------------------------------------------
@@ -361,7 +393,7 @@ async function run(flags = {}) {
   // ── Step 4: registerMcp ─────────────────────────────────────────────────
   try {
     const result = registerMcp(pkgRoot, homedir);
-    log(`[init] mcp        : ${result.action}`);
+    log(`[init] mcp        : ${path.join(homedir, '.claude.json')} (${result.action})`);
     if (result.action === 'unchanged') {
       // Could be a skip due to malformed JSON — already logged above in registerMcp
     }
@@ -402,6 +434,7 @@ module.exports = {
   startServer,
   waitForServer,
   registerMcp,
+  removeLegacyMcpEntry,
   verifyClaude,
   ensureDataDir,
 };
