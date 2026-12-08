@@ -183,25 +183,40 @@ const MOCK_TASKS_SPACE2 = {
   done:          [],
 };
 
+/** One issue of a space as its own route answers: with its status, or TASK_NOT_FOUND. */
+function respondIssue(res, tasksByStatus, taskId) {
+  for (const [statusId, tasks] of Object.entries(tasksByStatus)) {
+    const task = tasks.find((t) => t.id === taskId);
+    if (task) return respond(res, 200, { ...task, statusId });
+  }
+  return respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: `Task with id '${taskId}' not found` } });
+}
+
 /**
  * Wire up the mock server to serve the space-based endpoints used by
- * getTask's all-spaces iteration path.
+ * getTask: the list of spaces, each space's tasks, and each issue on its own.
  *
  * @param {object} [space1Tasks]  - Tasks for space-1 (defaults to MOCK_TASKS).
  * @param {object} [space2Tasks]  - Tasks for space-2 (defaults to MOCK_TASKS_SPACE2).
+ * @param {string[]} [reads] - Collects the issues read on their own route.
  */
-function setupGetTaskMock(space1Tasks = MOCK_TASKS, space2Tasks = MOCK_TASKS_SPACE2) {
+function setupGetTaskMock(space1Tasks = MOCK_TASKS, space2Tasks = MOCK_TASKS_SPACE2, reads = []) {
+  const bySpace = { 'space-1': space1Tasks, 'space-2': space2Tasks };
   mockHandler = (req, res) => {
     if (req.method !== 'GET') return;
 
     if (req.url === '/api/v1/spaces') {
       return respond(res, 200, MOCK_SPACES);
     }
-    if (req.url === '/api/v1/spaces/space-1/tasks') {
-      return respond(res, 200, space1Tasks);
+    const list = /^\/api\/v1\/spaces\/([^/]+)\/tasks$/.exec(req.url);
+    if (list && bySpace[list[1]]) return respond(res, 200, bySpace[list[1]]);
+    const one = /^\/api\/v1\/spaces\/([^/]+)\/tasks\/([^/]+)$/.exec(req.url);
+    if (one && bySpace[one[1]]) {
+      reads.push(req.url);
+      return respondIssue(res, bySpace[one[1]], one[2]);
     }
-    if (req.url === '/api/v1/spaces/space-2/tasks') {
-      return respond(res, 200, space2Tasks);
+    if (req.url.startsWith('/api/v1/issues/')) {
+      return respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: 'not found' } });
     }
   };
 }
@@ -262,24 +277,25 @@ describe('getTask', () => {
 
   // --- explicit spaceId path ---
 
-  it('returns task with spaceId when spaceId is explicitly provided', async () => {
-    mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/space-1/tasks') {
-        return respond(res, 200, MOCK_TASKS);
-      }
-    };
+  it('reads the issue on its own route once it finds its space, which keeps a claim alive', async () => {
+    const reads = [];
+    setupGetTaskMock(MOCK_TASKS, MOCK_TASKS_SPACE2, reads);
+    const result = await getTask('task-x');
+    assert.equal(result.spaceId, 'space-2');
+    assert.deepEqual(reads, ['/api/v1/spaces/space-2/tasks/task-x']);
+  });
+
+  it('returns task with spaceId when spaceId is explicitly provided, read on its own route', async () => {
+    const reads = [];
+    setupGetTaskMock(MOCK_TASKS, MOCK_TASKS_SPACE2, reads);
     const result = await getTask('task-2', 'space-1');
     assert.equal(result.id, 'task-2');
     assert.equal(result.column, 'todo');
     assert.equal(result.spaceId, 'space-1');
+    assert.deepEqual(reads, ['/api/v1/spaces/space-1/tasks/task-2']);
   });
 
   it('returns TASK_NOT_FOUND when explicit spaceId provided but task absent', async () => {
-    mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/space-1/tasks') {
-        return respond(res, 200, MOCK_TASKS);
-      }
-    };
     const result = await getTask('nonexistent-id', 'space-1');
     assert.equal(result.error, true);
     assert.equal(result.code, 'TASK_NOT_FOUND');
@@ -287,7 +303,7 @@ describe('getTask', () => {
 
   it('propagates error when explicit spaceId request fails', async () => {
     mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/bad-space/tasks') {
+      if (req.method === 'GET' && req.url === '/api/v1/spaces/bad-space/tasks/task-1') {
         return respond(res, 404, { error: { code: 'SPACE_NOT_FOUND', message: 'space not found' } });
       }
     };

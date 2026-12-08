@@ -201,10 +201,11 @@ export async function findIssues({ spaceId, ...query } = {}) {
 /**
  * Get a single task by ID or key, such as WEB-142, searching all statuses.
  *
- * When spaceId is provided the search is limited to that space.
+ * When spaceId is provided the issue is read from that space.
  * When omitted, all spaces are iterated in order and the first match is
- * returned. The response always includes a `spaceId` field so callers know
- * which space the task belongs to.
+ * read. The response always includes a `spaceId` field so callers know
+ * which space the task belongs to. The issue itself is always read at the end,
+ * because that keeps the claim of the agent that holds it alive while it polls.
  *
  * @param {string} id      - Task UUID.
  * @param {string} [spaceId] - Optional space ID.
@@ -232,11 +233,16 @@ export async function getTask(id, spaceId) {
     return null;
   }
 
+  /** The issue as its own route gives it, or what to answer if it cannot. */
+  async function readIssue(sid, taskId) {
+    const issue = await request('GET', `${tasksBasePath(sid)}/${encodeURIComponent(taskId)}`);
+    return issue.error ? issue : { ...issue, column: issue.statusId, spaceId: sid };
+  }
+
   if (spaceId) {
-    // Explicit space — search only there.
-    const result = await request('GET', tasksBasePath(spaceId));
-    if (result.error) return result;
-    return findInResult(result, spaceId) ?? findByOldKey();
+    // Explicit space — read only there.
+    const issue = await readIssue(spaceId, id);
+    return issue.code === 'TASK_NOT_FOUND' ? findByOldKey() : issue;
   }
 
   // No spaceId — iterate every space until the task is found.
@@ -247,7 +253,9 @@ export async function getTask(id, spaceId) {
     const result = await request('GET', tasksBasePath(space.id));
     if (result.error) continue; // Skip unreachable spaces.
     const found = findInResult(result, space.id);
-    if (found) return found;
+    if (!found) continue;
+    const issue = await readIssue(space.id, found.id);
+    return issue.error ? found : issue;
   }
 
   return findByOldKey();
