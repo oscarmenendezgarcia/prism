@@ -52,6 +52,22 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 11m ago');
   });
 
+  it('should_show_the_last_progress_of_a_working_agent_in_one_line', () => {
+    const text = 'Tests green, now wiring the webhook handler and the retries';
+    card({ ...TASK, worker: { ...WORKER, lastProgress: { text, at: ago(1) } } });
+    const progress = screen.getByTestId('worker-progress');
+    expect(progress).toHaveTextContent(text);
+    expect(progress).toHaveClass('truncate');
+    expect(progress).toHaveAttribute('title', text);
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(`${text} · 1m ago`);
+  });
+
+  it('should_not_show_old_progress_once_the_agent_is_quiet', () => {
+    card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26), lastProgress: { text: 'Tests green', at: ago(26) } } });
+    expect(screen.queryByTestId('worker-progress')).toBeNull();
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 26m ago');
+  });
+
   it('should_show_the_question_and_open_the_detail_on_answer', () => {
     card({
       ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1, pendingQuestionText: 'Client or webhook?',

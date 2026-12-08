@@ -1,6 +1,7 @@
 /**
- * What the agent of a card is doing, in one line under its chip: how it goes, the question it
- * asks (with a way to answer) or why it is blocked. After it delivers, who did and the pull request.
+ * What the agent of a card is doing, in one line under its chip: its last progress note or how
+ * it goes, the question it asks (with a way to answer) or why it is blocked. After it delivers,
+ * who did and the pull request.
  */
 
 import type { Task } from '@/types';
@@ -24,6 +25,7 @@ export function WorkerLine({ task }: { task: Task }) {
     const view = workerView(worker, now);
     const seen = formatRelativeTime(worker.lastSeenAt, now);
     const question = view === 'waiting' ? openQuestion(task) : undefined;
+    const progress = view === 'working' ? worker.lastProgress?.text : undefined;
     const text = view === 'blocked'
       ? `Blocked${worker.blockReason ? `: ${worker.blockReason}` : ''}`
       : view === 'waiting'
@@ -32,7 +34,14 @@ export function WorkerLine({ task }: { task: Task }) {
     return (
       <div className="flex flex-col items-start gap-1 min-w-0 w-full" data-testid="worker-line">
         <WorkerChip worker={worker} view={view} details={[`since ${formatRelativeTime(worker.claimedAt, now)}`]} />
-        <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${LINE_TONE[view]}`}>{text}</p>
+        {progress ? (
+          <p data-testid="worker-status" className={`flex min-w-0 max-w-full text-xs leading-snug ${LINE_TONE.working}`}>
+            <span data-testid="worker-progress" className="truncate" title={progress}>{progress}</span>
+            <span className="flex-shrink-0 whitespace-pre"> · {seen}</span>
+          </p>
+        ) : (
+          <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${LINE_TONE[view]}`}>{text}</p>
+        )}
         {view === 'waiting' && (
           <button
             type="button"
