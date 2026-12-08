@@ -12,7 +12,7 @@ const fs     = require('node:fs');
 const os     = require('node:os');
 const path   = require('node:path');
 
-const { registerMcp } = require('../bin/init.js');
+const { registerMcp, run } = require('../bin/init.js');
 
 const PACKAGE_ROOT   = '/opt/prism-kanban';
 const MCP_SERVER     = path.resolve(PACKAGE_ROOT, 'mcp', 'mcp-server.js');
@@ -20,6 +20,10 @@ const PRISM_ENTRY    = { command: 'node', args: [MCP_SERVER] };
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function tempFilesIn(dir) {
+  return fs.readdirSync(dir).filter((name) => name.endsWith('.tmp'));
 }
 
 function writeJson(filePath, obj) {
@@ -46,7 +50,7 @@ describe('registerMcp', () => {
     assert.deepEqual(result, { action: 'created' });
     assert.deepEqual(readJson(claudeJson), { mcpServers: { prism: PRISM_ENTRY } });
     assert.equal(fs.statSync(claudeJson).mode & 0o777, 0o600);
-    assert.equal(fs.existsSync(claudeJson + '.tmp'), false, 'no temp file left behind');
+    assert.deepEqual(tempFilesIn(home), [], 'no temp file left behind');
     assert.equal(fs.existsSync(legacySettings), false, 'must not create ~/.claude/settings.json');
   });
 
@@ -81,18 +85,60 @@ describe('registerMcp', () => {
     assert.equal(fs.readFileSync(claudeJson, 'utf8'), before);
   });
 
-  test('malformed ~/.claude.json: aborts without writing anything', (t) => {
-    t.mock.method(console, 'error', () => {});
-    fs.writeFileSync(claudeJson, '{ "numStartups": 1, ');
+  for (const [name, content] of [
+    ['malformed JSON',        '{ "numStartups": 1, '],
+    ['an array root',         '[]'],
+    ['a string mcpServers',   '{"numStartups":1,"mcpServers":"prism"}'],
+  ]) {
+    test(`~/.claude.json with ${name}: skips without writing anything`, (t) => {
+      t.mock.method(console, 'error', () => {});
+      fs.writeFileSync(claudeJson, content);
+      writeJson(legacySettings, { mcpServers: { prism: { command: 'node', args: ['/old.js'] } } });
+
+      const result = registerMcp(PACKAGE_ROOT, home);
+
+      assert.deepEqual(result, { action: 'skipped' });
+      assert.equal(fs.readFileSync(claudeJson, 'utf8'), content);
+      assert.deepEqual(tempFilesIn(home), []);
+      assert.ok(readJson(legacySettings).mcpServers.prism, 'legacy file untouched on abort');
+      assert.match(console.error.mock.calls[0].arguments[0], /\.claude\.json is not valid JSON/);
+    });
+  }
+
+  test('symlinked ~/.claude.json: keeps the link and writes the target', () => {
+    const target = path.join(home, 'dotfiles', 'claude.json');
+    writeJson(target, { numStartups: 3, mcpServers: { other: { command: 'x' } } });
+    fs.symlinkSync(target, claudeJson);
+
+    assert.deepEqual(registerMcp(PACKAGE_ROOT, home), { action: 'updated' });
+
+    assert.ok(fs.lstatSync(claudeJson).isSymbolicLink(), 'the link survives');
+    assert.deepEqual(readJson(target), {
+      numStartups: 3,
+      mcpServers: { other: { command: 'x' }, prism: PRISM_ENTRY },
+    });
+    assert.deepEqual(tempFilesIn(home), []);
+    assert.deepEqual(tempFilesIn(path.dirname(target)), []);
+  });
+
+  test('a failed legacy cleanup is logged, removes its temp file and keeps the registration', (t) => {
+    const errors = [];
+    t.mock.method(console, 'error', (msg) => errors.push(msg));
+    const rename = fs.renameSync;
+    t.mock.method(fs, 'renameSync', (from, to) => {
+      if (to.endsWith('settings.json')) throw new Error('disk full');
+      return rename(from, to);
+    });
     writeJson(legacySettings, { mcpServers: { prism: { command: 'node', args: ['/old.js'] } } });
 
     const result = registerMcp(PACKAGE_ROOT, home);
 
-    assert.deepEqual(result, { action: 'unchanged' });
-    assert.equal(fs.readFileSync(claudeJson, 'utf8'), '{ "numStartups": 1, ');
-    assert.equal(fs.existsSync(claudeJson + '.tmp'), false);
-    assert.ok(readJson(legacySettings).mcpServers.prism, 'legacy file untouched on abort');
-    assert.match(console.error.mock.calls[0].arguments[0], /\.claude\.json contains invalid JSON/);
+    assert.deepEqual(result, { action: 'created' });
+    assert.deepEqual(readJson(claudeJson).mcpServers.prism, PRISM_ENTRY);
+    assert.ok(readJson(legacySettings).mcpServers.prism, 'legacy file left as it was');
+    assert.deepEqual(tempFilesIn(path.dirname(legacySettings)), [], 'temp file removed on failure');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /could not remove the old entry .*disk full/);
   });
 
   test('legacy ~/.claude/settings.json: removes only mcpServers.prism', () => {
@@ -127,6 +173,31 @@ describe('registerMcp', () => {
     writeJson(legacySettings, { mcpServers: { prism: PRISM_ENTRY } });
 
     assert.deepEqual(registerMcp(PACKAGE_ROOT, home), { action: 'unchanged' });
-    assert.deepEqual(readJson(legacySettings), { mcpServers: {} });
+    assert.deepEqual(readJson(legacySettings), {}, 'an emptied mcpServers is dropped');
+  });
+});
+
+describe('run', () => {
+  test('a skipped MCP registration is reported as a warning', async (t) => {
+    const home    = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-init-home-'));
+    const dataDir = path.join(home, 'data');
+    const savedPath = process.env.PATH;
+    t.after(() => {
+      process.env.PATH = savedPath;
+      fs.rmSync(home, { recursive: true, force: true });
+    });
+    // Without PATH, the `claude mcp list` check finds no claude binary.
+    process.env.PATH = '';
+    const lines = [];
+    t.mock.method(console, 'log', (msg) => lines.push(msg));
+    t.mock.method(console, 'error', () => {});
+    fs.writeFileSync(path.join(home, '.claude.json'), '[]');
+
+    await run({ dataDir, noStart: true, homedir: home, packageRoot: PACKAGE_ROOT });
+
+    assert.ok(lines.some((l) => /\[init\] mcp {8}: WARNING — not registered/.test(l)), lines.join('\n'));
+    assert.ok(!lines.some((l) => /\(skipped\)|\(unchanged\)/.test(l)));
+    assert.ok(lines.includes('[init] claude     : not found — skipping MCP verification'));
+    assert.equal(lines.at(-1), '[init] Done with warnings: 1');
   });
 });
