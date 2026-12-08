@@ -6,7 +6,10 @@
 import type { IssueFilters, ListSort, ListSortField, ViewName } from '@/types';
 import { PRIORITIES, TYPES, localToday } from '@/utils/issues';
 
-const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label'] as const;
+const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'] as const;
+const FLAG_FIELDS = ['claimable', 'waiting'] as const;
+/** What the server takes as a harness. */
+const HARNESS_IDS: string[] = ['claude-code', 'codex', 'opencode', 'pi', 'hermes', 'codync', 'cursor', 'gemini', 'other'];
 const DUE = ['overdue', 'week', 'none'] as const;
 /** What the server takes as text. */
 const TEXT_MAX = 200;
@@ -21,6 +24,7 @@ export function cleanFilters(filters: IssueFilters): IssueFilters {
     const values = filters[field];
     if (values && values.length > 0) (clean[field] as string[]) = [...new Set<string>(values)];
   }
+  for (const field of FLAG_FIELDS) if (filters[field]) clean[field] = true;
   if (filters.due) clean.due = filters.due;
   const q = filters.q?.trim();
   if (q) clean.q = q;
@@ -36,6 +40,7 @@ export const filterCount = (filters: IssueFilters) => Object.keys(cleanFilters(f
 export function appendFilters(params: URLSearchParams, filters: IssueFilters): void {
   const clean = cleanFilters(filters);
   for (const field of LIST_FIELDS) for (const value of clean[field] ?? []) params.append(field, value);
+  for (const field of FLAG_FIELDS) if (clean[field]) params.set(field, '1');
   if (clean.due) {
     params.set('due', clean.due);
     // What is overdue depends on the day of whoever looks, not on that of the server.
@@ -51,9 +56,14 @@ export function readLocation(search: string): { space?: string; view: ViewName; 
   for (const field of LIST_FIELDS) {
     if (params.has(field)) (filters[field] as string[]) = params.getAll(field);
   }
+  for (const field of FLAG_FIELDS) {
+    const flag = params.get(field);
+    if (flag === '1' || flag === 'true') filters[field] = true;
+  }
   // The server would refuse these, on every poll, and nothing on screen would say why.
   filters.type = filters.type?.filter((id) => TYPES.some((t) => t.id === id));
   filters.priority = filters.priority?.filter((id) => PRIORITIES.some((p) => p.id === id));
+  filters.harness = filters.harness?.filter((id) => HARNESS_IDS.includes(id));
   const due = params.get('due') as IssueFilters['due'];
   if (due && DUE.includes(due)) filters.due = due;
   const q = params.get('q');
@@ -74,7 +84,7 @@ export function writeLocation(
   { space, view, filters, sort }: { space: string; view: ViewName; filters: IssueFilters; sort: ListSort },
 ): string {
   const params = new URLSearchParams(search);
-  for (const name of [...LIST_FIELDS, 'due', 'today', 'q', 'view', 'space', 'sort', 'dir']) params.delete(name);
+  for (const name of [...LIST_FIELDS, ...FLAG_FIELDS, 'due', 'today', 'q', 'view', 'space', 'sort', 'dir']) params.delete(name);
   const filtering = hasFilters(filters);
   if (view === 'list' || filtering) params.set('space', space);
   if (view === 'list') params.set('view', 'list');
