@@ -658,6 +658,13 @@ describe('TaskDetailPanel — description as Markdown', () => {
     expect(document.getElementById('detail-description')).toBeNull();
   });
 
+  it('shows an image as a link to it, so opening the issue requests nothing', () => {
+    show('![x](https://evil.test/p.png)');
+    const view = descriptionView()!;
+    expect(view.querySelector('img')).toBeNull();
+    expect(screen.getByRole('link', { name: 'x' })).toHaveAttribute('href', 'https://evil.test/p.png');
+  });
+
   it('renders untrusted text safely: no raw HTML, no script links, links open in a new tab without access back', () => {
     show([
       '<script>window.__pwned = true</script>',

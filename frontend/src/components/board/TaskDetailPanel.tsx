@@ -781,7 +781,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     data-testid="detail-description-view"
                     className={`w-full min-h-[1.5rem] break-words border-b border-transparent rounded-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-[border-color] duration-fast ease-default ${descriptionEditable ? 'cursor-text hover:border-border/25' : ''} ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                   >
-                    <MarkdownViewer content={localDescription} />
+                    <MarkdownViewer content={localDescription} allowImages={false} />
                   </div>
                 )}
               </div>

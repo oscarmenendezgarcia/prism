@@ -118,6 +118,31 @@ describe('MarkdownViewer — links', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Images
+// ---------------------------------------------------------------------------
+
+describe('MarkdownViewer — images', () => {
+  it('renders images by default', () => {
+    const { container } = renderMd('![chart](https://example.com/c.png)');
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://example.com/c.png');
+  });
+
+  it('with allowImages={false}, an image is a link to it and nothing is fetched', () => {
+    const { container } = render(<MarkdownViewer content="![chart](https://example.com/c.png)" allowImages={false} />);
+    expect(container.querySelector('img')).toBeNull();
+    const link = screen.getByRole('link', { name: 'chart' });
+    expect(link).toHaveAttribute('href', 'https://example.com/c.png');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('with allowImages={false}, an image without alt text shows its URL', () => {
+    render(<MarkdownViewer content="![](https://example.com/c.png)" allowImages={false} />);
+    expect(screen.getByRole('link', { name: 'https://example.com/c.png' })).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Lists
 // ---------------------------------------------------------------------------
 
