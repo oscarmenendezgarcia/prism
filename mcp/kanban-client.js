@@ -384,44 +384,13 @@ export async function deleteSpace(id) {
 /**
  * Create a comment on a task.
  *
- * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string, options?: string[] }} params
+ * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question', author?: string, parentId?: string }} params
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId, options }) {
+export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId }) {
   const body = { text, type, author };
   if (parentId    !== undefined) body.parentId    = parentId;
-  if (options     !== undefined) body.options     = options;
   return request('POST', `/spaces/${spaceId}/tasks/${taskId}/comments`, body);
-}
-
-/**
- * Answer an existing question comment.
- *
- * Steps:
- *   1. Creates a new 'answer' comment with parentId = commentId.
- *   2. Marks the original question as resolved=true via PATCH.
- *
- * @param {{ spaceId: string, taskId: string, commentId: string, answer: string, author?: string }} params
- * @returns {Promise<{ answerComment: object, resolvedQuestion: object }|{ error: true, code: string, message: string }>}
- */
-export async function answerComment({ spaceId, taskId, commentId, answer, author = 'user' }) {
-  // 1. Create the answer comment.
-  const answerComment = await request(
-    'POST',
-    `/spaces/${spaceId}/tasks/${taskId}/comments`,
-    { text: answer, type: 'answer', author, parentId: commentId },
-  );
-  if (answerComment.error) return answerComment;
-
-  // 2. Mark the original question as resolved.
-  const resolvedQuestion = await request(
-    'PATCH',
-    `/spaces/${spaceId}/tasks/${taskId}/comments/${commentId}`,
-    { resolved: true },
-  );
-  if (resolvedQuestion.error) return resolvedQuestion;
-
-  return { answerComment, resolvedQuestion };
 }
 
 // ---------------------------------------------------------------------------
@@ -441,10 +410,6 @@ export function reportProgress({ id, spaceId, text }) {
 
 export function blockTask({ id, spaceId, reason }) {
   return request('POST', `${taskPath(spaceId, id)}/block`, { reason });
-}
-
-export function unblockTask({ id, spaceId }) {
-  return request('POST', `${taskPath(spaceId, id)}/unblock`, {});
 }
 
 export function submitTask({ id, spaceId, prUrl, summary }) {

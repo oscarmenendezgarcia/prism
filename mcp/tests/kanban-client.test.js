@@ -43,11 +43,9 @@ const {
   deleteTask,
   clearBoard,
   addComment,
-  answerComment,
   claimTask,
   reportProgress,
   blockTask,
-  unblockTask,
   submitTask,
   releaseTask,
   findIssues,
@@ -645,51 +643,6 @@ describe('addComment', () => {
 });
 
 // ---------------------------------------------------------------------------
-// answerComment
-// ---------------------------------------------------------------------------
-
-describe('answerComment', () => {
-  before(async () => { if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r)); });
-
-  it('makes POST (create answer) then PATCH (resolve question)', async () => {
-    const calls = [];
-    mockHandler = async (req, res) => {
-      const body = await readBody(req);
-      calls.push({ method: req.method, url: req.url, body });
-      if (req.method === 'POST') {
-        respond(res, 201, { id: 'answer-1', type: 'answer', text: 'because X', author: 'dev', parentId: 'q-1', resolved: false, createdAt: '2026-01-01T00:00:00.000Z' });
-      } else {
-        respond(res, 200, { id: 'q-1', type: 'question', text: '?', author: 'agent', resolved: true, updatedAt: '2026-01-01T00:00:00.000Z' });
-      }
-    };
-
-    const result = await answerComment({ spaceId: 'sp1', taskId: 'tk1', commentId: 'q-1', answer: 'because X', author: 'dev' });
-    assert.equal(calls.length, 2, 'expected 2 HTTP calls');
-    assert.equal(calls[0].method, 'POST');
-    assert.equal(calls[0].url, '/api/v1/spaces/sp1/tasks/tk1/comments');
-    assert.equal(calls[0].body.type, 'answer');
-    assert.equal(calls[0].body.parentId, 'q-1');
-    assert.equal(calls[1].method, 'PATCH');
-    assert.equal(calls[1].url, '/api/v1/spaces/sp1/tasks/tk1/comments/q-1');
-    assert.equal(calls[1].body.resolved, true);
-    assert.ok(result.answerComment, 'answerComment should be in result');
-    assert.ok(result.resolvedQuestion, 'resolvedQuestion should be in result');
-    assert.equal(result.resolvedQuestion.resolved, true);
-  });
-
-  it('returns error if POST fails', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: 'not found' } });
-    };
-
-    const result = await answerComment({ spaceId: 'sp1', taskId: 'missing', commentId: 'q-1', answer: 'x' });
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'TASK_NOT_FOUND');
-  });
-});
-
-
-// ---------------------------------------------------------------------------
 // Working an issue
 // ---------------------------------------------------------------------------
 
@@ -707,7 +660,6 @@ describe('working an issue', () => {
     await claimTask({ id: 'tk1', spaceId: 'sp1', model: 'm', branch: 'b' });
     await reportProgress({ id: 'tk1', spaceId: 'sp1', text: 'hi' });
     await blockTask({ id: 'tk1', spaceId: 'sp1', reason: 'why' });
-    await unblockTask({ id: 'tk1', spaceId: 'sp1' });
     await submitTask({ id: 'tk1', spaceId: 'sp1', prUrl: 'https://x.test/pull/1', summary: 's' });
     await releaseTask({ id: 'tk1', spaceId: 'sp1', reason: 'r' });
     await claimTask({ id: 'tk1' });
@@ -715,14 +667,13 @@ describe('working an issue', () => {
       'POST /api/v1/spaces/sp1/tasks/tk1/claim',
       'POST /api/v1/spaces/sp1/tasks/tk1/progress',
       'POST /api/v1/spaces/sp1/tasks/tk1/block',
-      'POST /api/v1/spaces/sp1/tasks/tk1/unblock',
       'POST /api/v1/spaces/sp1/tasks/tk1/submit',
       'DELETE /api/v1/spaces/sp1/tasks/tk1/claim',
       'POST /api/v1/tasks/tk1/claim',
     ]);
     assert.deepEqual(calls[0].body, { model: 'm', branch: 'b' });
-    assert.deepEqual(calls[4].body, { prUrl: 'https://x.test/pull/1', summary: 's' });
-    assert.deepEqual(calls[5].body, { reason: 'r' });
+    assert.deepEqual(calls[3].body, { prUrl: 'https://x.test/pull/1', summary: 's' });
+    assert.deepEqual(calls[4].body, { reason: 'r' });
   });
 
   it('keeps who has the issue when it is taken', async () => {

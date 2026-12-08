@@ -8,10 +8,10 @@
  * ADR-1 (Spaces): All 7 existing tools gain an optional spaceId parameter.
  *   4 new tools: kanban_list_spaces, kanban_create_space,
  *                kanban_rename_space, kanban_delete_space.
- * Comments: kanban_add_comment, kanban_answer_comment. An agent that leaves a question
- * and exits waits for the answer, then runs again with it.
+ * Comments: kanban_add_comment, for notes.
  * Working an issue, from any harness: kanban_claim_task, kanban_report_progress,
- * kanban_block_task, kanban_unblock_task, kanban_submit_task, kanban_release_task.
+ * kanban_block_task, kanban_submit_task, kanban_release_task. Questions and answers happen
+ * in the agent's own harness: kanban_block_task only says it waits for a person, and why.
  *
  * Transport: StdioServerTransport (Claude Code manages process lifecycle).
  * All logs go to stderr — stdout is reserved for the MCP protocol.
@@ -40,11 +40,9 @@ import {
   deleteSpace,
   searchTasks,
   addComment,
-  answerComment,
   claimTask,
   reportProgress,
   blockTask,
-  unblockTask,
   submitTask,
   releaseTask,
   setClientName,
@@ -243,7 +241,7 @@ server.tool(
     claimable: z.boolean().optional().describe('true: only issues an agent can take now: to do, agents allowed, nobody has them, nothing open they wait for. Start here to find work.'),
     harness:   z.array(z.string()).optional().describe('Issues worked, or delivered, from these harnesses: claude-code, codex, opencode, pi, hermes, codync, cursor, gemini, other.'),
     workingFor: z.array(z.string()).optional().describe('Ids of the members whose agents are working on them now.'),
-    waiting:   z.boolean().optional().describe('true: only issues where an agent waits for a person: it asked a question or is blocked.'),
+    waiting:   z.boolean().optional().describe('true: only issues where an agent waits for a person: it is blocked, with its reason.'),
     sort:     z.enum(['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created']).optional().describe('Defaults to key.'),
     dir:      z.enum(['asc', 'desc']).optional().describe('Defaults to desc.'),
     offset:   z.number().int().min(0).optional(),
@@ -543,63 +541,34 @@ server.tool(
 
 server.tool(
   'kanban_add_comment',
-  'Add a comment to a kanban task. ' +
-  "An agent that leaves a question and exits waits for the answer, then runs again with it. " +
-  'Use kanban_answer_comment to answer a question.',
+  'Add a note to a kanban task. ' +
+  'Working an issue from your own harness, ask your questions there, and use kanban_block_task to show that you wait for a person.',
   {
     spaceId: requiredSpaceIdSchema,
     taskId:  taskIdSchema.describe('Task ID to comment on.'),
     text:    z.string().describe('Comment body (max 5000 characters).'),
     type:    z
-      .enum(['note', 'question', 'answer'])
+      .enum(['note', 'question'])
+      .optional()
       .describe(
-        "'note' — informational; " +
-        "'question' — waits for an answer; " +
-        "'answer' — reply to a question (use kanban_answer_comment instead).",
+        "'note' (the default). " +
+        "'question' only when Prism itself launched you to run this card: it asks the user, and you stop.",
       ),
     author: z
       .string()
       .optional()
       .describe("Author name. Defaults to 'user'."),
-    options: z
-      .array(z.string())
-      .max(10)
-      .optional()
-      .describe("For a 'question': answers you suggest, so that a person can pick one. When an agent that holds the issue asks, it shows as waiting for them."),
   },
-  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author, options }) => {
-    return addComment({ spaceId, taskId, text, type, author: author ?? 'user', options });
-  }),
-);
-
-// ---------------------------------------------------------------------------
-// Tool: kanban_answer_comment
-// ---------------------------------------------------------------------------
-
-server.tool(
-  'kanban_answer_comment',
-  'Answer an open question comment on a kanban task. ' +
-  'Creates a new answer comment (parentId = commentId) and marks the question as resolved=true. ' +
-  'The agent that asked runs again once no question is open.',
-  {
-    spaceId:   requiredSpaceIdSchema,
-    taskId:    taskIdSchema.describe('Task ID that owns the question comment.'),
-    commentId: z.string().describe('ID of the question comment to answer.'),
-    answer:    z.string().describe('Answer text (max 5000 characters).'),
-    author:    z
-      .string()
-      .optional()
-      .describe("Author name. Defaults to 'user'."),
-  },
-  withTiming('kanban_answer_comment', async ({ spaceId, taskId, commentId, answer, author }) => {
-    return answerComment({ spaceId, taskId, commentId, answer, author: author ?? 'user' });
+  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author }) => {
+    return addComment({ spaceId, taskId, text, type: type ?? 'note', author: author ?? 'user' });
   }),
 );
 
 // ---------------------------------------------------------------------------
 // Working an issue. The loop of an agent, from any harness:
-//   find (kanban_find_issues claimable) -> claim -> report progress -> ask or block ->
-//   submit with the pull request. Any of these calls keeps the claim for 30 minutes more.
+//   find (kanban_find_issues claimable) -> claim -> report progress -> block when it waits
+//   for a person -> submit with the pull request. Any of these calls keeps the claim for 30
+//   minutes more; a blocked claim does not expire.
 // ---------------------------------------------------------------------------
 
 const workIdSchema = z.string().describe('The issue id (UUID) or its key, such as WEB-142.');
@@ -634,23 +603,14 @@ server.tool(
 
 server.tool(
   'kanban_block_task',
-  'Say that you cannot go on without a person, and why. It shows as blocked until someone answers or calls kanban_unblock_task. To ask something with choices, use kanban_add_comment with type "question" instead: it shows as waiting for them. Only for an issue you hold.',
+  'Say that you cannot go on without a person, and why: the card shows "Waiting for you" with your reason. Ask your question in your own harness, where the person answers you; Prism does not carry it. ' +
+  'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
   {
     id:     workIdSchema,
     spaceId: workSpaceSchema,
-    reason: z.string().describe('What blocks you (max 1000 characters).'),
+    reason: z.string().describe('What you wait for, in a line (max 1000 characters).'),
   },
   withTiming('kanban_block_task', async ({ id, spaceId, reason }) => blockTask({ id, spaceId, reason }))
-);
-
-server.tool(
-  'kanban_unblock_task',
-  'Go on after a block, because it is solved. Only for an issue you hold.',
-  {
-    id:     workIdSchema,
-    spaceId: workSpaceSchema,
-  },
-  withTiming('kanban_unblock_task', async ({ id, spaceId }) => unblockTask({ id, spaceId }))
 );
 
 server.tool(
@@ -684,7 +644,7 @@ const transport = new StdioServerTransport();
 
 log('INFO', `Starting ${SERVER_NAME} v${SERVER_VERSION}`);
 log('INFO', `Kanban API URL: ${KANBAN_API_URL}`);
-log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_answer_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_unblock_task, kanban_submit_task, kanban_release_task');
+log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_release_task');
 
 // What harness runs this: it says so when it connects, and goes with the claim as a hint.
 server.server.oninitialized = () => setClientName(server.server.getClientVersion()?.name);
