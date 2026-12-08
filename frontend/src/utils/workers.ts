@@ -35,9 +35,6 @@ export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, now = D
   return Number.isFinite(seen) && now - seen > STALE_AFTER_MS ? 'stale' : 'working';
 }
 
-/** Whether a person is expected to answer. */
-export const needsPerson = (worker: Pick<Worker, 'state'>) => worker.state === 'blocked';
-
 /** The monogram of each harness, on its own tone: the only colour that tells one from another. */
 export const HARNESS_TONES: Record<WorkerHarnessId, { mark: string; className: string }> = {
   'claude-code': { mark: 'C', className: 'bg-[#E8875A]' },

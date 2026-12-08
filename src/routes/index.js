@@ -106,8 +106,8 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
 
     const issueMatch = ISSUE_ROUTE.exec(urlPath);
 
-    // Whatever an agent does with an issue it holds keeps its claim alive: reading it,
-    // commenting on it, any write. Polling for an answer is how it waits.
+    // Whatever an agent does with an issue it holds renews its claim: reading it, commenting
+    // on it, any write. While it is blocked the claim is kept anyway.
     if (req.user?.agent) {
       const taskId = TASK_IN_PATH.exec(urlPath)?.[1] ?? (issueMatch && store.getTaskByKey(issueMatch[1])?.task.id);
       if (taskId) store.renewClaim(taskId, req.user.agent.tokenId);

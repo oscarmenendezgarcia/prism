@@ -1696,9 +1696,8 @@ function createStore(dataDir) {
 
   /**
    * What a card shows that is not its own: its epic, its parent, how far along its children
-   * are, whether it is blocked, and the first open question of a run of Prism's own executor,
-   * which its footer shows. In a few indexed look-ups, whatever the
-   * size of the space. Same logic as epicOf and parentIssueOf in frontend/src/utils/issues.ts.
+   * are, whether it is blocked, and the first open question comment, which its footer shows.
+   * In a few indexed look-ups, whatever the size of the space. Same logic as epicOf and parentIssueOf in frontend/src/utils/issues.ts.
    */
   function withCardFields(spaceId, spaceKey, tasks) {
     const ids = tasks.map((task) => task.id);

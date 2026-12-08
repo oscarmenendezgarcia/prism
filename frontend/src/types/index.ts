@@ -233,7 +233,7 @@ export interface Task {
   parentKey?: string | null;
   /** How many issues directly under it are done. */
   progress?: { done: number; total: number };
-  /** The first open question of a run of the executor, for its footer. Cards have this instead of comments. */
+  /** The first open question comment, for its footer. Cards have this instead of comments. */
   pendingQuestionText?: string;
   /** The description is only its beginning. Never to be saved back: see openDetailPanel. */
   descriptionTruncated?: boolean;
@@ -293,7 +293,7 @@ export interface IssueFilters {
   workingFor?: string[];
   /** An agent could take it now. */
   claimable?: boolean;
-  /** An agent waits for a person: it asked, or is blocked. */
+  /** An agent is blocked and waits for a person. */
   waiting?: boolean;
 }
 
