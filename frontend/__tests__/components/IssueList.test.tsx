@@ -63,6 +63,10 @@ describe('IssueList', () => {
     expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
     expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you · 12m ago');
     expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
+    // Narrow screens hide the Agent column: the chip goes under the title instead.
+    expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
+    expect(rows[1].querySelector('[data-testid="row-agent"]')).toBeNull();
+    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 12m ago');
     fireEvent.click(screen.getByTestId('sort-agent'));
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
