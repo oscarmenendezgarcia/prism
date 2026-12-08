@@ -125,7 +125,7 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 
 ## Siguiente
 
-- **Pulido del chip (tras #232)** [autónomo] · S — hallazgos de la pasada con `impeccable` (08/12). Terminado: los 5 resueltos y capturas de escritorio y móvil sin regresiones.
+- **Pulido del chip (en #232)** [autónomo; Oscar eligió «arreglar antes de mergear», 08/12] · S — **hecho en la misma rama** (commits 5da22e1…025fbfc): los 5 resueltos, revisado con `impeccable` y el reviewer (6 notas P2 aplicadas), tests 1271/965/84 y build OK. Capturas: `workspace/pr232-pulido-capturas.html`. **#232 sigue sin mergear hasta que Oscar las vea.** Terminado: los 5 resueltos y capturas de escritorio y móvil sin regresiones.
   1. Móvil, detalle: «Trabajando ahora» solo está en la pestaña Detalles; en Contenido no se ve que un agente la tiene. Mostrar el chip bajo el título.
   2. Móvil, lista: no aparece ni el agente ni su estado (solo el avatar del asignado). Poner el chip compacto o el punto de estado.
   3. Tarjeta «Te espera»: el botón «Answer» relleno en primario pesa más que el título, y la insignia «?1» de debajo repite la señal. Botón secundario o ghost y quitar la insignia cuando ya está la línea.
@@ -174,3 +174,4 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 - 08/12: Oscar (vía Zeus) elige la **variante A** (chip «Codex · Pam» con punto de estado): decisión 0 cerrada. Contrato (`feat/v2-agent-claim`) y chip (`feat/v2-worker-chip`) ya en marcha; B y D se aplican con mi recomendación salvo que Oscar diga otra cosa. J sigue abierta.
 - 08/12 (tarde): PRs abiertas contra `v2`: #229 (prism init), #230 (Markdown), #231 (contrato de agentes, API + MCP), **#232 (chip y UI de agentes, apilada sobre #231; 965/965 tests)**. Orden de merge: #231 → #232. Rama `chore/v2-backlog` subida a origin: este fichero ya no depende de una máquina. Sin PR aún: lista de harness abierta (Codex) y el resto del actor tipado.
 - 08/12 (13:15): fusionadas en `v2` #229 (1f66014) y #230 (43b9ddb, tras pasada en navegador). #231 fusionada (6951506, 12:10Z; no la fusioné yo en este turno, ya lo estaba). #232: CI verde y MERGEABLE, pasada de diseño con `impeccable` hecha y 11 capturas para Oscar; la retengo hasta que las vea. Corrección: en un mensaje anterior dije a Zeus que #229 y #230 estaban fusionadas cuando no lo estaban.
+- 08/12: Oscar (vía Zeus) decide «arreglar los retoques antes de mergear» la #232. Hechos los 5 en `feat/v2-worker-chip` (4 commits, subidos), reviewer OK con notas (aplicadas), capturas en `workspace/pr232-pulido-capturas.html`. Sin merge hasta que Oscar lo vea.
