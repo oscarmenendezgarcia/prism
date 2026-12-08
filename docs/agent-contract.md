@@ -1,0 +1,73 @@
+# Contrato mínimo: un agente externo coge una tarea (borrador 2.0)
+
+Estado: **implementado en backend y MCP** (rama `feat/v2-agent-claim`), 08/12/2026, con los valores por defecto de abajo: token de agente sobre `api_tokens`, reclamo de 30 min no configurable por espacio (variable `PRISM_CLAIM_LEASE_MS` solo para pruebas), `worker`/`lastWorker`/`prUrl`/`agentsAllowed` en la tarea y `actorMeta` en el historial. Falta la interfaz (chip, Ajustes → Agentes) y las docs por harness. Referencia exacta de rutas: `docs/endpoints.md`; herramientas: `docs/mcp-server.md`.
+
+Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, Hermes, bots de Codync…) coja una tarea, informe, pregunte y la entregue con una PR, y que en el tablero se vea **qué harness y en nombre de qué miembro** trabaja.
+
+## 1. Identidad: token de agente
+
+- Un miembro crea en *Ajustes → Agentes* un token de agente: `harness` (lista cerrada + «otro»), `label` opcional («Codex del portátil»), espacios permitidos, caducidad (90 días por defecto).
+- Se apoya en los tokens de API que ya existen (`createApiToken`, `accounts.js`). Columnas nuevas en `api_tokens`: `kind` (`personal`|`agent`), `harness`, `label`, `space_ids` (JSON, `null` = todos los espacios del miembro). `POST /api/v1/tokens {kind:'agent', harness, label?, spaceIds?, days?}`; lista de harness en `GET /api/v1/worker-harnesses` (`claude-code`, `codex`, `opencode`, `pi`, `hermes`, `codync`, `cursor`, `gemini`, `other`=«Otro»).
+- Quien llama queda como el miembro (`role` = el suyo, como mucho `member`) más `agent: { tokenId, harness, harnessLabel, label, spaceIds }`; `readActor` sigue devolviendo el nombre del miembro y `readWorker(req)` el bloque del agente. El **miembro** lo garantiza el token; el **harness** es lo que el miembro declaró (no se puede verificar). Como pista secundaria se guarda `clientInfo.name` del `initialize` del MCP.
+- El **modelo** lo declara el agente al reclamar (`model`, opcional). Se muestra, no se usa para permisos.
+- Un token de agente nunca puede: borrar tareas o espacios, `clear_board`, gestionar miembros ni crear tokens, cambiar estados/ajustes del espacio ni filtros del equipo (`agentMayRequest`, `src/utils/permissions.js`). Solo actúa en sus espacios. El token de un viewer solo lee.
+
+## 2. Ciclo de vida
+
+```
+disponible ──claim──▶ trabajando ──progress──▶ trabajando
+                          │  ├─ask (question)─▶ te espera ──answer──▶ trabajando
+                          │  ├─block──────────▶ bloqueado ──unblock/answer──▶ trabajando
+                          │  ├─release────────▶ disponible
+                          │  └─(30 min sin señal)▶ disponible  (caduca el reclamo)
+                          └─submit(PR)──▶ en revisión (el chip queda como autoría)
+```
+
+- **Disponible** = la tarea permite agentes (campo nuevo `agentsAllowed`, por defecto sí en To do), no tiene reclamo vivo y no tiene dependencias abiertas.
+- Reclamable (`?claimable=1`) = en To do, `agentsAllowed`, sin reclamo vivo, sin dependencias abiertas y no es épica. Hay también `?waiting=1` («Te esperan»: pregunta abierta o bloqueada), `?harness=` y `?workingFor=`.
+- Preguntar = comentario `question` del agente que la tiene (con `options[]` opcional) → estado `waiting`; la respuesta (`answer`) o resolverla de una persona → `working`. Bloquear → `blocked` hasta `unblock` o una respuesta. «Liberar» = `DELETE …/claim` por un miembro o admin.
+- **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada del agente sobre la tarea renueva el latido. Caduca a los 30 min sin señal (configurable por espacio).
+
+## 3. Herramientas MCP (y su REST)
+
+Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la tarea con el bloque `worker`.
+
+| Herramienta | Qué hace | REST | Estado |
+|---|---|---|---|
+| `kanban_find_issues` | Buscar trabajo. Nuevo filtro `claimable: true` y `harness`, `workingFor` | `GET /api/v1/issues?claimable=1` | existe, se amplía |
+| `kanban_get_task` | Leer la tarea, preguntas abiertas y respuestas | `GET …/tasks/:id` | existe |
+| **`kanban_claim_task`** `(id, model?, branch?)` | Reclama. Mueve a In progress. `409 CLAIMED` con quién la tiene si está cogida | `POST …/tasks/:id/claim` | nueva |
+| **`kanban_report_progress`** `(id, text)` | Nota de progreso + latido. Sale en Historial y en la tarjeta | `POST …/tasks/:id/progress` | nueva (usa comentario `note`) |
+| `kanban_add_comment` `type:'question'` | Pregunta: estado «te espera». Opciones sugeridas opcionales `options[]` | existe | se amplía con `options` |
+| **`kanban_block_task`** `(id, reason)` | Bloqueado, con motivo. Se quita con la respuesta o con `unblock` | `POST …/tasks/:id/block` | nueva |
+| **`kanban_submit_task`** `(id, prUrl, summary)` | Entrega: guarda la PR, mueve a In review, cierra el reclamo | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
+| **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
+
+La respuesta a una pregunta vuelve al agente en `kanban_get_task` (sondeo). Los webhooks quedan para la 2.1 (Entrega 5).
+
+### Bloque `worker` en la tarea
+
+```json
+"worker": {
+  "harness": "codex", "harnessLabel": "Codex",
+  "member": { "id": "u_pam", "name": "Pam" },
+  "model": "gpt-5.3-codex", "label": "Codex del portátil",
+  "state": "working | waiting | blocked", "blockReason": null,
+  "claimedAt": "…", "lastSeenAt": "…", "expiresAt": "…",
+  "branch": "pam/web-5-idempotency"
+}
+```
+
+`worker` es `null` si nadie la tiene o el reclamo caducó. Tras `submit`, la tarea guarda `prUrl` y `lastWorker` = el mismo bloque sin `state`/`expiresAt`… más `submittedAt` y `pr: { url, number? }` (autoría visible en In review y Done).
+
+### Historial
+
+Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona). Eventos: `claimed`, `progress`, `asked`, `blocked`, `unblocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
+
+## 4. Conectar un harness
+
+Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_URL` y `PRISM_TOKEN`. Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync. Quien no hable MCP usa la REST con `Authorization: Bearer`.
+
+## 5. Qué se va
+
+El ejecutor de agentes de la v2 (Prism lanza `claude`/`opencode`/`pi`/`hermes` en el servidor, `taskRunner.js`) deja de ser el camino: lo sustituye este contrato (decisión C).
