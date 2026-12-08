@@ -6,7 +6,9 @@
 
 import type { Task } from '@/types';
 import { WorkerChip } from '@/components/shared/WorkerChip';
+import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
+import { useCanEdit } from '@/stores/useAuthStore';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
@@ -18,6 +20,7 @@ const LINE_TONE = { working: 'text-text-secondary', waiting: 'text-warning-on', 
 
 export function WorkerLine({ task }: { task: Task }) {
   const openDetailPanel = useAppStore((s) => s.openDetailPanel);
+  const canEdit = useCanEdit();
   const { worker, lastWorker } = task;
   const now = useNow(60_000, Boolean(worker));
 
@@ -42,15 +45,15 @@ export function WorkerLine({ task }: { task: Task }) {
         ) : (
           <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${LINE_TONE[view]}`}>{text}</p>
         )}
-        {view === 'waiting' && (
-          <button
-            type="button"
+        {view === 'waiting' && canEdit && (
+          <Button
+            size="sm"
             data-testid="worker-answer"
+            aria-label={`Answer ${worker.harnessLabel}`}
             onClick={(e) => { e.stopPropagation(); openDetailPanel(task); }}
-            className="h-6 px-2 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast"
           >
             Answer
-          </button>
+          </Button>
         )}
       </div>
     );

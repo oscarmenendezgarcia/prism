@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 import { STALE_AFTER_MS } from '../../src/utils/workers';
 import type { Task, Worker, LastWorker } from '../../src/types';
 
@@ -18,6 +19,7 @@ const TASK: Task = { id: 't1', title: 'Idempotency keys', type: 'feature', assig
 
 beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 's1', spaces: [SPACE], mutatingTaskIds: new Set<string>(), openDetailPanel: vi.fn() } as never);
+  useAuthStore.setState({ status: { needsSetup: false, user: { id: 'u', name: 'Oscar', email: '', role: 'member', active: true } } });
 });
 
 afterEach(() => {
@@ -73,8 +75,15 @@ describe('TaskCard with an agent', () => {
       ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1, pendingQuestionText: 'Client or webhook?',
     });
     expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
-    fireEvent.click(screen.getByTestId('worker-answer'));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer Codex' }));
     expect(useAppStore.getState().openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
+  });
+
+  it('should_not_offer_a_viewer_to_answer', () => {
+    useAuthStore.setState({ status: { needsSetup: false, user: { id: 'v', name: 'Vera', email: '', role: 'viewer', active: true } } });
+    card({ ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestionText: 'Client or webhook?' });
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
+    expect(screen.queryByTestId('worker-answer')).toBeNull();
   });
 
   it('should_show_the_block_reason_and_no_answer_button', () => {
