@@ -44,6 +44,14 @@ const {
   clearBoard,
   addComment,
   answerComment,
+  claimTask,
+  reportProgress,
+  blockTask,
+  unblockTask,
+  submitTask,
+  releaseTask,
+  findIssues,
+  setClientName,
 } = await import('../kanban-client.js');
 
 // ---------------------------------------------------------------------------
@@ -664,3 +672,56 @@ describe('answerComment', () => {
   });
 });
 
+
+// ---------------------------------------------------------------------------
+// Working an issue
+// ---------------------------------------------------------------------------
+
+describe('working an issue', () => {
+  let calls;
+  beforeEach(() => {
+    calls = [];
+    mockHandler = async (req, res) => {
+      calls.push({ method: req.method, url: req.url, body: await readBody(req), client: req.headers['x-prism-client'] });
+      respond(res, 200, { id: 'tk1' });
+    };
+  });
+
+  it('sends each call to its route, in the space or the legacy one', async () => {
+    await claimTask({ id: 'tk1', spaceId: 'sp1', model: 'm', branch: 'b' });
+    await reportProgress({ id: 'tk1', spaceId: 'sp1', text: 'hi' });
+    await blockTask({ id: 'tk1', spaceId: 'sp1', reason: 'why' });
+    await unblockTask({ id: 'tk1', spaceId: 'sp1' });
+    await submitTask({ id: 'tk1', spaceId: 'sp1', prUrl: 'https://x.test/pull/1', summary: 's' });
+    await releaseTask({ id: 'tk1', spaceId: 'sp1', reason: 'r' });
+    await claimTask({ id: 'tk1' });
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [
+      'POST /api/v1/spaces/sp1/tasks/tk1/claim',
+      'POST /api/v1/spaces/sp1/tasks/tk1/progress',
+      'POST /api/v1/spaces/sp1/tasks/tk1/block',
+      'POST /api/v1/spaces/sp1/tasks/tk1/unblock',
+      'POST /api/v1/spaces/sp1/tasks/tk1/submit',
+      'DELETE /api/v1/spaces/sp1/tasks/tk1/claim',
+      'POST /api/v1/tasks/tk1/claim',
+    ]);
+    assert.deepEqual(calls[0].body, { model: 'm', branch: 'b' });
+    assert.deepEqual(calls[4].body, { prUrl: 'https://x.test/pull/1', summary: 's' });
+    assert.deepEqual(calls[5].body, { reason: 'r' });
+  });
+
+  it('keeps who has the issue when it is taken', async () => {
+    mockHandler = (req, res) => respond(res, 409, { error: { code: 'CLAIMED', message: 'Codex has it', worker: { harness: 'codex' } } });
+    const result = await claimTask({ id: 'tk1', spaceId: 'sp1' });
+    assert.equal(result.error, true);
+    assert.equal(result.code, 'CLAIMED');
+    assert.deepEqual(result.worker, { harness: 'codex' });
+  });
+
+  it('asks for claimable and the harness in a search, and says which client it is', async () => {
+    setClientName('claude-code');
+    await findIssues({ spaceId: 'sp1', claimable: true, harness: ['codex', 'pi'] });
+    assert.equal(calls[0].url, '/api/v1/spaces/sp1/issues?claimable=true&harness=codex&harness=pi');
+    assert.equal(calls[0].client, 'claude-code');
+    setClientName(undefined);
+  });
+});
