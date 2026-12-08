@@ -6,6 +6,8 @@ Base: `origin/v2` (1ff45c7). `main` y npm `prism-kanban` siguen en v1.7.1. Entre
 Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
 
+**Principio (Oscar, 08/12): «Busquemos siempre la simplicidad».** Ante una duda de alcance o diseño, la opción con menos piezas, anotada aquí.
+
 **Modo de trabajo (08/12, Oscar vía Zeus):** Iris avanza sola en lo [autónomo] y no informa a Oscar de avances; el estado está aquí y en «Registro». A Oscar solo le llegan, agrupadas, las decisiones de la tabla siguiente.
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
@@ -15,7 +17,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 | A | Posicionamiento | «El tablero donde tu equipo y sus agentes, de cualquier harness, cogen trabajo, y siempre ves quién está detrás» |
 | B | Identidad del agente | Token por miembro + harness, creado por el miembro |
 | C | Ejecutor de agentes de la v2 (Prism lanza los CLI en el servidor) | Fuera de la UI y apagado en la 2.0; borrar en la 2.1 (elimina el riesgo de permisos) |
-| D | Reglas del reclamo | Un agente por tarea, caduca a los 30 min sin señal, sin acciones destructivas, preguntas por sondeo |
+| D | Reglas del reclamo | Un agente por tarea, caduca a los 30 min sin señal (salvo bloqueado), sin acciones destructivas; preguntas en el harness, no en Prism |
 | E | ¿Entra la Entrega 5 (webhooks, avisos)? | No; a la 2.1 |
 | F | Cómo se publica | `prism-kanban@2.0.0`; antes `2.0.0-beta.1` en `next` 1-2 semanas con nuestros bots |
 | G | Merge `v2` → `main` | Merge commit solo para esa PR |
@@ -30,16 +32,16 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 > «Seguimos el enfoque de la v2 de quitar los pipelines, pero hacemos que los agentes de otros harnesses puedan coger esas tareas y se vea qué harness y qué miembro del equipo está trabajando en ella.»
 
 - **Sin pipelines ni Folio.** Se queda la v2: incidencias, equipo, lista, filtros guardados.
-- **Agentes de cualquier harness cogen tareas** por MCP o API, con un token por miembro y harness: reclaman, informan, preguntan o se bloquean, y entregan con PR. Contrato: [`docs/agent-contract.md`](docs/agent-contract.md).
-- **Se ve quién está detrás**: chip «Codex · Pam» con estado (trabajando, te espera, bloqueado, sin señal) en tarjeta, lista y detalle; filtro por harness y por miembro; historial con el actor.
+- **Agentes de cualquier harness cogen tareas** por MCP o API, con un token por miembro y harness: reclaman, informan, se bloquean con un motivo y entregan con PR. **Las preguntas y respuestas van en el harness de cada uno, no en Prism** (Oscar, 08/12). Contrato: [`docs/agent-contract.md`](docs/agent-contract.md).
+- **Se ve quién está detrás**: chip «Codex · Pam» con estado (trabajando, te espera, sin señal) en tarjeta, lista y detalle; filtro por harness y por miembro; historial con el actor.
 
 ### Brief de diseño (`shape`; supuestos marcados)
 
 - **Quién y cuándo**: Oscar o alguien del equipo abre el tablero para saber qué hacen sus agentes y qué le espera. Modo *Operate*: escanear rápido.
 - **Una sola pieza nueva**: el chip de trabajador = monograma del harness (único sitio con color por harness) + «Harness · Miembro» + punto de estado. El estado también se dice con texto (nunca solo color).
-- **Tarjeta**: el chip sustituye a la línea del asignado; debajo, el último progreso, la pregunta (con Responder) o el motivo del bloqueo. Tras entregar, el chip queda sin punto, como autoría, junto a la PR y su CI.
+- **Tarjeta**: el chip sustituye a la línea del asignado; debajo, el último progreso o «Te espera: motivo · hace X». Tras entregar, el chip queda sin punto, como autoría, junto a la PR y su CI.
 - **Lista**: columna «Agente» ordenable y agrupable, y «Última señal».
-- **Detalle**: bloque «Trabajando ahora» arriba de la barra lateral (estado, modelo, desde, caducidad del reclamo, rama; Liberar y Abrir rama). Historial con el chip en cada evento del agente; la pregunta se responde ahí.
+- **Detalle**: bloque «Trabajando ahora» arriba de la barra lateral (estado, modelo, desde, caducidad del reclamo, rama; Liberar y Abrir rama). Historial con el chip en cada evento del agente. No se responde desde Prism.
 - **Filtro**: facetas Harness y «En nombre de», guardables; atajo «Te esperan».
 - *Supuestos*: el responsable sigue siendo una persona y el agente trabaja en su nombre; un agente por tarea.
 
@@ -59,7 +61,7 @@ G. **Merge** · S — el repo solo permite squash; activar merge commit para esa
 H. **Docker en GHCR (#215)** · M — el lanzamiento ya exige probar Docker.
 I. **Prueba con gente real** · S.
 
-Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto de estado** (Oscar vía Zeus, 08/12) · ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
+Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el estado «Te espera» con motivo; fuera Answer, hilo, opciones y «?N») · **variante de harness + miembro = A, chip «Codex · Pam» con punto de estado** (Oscar vía Zeus, 08/12) · ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
 
 ### No bloqueantes (se quedan así salvo que digas otra cosa)
 
@@ -133,9 +135,10 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
   5. Comentarios de agente: el avatar «O» (miembro) y el chip «Codex · Oscar» se repiten; fecha absoluta «Dec 8, 2026 - 13:12» junto a «just now»; «expires … without a signal» se lee raro. Quedarse con el chip, usar fecha relativa con la absoluta en el title y «caduca en 30 min sin señal».
 
 
+- **Sin preguntas ni respuestas en Prism (en #232)** [autónomo; Oscar vía Zeus, 08/12] · S — **hecho** (02f0cc9…f31787a). Decisiones con menos piezas: el reclamo solo tiene `working | blocked`; `kanban_block_task(id, reason)` basta; el agente sale del bloqueo informando progreso (fuera `unblock` en API, MCP y botón); un bloqueado no caduca (la persona responde en el harness, puede tardar) y se libera a mano, al borrar su token o al desactivar al miembro; `?waiting=1` = bloqueados; se ve «Waiting for you: motivo · hace X». Fuera `kanban_answer_comment`, `options`, «?N» y Answer. Queda solo para el ejecutor antiguo (se va con «Retirar el ejecutor de la UI»): tipos `question`/`answer` en REST, el formulario de respuesta y `pendingQuestionText`. Tests 967/81/1265, build OK, reviewer sin P0/P1. Capturas: `workspace/pr232-sin-preguntas.html`. Terminado: CI verde y Oscar ve las capturas.
 - **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M
-  - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, preguntan y entregan una tarea con PR en una instalación de prueba.
-- **Retirar el ejecutor de la UI** (si C = sí) · M
+  - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, se bloquean y entregan una tarea con PR en una instalación de prueba.
+- **Retirar el ejecutor de la UI** (si C = sí) · M — se lleva también lo último de preguntas: tipos `question`/`answer`, formulario de respuesta y `pendingQuestionText`.
 - **CHANGELOG 2.0.0** [autónomo] · S — entra: agentes externos; se va: pipelines, Folio, terminal, ejecutor; instalación nueva.
 - **docs/ al día y SECURITY.md** [autónomo] · M — sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente.
 - **README de la v2** [autónomo, tras A] · M — qué es, instalar en un comando, conectar un agente, capturas nuevas.
@@ -175,3 +178,4 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 - 08/12 (tarde): PRs abiertas contra `v2`: #229 (prism init), #230 (Markdown), #231 (contrato de agentes, API + MCP), **#232 (chip y UI de agentes, apilada sobre #231; 965/965 tests)**. Orden de merge: #231 → #232. Rama `chore/v2-backlog` subida a origin: este fichero ya no depende de una máquina. Sin PR aún: lista de harness abierta (Codex) y el resto del actor tipado.
 - 08/12 (13:15): fusionadas en `v2` #229 (1f66014) y #230 (43b9ddb, tras pasada en navegador). #231 fusionada (6951506, 12:10Z; no la fusioné yo en este turno, ya lo estaba). #232: CI verde y MERGEABLE, pasada de diseño con `impeccable` hecha y 11 capturas para Oscar; la retengo hasta que las vea. Corrección: en un mensaje anterior dije a Zeus que #229 y #230 estaban fusionadas cuando no lo estaban.
 - 08/12: Oscar (vía Zeus) decide «arreglar los retoques antes de mergear» la #232. Hechos los 5 en `feat/v2-worker-chip` (4 commits, subidos), reviewer OK con notas (aplicadas), capturas en `workspace/pr232-pulido-capturas.html`. Sin merge hasta que Oscar lo vea.
+- 08/12 (tarde): Oscar (vía Zeus): «busquemos siempre la simplicidad» y fuera las preguntas y respuestas de Prism. Hecho en #232 (02f0cc9…f31787a): solo estado «Te espera» con motivo; contrato, MCP, API y UI simplificados. Sigue sin merge hasta el OK de Oscar.
