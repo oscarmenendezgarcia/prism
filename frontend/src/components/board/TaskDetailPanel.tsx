@@ -29,6 +29,7 @@ import { IssueHistory } from '@/components/board/IssueHistory';
 import { isOverdue, parentIssueOf, PRIORITIES, TYPES } from '@/utils/issues';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
+import { WorkerLineCompact } from '@/components/board/WorkerLine';
 import { TaskRunPanel } from '@/components/runs/TaskRunPanel';
 import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
@@ -182,6 +183,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
   /** Mobile tab — shown only when viewport is <768px (two-column doesn't fit). */
   const [mobileTab, setMobileTab]               = useState<'content' | 'details'>('content');
+  const detailsTabRef = useRef<HTMLButtonElement>(null);
   const [isCopied, setIsCopied]                 = useState(false);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
@@ -641,11 +643,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
           </div>
 
           {/* ── Mobile tab bar — visible only below md breakpoint ────── */}
-          <div className="md:hidden flex border-b border-border/40 flex-shrink-0">
+          <div role="tablist" aria-label="Issue sections" className="md:hidden flex border-b border-border/40 flex-shrink-0">
             {(['content', 'details'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
+                ref={tab === 'details' ? detailsTabRef : undefined}
+                role="tab"
+                aria-selected={mobileTab === tab}
                 onClick={() => setMobileTab(tab)}
                 className={`flex-1 py-2.5 text-xs font-medium capitalize transition-ui duration-fast ease-default focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
                   mobileTab === tab
@@ -663,6 +668,20 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
             {/* ── LEFT: title · description · comments ──────────────── */}
             <div className={`min-w-0 overflow-y-auto px-4 md:px-14 pt-5 md:pt-7 pb-8 flex flex-col gap-6 md:flex-1 ${mobileTab === 'content' ? 'flex-1' : 'hidden md:flex'}`}>
+              {/* Mobile: the agent sits in the Details tab, so say up here that one has the issue */}
+              {(issue.worker || issue.lastWorker) && (
+                <button
+                  type="button"
+                  data-testid="detail-worker-summary"
+                  onClick={() => { setMobileTab('details'); requestAnimationFrame(() => detailsTabRef.current?.focus()); }}
+                  className="md:hidden -mt-2 -mb-5 py-2 self-start flex items-center gap-1 max-w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  <WorkerLineCompact task={issue} />
+                  <span className="material-symbols-outlined text-base leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>
+                  <span className="sr-only">, open Details</span>
+                </button>
+              )}
+
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
               <textarea

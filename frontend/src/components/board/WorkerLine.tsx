@@ -47,6 +47,7 @@ export function WorkerLine({ task }: { task: Task }) {
         )}
         {view === 'waiting' && canEdit && (
           <Button
+            variant="secondary"
             size="sm"
             data-testid="worker-answer"
             aria-label={`Answer ${worker.harnessLabel}`}
@@ -81,4 +82,22 @@ export function WorkerLine({ task }: { task: Task }) {
     );
   }
   return null;
+}
+
+/** The chip and its state in one line, for where there is no room for more (the top of a detail on mobile). */
+export function WorkerLineCompact({ task }: { task: Task }) {
+  const now = useNow(60_000, Boolean(task.worker));
+  const who = task.worker ?? task.lastWorker;
+  if (!who) return null;
+  const view = task.worker ? workerView(task.worker, now) : undefined;
+  return (
+    <span className="flex items-center gap-2 min-w-0" data-testid="worker-line-compact">
+      <WorkerChip worker={who} view={view} className="min-w-0" />
+      <span className={`truncate text-xs ${view ? LINE_TONE[view] : 'text-text-secondary'}`}>
+        {view
+          ? `${WORKER_STATE_TEXT[view]} · ${formatRelativeTime(task.worker!.lastSeenAt, now)}`
+          : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`}
+      </span>
+    </span>
+  );
 }

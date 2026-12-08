@@ -943,4 +943,20 @@ describe('TaskDetailPanel — agents', () => {
     fireEvent.click(toggle);
     expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
   });
+
+  it('should_say_on_the_content_tab_that_an_agent_has_it_and_lead_to_details', async () => {
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'waiting', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
+    render(<TaskDetailPanel />);
+    const summary = screen.getByTestId('detail-worker-summary');
+    expect(summary).toHaveTextContent('Waiting for you · just now');
+    expect(summary.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
+    expect(summary).toHaveAccessibleName(expect.stringContaining('Codex · Pam'));
+    fireEvent.click(summary);
+    const tab = screen.getByRole('tab', { name: 'Details', selected: true });
+    await waitFor(() => expect(tab).toHaveFocus());
+  });
 });
