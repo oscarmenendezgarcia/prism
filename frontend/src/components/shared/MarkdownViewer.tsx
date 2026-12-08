@@ -10,7 +10,7 @@
  *   <MarkdownViewer content={md} className="max-h-96 overflow-y-auto" />
  */
 
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
@@ -26,7 +26,18 @@ interface MarkdownViewerProps {
    * - "prose": comfortable reading styles (text-base, leading-[1.7]) — for the document reader.
    */
   variant?: 'default' | 'prose';
+  /**
+   * When false, Markdown images render as a link to the image (its alt text, or
+   * the URL) and nothing is fetched: for untrusted text, where an image could
+   * make the reader's browser request any address.
+   */
+  allowImages?: boolean;
 }
+
+const LINK_CLASS = 'text-primary underline underline-offset-2 hover:text-primary-hover transition-colors duration-fast';
+
+/** True inside a rendered link: a link must not hold another one. */
+const InsideLink = createContext(false);
 
 /**
  * Element-level renderers that translate markdown AST nodes to Tailwind-
@@ -177,9 +188,9 @@ const components: Components = {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary underline underline-offset-2 hover:text-primary-hover transition-colors duration-fast"
+        className={LINK_CLASS}
       >
-        {children}
+        <InsideLink value>{children}</InsideLink>
       </a>
     );
   },
@@ -229,6 +240,20 @@ const components: Components = {
   },
 };
 
+/** An image shown as a link to it, so nothing is requested until someone follows it. */
+function ImageAsLink({ src, alt }: React.ComponentProps<'img'>) {
+  const insideLink = useContext(InsideLink);
+  const url = typeof src === 'string' ? src : '';
+  const label = alt || url;
+  // A badge such as [![build](…/b.svg)](…/run) is already a link: its label is enough.
+  if (!url || insideLink) return <span>{label}</span>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" title={url} className={LINK_CLASS}>
+      {label}
+    </a>
+  );
+}
+
 /**
  * Element-level renderers for prose variant — larger text and comfortable
  * line-height for long-form document reading.
@@ -275,8 +300,9 @@ const proseComponents: Components = {
   ),
 };
 
-export function MarkdownViewer({ content, className = '', variant = 'default' }: MarkdownViewerProps) {
-  const resolvedComponents = variant === 'prose' ? proseComponents : components;
+export function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
+  const variantComponents = variant === 'prose' ? proseComponents : components;
+  const resolvedComponents = allowImages ? variantComponents : { ...variantComponents, img: ImageAsLink };
   return (
     <div className={`markdown-viewer ${className}`}>
       <ReactMarkdown

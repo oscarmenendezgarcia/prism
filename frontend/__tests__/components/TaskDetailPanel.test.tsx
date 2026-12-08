@@ -80,6 +80,17 @@ const TASK_WITH_ATTACHMENTS: Task = {
 };
 
 
+const descriptionView = () => screen.queryByTestId('detail-description-view');
+/** The description's textarea: a description with text shows as Markdown until Edit is pressed. */
+function editDescription() {
+  const edit = screen.queryByTestId('edit-description');
+  if (edit) fireEvent.click(edit);
+  return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+}
+/** A click on the rendered description waits 250 ms to be sure it is not a double click. */
+const clickTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+const settleClick = () => act(() => { vi.advanceTimersByTime(300); });
+
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
     detailTask: null,
@@ -102,6 +113,8 @@ beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   resetStore();
   vi.clearAllMocks();
+  // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
 describe('TaskDetailPanel — render state', () => {
@@ -128,10 +141,11 @@ describe('TaskDetailPanel — render state', () => {
     expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
   });
 
-  it('pre-populates description textarea with task description', () => {
+  it('pre-populates the description with the task description', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(descriptionView()).toHaveTextContent(TASK.description!);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
   it('shows the issue key in the header', () => {
@@ -437,10 +451,10 @@ describe('TaskDetailPanel — issue fields', () => {
     const long = { ...TASK, description: 'line\n'.repeat(20) };
     Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', { configurable: true, value: 400 });
     open(long, { todo: [long] });
-    expect(document.getElementById('detail-description')).toHaveStyle({ height: '400px' });
+    expect(editDescription()).toHaveStyle({ height: '400px' });
     act(() => useAppStore.setState({ detailTask: null }));
     act(() => useAppStore.setState({ detailTask: long }));
-    expect(document.getElementById('detail-description')).toHaveStyle({ height: '400px' });
+    expect(editDescription()).toHaveStyle({ height: '400px' });
     delete (HTMLTextAreaElement.prototype as unknown as Record<string, unknown>).scrollHeight;
   });
 
@@ -540,7 +554,7 @@ describe('TaskDetailPanel — save on blur: description', () => {
     const updateTask = vi.fn();
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
-    fireEvent.blur(screen.getByLabelText(/description/i));
+    fireEvent.blur(editDescription());
     expect(updateTask).not.toHaveBeenCalled();
   });
 
@@ -549,7 +563,7 @@ describe('TaskDetailPanel — save on blur: description', () => {
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
 
-    const textarea = screen.getByLabelText(/description/i);
+    const textarea = editDescription();
     // Use fireEvent directly to avoid cross-test focus contamination with userEvent.
     fireEvent.change(textarea, { target: { value: 'Updated description text' } });
     fireEvent.blur(textarea);
@@ -560,13 +574,204 @@ describe('TaskDetailPanel — save on blur: description', () => {
   });
 });
 
+describe('TaskDetailPanel — description as Markdown', () => {
+  const MARKDOWN = '## Plan\n\nShip **auth** with [docs](https://example.com/docs).\n\n- one\n- two';
+  const show = (description: string, extra: Record<string, unknown> = {}) => {
+    const updateTask = vi.fn().mockResolvedValue(undefined);
+    const task = { ...TASK, description };
+    useAppStore.setState({ detailTask: task, updateTask, ...extra } as any);
+    render(<TaskDetailPanel />);
+    return { updateTask };
+  };
+  afterEach(() => {
+    useAuthStore.setState({ status: null } as any);
+    vi.useRealTimers();
+  });
+
+  it('renders the description as Markdown, not as raw text in a field', () => {
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    expect(view.querySelector('strong')).toHaveTextContent('auth');
+    expect(view.querySelectorAll('li')).toHaveLength(2);
+    expect(view).not.toHaveTextContent('**');
+  });
+
+  it('clicking the text starts editing the source, and leaving saves it and renders it again', async () => {
+    clickTimers();
+    const { updateTask } = show(MARKDOWN);
+    fireEvent.click(screen.getByRole('heading', { name: 'Plan' }), { detail: 1 });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(document.getElementById('detail-description')).toBeNull();
+    settleClick();
+    vi.useRealTimers();
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+    expect(textarea).toHaveValue(MARKDOWN);
+    expect(textarea).toHaveFocus();
+    expect(textarea.selectionStart).toBe(MARKDOWN.length);
+    fireEvent.change(textarea, { target: { value: '# Changed' } });
+    fireEvent.blur(textarea);
+    expect(screen.getByRole('heading', { name: 'Changed' })).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: '# Changed' })));
+  });
+
+  it('the Edit button starts editing', () => {
+    show(MARKDOWN);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
+  });
+
+  it('is reachable by keyboard: Enter on the text starts editing, Enter on a link inside does not', () => {
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(screen.getByRole('link', { name: 'docs' }), { key: 'Enter' });
+    expect(descriptionView()).toBeInTheDocument();
+    fireEvent.keyDown(view, { key: 'Enter' });
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
+  });
+
+  it('clicking a link follows it instead of starting an edit', () => {
+    clickTimers();
+    show(MARKDOWN);
+    fireEvent.click(screen.getByRole('link', { name: 'docs' }), { detail: 1 });
+    settleClick();
+    expect(descriptionView()).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('double- or triple-clicking to select words does not start an edit', () => {
+    clickTimers();
+    show(MARKDOWN);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    act(() => { vi.advanceTimersByTime(150); });
+    fireEvent.click(descriptionView()!, { detail: 2 });
+    fireEvent.click(descriptionView()!, { detail: 3 });
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('a click waiting to become an edit is dropped when the panel goes', () => {
+    clickTimers();
+    useAppStore.setState({ detailTask: { ...TASK, description: MARKDOWN } } as any);
+    const { unmount } = render(<TaskDetailPanel />);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a click that leaves text selected does not start an edit', async () => {
+    show(MARKDOWN);
+    // Focus moving to the panel as it opens would clear the selection.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    clickTimers();
+    const view = descriptionView()!;
+    fireEvent.click(view, { detail: 1 });
+    window.getSelection()!.selectAllChildren(view);
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it('Escape leaves the edit, saving it, and keeps the panel open', async () => {
+    const closeDetailPanel = vi.fn();
+    const { updateTask } = show(MARKDOWN, { closeDetailPanel });
+    const textarea = editDescription();
+    fireEvent.change(textarea, { target: { value: 'Short' } });
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(descriptionView()).toHaveTextContent('Short');
+    expect(closeDetailPanel).not.toHaveBeenCalled();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Short' })));
+    await waitFor(() => expect(descriptionView()).toHaveFocus());
+  });
+
+  it('switching to another window saves the edit but stays in it', async () => {
+    const { updateTask } = show(MARKDOWN);
+    const textarea = editDescription();
+    fireEvent.change(textarea, { target: { value: 'Half written' } });
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    fireEvent.blur(textarea);
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveValue('Half written');
+    expect(descriptionView()).toBeNull();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Half written' })));
+  });
+
+  it('an empty description is the field with its placeholder', () => {
+    show('');
+    expect(descriptionView()).toBeNull();
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveAttribute('placeholder', 'Add a description…');
+  });
+
+  it('a viewer reads it rendered, with no way into editing', () => {
+    clickTimers();
+    useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
+    fireEvent.click(view, { detail: 1 });
+    fireEvent.keyDown(view, { key: 'Enter' });
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('Escape in a read-only empty description closes the panel, as before', () => {
+    useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
+    const closeDetailPanel = vi.fn();
+    show('', { closeDetailPanel });
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' });
+    expect(textarea).toHaveAttribute('readonly');
+    expect(textarea).not.toHaveAttribute('data-escape-local');
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(closeDetailPanel).toHaveBeenCalled();
+  });
+
+  it('shows an image as a link to it, so opening the issue requests nothing', () => {
+    show('![x](https://evil.test/p.png)');
+    const view = descriptionView()!;
+    expect(view.querySelector('img')).toBeNull();
+    expect(screen.getByRole('link', { name: 'x' })).toHaveAttribute('href', 'https://evil.test/p.png');
+  });
+
+  it('renders untrusted text safely: no raw HTML, no script links, links open in a new tab without access back', () => {
+    show([
+      '<script>window.__pwned = true</script>',
+      '<img src="x" onerror="window.__pwned = true">',
+      '<a href="https://evil.example">raw anchor</a>',
+      '[click me](javascript:window.__pwned=true)',
+      '[safe](https://example.com)',
+    ].join('\n\n'));
+    const view = descriptionView()!;
+    expect(view.querySelector('script')).toBeNull();
+    expect(view.querySelector('img')).toBeNull();
+    expect(view.querySelector('[onerror]')).toBeNull();
+    expect(view.querySelector('a[href="https://evil.example"]')).toBeNull();
+    for (const link of view.querySelectorAll('a')) {
+      expect(link.getAttribute('href') ?? '').not.toMatch(/^\s*javascript:/i);
+    }
+    const safe = screen.getByRole('link', { name: 'safe' });
+    expect(safe).toHaveAttribute('href', 'https://example.com');
+    expect(safe).toHaveAttribute('target', '_blank');
+    expect(safe).toHaveAttribute('rel', 'noopener noreferrer');
+    expect((window as unknown as Record<string, unknown>).__pwned).toBeUndefined();
+  });
+});
+
 describe('TaskDetailPanel — disabled state during isMutating', () => {
   it('keeps every field enabled while its own save is in flight, so focus stays where it is', () => {
     useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
     render(<TaskDetailPanel />);
-    for (const label of [/title/i, /assignee/i, /description/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
+    for (const label of [/title/i, /assignee/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
       expect(screen.getByLabelText(label)).toBeEnabled();
     }
+    expect(editDescription()).toBeEnabled();
+    expect(editDescription()).not.toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Add a label' })).toBeEnabled();
   });
 
@@ -805,7 +1010,7 @@ describe('TaskDetailPanel — centered modal layout', () => {
 
     expect(screen.getByLabelText(/title/i)).toHaveValue(TASK.title);
     expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
   it('renders the comments panel (two-column layout)', () => {
