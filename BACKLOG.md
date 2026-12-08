@@ -12,7 +12,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 | # | Decisión | Recomendación de Iris |
 |---|---|---|
-| 0 | Aprobar el boceto de harness + miembro (`workspace/prism-v2-agentes.html` de Iris) | Aprobar: chip «Codex · Pam» con estado en tarjeta, lista y detalle |
+| 0 | Elegir variante de **harness + miembro** (prototipo con 3 variantes: `workspace/prism-v2-variantes.html` de Iris; teclas 1·2·3) | **A · chip «Codex · Pam»** con punto de estado. B (avatar del miembro con insignia del harness) si prefieres que mande la persona; C (franja con modelo y última señal) es la más informativa pero alarga las tarjetas |
 | A | Posicionamiento | «El tablero donde tu equipo y sus agentes, de cualquier harness, cogen trabajo, y siempre ves quién está detrás» |
 | B | Identidad del agente | Token por miembro + harness, creado por el miembro |
 | C | Ejecutor de agentes de la v2 (Prism lanza los CLI en el servidor) | Fuera de la UI y apagado en la 2.0; borrar en la 2.1 (elimina el riesgo de permisos) |
@@ -49,7 +49,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones de Oscar (detalle)
 
-0. **Boceto de harness + miembro** [decide Oscar] · S — tablero, filtro, lista y detalle en un HTML. Terminado: OK o correcciones.
+0. **Variante de harness + miembro** [decide Oscar] · S — prototipo navegable `workspace/prism-v2-variantes.html` (Iris): A chip compuesto, B avatar con insignia, C franja de agente; las tres sobre el bloque `worker` del contrato (harness, miembro, modelo, estado), en tablero, lista con filtros por harness y miembro, e historial del detalle. Boceto previo de una sola variante: `prism-v2-agentes.html` (= A). Terminado: variante elegida (o mezcla) y correcciones.
 A. **Posicionamiento** · S — sustituye a la de Dédalo («tracker para un equipo pequeño…»). Terminado: frase aprobada; guía README y docs.
 B. **Identidad del agente** · S — el miembro queda garantizado por el token; el harness es declarado (no verificable). Descartado: que el agente diga en cada llamada quién es (suplantable).
 C. **Ejecutor de agentes** · S-M — si sí, tarea [autónomo] «Retirar el ejecutor de la UI» (M). Sustituye a la antigua decisión 6.
@@ -84,7 +84,7 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 ## Ahora
 
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
-- ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12: `workspace/prism-v2-agentes.html` (Iris); pendiente de la decisión 0.
+- ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12: boceto `workspace/prism-v2-agentes.html` y prototipo con 3 variantes `workspace/prism-v2-variantes.html` (Iris); pendiente de la decisión 0.
 - **`cd mcp && npm test` falla** [autónomo] · S — *PR #228 contra `v2`*
   - Terminado: el script usa el glob y pasa 73/73; PR en verde y mergeada en `v2`.
 - **Arreglar `prism init`** [autónomo] · S — *en curso (rama `fix/v2-prism-init`, worktree `prism-wt/init`)*
@@ -125,6 +125,7 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 ## Más adelante
 
 - Webhooks y avisos al agente y a las personas (Entrega 5) · L
+- Modelo diminuto integrado que maneja el board en lenguaje natural (crear, etiquetar, mover) · L — lo estudia Prometeo; no bloquea la 2.0. Si pide los esquemas del MCP, se los paso
 - Varios agentes en la misma tarea (subtareas por agente) · M
 - Verificar el harness (firma o atestación del cliente) · L
 - Borrar el código del ejecutor · M
@@ -140,3 +141,4 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 - 08/12: Oscar (vía Zeus): sin migración; la v2 arranca limpia.
 - 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba.
 - 08/12: Oscar: sin pipelines; agentes de cualquier harness cogen tareas y se ve harness y miembro. Backlog rehecho alrededor de eso; contrato en `docs/agent-contract.md`; boceto en `workspace/prism-v2-agentes.html`. PR #228 abierta.
+- 08/12: prototipo con 3 variantes de harness + miembro (`workspace/prism-v2-variantes.html`); decisión 0 pasa a «elegir variante» (recomiendo A). Anotado el modelo diminuto de Prometeo en «Más adelante» (no bloquea).
