@@ -61,7 +61,6 @@ const TASK_ATTACHMENTS_ROUTE        = /^\/tasks\/([^/]+)\/attachments$/;
 const TASK_ATTACHMENT_CONTENT_ROUTE = /^\/tasks\/([^/]+)\/attachments\/(\d+)$/;
 const TASK_HISTORY_ROUTE            = /^\/tasks\/([^/]+)\/history$/;
 const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|unblock|submit)$/;
-const TASK_OF_ROUTE                 = /^\/tasks\/([^/]+)/;
 const TASK_SINGLE_ROUTE             = /^\/tasks\/([^/]+)$/;
 
 // ---------------------------------------------------------------------------
@@ -1483,10 +1482,6 @@ function createApp(spaceId, store) {
     if (method === 'DELETE' && taskPath === '/tasks') {
       return handleClearBoard(req, res);
     }
-
-    // Whatever an agent does with an issue it holds keeps its claim alive.
-    const worker = req.user?.agent ? readWorker(req) : null;
-    if (worker) store.renewClaim(TASK_OF_ROUTE.exec(taskPath)?.[1], worker.tokenId);
 
     const claimMatch = TASK_CLAIM_ROUTE.exec(taskPath);
     if (method === 'POST' && claimMatch) {

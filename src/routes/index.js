@@ -50,6 +50,7 @@ const FS_VALIDATE_ROUTE     = /^\/api\/v1\/fs\/validate$/;
 // With a space, or the legacy form for the default space.
 const ISSUE_KEY_IN_PATH     = /^\/api\/v1(?:\/spaces\/([^/]+))?\/tasks\/([A-Za-z][A-Za-z0-9]{1,9}-\d+)(?=\/|$)/;
 const ISSUE_ROUTE           = /^\/api\/v1\/issues\/([^/]+)$/;
+const TASK_IN_PATH          = /^\/api\/v1(?:\/spaces\/[^/]+)?\/tasks\/([^/]+)/;
 const SPACE_STATUSES_ROUTE  = /^\/api\/v1\/spaces\/([^/]+)\/statuses$/;
 const SAVED_FILTERS_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)\/filters(?:\/([^/]+))?$/;
 const SPACE_BOARD_ROUTE     = /^\/api\/v1\/spaces\/([^/]+)\/board$/;
@@ -103,12 +104,21 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
       }
     }
 
-    // GET /api/v1/issues/:key, for what only knows the key. Old keys keep working.
     const issueMatch = ISSUE_ROUTE.exec(urlPath);
+
+    // Whatever an agent does with an issue it holds keeps its claim alive: reading it,
+    // commenting on it, any write. Polling for an answer is how it waits.
+    if (req.user?.agent) {
+      const taskId = TASK_IN_PATH.exec(urlPath)?.[1] ?? (issueMatch && store.getTaskByKey(issueMatch[1])?.task.id);
+      if (taskId) store.renewClaim(taskId, req.user.agent.tokenId);
+    }
+
+    // GET /api/v1/issues/:key, for what only knows the key. Old keys keep working.
     if (issueMatch) {
       if (method !== 'GET') {
         return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
       }
+      store.expireClaims();
       const found = store.getTaskByKey(issueMatch[1]);
       if (!found || !spaceIsInReach(req.user, found.spaceId)) return sendError(res, 404, 'TASK_NOT_FOUND', `Issue '${issueMatch[1]}' not found`);
       return sendJSON(res, 200, { ...found.task, spaceId: found.spaceId });
