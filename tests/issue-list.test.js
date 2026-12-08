@@ -147,6 +147,31 @@ describe('the list of issues', () => {
       assert.deepEqual((await list('?sort=priority&dir=asc&limit=2')).json.tasks.map((t) => t.priority), ['urgent', 'high']);
     });
 
+    test('by agent, the one that holds it or that delivered it; by signal, its last sign', async () => {
+      const agents = (await call(port, 'POST', '/api/v1/spaces', { name: 'Agents', key: 'AGT' })).json.id;
+      const make = async (title) => (await call(port, 'POST', `/api/v1/spaces/${agents}/tasks`, { title, type: 'feature' })).json;
+      const act = async (task, action, body) => {
+        const res = await call(port, 'POST', `/api/v1/spaces/${agents}/tasks/${task.id}/${action}`, body);
+        assert.equal(res.status, 200, JSON.stringify(res.json));
+      };
+      const byCodex = await make('By Codex');
+      const byClaude = await make('By Claude');
+      const delivered = await make('Delivered by pi');
+      const nobody = await make('Nobody');
+      await act(byCodex, 'claim', { harness: 'codex' });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await act(byClaude, 'claim', { harness: 'claude-code' });
+      await act(delivered, 'claim', { harness: 'pi' });
+      await act(delivered, 'submit', { harness: 'pi', prUrl: 'https://github.com/o/r/pull/1' });
+      const order = async (query) => (await call(port, 'GET', `/api/v1/spaces/${agents}/issues${query}`)).json.tasks.map((t) => t.title);
+      const titlesOf = (...tasks) => tasks.map((t) => t.title);
+      assert.deepEqual(await order('?sort=agent&dir=asc'), titlesOf(byClaude, byCodex, delivered, nobody));
+      assert.deepEqual(await order('?sort=agent&dir=desc'), titlesOf(delivered, byCodex, byClaude, nobody));
+      // Only a claim gives a sign: what nobody holds goes last, by key.
+      assert.deepEqual(await order('?sort=signal&dir=asc'), titlesOf(byCodex, byClaude, delivered, nobody));
+      assert.deepEqual(await order('?sort=signal&dir=desc'), titlesOf(byClaude, byCodex, nobody, delivered));
+    });
+
     test('statuses named like what objects have are statuses', async () => {
       const { status, json } = await list('?status=constructor&status=__proto__');
       assert.equal(status, 200);
