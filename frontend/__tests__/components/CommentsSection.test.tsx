@@ -359,11 +359,24 @@ describe('CommentsSection — questions from an agent', () => {
     await waitFor(() => expect(props.onAnswerQuestion).toHaveBeenCalledWith('c-q-1', 'Derive it from the payment_intent'));
   });
 
-  it('should_show_the_chip_of_the_agent_and_no_options_without_them', () => {
+  it('should_name_the_agent_once_with_its_mark_and_no_options_without_them', () => {
     render(<CommentsSection {...makeProps([FROM_AGENT])} />);
-    expect(screen.getByTestId('worker-chip')).toBeInTheDocument();
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+    expect(screen.getAllByTestId('worker-mark')).toHaveLength(1);
+    expect(screen.getByTestId('comment-author')).toHaveTextContent(`${FROM_AGENT.worker!.harnessLabel} · ${FROM_AGENT.worker!.member.name}`);
     cleanup();
     render(<CommentsSection {...makeProps([QUESTION])} />);
     expect(screen.queryByTestId('answer-options')).toBeNull();
   });
 });
+
+describe('CommentsSection — dates', () => {
+  it('should_show_how_long_ago_with_the_exact_date_on_hover', () => {
+    const createdAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    render(<CommentsSection {...makeProps([{ ...NOTE, createdAt }])} />);
+    const time = screen.getByText('5m ago');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('title', expect.stringMatching(/\d{4} - \d{2}:\d{2}$/));
+  });
+});
+

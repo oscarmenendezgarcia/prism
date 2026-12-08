@@ -29,6 +29,8 @@ describe('WorkerPanel', () => {
     expect(screen.getByTestId('worker-state')).toHaveTextContent('Working · last signal 2m ago');
     expect(screen.getByText('gpt-5.3-codex')).toBeInTheDocument();
     expect(screen.getByText('pam/web-5')).toBeInTheDocument();
+    expect(screen.getByText('40m ago')).toHaveAttribute('title', expect.stringMatching(/\d{2}:\d{2}$/));
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Ends in 28m if the agent stays quiet');
   });
 
   it('should_ask_before_releasing_and_call_releaseClaim_on_confirm', async () => {

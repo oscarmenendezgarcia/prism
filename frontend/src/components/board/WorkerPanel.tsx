@@ -11,7 +11,8 @@ import { Button } from '@/components/shared/Button';
 import { Modal, ModalBody } from '@/components/shared/Modal';
 import { WorkerChip } from '@/components/shared/WorkerChip';
 import { useAppStore } from '@/stores/useAppStore';
-import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { formatRelativeTime, formatTimeUntil } from '@/utils/formatRelativeTime';
+import { useNow } from '@/hooks/useNow';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
 
@@ -56,6 +57,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const { worker, lastWorker } = task;
+  const now = useNow(60_000, Boolean(worker));
 
   const run = async (call: () => Promise<Task>, done: string) => {
     setBusy(true);
@@ -80,7 +82,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Delivered by</h3>
         <WorkerChip worker={lastWorker} className="self-start" />
         <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0">
-          <Fact term="When">{formatTimestamp(lastWorker.submittedAt)}</Fact>
+          <Fact term="When"><time dateTime={lastWorker.submittedAt} title={formatTimestamp(lastWorker.submittedAt)}>{formatRelativeTime(lastWorker.submittedAt)}</time></Fact>
           {lastWorker.model && <Fact term="Model">{lastWorker.model}</Fact>}
           {lastWorker.branch && <Fact term="Branch"><span className="font-mono">{lastWorker.branch}</span></Fact>}
         </dl>
@@ -95,8 +97,8 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   }
 
   const live = worker!;
-  const view = workerView(live);
-  const sinceSign = formatRelativeTime(live.lastSeenAt);
+  const view = workerView(live, now);
+  const sinceSign = formatRelativeTime(live.lastSeenAt, now);
   return (
     <section aria-label="Working now" data-testid="worker-panel" className="mb-3 rounded-lg border border-border bg-surface p-3 flex flex-col gap-2">
       <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Working now</h3>
@@ -108,8 +110,10 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         </dd>
         {live.label && <Fact term="Agent">{live.label}</Fact>}
         {live.model && <Fact term="Model">{live.model}</Fact>}
-        <Fact term="Since">{formatTimestamp(live.claimedAt)}</Fact>
-        <Fact term="Claim">expires {formatTimestamp(live.expiresAt)} without a signal</Fact>
+        <Fact term="Since"><time dateTime={live.claimedAt} title={formatTimestamp(live.claimedAt)}>{formatRelativeTime(live.claimedAt, now)}</time></Fact>
+        <Fact term="Claim">
+          <span data-testid="worker-expires" title={formatTimestamp(live.expiresAt)}>{`Ends ${formatTimeUntil(live.expiresAt, now)} if the agent stays quiet`}</span>
+        </Fact>
         {live.branch && <Fact term="Branch"><span className="font-mono">{live.branch}</span></Fact>}
         {live.blockReason && <Fact term="Blocked"><span className="text-error">{live.blockReason}</span></Fact>}
       </dl>
