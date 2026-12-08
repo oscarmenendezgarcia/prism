@@ -137,3 +137,33 @@ describe('IssueHistory — list', () => {
     expect(screen.queryByText(/first/)).not.toBeInTheDocument();
   });
 });
+
+describe('IssueHistory — agents', () => {
+  const meta = { harness: 'codex' as const, harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: 'gpt-5.3-codex', label: null };
+  const byAgent = (field: string, oldValue: string | null, newValue: string | null): HistoryEntry => ({ ...entry(field, oldValue, newValue, 'Pam'), actorMeta: meta });
+
+  it.each([
+    ['claimed', null, 'Codex · Pam', 'took it with gpt-5.3-codex'],
+    ['progress', null, 'Tests green', 'reported Tests green'],
+    ['asked', null, 'Client or webhook?', 'asked Client or webhook?'],
+    ['blocked', null, 'No SMTP key', 'is blocked: No SMTP key'],
+    ['unblocked', null, null, 'unblocked it'],
+    ['released', 'Codex · Pam', 'changed plans', 'released it changed plans'],
+    ['expired', 'Codex · Pam', null, 'lost the issue: no signal for too long (Codex · Pam)'],
+    ['submitted', null, 'https://github.com/o/r/pull/9', 'delivered it pull request'],
+  ])('%s reads as an agent event with its chip', async (field, oldValue, newValue, expected) => {
+    const text = await lineFor(byAgent(field, oldValue, newValue));
+    expect(text).toContain(expected);
+    expect(screen.getByTestId('worker-chip')).toBeInTheDocument();
+  });
+
+  it('links the pull request of a delivery', async () => {
+    await lineFor(byAgent('submitted', null, 'https://github.com/o/r/pull/9'));
+    expect(screen.getByRole('link', { name: 'pull request' })).toHaveAttribute('href', 'https://github.com/o/r/pull/9');
+  });
+
+  it('does not put a chip on what a person did', async () => {
+    await lineFor(entry('created', null, null));
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+  });
+});

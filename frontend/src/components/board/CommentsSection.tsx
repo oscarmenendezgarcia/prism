@@ -15,6 +15,7 @@
 import React, { useCallback, useState } from 'react';
 import type { Comment } from '@/types';
 import { formatTimestamp } from '@/utils/formatTimestamp';
+import { WorkerChip } from '@/components/shared/WorkerChip';
 import { Button } from '@/components/shared/Button';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 
@@ -81,9 +82,13 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
       ].join(' ')}>
         {/* Name + timestamp row */}
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-[13px] font-semibold text-text-primary leading-none">
-            {comment.author}
-          </span>
+          {comment.worker
+            ? <WorkerChip worker={comment.worker} compact />
+            : (
+              <span className="text-[13px] font-semibold text-text-primary leading-none">
+                {comment.author}
+              </span>
+            )}
           <span className="text-[11px] text-text-disabled leading-none">
             {formatTimestamp(comment.createdAt)}
           </span>
@@ -213,11 +218,13 @@ function AddCommentForm({ onSubmit, onRequestChanges, disabled }: AddCommentForm
 interface AnswerFormProps {
   questionId: string;
   questionAuthor: string;
+  /** Answers the agent that asked suggests: one click sends one. */
+  options?: string[];
   onAnswer: (commentId: string, text: string) => Promise<void>;
   disabled?: boolean;
 }
 
-function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFormProps) {
+function AnswerForm({ questionId, questionAuthor, options, onAnswer, disabled }: AnswerFormProps) {
   const [text, setText]           = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -245,9 +252,27 @@ function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFo
     }
   }, [handleSubmit]);
 
+  const sendOption = (option: string) => {
+    if (submitting || disabled) return;
+    setSubmitting(true);
+    onAnswer(questionId, option)
+      .catch(() => console.warn('[CommentsSection] quick answer failed'))
+      .finally(() => setSubmitting(false));
+  };
+
   return (
+    <div className="ml-11 pl-3 border-l border-border/60 mt-2 flex flex-col gap-2">
+      {options && options.length > 0 && (
+        <div role="group" aria-label="Suggested answers" className="flex flex-wrap gap-1.5" data-testid="answer-options">
+          {options.map((option) => (
+            <Button key={option} variant="outlined" size="sm" disabled={disabled || submitting} onClick={() => sendOption(option)}>
+              {option}
+            </Button>
+          ))}
+        </div>
+      )}
     <div
-      className="ml-11 pl-3 border-l border-border/60 flex items-start gap-2 mt-2"
+      className="flex items-start gap-2"
       data-testid="answer-form"
     >
       <textarea
@@ -268,6 +293,7 @@ function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFo
       >
         {submitting ? 'Answering…' : 'Answer'}
       </Button>
+    </div>
     </div>
   );
 }
@@ -345,6 +371,7 @@ export function CommentsSection({
                 <AnswerForm
                   questionId={comment.id}
                   questionAuthor={comment.author}
+                  options={comment.options}
                   onAnswer={onAnswerQuestion}
                 />
               )}

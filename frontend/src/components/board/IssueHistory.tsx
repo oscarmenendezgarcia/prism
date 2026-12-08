@@ -8,6 +8,7 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatDueDate, priorityOf } from '@/utils/issues';
 import { assigneeLabel } from '@/utils/agents';
+import { WorkerChip } from '@/components/shared/WorkerChip';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { HistoryEntry, Priority } from '@/types';
 
@@ -33,8 +34,30 @@ function readable(field: string, value: string | null): string | null {
   return value;
 }
 
+/** What an agent says, between quotes. */
+const said = (text: string | null) => (text ? <> <q className="text-text-primary">{text}</q></> : null);
+
+/** What happens to the claim of an agent, in the words of the events the server records. */
+function ClaimLine({ entry }: { entry: HistoryEntry }) {
+  const { field, oldValue, newValue, actorMeta } = entry;
+  switch (field) {
+    case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
+    case 'progress': return <>reported{said(newValue)}</>;
+    case 'asked': return <>asked{said(newValue)}</>;
+    case 'blocked': return <>is blocked{newValue && <>: {newValue}</>}</>;
+    case 'unblocked': return <>unblocked it</>;
+    case 'released': return <>released it{said(newValue)}</>;
+    case 'expired': return <>lost the issue: no signal for too long{oldValue && <> ({oldValue})</>}</>;
+    case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
+    default: return null;
+  }
+}
+
+const CLAIM_EVENTS = ['claimed', 'progress', 'asked', 'blocked', 'unblocked', 'released', 'expired', 'submitted'];
+
 function HistoryLine({ entry }: { entry: HistoryEntry }) {
   const { field, oldValue, newValue } = entry;
+  if (CLAIM_EVENTS.includes(field)) return <ClaimLine entry={entry} />;
   if (field === 'created') return <>created it</>;
   if (field === 'description') return <>changed the description</>;
   if (field === 'assigned') return <>{newValue ? <>assigned it to <b className="font-medium text-text-primary">{assigneeLabel(newValue)}</b></> : 'unassigned it'}</>;
@@ -82,7 +105,9 @@ export function IssueHistory({ spaceId, taskId, version }: IssueHistoryProps) {
       {history.map((entry) => (
         <li key={entry.id} className="flex items-baseline gap-2 py-2 border-b border-border/30 last:border-b-0 text-sm text-text-secondary" data-testid="history-entry">
           <span className="min-w-0">
-            <b className="font-medium text-text-primary">{entry.actor === me ? 'You' : entry.actor}</b>{' '}
+            {entry.actorMeta
+              ? <WorkerChip worker={entry.actorMeta} compact className="align-middle" />
+              : <b className="font-medium text-text-primary">{entry.actor === me ? 'You' : entry.actor}</b>}{' '}
             <HistoryLine entry={entry} />
           </span>
           <time dateTime={entry.createdAt} title={formatTimestamp(entry.createdAt)} className="ml-auto flex-shrink-0 text-xs text-text-tertiary">

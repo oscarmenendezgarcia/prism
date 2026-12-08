@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { CommentsSection } from '../../src/components/board/CommentsSection';
 import type { Comment } from '../../src/types';
 
@@ -342,5 +342,28 @@ describe('CommentsSection — answer form', () => {
   it('hides the answer form when disabled=true', () => {
     render(<CommentsSection {...makeProps([QUESTION], { disabled: true })} />);
     expect(screen.queryByTestId('answer-form')).toBeNull();
+  });
+});
+
+describe('CommentsSection — questions from an agent', () => {
+  const FROM_AGENT: Comment = {
+    ...QUESTION,
+    options: ['Client generates it', 'Derive it from the payment_intent'],
+    worker: { harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null },
+  };
+
+  it('should_answer_with_one_click_on_a_suggested_option', async () => {
+    const props = makeProps([FROM_AGENT]);
+    render(<CommentsSection {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Derive it from the payment_intent' }));
+    await waitFor(() => expect(props.onAnswerQuestion).toHaveBeenCalledWith('c-q-1', 'Derive it from the payment_intent'));
+  });
+
+  it('should_show_the_chip_of_the_agent_and_no_options_without_them', () => {
+    render(<CommentsSection {...makeProps([FROM_AGENT])} />);
+    expect(screen.getByTestId('worker-chip')).toBeInTheDocument();
+    cleanup();
+    render(<CommentsSection {...makeProps([QUESTION])} />);
+    expect(screen.queryByTestId('answer-options')).toBeNull();
   });
 });
