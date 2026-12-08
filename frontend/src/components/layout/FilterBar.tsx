@@ -136,7 +136,7 @@ export function FilterBar() {
             <span className="truncate">{value}</span>
             <button
               type="button"
-              aria-label={`Remove filter ${name}`}
+              aria-label={`Remove filter ${name}: ${value}`}
               onClick={() => setFilters({ ...filters, [field]: undefined })}
               className="flex items-center text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded transition-colors duration-fast"
             >

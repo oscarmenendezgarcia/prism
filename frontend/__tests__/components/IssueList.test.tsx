@@ -182,7 +182,7 @@ describe('FilterBar', () => {
     expect(useAppStore.getState().filters).toEqual({ status: ['done'] });
     expect(screen.getByTestId('filter-token-status').textContent).toContain('Done');
     expect(screen.getByTestId('filter-button').textContent).toContain('1');
-    fireEvent.click(screen.getByLabelText('Remove filter Status'));
+    fireEvent.click(screen.getByLabelText('Remove filter Status: Done'));
     expect(useAppStore.getState().filters).toEqual({});
   });
 
@@ -229,7 +229,7 @@ describe('FilterBar', () => {
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
     await screen.findByTestId('filter-panel');
-    fireEvent.click(screen.getByLabelText('Remove filter Text'));
+    fireEvent.click(screen.getByLabelText('Remove filter Text: x'));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(useAppStore.getState().filters).toEqual({});
   });
@@ -260,7 +260,7 @@ describe('FilterBar', () => {
     render(<FilterBar />);
     expect(screen.getByTestId('filter-token-epic').textContent).toContain('Deleted epic');
     expect(screen.getByTestId('filter-token-status').textContent).toContain('Deleted status');
-    fireEvent.click(screen.getByLabelText('Remove filter Epic'));
+    fireEvent.click(screen.getByLabelText('Remove filter Epic: Deleted epic'));
     expect(useAppStore.getState().filters).toEqual({ status: ['removed'] });
   });
 
@@ -515,6 +515,15 @@ describe('agent filters in the bar', () => {
     expect(screen.getByTestId('filter-token-waiting').textContent).toContain('Waiting for you');
     fireEvent.click(screen.getByTestId('filter-waiting'));
     expect(useAppStore.getState().filters.waiting).toBeUndefined();
+  });
+
+  it('tells apart the tokens of the agent filters to remove them', () => {
+    useAppStore.setState({ filters: { waiting: true, claimable: true } });
+    render(<FilterBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Open to agents' }));
+    expect(useAppStore.getState().filters).toEqual({ waiting: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Waiting for you' }));
+    expect(useAppStore.getState().filters).toEqual({});
   });
 
   it('chooses an agent and a member from the panel', async () => {
