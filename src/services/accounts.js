@@ -153,6 +153,11 @@ function createAccounts(db) {
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
     dropToken:    db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?'),
     dropTokens:   db.prepare('DELETE FROM api_tokens WHERE user_id = ?'),
+    // A claim whose token is gone ends: even a blocked one, as nothing can answer for it any more.
+    expireTokenClaims: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, expires_at = ?
+      WHERE token_id IN (SELECT id FROM api_tokens WHERE id = ? AND user_id = ?)`),
+    expireUserClaims: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, expires_at = ?
+      WHERE token_id IN (SELECT id FROM api_tokens WHERE user_id = ?)`),
     insertRunToken: db.prepare(`
       INSERT OR REPLACE INTO run_tokens (run_id, token_hash, space_id, task_id, task_key, agent, started_by_id, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -296,7 +301,7 @@ function createAccounts(db) {
         stmts.setPassword.run(passwordHash, link.user_id);
         // Someone who needs this may be locked out for a reason: what was open closes.
         stmts.dropSessions.run(link.user_id);
-        stmts.dropTokens.run(link.user_id);
+        dropTokensOf(link.user_id);
         return publicUser(stmts.getUser.get(link.user_id));
       }
       if (stmts.getByEmail.get(link.email)) return { error: 'EMAIL_TAKEN' };
@@ -326,7 +331,7 @@ function createAccounts(db) {
       if (active === false) {
         stmts.dropSessions.run(id);
         stmts.dropUserLinks.run(id);
-        stmts.dropTokens.run(id);
+        dropTokensOf(id);
         stmts.dropRunTokensOf.run(id);
       }
       if (wasActiveAdmin && !staysActiveAdmin) stmts.dropLinksMadeBy.run(id);
@@ -353,6 +358,20 @@ function createAccounts(db) {
       kind, kind === 'agent' ? harness : null, kind === 'agent' ? label : null, kind === 'agent' && spaceIds ? JSON.stringify(spaceIds) : null,
     );
     return { ...publicToken(stmts.findToken.get(hashToken(secret))), secret };
+  }
+
+  /** Delete a token of a user. The issues its agent holds expire on the next request, blocked or not. */
+  function deleteApiToken(id, userId) {
+    return db.transaction(() => {
+      stmts.expireTokenClaims.run(new Date().toISOString(), id, userId);
+      return stmts.dropToken.run(id, userId).changes > 0;
+    })();
+  }
+
+  /** Delete every token of a user, and let the issues their agents hold expire. */
+  function dropTokensOf(userId) {
+    stmts.expireUserClaims.run(new Date().toISOString(), userId);
+    stmts.dropTokens.run(userId);
   }
 
   /**
@@ -415,7 +434,7 @@ function createAccounts(db) {
     createRunToken,
     endRunToken: (runId) => stmts.dropRunToken.run(runId),
     listApiTokens: (userId) => stmts.listTokens.all(userId).map(publicToken),
-    deleteApiToken: (id, userId) => stmts.dropToken.run(id, userId).changes > 0,
+    deleteApiToken,
     createFirstAdmin,
     signIn,
     createSession,

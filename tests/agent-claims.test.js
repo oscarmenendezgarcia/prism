@@ -564,6 +564,30 @@ describe('the lease', () => {
     assert.equal(released.json.statusId, 'todo');
   });
 
+  test('a blocked claim expires once its token is deleted, or its member deactivated', async () => {
+    const task = await t.issue('Blocked, token gone');
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    await agent.call('POST', t.url(task, '/claim'), { body: {} });
+    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Which database?' } });
+    assert.equal((await t.api('DELETE', `/api/v1/tokens/${agent.id}`, { cookie: t.bea.cookie })).status, 200);
+    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
+    assert.equal(seen.worker, null);
+    assert.equal(seen.statusId, 'todo');
+    assert.ok(!seen.assigned, 'the claim had assigned it, so it is unassigned');
+    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
+    assert.equal(history.filter((h) => h.field === 'expired').length, 1);
+
+    const elena = await t.join('Elena', 'member');
+    const hers = await t.issue('Blocked, member gone');
+    const herAgent = await t.agentFor(elena, { harness: 'pi' });
+    await herAgent.call('POST', t.url(hers, '/claim'), { body: {} });
+    await herAgent.call('POST', t.url(hers, '/block'), { body: { reason: 'Which one?' } });
+    assert.equal((await t.api('PATCH', `/api/v1/users/${elena.id}`, { cookie: t.admin.cookie, body: { active: false } })).status, 200);
+    const after = (await t.api('GET', t.url(hers), { cookie: t.bea.cookie })).json;
+    assert.equal(after.worker, null);
+    assert.equal(after.statusId, 'todo');
+  });
+
   /** Polls the issue the way given, for twice the lease, and says whether the agent still has it. */
   async function keptBy(poll) {
     const task = await t.issue('Polled');
