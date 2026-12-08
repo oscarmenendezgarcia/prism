@@ -22,6 +22,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 | G | Merge `v2` → `main` | Merge commit solo para esa PR |
 | H | Imagen Docker en GHCR | Sí |
 | I | Prueba con gente real | La beta con nuestros bots cuenta; una persona más, opcional |
+| J | ¿La barra ⌘K (aprobada el 08/12) entra en la 2.0 o espera a la 2.1? | Entra si está lista antes de la beta; si no, 2.1 sin retrasar el lanzamiento. El actor tipado en el historial sí entra en la 2.0 |
 
 ---
 
@@ -104,6 +105,24 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
 - **Filtro por harness y miembro + «Te esperan»** [autónomo] · S
   - Terminado: facetas guardables en filtros guardados; tests.
+- **Actor tipado en `task_history` desde el día 1** [autónomo; aprobado por Oscar vía Zeus 08/12] · M — *va con los tokens de agente para que ningún evento nazca sin tipo*
+  - Hoy `task_history.actor` es texto libre (nombre del usuario, cabecera `X-Prism-Actor` declarable, o «API»/«Prism»): no distingue persona, agente ni modelo.
+  - Añadir `actor_kind` (`member` | `agent` | `command_bar` | `system`), `member_id`, `harness`, `model` y `request_id` (agrupa las acciones de una misma orden ⌘K); el tipo sale del token o la sesión, nunca de la cabecera.
+  - Correcciones: si una persona cambia un campo cuyo último valor puso un agente o la barra, el evento guarda `corrects_id` → par (propuesta, corrección) listo para entrenar. Export JSONL de esos pares.
+  - Terminado: migración idempotente (BD limpia); API, MCP y UI escriben el tipo correcto; el historial del detalle muestra el chip; tests de los cuatro tipos, de `corrects_id` y de que `X-Prism-Actor` no puede hacerse pasar por miembro.
+
+## Después del contrato y del chip A (aprobado por Oscar vía Zeus, 08/12)
+
+- **Barra de comandos ⌘K en lenguaje natural** [autónomo; ¿entra en la 2.0? → decisión J] · L
+  - Escribe «crea una tarea para arreglar el login en móvil antes del viernes y que la coja Codex», «mueve la de login a review y asígnasela a Pam», «¿qué tiene bloqueado Codex?», «etiqueta las nuevas». El modelo traduce a acciones del tablero; **se enseña el plan antes de aplicarlo**; todo lo que borra pide confirmación siempre.
+  - Modelo: el de la Spark vía **LiteLLM, ruta compatible con OpenAI**; URL, modelo y clave por configuración del servidor (nunca en el repo ni en el cliente). Prometeo midió 83 % de acierto en argumentos y rechazo correcto de lo ambiguo. Si su modelo pequeño (`~/.codync/bots/e8cb886f-…/workspace/prism-tiny/`) llega con herramientas recortadas, solo cambia el modelo tras la ruta.
+  - **Fuente única: las definiciones de herramientas del servidor MCP**; al modelo se le muestra un subconjunto (crear, mover, asignar, etiquetar, buscar, comentar; borrar solo con confirmación). Nombres de tareas, miembros y columnas se resuelven en el cliente contra el snapshot del tablero; si hay ambigüedad, se pregunta en la propia barra.
+  - Lo aplicado queda en el historial con `actor_kind = command_bar`, el miembro que la usó y el `request_id`.
+  - Sub-entregas: proxy servidor → LiteLLM con subconjunto de herramientas (M) · resolutor de nombres en cliente (M) · UI ⌘K con vista previa, confirmación y deshacer (M, con `impeccable` y reviewer) · eval con el golden de Prometeo (S).
+  - Terminado: las 4 frases de ejemplo dan el plan correcto en la vista previa; borrar nunca se aplica sin confirmar; sin modelo configurado la barra se oculta sin errores; tests de resolutor, proxy (modelo simulado) y UI; eval ≥ 83 %; consultar a Hefesto antes de cargar la Spark.
+- **Portar el tagger de la v1** [autónomo, opcional] · M
+  - Sugiere tipo y etiquetas y **una persona aprueba**, como en la v1; misma ruta compatible con OpenAI. Lo aceptado o rechazado queda en el historial como dato de entrenamiento.
+  - Terminado: sugerencias visibles, aprobar/rechazar por tarea y en bloque, nada se escribe sin aprobación; tests.
 
 ## Siguiente
 
@@ -126,7 +145,7 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 ## Más adelante
 
 - Webhooks y avisos al agente y a las personas (Entrega 5) · L
-- Modelo diminuto integrado que maneja el board en lenguaje natural (crear, etiquetar, mover) · L — lo estudia Prometeo; no bloquea la 2.0. Si pide los esquemas del MCP, se los paso. Reglas para la barra de comandos (Prometeo, informe `…/e8cb886f-…/workspace/prism-tiny/INFORME-crear-tarea.md`): las fechas relativas («antes del viernes») las resuelve un módulo determinista con la fecha de hoy, no el modelo; el asignado se valida contra el equipo y los harness activos y, si no existe, se pregunta en vez de fallar
+- Modelo pequeño propio detrás de la barra ⌘K · M — lo estudia Prometeo; si llega con herramientas recortadas, solo cambia el modelo tras la ruta LiteLLM. Si pide los esquemas del MCP, se los paso. Reglas para la barra de comandos (Prometeo, informe `…/e8cb886f-…/workspace/prism-tiny/INFORME-crear-tarea.md`): las fechas relativas («antes del viernes») las resuelve un módulo determinista con la fecha de hoy, no el modelo; el asignado se valida contra el equipo y los harness activos y, si no existe, se pregunta en vez de fallar
 - Varios agentes en la misma tarea (subtareas por agente) · M
 - Verificar el harness (firma o atestación del cliente) · L
 - Borrar el código del ejecutor · M
@@ -143,4 +162,5 @@ Resueltas: ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación
 - 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba.
 - 08/12: Oscar: sin pipelines; agentes de cualquier harness cogen tareas y se ve harness y miembro. Backlog rehecho alrededor de eso; contrato en `docs/agent-contract.md`; boceto en `workspace/prism-v2-agentes.html`. PR #228 mergeada; #229 (prism init) y #230 (Markdown) abiertas.
 - 08/12: prototipo con 3 variantes de harness + miembro (`workspace/prism-v2-variantes.html`); decisión 0 pasa a «elegir variante» (recomiendo A). Anotado el modelo diminuto de Prometeo en «Más adelante» (no bloquea).
+- 08/12: Oscar (vía Zeus) aprueba la barra ⌘K en lenguaje natural y el actor tipado en `task_history`. Comprobado: hoy el actor es texto libre y no distingue persona, agente ni modelo → ítem en «Ahora». ⌘K y tagger, tras el contrato y el chip A. Nueva decisión J.
 - 08/12: hallazgos de Prometeo (vía Zeus): lista de harness abierta (falta Codex) pasa a «Ahora»; reglas de fechas y asignado anotadas en la barra de comandos.
