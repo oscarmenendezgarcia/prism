@@ -25,6 +25,14 @@ import http from 'node:http';
 const BASE_URL   = process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1';
 const TIMEOUT_MS = 5000;
 
+/** The harness that runs this server, as it said in `initialize`: a hint of who is working. */
+let clientName = null;
+
+/** @param {string|undefined} name */
+export function setClientName(name) {
+  clientName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : null;
+}
+
 // ---------------------------------------------------------------------------
 // Internal HTTP helper
 // ---------------------------------------------------------------------------
@@ -66,6 +74,7 @@ function request(method, path, body = null) {
         'Content-Type': 'application/json; charset=utf-8',
         ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
         'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
+        ...(clientName && { 'X-Prism-Client': clientName }),
         ...(process.env.PRISM_TOKEN && { Authorization: `Bearer ${process.env.PRISM_TOKEN}` }),
       },
     };
@@ -92,6 +101,8 @@ function request(method, path, body = null) {
             error:   true,
             code:    apiError.code    ?? 'API_ERROR',
             message: apiError.message ?? `Request failed with status ${res.statusCode}`,
+            // Who has an issue that is taken.
+            ...(apiError.worker && { worker: apiError.worker }),
           });
           return;
         }
@@ -190,10 +201,11 @@ export async function findIssues({ spaceId, ...query } = {}) {
 /**
  * Get a single task by ID or key, such as WEB-142, searching all statuses.
  *
- * When spaceId is provided the search is limited to that space.
+ * When spaceId is provided the issue is read from that space.
  * When omitted, all spaces are iterated in order and the first match is
- * returned. The response always includes a `spaceId` field so callers know
- * which space the task belongs to.
+ * read. The response always includes a `spaceId` field so callers know
+ * which space the task belongs to. The issue itself is always read at the end,
+ * because that keeps the claim of the agent that holds it alive while it polls.
  *
  * @param {string} id      - Task UUID.
  * @param {string} [spaceId] - Optional space ID.
@@ -221,11 +233,16 @@ export async function getTask(id, spaceId) {
     return null;
   }
 
+  /** The issue as its own route gives it, or what to answer if it cannot. */
+  async function readIssue(sid, taskId) {
+    const issue = await request('GET', `${tasksBasePath(sid)}/${encodeURIComponent(taskId)}`);
+    return issue.error ? issue : { ...issue, column: issue.statusId, spaceId: sid };
+  }
+
   if (spaceId) {
-    // Explicit space — search only there.
-    const result = await request('GET', tasksBasePath(spaceId));
-    if (result.error) return result;
-    return findInResult(result, spaceId) ?? findByOldKey();
+    // Explicit space — read only there.
+    const issue = await readIssue(spaceId, id);
+    return issue.code === 'TASK_NOT_FOUND' ? findByOldKey() : issue;
   }
 
   // No spaceId — iterate every space until the task is found.
@@ -236,7 +253,9 @@ export async function getTask(id, spaceId) {
     const result = await request('GET', tasksBasePath(space.id));
     if (result.error) continue; // Skip unreachable spaces.
     const found = findInResult(result, space.id);
-    if (found) return found;
+    if (!found) continue;
+    const issue = await readIssue(space.id, found.id);
+    return issue.error ? found : issue;
   }
 
   return findByOldKey();
@@ -365,12 +384,13 @@ export async function deleteSpace(id) {
 /**
  * Create a comment on a task.
  *
- * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string }} params
+ * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string, options?: string[] }} params
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId }) {
+export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId, options }) {
   const body = { text, type, author };
   if (parentId    !== undefined) body.parentId    = parentId;
+  if (options     !== undefined) body.options     = options;
   return request('POST', `/spaces/${spaceId}/tasks/${taskId}/comments`, body);
 }
 
@@ -402,6 +422,37 @@ export async function answerComment({ spaceId, taskId, commentId, answer, author
   if (resolvedQuestion.error) return resolvedQuestion;
 
   return { answerComment, resolvedQuestion };
+}
+
+// ---------------------------------------------------------------------------
+// Working an issue: claim, report, block, hand in, let go
+// ---------------------------------------------------------------------------
+
+const taskPath = (spaceId, id) => `${tasksBasePath(spaceId)}/${encodeURIComponent(id)}`;
+
+/** Take an issue. @returns {Promise<object>} The issue, or CLAIMED with who has it. */
+export function claimTask({ id, spaceId, model, branch }) {
+  return request('POST', `${taskPath(spaceId, id)}/claim`, { ...(model && { model }), ...(branch && { branch }) });
+}
+
+export function reportProgress({ id, spaceId, text }) {
+  return request('POST', `${taskPath(spaceId, id)}/progress`, { text });
+}
+
+export function blockTask({ id, spaceId, reason }) {
+  return request('POST', `${taskPath(spaceId, id)}/block`, { reason });
+}
+
+export function unblockTask({ id, spaceId }) {
+  return request('POST', `${taskPath(spaceId, id)}/unblock`, {});
+}
+
+export function submitTask({ id, spaceId, prUrl, summary }) {
+  return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }) });
+}
+
+export function releaseTask({ id, spaceId, reason }) {
+  return request('DELETE', `${taskPath(spaceId, id)}/claim`, reason ? { reason } : {});
 }
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,8 @@
  *                kanban_rename_space, kanban_delete_space.
  * Comments: kanban_add_comment, kanban_answer_comment. An agent that leaves a question
  * and exits waits for the answer, then runs again with it.
+ * Working an issue, from any harness: kanban_claim_task, kanban_report_progress,
+ * kanban_block_task, kanban_unblock_task, kanban_submit_task, kanban_release_task.
  *
  * Transport: StdioServerTransport (Claude Code manages process lifecycle).
  * All logs go to stderr — stdout is reserved for the MCP protocol.
@@ -39,6 +41,13 @@ import {
   searchTasks,
   addComment,
   answerComment,
+  claimTask,
+  reportProgress,
+  blockTask,
+  unblockTask,
+  submitTask,
+  releaseTask,
+  setClientName,
 } from './kanban-client.js';
 
 // ---------------------------------------------------------------------------
@@ -221,7 +230,7 @@ server.tool(
 
 server.tool(
   'kanban_find_issues',
-  'Find issues of a space by what they are, and get a page of them in the order asked for. Values of a field are any of them, and fields apply together. An empty assignee or epic means having none.',
+  'Find issues of a space by what they are, and get a page of them in the order asked for. Values of a field are any of them, and fields apply together. An empty assignee or epic means having none. To look for work as an agent: claimable=true. Each issue has `worker` (who is on it now, or null) and `lastWorker` (who delivered it).',
   {
     status:   z.array(z.string()).optional().describe('Status ids.'),
     assignee: z.array(z.string()).optional().describe('Names of people or agents.'),
@@ -231,6 +240,10 @@ server.tool(
     label:    z.array(z.string()).optional(),
     due:      z.enum(['overdue', 'week', 'none']).optional().describe('Overdue, due in the next seven days, or without a date.'),
     q:        z.string().optional().describe('Text in the title, or a key such as WEB-142.'),
+    claimable: z.boolean().optional().describe('true: only issues an agent can take now: to do, agents allowed, nobody has them, nothing open they wait for. Start here to find work.'),
+    harness:   z.array(z.string()).optional().describe('Issues worked, or delivered, from these harnesses: claude-code, codex, opencode, pi, hermes, codync, cursor, gemini, other.'),
+    workingFor: z.array(z.string()).optional().describe('Ids of the members whose agents are working on them now.'),
+    waiting:   z.boolean().optional().describe('true: only issues where an agent waits for a person: it asked a question or is blocked.'),
     sort:     z.enum(['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created']).optional().describe('Defaults to key.'),
     dir:      z.enum(['asc', 'desc']).optional().describe('Defaults to desc.'),
     offset:   z.number().int().min(0).optional(),
@@ -548,9 +561,14 @@ server.tool(
       .string()
       .optional()
       .describe("Author name. Defaults to 'user'."),
+    options: z
+      .array(z.string())
+      .max(10)
+      .optional()
+      .describe("For a 'question': answers you suggest, so that a person can pick one. When an agent that holds the issue asks, it shows as waiting for them."),
   },
-  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author }) => {
-    return addComment({ spaceId, taskId, text, type, author: author ?? 'user' });
+  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author, options }) => {
+    return addComment({ spaceId, taskId, text, type, author: author ?? 'user', options });
   }),
 );
 
@@ -579,6 +597,86 @@ server.tool(
 );
 
 // ---------------------------------------------------------------------------
+// Working an issue. The loop of an agent, from any harness:
+//   find (kanban_find_issues claimable) -> claim -> report progress -> ask or block ->
+//   submit with the pull request. Any of these calls keeps the claim for 30 minutes more.
+// ---------------------------------------------------------------------------
+
+const workIdSchema = z.string().describe('The issue id (UUID) or its key, such as WEB-142.');
+const workSpaceSchema = z.string().optional().describe('Space id. Defaults to the default space.');
+
+server.tool(
+  'kanban_claim_task',
+  'Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. ' +
+  'Needs an agent token (PRISM_TOKEN). Moves the issue to In progress and assigns it to the member whose token you use. ' +
+  'The claim is a lease of 30 minutes that any call of yours on the issue renews: if you go quiet longer, the issue is free again. ' +
+  'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. ' +
+  'Claiming again what you hold just renews it.',
+  {
+    id:     workIdSchema,
+    spaceId: workSpaceSchema,
+    model:  z.string().optional().describe('The model you run on, to show on the card, such as gpt-5.3-codex.'),
+    branch: z.string().optional().describe('The branch you work on.'),
+  },
+  withTiming('kanban_claim_task', async ({ id, spaceId, model, branch }) => claimTask({ id, spaceId, model, branch }))
+);
+
+server.tool(
+  'kanban_report_progress',
+  'Tell how the work goes, in a line or two: it is kept as a note on the issue and in its history, and keeps your claim alive. Send one when you reach something worth knowing, and at least every 20 minutes while working. Only for an issue you hold.',
+  {
+    id:     workIdSchema,
+    spaceId: workSpaceSchema,
+    text:   z.string().describe('What you did or are doing (max 5000 characters).'),
+  },
+  withTiming('kanban_report_progress', async ({ id, spaceId, text }) => reportProgress({ id, spaceId, text }))
+);
+
+server.tool(
+  'kanban_block_task',
+  'Say that you cannot go on without a person, and why. It shows as blocked until someone answers or calls kanban_unblock_task. To ask something with choices, use kanban_add_comment with type "question" instead: it shows as waiting for them. Only for an issue you hold.',
+  {
+    id:     workIdSchema,
+    spaceId: workSpaceSchema,
+    reason: z.string().describe('What blocks you (max 1000 characters).'),
+  },
+  withTiming('kanban_block_task', async ({ id, spaceId, reason }) => blockTask({ id, spaceId, reason }))
+);
+
+server.tool(
+  'kanban_unblock_task',
+  'Go on after a block, because it is solved. Only for an issue you hold.',
+  {
+    id:     workIdSchema,
+    spaceId: workSpaceSchema,
+  },
+  withTiming('kanban_unblock_task', async ({ id, spaceId }) => unblockTask({ id, spaceId }))
+);
+
+server.tool(
+  'kanban_submit_task',
+  'Hand in the work: last step of the loop. Give the pull request; the issue moves to In review (if the space has it), the claim ends, and the card keeps who did it. Only for an issue you hold.',
+  {
+    id:      workIdSchema,
+    spaceId: workSpaceSchema,
+    prUrl:   z.string().describe('Address of the pull request, http or https.'),
+    summary: z.string().optional().describe('What you did, for whoever reviews it (max 5000 characters).'),
+  },
+  withTiming('kanban_submit_task', async ({ id, spaceId, prUrl, summary }) => submitTask({ id, spaceId, prUrl, summary }))
+);
+
+server.tool(
+  'kanban_release_task',
+  'Let go of an issue without handing it in, when you cannot or should not finish it: it goes back to To do and anyone can take it. Say why. Only for an issue you hold.',
+  {
+    id:     workIdSchema,
+    spaceId: workSpaceSchema,
+    reason: z.string().optional().describe('Why you let go (max 1000 characters).'),
+  },
+  withTiming('kanban_release_task', async ({ id, spaceId, reason }) => releaseTask({ id, spaceId, reason }))
+);
+
+// ---------------------------------------------------------------------------
 // Start server
 // ---------------------------------------------------------------------------
 
@@ -586,6 +684,9 @@ const transport = new StdioServerTransport();
 
 log('INFO', `Starting ${SERVER_NAME} v${SERVER_VERSION}`);
 log('INFO', `Kanban API URL: ${KANBAN_API_URL}`);
-log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_answer_comment');
+log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_answer_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_unblock_task, kanban_submit_task, kanban_release_task');
+
+// What harness runs this: it says so when it connects, and goes with the claim as a hint.
+server.server.oninitialized = () => setClientName(server.server.getClientVersion()?.name);
 
 await server.connect(transport);

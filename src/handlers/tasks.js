@@ -13,7 +13,8 @@ const fs = require('fs');
 const path = require('path');
 
 const { CATEGORIES }                       = require('../constants');
-const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor } = require('../utils/http');
+const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor, readWorker } = require('../utils/http');
+const { createClaimHandlers } = require('./claims');
 const { agentIsOn, isAgentId } = require('../utils/agents');
 const { isReadableAttachment } = require('../utils/attachments');
 const taskRunner                           = require('../services/taskRunner');
@@ -59,6 +60,7 @@ const TASK_RANK_ROUTE               = /^\/tasks\/([^/]+)\/rank$/;
 const TASK_ATTACHMENTS_ROUTE        = /^\/tasks\/([^/]+)\/attachments$/;
 const TASK_ATTACHMENT_CONTENT_ROUTE = /^\/tasks\/([^/]+)\/attachments\/(\d+)$/;
 const TASK_HISTORY_ROUTE            = /^\/tasks\/([^/]+)\/history$/;
+const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|unblock|submit)$/;
 const TASK_SINGLE_ROUTE             = /^\/tasks\/([^/]+)$/;
 
 // ---------------------------------------------------------------------------
@@ -135,6 +137,9 @@ function validateIssueFields(body) {
     } else if (labels.some((l) => l.includes(','))) {
       errors.push('labels must not contain commas');
     }
+  }
+  if ('agentsAllowed' in body && typeof body.agentsAllowed !== 'boolean') {
+    errors.push('agentsAllowed must be true or false');
   }
   if ('parentId' in body && body.parentId !== null && (typeof body.parentId !== 'string' || body.parentId.length === 0)) {
     errors.push('parentId must be a task ID or null');
@@ -435,6 +440,7 @@ function createApp(spaceId, store) {
    */
   function handleGetBoard(req, res) {
     try {
+      store.expireClaims();
       const qs = new URL(req.url, 'http://x').searchParams;
       if (qs.get('totals') === '1') return sendJSON(res, 200, { totals: store.getColumnTotals(spaceId) });
       // Keyed by what users name their statuses, which can be "constructor" or "__proto__".
@@ -476,6 +482,7 @@ function createApp(spaceId, store) {
    */
   function handleGetIssues(req, res) {
     try {
+      store.expireClaims();
       const qs = new URL(req.url, 'http://x').searchParams;
       const parsed = parseFilters(qs);
       if (parsed.error) return sendError(res, 400, 'VALIDATION_ERROR', parsed.error);
@@ -743,6 +750,7 @@ function createApp(spaceId, store) {
       ...(data.estimate    !== undefined && { estimate:    data.estimate }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.assigned    !== undefined && { assigned:    data.assigned }),
+      ...(body.agentsAllowed === false && { agentsAllowed: false }),
       ...(attachmentResult.data.length > 0 && { attachments: attachmentResult.data }),
       ...(dependsOnResult.data && dependsOnResult.data.length > 0
         && { dependsOn: dependsOnResult.data }),
@@ -766,7 +774,7 @@ function createApp(spaceId, store) {
     if (assigneeError) return sendError(res, 400, 'VALIDATION_ERROR', assigneeError);
 
     try {
-      store.insertTask(task, spaceId, statusId, { actor: readActor(req), createdBy: req.user?.id });
+      store.insertTask(task, spaceId, statusId, { actor: readActor(req), actorMeta: readWorker(req), createdBy: req.user?.id });
 
       sendJSON(res, 201, stripAttachmentContent(task));
     } catch (err) {
@@ -818,7 +826,7 @@ function createApp(spaceId, store) {
       }
 
       // Atomic single-UPDATE move.
-      const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req) });
+      const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req), actorMeta: readWorker(req) });
       if (!updatedTask) {
         return sendError(res, 404, 'TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
       }
@@ -967,6 +975,9 @@ function createApp(spaceId, store) {
 
     // An agent describes its issue. Who has it, what it hangs from and what it waits for are
     // for people, and would let a tricked agent reach beyond it.
+    if (req.user?.agent && 'agentsAllowed' in body) {
+      return sendError(res, 403, 'FORBIDDEN', 'An agent cannot change whether agents are allowed on an issue.');
+    }
     if (req.user?.role === 'agent') {
       const notItsToChange = Object.keys(body).filter((field) => !AGENT_UPDATABLE_FIELDS.includes(field));
       if (notItsToChange.length > 0) {
@@ -975,7 +986,7 @@ function createApp(spaceId, store) {
     }
 
     resolveIssueRefs(body);
-    const UPDATABLE_FIELDS = ['title', 'type', 'description', 'assigned', 'priority', 'labels', 'parentId', 'dueDate', 'estimate', 'dependsOn'];
+    const UPDATABLE_FIELDS = ['title', 'type', 'description', 'assigned', 'priority', 'labels', 'parentId', 'dueDate', 'estimate', 'dependsOn', 'agentsAllowed'];
     const provided         = UPDATABLE_FIELDS.filter((f) => f in body);
 
     if (provided.length === 0) {
@@ -1062,7 +1073,7 @@ function createApp(spaceId, store) {
         if (depIds === undefined) {
           return sendJSON(res, 200, stripAttachmentContent(existing));
         }
-        const onlyDeps = store.updateTaskWithDependencies(spaceId, taskId, { depIds, actor: readActor(req) });
+        const onlyDeps = store.updateTaskWithDependencies(spaceId, taskId, { depIds, actor: readActor(req), actorMeta: readWorker(req) });
         if (onlyDeps.error) return sendDependencyError(res, taskId, onlyDeps);
         return sendJSON(res, 200, stripAttachmentContent(onlyDeps.task));
       }
@@ -1089,8 +1100,9 @@ function createApp(spaceId, store) {
       if ('parentId' in body) patch.parentId = body.parentId ?? undefined;
       if ('dueDate' in body) patch.dueDate = body.dueDate ?? undefined;
       if ('estimate' in body) patch.estimate = body.estimate ?? undefined;
+      if ('agentsAllowed' in body) patch.agentsAllowed = body.agentsAllowed;
 
-      const written = store.updateTaskWithDependencies(spaceId, taskId, { patch, depIds, actor: readActor(req) });
+      const written = store.updateTaskWithDependencies(spaceId, taskId, { patch, depIds, actor: readActor(req), actorMeta: readWorker(req) });
       if (written.error) return sendDependencyError(res, taskId, written);
       sendJSON(res, 200, stripAttachmentContent(written.task));
     } catch (err) {
@@ -1115,6 +1127,7 @@ function createApp(spaceId, store) {
 
   function handleGetTask(req, res, taskId) {
     try {
+      store.expireClaims();
       // For the detail panel, which asks again while it is open.
       if (new URL(req.url, 'http://x').searchParams.get('view') === 'panel') {
         const issue = store.getTaskForPanel(spaceId, taskId);
@@ -1470,6 +1483,15 @@ function createApp(spaceId, store) {
       return handleClearBoard(req, res);
     }
 
+    const claimMatch = TASK_CLAIM_ROUTE.exec(taskPath);
+    if (method === 'POST' && claimMatch) {
+      const handlers = claimHandlers();
+      return { claim: handlers.handleClaim, progress: handlers.handleProgress, block: handlers.handleBlock,
+        unblock: handlers.handleUnblock, submit: handlers.handleSubmit }[claimMatch[2]](req, res, claimMatch[1]);
+    }
+    const releaseMatch = /^\/tasks\/([^/]+)\/claim$/.exec(taskPath);
+    if (method === 'DELETE' && releaseMatch) return claimHandlers().handleRelease(req, res, releaseMatch[1]);
+
     const attachmentContentMatch = TASK_ATTACHMENT_CONTENT_ROUTE.exec(taskPath);
     if (method === 'GET' && attachmentContentMatch) {
       return handleGetAttachmentContent(req, res, attachmentContentMatch[1], attachmentContentMatch[2]);
@@ -1522,6 +1544,9 @@ function createApp(spaceId, store) {
 
     return null;
   }
+
+  let claimHandlersOfSpace;
+  const claimHandlers = () => (claimHandlersOfSpace ??= createClaimHandlers({ store, spaceId, present: stripAttachmentContent }));
 
   // ensureDataFiles is a no-op — schema is applied when the Store is opened.
   function ensureDataFiles() {}

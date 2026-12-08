@@ -461,3 +461,50 @@ describe('Store — upgrading to v2', () => {
     assert.equal(fs.existsSync(path.join(dir, 'prism.db.before-v2')), false);
   });
 });
+
+describe('Store — a database of v2, before agents', () => {
+  let dir;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-agents-upgrade-')); });
+
+  /** A database with the schema origin/v2 made, and an issue, a comment, its history and a token in it. */
+  const makeV2Db = () => {
+    const db = new Database(path.join(dir, 'prism.db'));
+    db.exec(fs.readFileSync(path.join(__dirname, 'fixtures', 'v2-schema.sql'), 'utf8'));
+    const at = '2026-11-01T10:00:00.000Z';
+    db.prepare(`INSERT INTO spaces (id, name, created_at, updated_at, key, next_number) VALUES ('web', 'Web', ?, ?, 'WEB', 2)`).run(at, at);
+    db.prepare('INSERT INTO space_keys (key, space_id) VALUES (?, ?)').run('WEB', 'web');
+    const status = db.prepare('INSERT INTO statuses (space_id, id, name, category, position) VALUES (?, ?, ?, ?, ?)');
+    [['todo', 'To do', 'todo'], ['in-progress', 'In progress', 'in-progress'], ['in-review', 'In review', 'in-progress'], ['done', 'Done', 'done']]
+      .forEach(([id, name, category], i) => status.run('web', id, name, category, i));
+    db.prepare(`INSERT INTO tasks (id, space_id, column, status_id, number, title, type, created_at, updated_at)
+      VALUES ('old-1', 'web', 'todo', 'todo', 1, 'Made before agents', 'feature', ?, ?)`).run(at, at);
+    db.prepare(`INSERT INTO comments (id, task_id, author, text, type, created_at) VALUES ('c1', 'old-1', 'Ana', 'Old note', 'note', ?)`).run(at);
+    db.prepare(`INSERT INTO task_history (task_id, actor, field, created_at) VALUES ('old-1', 'Ana', 'created', ?)`).run(at);
+    db.prepare(`INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('u1', 'ana@example.com', 'Ana', 'x', 'admin', ?)`).run(at);
+    db.prepare(`INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at) VALUES ('t1', 'hash', 'u1', 'cli', 'full', ?)`).run(at);
+    db.close();
+  };
+
+  it('opens with its data, and the agent columns and claims added', () => {
+    makeV2Db();
+    const store = createStore(dir);
+    try {
+      const task = store.getTask('web', 'old-1');
+      assert.equal(task.title, 'Made before agents');
+      assert.equal(task.agentsAllowed, true);
+      assert.equal(task.worker, null);
+      assert.equal(task.lastWorker, null);
+      assert.equal(task.prUrl, null);
+      assert.equal(task.comments[0].text, 'Old note');
+      assert.equal(store.getHistory('old-1')[0].actorMeta, null);
+      assert.equal(store.accounts.listApiTokens('u1')[0].kind, 'personal');
+
+      const worker = { tokenId: 't1', harness: 'codex', label: null, member: { id: 'u1', name: 'Ana' } };
+      assert.equal(store.claimTask('web', 'old-1', worker).task.worker.state, 'working');
+      const reported = store.reportProgress('web', 'old-1', worker, 'Half way');
+      assert.equal(reported.task.worker.lastProgress.text, 'Half way');
+    } finally {
+      store.close();
+    }
+  });
+});

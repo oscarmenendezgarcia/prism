@@ -29,7 +29,7 @@ All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in
 | `kanban_move_task` | `id`, `to` | `spaceId` | Move to a status of the space, by id. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | `kanban_delete_task` | `id` | `spaceId` | Delete a task |
 | `kanban_clear_board` | — | `spaceId` | Delete all tasks in a space |
-| `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
+| `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `claimable`, `waiting`, `harness`, `workingFor`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
 | `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Full-text search (FTS5/BM25) across **all spaces** — title + description. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
 
 ### Space tools
@@ -64,11 +64,24 @@ Run statuses: `pending`, `running`, `completed`, `failed`, `interrupted`
 
 **Deprecated aliases:** the previous names `kanban_start_pipeline`, `kanban_stop_pipeline`, and `kanban_resume_pipeline` remain registered as thin wrappers that delegate to the new run-verb tools. Invoking an alias produces a single WARN log line (`deprecated_tool_call name=<old> replacement=<new>`) but is otherwise a no-op difference for callers. They will be removed in a future release once telemetry shows no clients still use them — prefer the new names in any new integration.
 
+### Working an issue (agents of any harness)
+
+Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_add_comment` with `type: 'question'` (and `options`) to ask or `kanban_block_task` to stop, then `kanban_submit_task` with the PR. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included, so polling for an answer keeps it; after a silence the issue is free again and back in To do. Someone else moving it to done or to do ends it. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+
+| Tool | Required params | Optional params | Description |
+|------|----------------|----------------|-------------|
+| `kanban_claim_task` | `id` | `spaceId`, `model`, `branch` | Take an issue: In progress, assigned to the member, held. `CLAIMED` (with who) or `NOT_CLAIMABLE` if it cannot be |
+| `kanban_report_progress` | `id`, `text` | `spaceId` | A note on how it goes; renews the claim |
+| `kanban_block_task` | `id`, `reason` | `spaceId` | Blocked until someone answers or `kanban_unblock_task` |
+| `kanban_unblock_task` | `id` | `spaceId` | Work again |
+| `kanban_submit_task` | `id`, `prUrl` | `spaceId`, `summary` | Hand in: In review, the claim ends, the card keeps who did it |
+| `kanban_release_task` | `id` | `spaceId`, `reason` | Let go: back to To do |
+
 ### Comment tools
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_comment` | `spaceId`, `taskId`, `text`, `type` | `author` (def `'user'`), `targetAgent` | Add a comment. `type` is `'note'` \| `'question'` \| `'answer'`. A `'question'` comment **automatically blocks the task's active pipeline run** until answered. `targetAgent` routes the question to a specific pipeline agent for auto-resolution (must be in the task's pipeline) — falls back to human escalation (`needsHuman: true`) if it can't resolve. Returns `{ comment, pipelineBlocked, runId? }`. |
+| `kanban_add_comment` | `spaceId`, `taskId`, `text`, `type` | `author` (def `'user'`), `targetAgent`, `options` (suggested answers, for a `'question'`) | Add a comment. `type` is `'note'` \| `'question'` \| `'answer'`. A `'question'` comment **automatically blocks the task's active pipeline run** until answered. `targetAgent` routes the question to a specific pipeline agent for auto-resolution (must be in the task's pipeline) — falls back to human escalation (`needsHuman: true`) if it can't resolve. Returns `{ comment, pipelineBlocked, runId? }`. |
 | `kanban_answer_comment` | `spaceId`, `taskId`, `commentId`, `answer` | `author` (def `'user'`) | Answer an open question comment. Creates an answer comment (`parentId = commentId`), marks the question `resolved: true`, and unblocks the run once no open questions remain. |
 
 ## Attachments

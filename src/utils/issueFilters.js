@@ -4,9 +4,16 @@
  * Which issues a list or a board shows: what the query string says, and the SQL for it.
  * Values of a field are any of them, and fields all at once. An empty value of assignee or
  * epic means having none.
+ *
+ * Of agents: harness (those that work on an issue now, or delivered it), workingFor (members
+ * whose agents work on it now), claimable (an agent could take it now) and waiting (an agent
+ * waits for a person: it asked, or it is blocked).
  */
 
-const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label'];
+const { WORKER_HARNESS_IDS } = require('./workerHarnesses');
+
+const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
+const FLAG_FIELDS = ['claimable', 'waiting'];
 const VALID_TYPES = ['feature', 'bug', 'tech-debt', 'chore', 'epic'];
 const VALID_PRIORITIES = ['urgent', 'high', 'medium', 'low'];
 const VALID_DUE = ['overdue', 'week', 'none'];
@@ -40,6 +47,15 @@ function parseIssueFilters(qs, { types, priorities }) {
   if (wrongType !== undefined) return { error: `Invalid type '${wrongType}'. Must be one of: ${types.join(', ')}` };
   const wrongPriority = filters.priority?.find((v) => !priorities.includes(v));
   if (wrongPriority !== undefined) return { error: `Invalid priority '${wrongPriority}'. Must be one of: ${priorities.join(', ')}` };
+
+  const wrongHarness = filters.harness?.find((v) => !WORKER_HARNESS_IDS.includes(v));
+  if (wrongHarness !== undefined) return { error: `Invalid harness '${wrongHarness}'. Must be one of: ${WORKER_HARNESS_IDS.join(', ')}` };
+  for (const field of FLAG_FIELDS) {
+    const flag = qs.get(field);
+    if (flag === null || flag === '' || flag === '0' || flag === 'false') continue;
+    if (flag !== '1' && flag !== 'true') return { error: `${field} must be true or false` };
+    filters[field] = true;
+  }
 
   const due = qs.get('due');
   if (due) {
@@ -75,6 +91,9 @@ function validSavedFilters(value) {
         return { error: `${field} must be a list of short texts` };
       }
       for (const one of values) qs.append(field, one);
+    } else if (FLAG_FIELDS.includes(field)) {
+      if (typeof values !== 'boolean') return { error: `${field} must be true or false` };
+      if (values) qs.set(field, '1');
     } else if (field === 'due' || field === 'q') {
       if (typeof values !== 'string') return { error: `${field} must be a text` };
       qs.set(field, values);
@@ -92,11 +111,11 @@ function validSavedFilters(value) {
 
 /** Whether these filters leave anything out. */
 function isFiltering(filters = {}) {
-  return ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'due', 'q'].some((field) => filters[field] !== undefined);
+  return ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'due', 'q', 'harness', 'workingFor', 'claimable', 'waiting'].some((field) => filters[field] !== undefined);
 }
 
 /** The tables the conditions below read: t is the issue, p its parent and g the parent of that. */
-const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id';
+const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id';
 
 /** The epic an issue is in: an epic is in itself, and sub-tasks in that of their parent. */
 const EPIC_OF = `CASE WHEN t.type = 'epic' THEN t.id WHEN p.type = 'epic' THEN p.id
@@ -133,6 +152,24 @@ function issueConditions(filters = {}, spaceKey = null) {
   if (filters.label) {
     params.fLabel = JSON.stringify(filters.label);
     conditions.push(`EXISTS (SELECT 1 FROM json_each(t.labels) l WHERE l.value IN (SELECT value FROM json_each(@fLabel)))`);
+  }
+  // A claim that went quiet is nobody's, whether or not it was removed yet.
+  const live = 'tc.task_id IS NOT NULL AND tc.expires_at > @fNow';
+  if (filters.harness || filters.workingFor || filters.claimable || filters.waiting) params.fNow = new Date().toISOString();
+  if (filters.harness) {
+    params.fHarness = JSON.stringify(filters.harness);
+    conditions.push(`((${live} AND tc.harness IN (SELECT value FROM json_each(@fHarness)))
+      OR json_extract(t.last_worker, '$.harness') IN (SELECT value FROM json_each(@fHarness)))`);
+  }
+  if (filters.workingFor) {
+    params.fWorkingFor = JSON.stringify(filters.workingFor);
+    conditions.push(`(${live} AND tc.member_id IN (SELECT value FROM json_each(@fWorkingFor)))`);
+  }
+  if (filters.waiting) conditions.push(`(${live} AND tc.state IN ('waiting', 'blocked'))`);
+  if (filters.claimable) {
+    conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
+      AND NOT (${live})
+      AND NOT EXISTS (SELECT 1 FROM json_each(t.depends_on) d JOIN tasks dt ON dt.id = d.value WHERE dt.column != 'done'))`);
   }
   if (filters.due === 'none') {
     conditions.push('t.due_date IS NULL');

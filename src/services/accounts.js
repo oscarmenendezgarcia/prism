@@ -10,6 +10,7 @@
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { isReservedName, AGENT_DISPLAY_NAMES } = require('../utils/agents');
+const { harnessLabel } = require('../utils/workerHarnesses');
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -145,8 +146,8 @@ function createAccounts(db) {
     countAdmins:  db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1`),
     dropUserLinks: db.prepare('DELETE FROM account_links WHERE user_id = ?'),
     insertToken:  db.prepare(`
-      INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at, expires_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`),
+      INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at, expires_at, kind, harness, label, space_ids)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     listTokens:   db.prepare('SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC'),
     findToken:    db.prepare('SELECT * FROM api_tokens WHERE token_hash = ?'),
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
@@ -335,13 +336,22 @@ function createAccounts(db) {
 
   const publicToken = (row) => ({
     id: row.id, name: row.name, access: row.access, createdAt: row.created_at, lastUsedAt: row.last_used_at, expiresAt: row.expires_at,
+    kind: row.kind ?? 'personal',
+    ...(row.kind === 'agent' && { harness: row.harness, harnessLabel: harnessLabel(row.harness), label: row.label, spaceIds: row.space_ids ? JSON.parse(row.space_ids) : null }),
   });
 
-  /** @returns {object} The token as listed, and the secret, which is never shown again. */
-  function createApiToken({ userId, name, access, days }) {
+  /**
+   * @param {{ userId: string, name: string, access: 'full'|'read', days?: number|null,
+   *   kind?: 'personal'|'agent', harness?: string, label?: string|null, spaceIds?: string[]|null }} token
+   * @returns {object} The token as listed, and the secret, which is never shown again.
+   */
+  function createApiToken({ userId, name, access, days, kind = 'personal', harness = null, label = null, spaceIds = null }) {
     const secret = `${API_TOKEN_PREFIX}${newToken()}`;
     const id = crypto.randomUUID();
-    stmts.insertToken.run(id, hashToken(secret), userId, name, access, new Date().toISOString(), days ? inDays(days) : null);
+    stmts.insertToken.run(
+      id, hashToken(secret), userId, name, access, new Date().toISOString(), days ? inDays(days) : null,
+      kind, kind === 'agent' ? harness : null, kind === 'agent' ? label : null, kind === 'agent' && spaceIds ? JSON.stringify(spaceIds) : null,
+    );
     return { ...publicToken(stmts.findToken.get(hashToken(secret))), secret };
   }
 
@@ -362,6 +372,18 @@ function createAccounts(db) {
         stmts.touchToken.run(new Date(now).toISOString(), personal.id);
       }
       const person = publicUser(user);
+      if (personal.kind === 'agent') {
+        // Whoever made it answers for it, but an agent never goes above a member.
+        return {
+          ...person,
+          role: person.role === 'admin' ? 'member' : person.role,
+          viaToken: true,
+          agent: {
+            tokenId: personal.id, harness: personal.harness, harnessLabel: harnessLabel(personal.harness),
+            label: personal.label ?? null, spaceIds: personal.space_ids ? JSON.parse(personal.space_ids) : null,
+          },
+        };
+      }
       return { ...person, role: personal.access === 'read' ? 'viewer' : person.role, ...(personal.access === 'read' && { readOnly: true }), viaToken: true };
     }
     const run = stmts.findRunToken.get(tokenHash);

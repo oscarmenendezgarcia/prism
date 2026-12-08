@@ -58,6 +58,7 @@ The first run prints a link to create the admin account (the code is also in `<d
 
 - What each role may do, for every route, is in `src/utils/permissions.js`. What is not listed: anyone reads, only an admin writes. A new route that writes stays closed until opened there.
 - Who signs something comes from the session: `readActor(req)`. Never from the request.
+- External agents (any harness) act with an agent token (`kind: 'agent'` in `api_tokens`), as its member and never above `member`, limited by `agentMayRequest`; they hold an issue with a lease (`src/services/claims.js`, `docs/agent-contract.md`). `readWorker(req)` says which agent, `readActor(req)` still the member.
 - Agents act with a token per run (`createRunToken`), limited by `runMayRequest`. Whatever people wrote goes into prompts through `untrusted()`.
 - Tests use `tests/helpers/server.js`, whose server runs without accounts (`auth: false`, only from code). Tests of accounts and roles start a real one: see `tests/permissions.test.js`.
 

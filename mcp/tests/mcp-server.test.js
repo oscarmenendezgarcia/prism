@@ -449,6 +449,78 @@ describe('kanban_search_tasks', () => {
 
 
 // ---------------------------------------------------------------------------
+// Working an issue: the loop of an agent from any harness
+// ---------------------------------------------------------------------------
+
+describe('working an issue', () => {
+  const call = async (name, args, id) => {
+    const resp = await callTool(name, args, id);
+    const text = resp.result.content[0].text;
+    return resp.result.isError ? { error: text } : { data: JSON.parse(text) };
+  };
+  let first;
+  let second;
+
+  it('tools/list has the tools of the loop', async () => {
+    const names = (await rpc('tools/list', {}, 900)).result.tools.map((t) => t.name);
+    for (const name of ['kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_unblock_task', 'kanban_submit_task', 'kanban_release_task']) {
+      assert.ok(names.includes(name), `missing tool: ${name}`);
+    }
+  });
+
+  it('kanban_find_issues claimable=true finds what an agent can take', async () => {
+    first = (await call('kanban_create_task', { title: 'Loop one', type: 'feature' }, 901)).data;
+    second = (await call('kanban_create_task', { title: 'Loop two', type: 'bug' }, 902)).data;
+    await call('kanban_create_task', { title: 'Loop closed', type: 'chore' }, 903);
+    const found = (await call('kanban_find_issues', { claimable: true, spaceId: 'default', q: 'Loop' }, 904)).data;
+    assert.deepEqual(found.tasks.map((t) => t.title).sort(), ['Loop closed', 'Loop one', 'Loop two']);
+  });
+
+  it('kanban_claim_task claims, moves to in progress and says who works', async () => {
+    const { data, error } = await call('kanban_claim_task', { id: first.id, model: 'gpt-5.3-codex', branch: 'pam/loop-one' }, 910);
+    assert.equal(error, undefined);
+    assert.equal(data.category, 'in-progress');
+    assert.equal(data.worker.state, 'working');
+    assert.equal(data.worker.model, 'gpt-5.3-codex');
+    assert.equal(data.worker.branch, 'pam/loop-one');
+    const claimable = (await call('kanban_find_issues', { claimable: true, q: 'Loop' }, 911)).data;
+    assert.ok(!claimable.tasks.some((t) => t.id === first.id), 'a claimed issue is not claimable');
+  });
+
+  it('kanban_report_progress, kanban_block_task and kanban_unblock_task change its state', async () => {
+    assert.equal((await call('kanban_report_progress', { id: first.id, text: 'Halfway' }, 920)).data.comments.at(-1).text, 'Halfway');
+    assert.equal((await call('kanban_block_task', { id: first.id, reason: 'Need a key' }, 921)).data.worker.state, 'blocked');
+    const waiting = (await call('kanban_find_issues', { waiting: true, q: 'Loop' }, 922)).data;
+    assert.deepEqual(waiting.tasks.map((t) => t.id), [first.id]);
+    assert.equal((await call('kanban_unblock_task', { id: first.id }, 923)).data.worker.state, 'working');
+  });
+
+  it('kanban_add_comment takes options for a question, and the agent waits', async () => {
+    const asked = await call('kanban_add_comment', { spaceId: 'default', taskId: first.id, text: 'Which one?', type: 'question', options: ['A', 'B'], author: 'agent' }, 930);
+    assert.deepEqual(asked.data.options, ['A', 'B']);
+  });
+
+  it('kanban_submit_task hands in the PR and keeps who did it', async () => {
+    const { data, error } = await call('kanban_submit_task', { id: first.id, prUrl: 'https://github.com/acme/web/pull/9', summary: 'Done.' }, 940);
+    assert.equal(error, undefined);
+    assert.equal(data.worker, null);
+    assert.equal(data.statusId, 'in-review');
+    assert.equal(data.lastWorker.pr.number, 9);
+    const refused = await call('kanban_submit_task', { id: first.id, prUrl: 'not-a-url' }, 941);
+    assert.match(refused.error, /VALIDATION_ERROR/);
+  });
+
+  it('kanban_release_task lets go, and says why it fails when it cannot', async () => {
+    assert.equal((await call('kanban_claim_task', { id: second.id }, 950)).data.worker.harness, 'other');
+    const released = await call('kanban_release_task', { id: second.id, reason: 'Cannot' }, 951);
+    assert.equal(released.data.worker, null);
+    assert.equal(released.data.category, 'todo');
+    const again = await call('kanban_release_task', { id: second.id }, 952);
+    assert.match(again.error, /NOT_CLAIMED/);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Test 9: Error path — Kanban server unavailable
 // ---------------------------------------------------------------------------
 
