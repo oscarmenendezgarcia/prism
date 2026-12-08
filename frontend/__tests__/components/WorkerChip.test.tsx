@@ -11,8 +11,7 @@ const codex: WorkerIdentity = {
 describe('WorkerChip', () => {
   it.each([
     ['working', 'Working'],
-    ['waiting', 'Waiting for you'],
-    ['blocked', 'Blocked'],
+    ['blocked', 'Waiting for you'],
     ['stale', 'No signal'],
   ] as const)('should_say_%s_in_words_not_only_in_colour', (view, text) => {
     render(<WorkerChip worker={codex} view={view} />);
@@ -49,7 +48,6 @@ describe('workerView', () => {
   it('should_be_stale_only_when_working_and_quiet_for_ten_minutes', () => {
     expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:55:00Z' }, now)).toBe('working');
     expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:40:00Z' }, now)).toBe('stale');
-    expect(workerView({ state: 'waiting', lastSeenAt: '2026-01-01T11:00:00Z' }, now)).toBe('waiting');
     expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, now)).toBe('blocked');
   });
 });

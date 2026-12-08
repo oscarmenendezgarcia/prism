@@ -93,9 +93,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const leftStatus = idx > 0 ? statuses![idx - 1] : undefined;
   const rightStatus = idx >= 0 && idx < statuses!.length - 1 ? statuses![idx + 1] : undefined;
 
-  // A waiting agent already says it asked, in its line: the badge counts only the other questions.
-  const pendingQuestions = Math.max(0, (task.pendingQuestions ?? 0) - (task.worker?.state === 'waiting' ? 1 : 0));
-
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
@@ -306,18 +303,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">attachment</span>
               {task.attachments.length}
             </button>
-          )}
-
-          {/* Pending questions */}
-          {pendingQuestions > 0 && (
-            <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-warning/[0.15] text-warning leading-none"
-              data-testid="pending-questions-badge"
-              aria-label={`${pendingQuestions} pending question${pendingQuestions !== 1 ? 's' : ''}`}
-            >
-              <span className="material-symbols-outlined text-[10px] leading-none" aria-hidden="true">help</span>
-              {pendingQuestions}
-            </span>
           )}
 
           {/* Sub-tasks */}

@@ -145,9 +145,7 @@ describe('IssueHistory — agents', () => {
   it.each([
     ['claimed', null, 'Codex · Pam', 'took it with gpt-5.3-codex'],
     ['progress', null, 'Tests green', 'reported Tests green'],
-    ['asked', null, 'Client or webhook?', 'asked Client or webhook?'],
     ['blocked', null, 'No SMTP key', 'is blocked: No SMTP key'],
-    ['unblocked', null, null, 'unblocked it'],
     ['released', 'Codex · Pam', 'changed plans', 'released it changed plans'],
     ['expired', 'Codex · Pam', null, 'lost the issue: no signal for too long (Codex · Pam)'],
     ['submitted', null, 'https://github.com/o/r/pull/9', 'delivered it pull request'],

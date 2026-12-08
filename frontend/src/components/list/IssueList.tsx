@@ -15,7 +15,7 @@ import { hasFilters } from '@/utils/issueFilters';
 import { WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
-import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
+import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerView } from '@/utils/workers';
 import { BulkBar } from './BulkBar';
 
 /** Must match the h-11 of a row. */
@@ -61,15 +61,21 @@ function Agent({ task }: { task: Task }) {
   const now = useNow(60_000, Boolean(task.worker));
   const who = task.worker ?? task.lastWorker;
   if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
-  const details = task.worker ? [`Last signal ${formatRelativeTime(task.worker.lastSeenAt, now)}`] : undefined;
+  const details = task.worker
+    ? [task.worker.state === 'blocked' && task.worker.blockReason ? task.worker.blockReason : `Last signal ${formatRelativeTime(task.worker.lastSeenAt, now)}`]
+    : undefined;
   return <WorkerChip worker={who} view={task.worker ? workerView(task.worker, now) : undefined} details={details} compact />;
 }
 
-/** When the agent last gave a sign, with its state in words. */
+/** When the agent last gave a sign, with its state in words; why it waits for a person, if it does. */
 function Signal({ task }: { task: Task }) {
   const now = useNow(60_000, Boolean(task.worker));
   if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
   const view = workerView(task.worker, now);
+  if (view === 'blocked') {
+    const line = workerStateLine(task.worker, view);
+    return <span className={`block truncate text-xs ${WORKER_STATE_TONE.blocked}`} title={line}>{line}</span>;
+  }
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
       {WORKER_STATE_TEXT[view]} · {formatRelativeTime(task.worker.lastSeenAt, now)}

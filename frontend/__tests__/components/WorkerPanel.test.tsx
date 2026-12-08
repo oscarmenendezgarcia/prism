@@ -4,7 +4,7 @@ import { WorkerPanel } from '../../src/components/board/WorkerPanel';
 import * as api from '../../src/api/client';
 import type { LastWorker, Task, Worker } from '../../src/types';
 
-vi.mock('../../src/api/client', () => ({ releaseClaim: vi.fn(), unblockClaim: vi.fn() }));
+vi.mock('../../src/api/client', () => ({ releaseClaim: vi.fn() }));
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const WORKER: Worker = {
@@ -43,15 +43,14 @@ describe('WorkerPanel', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
-  it('should_offer_unblock_only_when_blocked', async () => {
-    const { unmount } = render(<WorkerPanel task={TASK} spaceId="s1" canEdit onChanged={vi.fn()} />);
-    expect(screen.queryByTestId('worker-unblock')).toBeNull();
-    unmount();
-    vi.mocked(api.unblockClaim).mockResolvedValue(TASK);
-    renderPanel({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'No SMTP key' } });
-    expect(screen.getByText('No SMTP key')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('worker-unblock'));
-    await waitFor(() => expect(api.unblockClaim).toHaveBeenCalledWith('s1', 't1'));
+  it('should_say_a_blocked_agent_waits_for_you_with_the_reason_kept_and_releasable', () => {
+    renderPanel({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'No SMTP key', expiresAt: ago(60) } });
+    const state = screen.getByTestId('worker-state');
+    expect(state).toHaveTextContent('Waiting for you: No SMTP key');
+    expect(state).toHaveClass('text-warning-on');
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits for you');
+    expect(screen.queryByRole('button', { name: /unblock|answer/i })).toBeNull();
+    expect(screen.getByTestId('worker-release')).toBeInTheDocument();
   });
 
   it('should_hide_actions_from_who_cannot_edit', () => {

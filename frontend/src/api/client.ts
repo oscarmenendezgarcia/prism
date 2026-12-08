@@ -155,10 +155,6 @@ export const getWorkerHarnesses = async (): Promise<Array<{ id: WorkerHarnessId;
 export const releaseClaim = (spaceId: string, taskId: string, reason?: string): Promise<Task> =>
   apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/claim`, { method: 'DELETE', body: JSON.stringify(reason ? { reason } : {}) });
 
-/** Say that what blocked an agent is sorted out. */
-export const unblockClaim = (spaceId: string, taskId: string): Promise<Task> =>
-  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/unblock`, { method: 'POST', body: JSON.stringify({}) });
-
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
@@ -486,10 +482,9 @@ export const updateComment = (
   });
 
 /**
- * Answer an open question on a task: post the answer comment (type 'answer',
- * linked via parentId) and then mark the question as resolved. Mirrors the
- * MCP `kanban_answer_comment` call pair — the server unblocks a run
- * blocked on the task when that was its last open question.
+ * Answer an open question of a run of the executor: post the answer comment
+ * (type 'answer', linked via parentId) and then mark the question as resolved.
+ * The server unblocks the run when that was its last open question.
  */
 export const answerQuestion = async (
   spaceId: string,

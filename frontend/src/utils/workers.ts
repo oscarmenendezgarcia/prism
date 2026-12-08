@@ -8,17 +8,27 @@ import type { Worker, WorkerHarnessId, WorkerIdentity } from '@/types';
 /** A claim that stays this long without a sign, while the agent works, is quiet. */
 export const STALE_AFTER_MS = 10 * 60_000;
 
-export type WorkerView = 'working' | 'waiting' | 'blocked' | 'stale';
+export type WorkerView = 'working' | 'blocked' | 'stale';
 
-/** Words for each state: the chip never tells it by colour alone. */
+/** Words for each state: the chip never tells it by colour alone. A blocked agent waits for a person. */
 export const WORKER_STATE_TEXT: Record<WorkerView, string> = {
   working: 'Working',
-  waiting: 'Waiting for you',
-  blocked: 'Blocked',
+  blocked: 'Waiting for you',
   stale: 'No signal',
 };
 
-/** The state to show. Only a working agent can be quiet: one that waits or is blocked is expected to be. */
+/** Tone of the words of each state. */
+export const WORKER_STATE_TONE: Record<WorkerView, string> = {
+  working: 'text-text-secondary',
+  blocked: 'text-warning-on',
+  stale: 'text-text-tertiary',
+};
+
+/** «Waiting for you: <reason>» for a blocked agent, else the state in words. */
+export const workerStateLine = (worker: Pick<Worker, 'blockReason'>, view: WorkerView) =>
+  view === 'blocked' && worker.blockReason ? `${WORKER_STATE_TEXT.blocked}: ${worker.blockReason}` : WORKER_STATE_TEXT[view];
+
+/** The state to show. Only a working agent can be quiet: one that waits for a person is expected to be. */
 export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, now = Date.now()): WorkerView {
   if (worker.state !== 'working') return worker.state;
   const seen = Date.parse(worker.lastSeenAt);
@@ -26,7 +36,7 @@ export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, now = D
 }
 
 /** Whether a person is expected to answer. */
-export const needsPerson = (worker: Pick<Worker, 'state'>) => worker.state === 'waiting' || worker.state === 'blocked';
+export const needsPerson = (worker: Pick<Worker, 'state'>) => worker.state === 'blocked';
 
 /** The monogram of each harness, on its own tone: the only colour that tells one from another. */
 export const HARNESS_TONES: Record<WorkerHarnessId, { mark: string; className: string }> = {

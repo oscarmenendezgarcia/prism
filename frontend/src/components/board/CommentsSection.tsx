@@ -8,6 +8,9 @@
  *   - Answer form: inline textarea + submit, rendered under every open (unresolved) question
  *   - Add-comment form: textarea for loose notes
  *
+ * Questions and answers are only those of a run of Prism's own executor: an external agent
+ * asks in its own harness, and its comments here are notes.
+ *
  * ADR-1 (task-comments): reads task.comments[] (embedded in Task, returned by GET task).
  * Wire-up: caller supplies spaceId/taskId/comments and callbacks so this component stays pure.
  */
@@ -224,13 +227,11 @@ function AddCommentForm({ onSubmit, onRequestChanges, disabled }: AddCommentForm
 interface AnswerFormProps {
   questionId: string;
   questionAuthor: string;
-  /** Answers the agent that asked suggests: one click sends one. */
-  options?: string[];
   onAnswer: (commentId: string, text: string) => Promise<void>;
   disabled?: boolean;
 }
 
-function AnswerForm({ questionId, questionAuthor, options, onAnswer, disabled }: AnswerFormProps) {
+function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFormProps) {
   const [text, setText]           = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -258,27 +259,9 @@ function AnswerForm({ questionId, questionAuthor, options, onAnswer, disabled }:
     }
   }, [handleSubmit]);
 
-  const sendOption = (option: string) => {
-    if (submitting || disabled) return;
-    setSubmitting(true);
-    onAnswer(questionId, option)
-      .catch(() => console.warn('[CommentsSection] quick answer failed'))
-      .finally(() => setSubmitting(false));
-  };
-
   return (
-    <div className="ml-11 pl-3 border-l border-border/60 mt-2 flex flex-col gap-2">
-      {options && options.length > 0 && (
-        <div role="group" aria-label="Suggested answers" className="flex flex-wrap gap-1.5" data-testid="answer-options">
-          {options.map((option) => (
-            <Button key={option} variant="outlined" size="sm" disabled={disabled || submitting} onClick={() => sendOption(option)}>
-              {option}
-            </Button>
-          ))}
-        </div>
-      )}
     <div
-      className="flex items-start gap-2"
+      className="ml-11 pl-3 border-l border-border/60 mt-2 flex items-start gap-2"
       data-testid="answer-form"
     >
       <textarea
@@ -299,7 +282,6 @@ function AnswerForm({ questionId, questionAuthor, options, onAnswer, disabled }:
       >
         {submitting ? 'Answering…' : 'Answer'}
       </Button>
-    </div>
     </div>
   );
 }
@@ -377,7 +359,6 @@ export function CommentsSection({
                 <AnswerForm
                   questionId={comment.id}
                   questionAuthor={comment.author}
-                  options={comment.options}
                   onAnswer={onAnswerQuestion}
                 />
               )}

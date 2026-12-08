@@ -149,8 +149,6 @@ export interface Comment {
   resolved: boolean;
   createdAt: string;
   updatedAt?: string;
-  /** Answers an agent suggests, on a question. */
-  options?: string[];
   /** Set on what an agent wrote. */
   worker?: WorkerIdentity;
 }
@@ -171,8 +169,8 @@ export interface WorkerIdentity {
 
 /** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
 export interface Worker extends WorkerIdentity {
-  /** waiting: it asked a question. blocked: it said it cannot go on. */
-  state: 'working' | 'waiting' | 'blocked';
+  /** blocked: it waits for a person, who answers it in its own harness. It does not expire then. */
+  state: 'working' | 'blocked';
   blockReason: string | null;
   branch: string | null;
   claimedAt: string;
@@ -235,9 +233,7 @@ export interface Task {
   parentKey?: string | null;
   /** How many issues directly under it are done. */
   progress?: { done: number; total: number };
-  /** How many of its questions are open. Cards have this instead of comments. */
-  pendingQuestions?: number;
-  /** The text of the first of them. */
+  /** The first open question of a run of the executor, for its footer. Cards have this instead of comments. */
   pendingQuestionText?: string;
   /** The description is only its beginning. Never to be saved back: see openDetailPanel. */
   descriptionTruncated?: boolean;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -70,31 +70,20 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 26m ago');
   });
 
-  it('should_show_the_question_and_open_the_detail_on_answer', () => {
-    card({
-      ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1, pendingQuestionText: 'Client or webhook?',
-    });
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
-    // The line already says it asked: no question badge repeating it.
+  it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {
+    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?' }, pendingQuestionText: 'An executor question' });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
+    const status = screen.getByTestId('worker-status');
+    expect(status).toHaveTextContent('Waiting for you: Client or webhook?');
+    expect(status).toHaveClass('text-warning-on');
+    expect(screen.queryByRole('button', { name: /answer/i })).toBeNull();
     expect(screen.queryByTestId('pending-questions-badge')).toBeNull();
-    cleanup();
-    card({ ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 3, pendingQuestionText: 'Client or webhook?' });
-    expect(screen.getByTestId('pending-questions-badge')).toHaveTextContent('2');
-    fireEvent.click(screen.getByRole('button', { name: 'Answer Codex' }));
-    expect(useAppStore.getState().openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
   });
 
-  it('should_not_offer_a_viewer_to_answer', () => {
-    useAuthStore.setState({ status: { needsSetup: false, user: { id: 'v', name: 'Vera', email: '', role: 'viewer', active: true } } });
-    card({ ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestionText: 'Client or webhook?' });
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
-    expect(screen.queryByTestId('worker-answer')).toBeNull();
-  });
-
-  it('should_show_the_block_reason_and_no_answer_button', () => {
-    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'SMTP key missing' } });
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Blocked: SMTP key missing');
-    expect(screen.queryByTestId('worker-answer')).toBeNull();
+  it('should_say_it_waits_for_you_even_without_a_reason', () => {
+    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you$/);
   });
 
   it('should_show_authorship_without_dot_and_the_pr_link_after_submit', () => {

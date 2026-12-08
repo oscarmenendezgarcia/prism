@@ -52,21 +52,21 @@ describe('IssueList', () => {
     }
   });
 
-  it('shows the agent of a row and when it last gave a sign', async () => {
+  it('shows the agent of a row, and why it waits for you', async () => {
     const worker = {
-      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'waiting', blockReason: null,
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
       branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 12 * 60_000).toISOString(), expiresAt: '',
     } as never;
     answer([issue(1, { worker }), issue(2)]);
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');
-    expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
-    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you · 12m ago');
+    expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
+    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database?');
     expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
     // Narrow screens hide the Agent column: the chip goes under the title instead.
-    expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'waiting');
+    expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
     expect(rows[1].querySelector('[data-testid="row-agent"]')).toBeNull();
-    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 12m ago');
+    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for you\nWhich database?');
     fireEvent.click(screen.getByTestId('sort-agent'));
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
@@ -82,6 +82,7 @@ describe('IssueList', () => {
       render(<IssueList />);
       const row = await screen.findByTestId('issue-row');
       expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Working · 9m ago');
+      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 9m ago');
       act(() => { vi.advanceTimersByTime(2 * 60_000); });
       expect(row.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'stale');
       expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('No signal · 11m ago');

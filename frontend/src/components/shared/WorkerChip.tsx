@@ -20,8 +20,7 @@ interface WorkerChipProps {
 
 const DOT: Record<WorkerView, string> = {
   working: 'bg-success motion-safe:animate-run-pulse',
-  waiting: 'bg-warning',
-  blocked: 'bg-error',
+  blocked: 'bg-warning',
   stale: 'border-[1.5px] border-text-tertiary',
 };
 

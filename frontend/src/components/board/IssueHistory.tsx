@@ -43,9 +43,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
   switch (field) {
     case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
     case 'progress': return <>reported{said(newValue)}</>;
-    case 'asked': return <>asked{said(newValue)}</>;
     case 'blocked': return <>is blocked{newValue && <>: {newValue}</>}</>;
-    case 'unblocked': return <>unblocked it</>;
     case 'released': {
       // A claim ends by a move of the issue, or with the reason of whoever ended it.
       const why = newValue === 'moved' ? <> by moving it</> : said(newValue);
@@ -59,7 +57,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
   }
 }
 
-const CLAIM_EVENTS = ['claimed', 'progress', 'asked', 'blocked', 'unblocked', 'released', 'expired', 'submitted'];
+const CLAIM_EVENTS = ['claimed', 'progress', 'blocked', 'released', 'expired', 'submitted'];
 
 function HistoryLine({ entry }: { entry: HistoryEntry }) {
   const { field, oldValue, newValue } = entry;
