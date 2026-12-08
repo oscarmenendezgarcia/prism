@@ -85,22 +85,22 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
 - ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12; Oscar eligió la **variante A** (chip «Codex · Pam» con punto de estado).
 - ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — hecho 08/12: PR #228 mergeada en `v2`.
-- **Arreglar `prism init`** [autónomo] · S — *PR #229 contra `v2` (init 12/12, backend 938/938, revisada); la mergeo en verde*
+- **Arreglar `prism init`** [autónomo] · S — *Hecho: PR #229 fusionada en `v2` (1f66014, 08/12)*
   - Escribía `mcpServers.prism` en `~/.claude/settings.json`, que Claude Code no lee. Pasa a `~/.claude.json` (ámbito usuario) y limpia la entrada antigua.
   - Terminado: con `HOME` limpio, `claude mcp list` muestra prism sin tocar otras entradas; tests; PR contra `v2` en verde.
-- **Descripción en Markdown** [autónomo] · S — *PR #230 contra `v2` (frontend 1225/1225, build OK, revisada; imágenes como enlaces). Falta mirarla en navegador antes de mergear*
+- **Descripción en Markdown** [autónomo] · S — *Hecho: PR #230 fusionada en `v2` (43b9ddb, 08/12) tras pasada en navegador (render, HTML escapado, sin cargar imágenes, clic/Escape/doble clic, sin errores de consola). Detalle: el enlace `javascript:` queda con estilo de enlace sin href*
   - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
 - **Lista de harness abierta** [autónomo] · S — hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
   - Ojo (Iris, 08/12): `AGENT_IDS` es también la lista de CLI del ejecutor (`taskRuns.js`, `taskRunner.js`): añadir Codex ahí haría que el ejecutor intente lanzarlo. Y el brief dice que el responsable es una persona y el harness sale del token (#231). Plan: separar «harness conocidos» (tokens, chip, filtros) de «CLI del ejecutor», y que asignar a «Codex» signifique «lo puede coger Codex» en vez de un asignado agente. Se hace sobre `v2` cuando entre #231.
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
-- **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *PR #231 contra `v2` (raíz 964/964, MCP 84/84, build OK, revisada)*
+- **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *Hecho: PR #231 fusionada en `v2` (6951506, 08/12)*
   - Terminado: crear, listar y revocar en Ajustes → Agentes; la API identifica `{harness, member}`; herramientas destructivas prohibidas al rol agente; tests.
 - **Reclamo, progreso, bloqueo y entrega en la API** [autónomo; con la recomendación de D] · M — *PR #231*
   - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
 - **Herramientas MCP del contrato** [autónomo] · M — *PR #231*
   - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
-- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *PR #232 contra `v2`, apilada sobre #231 (965/965 tests): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes. Falta mirarla en navegador con `impeccable`*
+- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *PR #232 contra `v2`, apilada sobre #231 (965/965 tests): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes. Pasada de diseño hecha (08/12, capturas en `workspace/shots/pr232/`); CI verde y MERGEABLE; **retenida hasta que Zeus enseñe las capturas a Oscar**. Hallazgos en «Pulido del chip» (Siguiente)*
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
 - **Filtro por harness y miembro + «Te esperan»** [autónomo] · S — *API en #231, UI en #232*
   - Terminado: facetas guardables en filtros guardados; tests.
@@ -124,6 +124,14 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
   - Terminado: sugerencias visibles, aprobar/rechazar por tarea y en bloque, nada se escribe sin aprobación; tests.
 
 ## Siguiente
+
+- **Pulido del chip (tras #232)** [autónomo] · S — hallazgos de la pasada con `impeccable` (08/12). Terminado: los 5 resueltos y capturas de escritorio y móvil sin regresiones.
+  1. Móvil, detalle: «Trabajando ahora» solo está en la pestaña Detalles; en Contenido no se ve que un agente la tiene. Mostrar el chip bajo el título.
+  2. Móvil, lista: no aparece ni el agente ni su estado (solo el avatar del asignado). Poner el chip compacto o el punto de estado.
+  3. Tarjeta «Te espera»: el botón «Answer» relleno en primario pesa más que el título, y la insignia «?1» de debajo repite la señal. Botón secundario o ghost y quitar la insignia cuando ya está la línea.
+  4. Lista en escritorio: el título se corta a unos 20 caracteres mientras «Last signal», Epic y Pts dejan hueco. Darle al título el ancho flexible.
+  5. Comentarios de agente: el avatar «O» (miembro) y el chip «Codex · Oscar» se repiten; fecha absoluta «Dec 8, 2026 - 13:12» junto a «just now»; «expires … without a signal» se lee raro. Quedarse con el chip, usar fecha relativa con la absoluta en el title y «caduca en 30 min sin señal».
+
 
 - **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M
   - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, preguntan y entregan una tarea con PR en una instalación de prueba.
@@ -165,3 +173,4 @@ Resueltas: **variante de harness + miembro = A, chip «Codex · Pam» con punto 
 - 08/12: hallazgos de Prometeo (vía Zeus): lista de harness abierta (falta Codex) pasa a «Ahora»; reglas de fechas y asignado anotadas en la barra de comandos.
 - 08/12: Oscar (vía Zeus) elige la **variante A** (chip «Codex · Pam» con punto de estado): decisión 0 cerrada. Contrato (`feat/v2-agent-claim`) y chip (`feat/v2-worker-chip`) ya en marcha; B y D se aplican con mi recomendación salvo que Oscar diga otra cosa. J sigue abierta.
 - 08/12 (tarde): PRs abiertas contra `v2`: #229 (prism init), #230 (Markdown), #231 (contrato de agentes, API + MCP), **#232 (chip y UI de agentes, apilada sobre #231; 965/965 tests)**. Orden de merge: #231 → #232. Rama `chore/v2-backlog` subida a origin: este fichero ya no depende de una máquina. Sin PR aún: lista de harness abierta (Codex) y el resto del actor tipado.
+- 08/12 (13:15): fusionadas en `v2` #229 (1f66014) y #230 (43b9ddb, tras pasada en navegador). #231 fusionada (6951506, 12:10Z; no la fusioné yo en este turno, ya lo estaba). #232: CI verde y MERGEABLE, pasada de diseño con `impeccable` hecha y 11 capturas para Oscar; la retengo hasta que las vea. Corrección: en un mensaje anterior dije a Zeus que #229 y #230 estaban fusionadas cuando no lo estaban.
