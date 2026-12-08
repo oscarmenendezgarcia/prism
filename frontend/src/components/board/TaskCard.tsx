@@ -100,6 +100,11 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const overdue = isOverdue(task);
   const agent = agentOf(task.assigned);
   const hasWorker = Boolean(task.worker || task.lastWorker);
+  // Whoever delivered stands for the assignee only while the issue is still theirs: once it went
+  // to someone else, or back to do, the assignee shows too.
+  const workerReplacesAssignee = Boolean(task.worker) || Boolean(
+    task.lastWorker && task.assigned === task.lastWorker.member.name && task.category !== 'todo',
+  );
   const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -262,7 +267,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         {/* ── Meta row: assigned + sub-tasks + attachments + questions ── */}
         <div className={`flex items-center gap-2 flex-wrap ${hasWorker ? "mt-1" : "mt-2 min-h-5"}`} data-testid="zone-b">
           {/* An agent working on it, or that delivered it, takes the place of the assignee line. */}
-          {hasWorker ? null : /* Assigned / Unassigned */ task.assigned ? (
+          {workerReplacesAssignee ? null : /* Assigned / Unassigned */ task.assigned ? (
             <>
               {agent ? (
                 <span className="w-4 h-4 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" aria-hidden="true">

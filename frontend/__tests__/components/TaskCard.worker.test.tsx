@@ -101,6 +101,28 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-pr')).toHaveTextContent('PR #231');
   });
 
+  describe('after an agent delivered', () => {
+    const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
+
+    it('should_let_the_chip_stand_for_the_assignee_while_the_issue_is_theirs', () => {
+      card({ ...TASK, assigned: 'Pam', category: 'in-progress', lastWorker });
+      expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'authorship');
+      expect(screen.queryByTestId('assigned-name')).toBeNull();
+    });
+
+    it('should_show_the_assignee_too_once_it_went_to_someone_else', () => {
+      card({ ...TASK, assigned: 'Oscar', category: 'in-progress', lastWorker });
+      expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'authorship');
+      expect(screen.getByTestId('assigned-name')).toHaveTextContent('Oscar');
+    });
+
+    it('should_show_the_assignee_too_once_it_is_to_do_again', () => {
+      card({ ...TASK, assigned: 'Pam', category: 'todo', lastWorker });
+      expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'authorship');
+      expect(screen.getByTestId('assigned-name')).toHaveTextContent('Pam');
+    });
+  });
+
   it('should_keep_the_assignee_line_without_an_agent', () => {
     card(TASK);
     expect(screen.queryByTestId('worker-chip')).toBeNull();
