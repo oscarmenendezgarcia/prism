@@ -56,6 +56,9 @@ const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select insets its text by a few more pixels than an input does: this lines them up.
 const DETAIL_INPUT_CLASS = `${DETAIL_FIELD_CLASS} pl-3`;
 
+/** How long a click on the description waits to be sure it is not the start of a double click. */
+const DESCRIPTION_CLICK_DELAY_MS = 250;
+
 // ---------------------------------------------------------------------------
 // Copy-to-clipboard helper
 // ---------------------------------------------------------------------------
@@ -200,6 +203,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const titleInputRef    = useRef<HTMLTextAreaElement | null>(null);
   const descTextareaRef  = useRef<HTMLTextAreaElement | null>(null);
   const descViewRef      = useRef<HTMLDivElement | null>(null);
+  /** A click on the rendered description waiting to become an edit. */
+  const descClickTimer   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Element that triggered the panel open — focus returns here on close. */
   const triggerRef       = useRef<Element | null>(null);
 
@@ -213,6 +218,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     setLocalDescription(detailTask.description ?? '');
     descriptionBase.current = detailTask.description ?? '';
     setEditingDescription(false);
+    clearTimeout(descClickTimer.current);
     setLocalEstimate(detailTask.estimate != null ? String(detailTask.estimate) : '');
     setLocalDueDate(detailTask.dueDate ?? '');
     setActivityTab('comments');
@@ -260,6 +266,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [editingDescription]);
+
+  // A click waiting to become an edit does not outlive the panel.
+  useEffect(() => () => clearTimeout(descClickTimer.current), []);
 
   // ── Return focus on close ────────────────────────────────────────────────
 
@@ -587,12 +596,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const handleDescriptionViewClick = (e: React.MouseEvent<HTMLDivElement>) => {
     // A link opens, and selecting text to copy it does not start an edit.
     if ((e.target as HTMLElement).closest('a')) return;
+    clearTimeout(descClickTimer.current);
+    // A second click within the delay is a double click selecting a word: no edit.
     if (e.detail > 1) return;
-    // The browser settles the selection a click makes only after the click.
-    setTimeout(() => {
+    descClickTimer.current = setTimeout(() => {
       if (window.getSelection()?.isCollapsed === false) return;
       startEditingDescription();
-    });
+    }, DESCRIPTION_CLICK_DELAY_MS);
   };
   const handleDescriptionViewKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Only on the block itself: Enter on a link inside follows the link.

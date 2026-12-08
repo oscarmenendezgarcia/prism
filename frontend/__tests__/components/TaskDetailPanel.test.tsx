@@ -87,8 +87,9 @@ function editDescription() {
   if (edit) fireEvent.click(edit);
   return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
 }
-/** A click on the rendered description acts once the browser has settled the selection. */
-const settleClick = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+/** A click on the rendered description waits 250 ms to be sure it is not a double click. */
+const clickTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+const settleClick = () => act(() => { vi.advanceTimersByTime(300); });
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
@@ -582,7 +583,10 @@ describe('TaskDetailPanel — description as Markdown', () => {
     render(<TaskDetailPanel />);
     return { updateTask };
   };
-  afterEach(() => { useAuthStore.setState({ status: null } as any); });
+  afterEach(() => {
+    useAuthStore.setState({ status: null } as any);
+    vi.useRealTimers();
+  });
 
   it('renders the description as Markdown, not as raw text in a field', () => {
     show(MARKDOWN);
@@ -596,9 +600,14 @@ describe('TaskDetailPanel — description as Markdown', () => {
   });
 
   it('clicking the text starts editing the source, and leaving saves it and renders it again', async () => {
+    clickTimers();
     const { updateTask } = show(MARKDOWN);
     fireEvent.click(screen.getByRole('heading', { name: 'Plan' }), { detail: 1 });
-    const textarea = await screen.findByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(document.getElementById('detail-description')).toBeNull();
+    settleClick();
+    vi.useRealTimers();
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
     expect(textarea).toHaveValue(MARKDOWN);
     expect(textarea).toHaveFocus();
     expect(textarea.selectionStart).toBe(MARKDOWN.length);
@@ -626,30 +635,45 @@ describe('TaskDetailPanel — description as Markdown', () => {
     expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
   });
 
-  it('clicking a link follows it instead of starting an edit', async () => {
+  it('clicking a link follows it instead of starting an edit', () => {
+    clickTimers();
     show(MARKDOWN);
     fireEvent.click(screen.getByRole('link', { name: 'docs' }), { detail: 1 });
-    await settleClick();
+    settleClick();
     expect(descriptionView()).toBeInTheDocument();
     expect(document.getElementById('detail-description')).toBeNull();
   });
 
-  it('double-clicking to select a word does not start an edit', async () => {
+  it('double- or triple-clicking to select words does not start an edit', () => {
+    clickTimers();
     show(MARKDOWN);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    act(() => { vi.advanceTimersByTime(150); });
     fireEvent.click(descriptionView()!, { detail: 2 });
     fireEvent.click(descriptionView()!, { detail: 3 });
-    await settleClick();
+    settleClick();
     expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('a click waiting to become an edit is dropped when the panel goes', () => {
+    clickTimers();
+    useAppStore.setState({ detailTask: { ...TASK, description: MARKDOWN } } as any);
+    const { unmount } = render(<TaskDetailPanel />);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a click that leaves text selected does not start an edit', async () => {
     show(MARKDOWN);
     // Focus moving to the panel as it opens would clear the selection.
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    clickTimers();
     const view = descriptionView()!;
     fireEvent.click(view, { detail: 1 });
     window.getSelection()!.selectAllChildren(view);
-    await settleClick();
+    settleClick();
     expect(document.getElementById('detail-description')).toBeNull();
     window.getSelection()!.removeAllRanges();
   });
@@ -683,7 +707,8 @@ describe('TaskDetailPanel — description as Markdown', () => {
     expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveAttribute('placeholder', 'Add a description…');
   });
 
-  it('a viewer reads it rendered, with no way into editing', async () => {
+  it('a viewer reads it rendered, with no way into editing', () => {
+    clickTimers();
     useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
     show(MARKDOWN);
     const view = descriptionView()!;
@@ -691,7 +716,7 @@ describe('TaskDetailPanel — description as Markdown', () => {
     expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
     fireEvent.click(view, { detail: 1 });
     fireEvent.keyDown(view, { key: 'Enter' });
-    await settleClick();
+    settleClick();
     expect(document.getElementById('detail-description')).toBeNull();
   });
 

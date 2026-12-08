@@ -3,7 +3,7 @@
  * store, with only the server replaced.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { EditConflictDialog } from '../../src/components/modals/EditConflictDialog';
@@ -35,8 +35,9 @@ const description = () => {
   if (edit) fireEvent.click(edit);
   return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
 };
-/** A click on the rendered description acts once the browser has settled the selection. */
-const settleClick = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+/** A click on the rendered description waits 250 ms to be sure it is not a double click. */
+const clickTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+const settleClick = () => act(() => { vi.advanceTimersByTime(300); });
 const title = () => screen.getByLabelText(/issue title/i) as HTMLTextAreaElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 const conflict = (theirs: string) => new api.ApiError('x', 409, 'EDIT_CONFLICT', { field: 'description', theirs, by: 'Bea', at: null });
@@ -50,6 +51,8 @@ beforeEach(() => {
   // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe('what arrives while the panel is open', () => {
   it('shows in a field nobody has touched, even with focus in it', () => {
@@ -249,9 +252,11 @@ describe('a description the board only has the beginning of', () => {
   it('cannot be edited until the whole issue arrives, and says it is loading', async () => {
     const arrive = whole();
     open();
+    clickTimers();
     fireEvent.click(descriptionView()!, { detail: 1 });
     fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
-    await settleClick();
+    settleClick();
+    vi.useRealTimers();
     expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
     expect(descriptionView()).not.toHaveAttribute('tabindex');
     expect(screen.queryByTestId('edit-description')).not.toBeInTheDocument();
@@ -265,9 +270,11 @@ describe('a description the board only has the beginning of', () => {
   it('is not saved by leaving the field or closing the panel before it arrives', async () => {
     whole();
     open();
+    clickTimers();
     fireEvent.click(descriptionView()!, { detail: 1 });
     fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
-    await settleClick();
+    settleClick();
+    vi.useRealTimers();
     fireEvent.blur(descriptionView()!);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
@@ -303,8 +310,10 @@ describe('a description the board only has the beginning of', () => {
     open();
     await act(async () => { await useAppStore.getState().updateTask('t1', { priority: 'high' }); });
     expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
+    clickTimers();
     fireEvent.click(descriptionView()!, { detail: 1 });
-    await settleClick();
+    settleClick();
+    vi.useRealTimers();
     expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().value).toBe(FULL);
