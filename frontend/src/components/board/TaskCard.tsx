@@ -93,7 +93,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const leftStatus = idx > 0 ? statuses![idx - 1] : undefined;
   const rightStatus = idx >= 0 && idx < statuses!.length - 1 ? statuses![idx + 1] : undefined;
 
-  const pendingQuestions = task.pendingQuestions ?? 0;
+  // A waiting agent already says it asked, in its line: the badge counts only the other questions.
+  const pendingQuestions = Math.max(0, (task.pendingQuestions ?? 0) - (task.worker?.state === 'waiting' ? 1 : 0));
 
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);

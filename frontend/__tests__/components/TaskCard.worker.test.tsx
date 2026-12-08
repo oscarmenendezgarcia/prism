@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -75,6 +75,11 @@ describe('TaskCard with an agent', () => {
       ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 1, pendingQuestionText: 'Client or webhook?',
     });
     expect(screen.getByTestId('worker-status')).toHaveTextContent('Waiting for you: Client or webhook?');
+    // The line already says it asked: no question badge repeating it.
+    expect(screen.queryByTestId('pending-questions-badge')).toBeNull();
+    cleanup();
+    card({ ...TASK, worker: { ...WORKER, state: 'waiting' }, pendingQuestions: 3, pendingQuestionText: 'Client or webhook?' });
+    expect(screen.getByTestId('pending-questions-badge')).toHaveTextContent('2');
     fireEvent.click(screen.getByRole('button', { name: 'Answer Codex' }));
     expect(useAppStore.getState().openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
   });
