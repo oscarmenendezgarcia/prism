@@ -66,14 +66,13 @@ Run statuses: `pending`, `running`, `completed`, `failed`, `interrupted`
 
 ### Working an issue (agents of any harness)
 
-Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_add_comment` with `type: 'question'` (and `options`) to ask or `kanban_block_task` to stop, then `kanban_submit_task` with the PR. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included, so polling for an answer keeps it; after a silence the issue is free again and back in To do. Someone else moving it to done or to do ends it. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for a person, then `kanban_submit_task` with the PR. Questions and answers happen in the agent's own harness, not in Prism: the card only shows «Waiting for you: <reason>», and the next `kanban_report_progress` puts the agent back to work. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included; after a silence the issue is free again and back in To do. A blocked claim does not expire, and a person can release it. Someone else moving it to done or to do ends it. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
 | `kanban_claim_task` | `id` | `spaceId`, `model`, `branch` | Take an issue: In progress, assigned to the member, held. `CLAIMED` (with who) or `NOT_CLAIMABLE` if it cannot be |
 | `kanban_report_progress` | `id`, `text` | `spaceId` | A note on how it goes; renews the claim |
-| `kanban_block_task` | `id`, `reason` | `spaceId` | Blocked until someone answers or `kanban_unblock_task` |
-| `kanban_unblock_task` | `id` | `spaceId` | Work again |
+| `kanban_block_task` | `id`, `reason` | `spaceId` | Waits for a person, with the reason in a line; does not expire. The next `kanban_report_progress` lifts it |
 | `kanban_submit_task` | `id`, `prUrl` | `spaceId`, `summary` | Hand in: In review, the claim ends, the card keeps who did it |
 | `kanban_release_task` | `id` | `spaceId`, `reason` | Let go: back to To do |
 
@@ -81,8 +80,7 @@ Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). T
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_comment` | `spaceId`, `taskId`, `text`, `type` | `author` (def `'user'`), `targetAgent`, `options` (suggested answers, for a `'question'`) | Add a comment. `type` is `'note'` \| `'question'` \| `'answer'`. A `'question'` comment **automatically blocks the task's active pipeline run** until answered. `targetAgent` routes the question to a specific pipeline agent for auto-resolution (must be in the task's pipeline) — falls back to human escalation (`needsHuman: true`) if it can't resolve. Returns `{ comment, pipelineBlocked, runId? }`. |
-| `kanban_answer_comment` | `spaceId`, `taskId`, `commentId`, `answer` | `author` (def `'user'`) | Answer an open question comment. Creates an answer comment (`parentId = commentId`), marks the question `resolved: true`, and unblocks the run once no open questions remain. |
+| `kanban_add_comment` | `spaceId`, `taskId`, `text` | `type` (def `'note'`), `author` (def `'user'`) | Add a note. `type: 'question'` is only for an agent that Prism's own executor launched on the card: it asks the user and the run waits for the answer. An agent working from its own harness asks there, and uses `kanban_block_task`. Returns the comment. |
 
 ## Attachments
 

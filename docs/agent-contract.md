@@ -2,7 +2,9 @@
 
 Estado: **implementado en backend y MCP** (rama `feat/v2-agent-claim`), 08/12/2026, con los valores por defecto de abajo: token de agente sobre `api_tokens`, reclamo de 30 min no configurable por espacio (variable `PRISM_CLAIM_LEASE_MS` solo para pruebas), `worker` (con `lastProgress`)/`lastWorker`/`prUrl`/`agentsAllowed` en la tarea y `actorMeta` en el historial. Falta la interfaz (chip, Ajustes → Agentes) y las docs por harness. Referencia exacta de rutas: `docs/endpoints.md`; herramientas: `docs/mcp-server.md`.
 
-Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, Hermes, bots de Codync…) coja una tarea, informe, pregunte y la entregue con una PR, y que en el tablero se vea **qué harness y en nombre de qué miembro** trabaja.
+Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, Hermes, bots de Codync…) coja una tarea, informe, diga que espera a una persona y la entregue con una PR, y que en el tablero se vea **qué harness y en nombre de qué miembro** trabaja.
+
+Preguntas y respuestas: en el harness de cada uno, no en Prism (decisión de Oscar, 08/12). Prism solo muestra que el agente espera a una persona y por qué, en una línea.
 
 ## 1. Identidad: token de agente
 
@@ -16,18 +18,17 @@ Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, 
 
 ```
 disponible ──claim──▶ trabajando ──progress──▶ trabajando
-                          │  ├─ask (question)─▶ te espera ──answer──▶ trabajando
-                          │  ├─block──────────▶ bloqueado ──unblock/answer──▶ trabajando
+                          │  ├─block(reason)──▶ te espera (blocked) ──progress──▶ trabajando
                           │  ├─release────────▶ disponible
-                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do)
+                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked)
                           │  └─otro la mueve a Done o To do▶ fin del reclamo
                           └─submit(PR)──▶ en revisión (el chip queda como autoría)
 ```
 
 - **Disponible** = la tarea permite agentes (campo nuevo `agentsAllowed`, por defecto sí en To do), no tiene reclamo vivo y no tiene dependencias abiertas.
-- Reclamable (`?claimable=1`) = en To do, `agentsAllowed`, sin reclamo vivo, sin dependencias abiertas y no es épica. Hay también `?waiting=1` («Te esperan»: pregunta abierta o bloqueada), `?harness=` y `?workingFor=`.
-- Preguntar = comentario `question` del agente que la tiene (con `options[]` opcional) → estado `waiting`; la respuesta (`answer`) o resolverla de una persona → `working`. Bloquear → `blocked` hasta `unblock` o una respuesta. «Liberar» = `DELETE …/claim` por un miembro o admin.
-- **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada del agente sobre la tarea renueva el latido: leerla (`GET …/tasks/:id`, `GET /issues/:key`, `kanban_get_task`), comentar o editar un comentario, cualquier escritura. Así, sondear esperando una respuesta mantiene el reclamo. Caduca a los 30 min sin señal (no configurable por espacio): la tarea vuelve al primer estado To do del espacio, como al liberarla, y se desasigna solo si la asignó el reclamo; el historial anota `expired` una vez.
+- Reclamable (`?claimable=1`) = en To do, `agentsAllowed`, sin reclamo vivo, sin dependencias abiertas y no es épica. Hay también `?waiting=1` («Te esperan»: reclamo `blocked`), `?harness=` y `?workingFor=`.
+- Dos estados: `working` y `blocked`. Bloquear (`kanban_block_task(id, reason)`, motivo de texto obligatorio) → `blocked`, que se lee «Waiting for you: <motivo>» en la tarjeta, el detalle y la lista. El agente pregunta en su harness y allí se le responde; su siguiente `progress` lo devuelve a `working` y borra el motivo. No hay `unblock` ni respuesta desde Prism. «Liberar» = `DELETE …/claim` por un miembro o admin.
+- **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada del agente sobre la tarea renueva el latido: leerla (`GET …/tasks/:id`, `GET /issues/:key`, `kanban_get_task`), comentar o editar un comentario, cualquier escritura. Caduca a los 30 min sin señal (no configurable por espacio): la tarea vuelve al primer estado To do del espacio, como al liberarla, y se desasigna solo si la asignó el reclamo; el historial anota `expired` una vez. **Un reclamo `blocked` no caduca**: la persona responde en el harness y puede tardar horas; una persona puede liberarlo desde el detalle.
 - **Mover la tarea termina el reclamo**: si otro (una persona u otro token) la mueve a una categoría done o todo, el reclamo acaba y el historial anota `released` con el `actorMeta` de quien la movió y `newValue` `moved`. Si la mueve el propio agente, sigue siendo suya; y si ya está en Done al entregarla, `submit` no la devuelve a In review.
 - Las rutas del reclamo comprueban el espacio de la dirección: si la tarea no está en él, `404 TASK_NOT_FOUND` sin escribir nada.
 
@@ -38,15 +39,14 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 | Herramienta | Qué hace | REST | Estado |
 |---|---|---|---|
 | `kanban_find_issues` | Buscar trabajo. Nuevo filtro `claimable: true` y `harness`, `workingFor` | `GET /api/v1/issues?claimable=1` | existe, se amplía |
-| `kanban_get_task` | Leer la tarea, preguntas abiertas y respuestas | `GET …/tasks/:id` | existe |
+| `kanban_get_task` | Leer la tarea | `GET …/tasks/:id` | existe |
 | **`kanban_claim_task`** `(id, model?, branch?)` | Reclama. Mueve a In progress. `409 CLAIMED` con quién la tiene si está cogida | `POST …/tasks/:id/claim` | nueva |
 | **`kanban_report_progress`** `(id, text)` | Nota de progreso + latido. Sale en Historial y en la tarjeta | `POST …/tasks/:id/progress` | nueva (usa comentario `note`) |
-| `kanban_add_comment` `type:'question'` | Pregunta: estado «te espera». Opciones sugeridas opcionales `options[]` | existe | se amplía con `options` |
-| **`kanban_block_task`** `(id, reason)` | Bloqueado, con motivo. Se quita con la respuesta o con `unblock` | `POST …/tasks/:id/block` | nueva |
+| **`kanban_block_task`** `(id, reason)` | Espera a una persona, con el motivo en una línea. No caduca. Lo quita el siguiente `kanban_report_progress` | `POST …/tasks/:id/block` | nueva |
 | **`kanban_submit_task`** `(id, prUrl, summary)` | Entrega: guarda la PR, mueve a In review, cierra el reclamo | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
 | **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
 
-La respuesta a una pregunta vuelve al agente en `kanban_get_task` (sondeo), que además renueva el reclamo. Los webhooks quedan para la 2.1 (Entrega 5).
+`kanban_add_comment` deja notas; no hay preguntas, respuestas ni `options` para estos agentes. Los webhooks quedan para la 2.1 (Entrega 5).
 
 ### Bloque `worker` en la tarea
 
@@ -55,7 +55,7 @@ La respuesta a una pregunta vuelve al agente en `kanban_get_task` (sondeo), que 
   "harness": "codex", "harnessLabel": "Codex",
   "member": { "id": "u_pam", "name": "Pam" },
   "model": "gpt-5.3-codex", "label": "Codex del portátil",
-  "state": "working | waiting | blocked", "blockReason": null,
+  "state": "working | blocked", "blockReason": null,
   "claimedAt": "…", "lastSeenAt": "…", "expiresAt": "…",
   "branch": "pam/web-5-idempotency",
   "lastProgress": { "text": "Tests escritos", "at": "…" }
@@ -66,7 +66,7 @@ La respuesta a una pregunta vuelve al agente en `kanban_get_task` (sondeo), que 
 
 ### Historial
 
-Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona). Eventos: `claimed`, `progress`, `asked`, `blocked`, `unblocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
+Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona). Eventos: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
 
 ## 4. Conectar un harness
 
