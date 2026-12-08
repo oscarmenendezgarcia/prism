@@ -15,7 +15,8 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 1. **¿Se retoma la v2?** [decide Oscar] · S
    - Contexto: pausada el 7/11 («Déjalo pausado, sin nota»). No la usabas a diario y perdió lo que hacía única a la v1 (pipelines, Folio). La v2 los **quitó** (`43a7c84`): apoyarse en ellos es volver a meterlos.
    - Dato nuevo (08/12, vía Zeus): los harness (Claude Code, Codex, pi) ya traen subagentes y workflows; los pipelines «dejaron de tener sentido». **Descarto A.** Tu dolor real: tiempo gestionando bots y validando su trabajo.
-   - Opciones: B) cierre mínimo tal cual: tracker de equipo pequeño (3-4 días; nadie lo usaría a diario) · C) archivar `v2` y quedarse en la v1.7.1 · **D) bandeja de mando de agentes**: los agentes, vengan del harness que vengan, publican por MCP/API «decisión pendiente», «PR para validar», «bloqueado»; tú decides en un sitio y la respuesta vuelve al agente. Reutiliza incidencias, asignados agente, tokens, texto no fiable, lista y filtros guardados. Falta: tipo «decisión» con opciones, PR con estado de CI y diff, y el camino de vuelta (webhook, o sea, la Entrega 5). El ejecutor de agentes se apagaría.
+   - Sin migración que conservar (decisión 8), todo enfoque arranca con BD limpia y cuesta menos.
+   - Opciones: B) cierre mínimo tal cual: tracker de equipo pequeño (2-3 días; nadie lo usaría a diario) · C) archivar `v2` y quedarse en la v1.7.1 · **D) bandeja de mando de agentes**: los agentes, vengan del harness que vengan, publican por MCP/API «decisión pendiente», «PR para validar», «bloqueado»; tú decides en un sitio y la respuesta vuelve al agente. Reutiliza incidencias, asignados agente, tokens, texto no fiable, lista y filtros guardados. Falta: tipo «decisión» con opciones, PR con estado de CI y diff, y el camino de vuelta (webhook, o sea, la Entrega 5). El ejecutor de agentes se apagaría.
    - Riesgo de D: se solapa con Codync (tarjetas de decisión, revisión diaria de Zeus) y con GitHub. Solo compensa si quieres un único sitio para varios harness, incluidos los que no pasan por Codync.
    - **Recomiendo probar D antes de construir** (1 semana, S): la v2 actual en la Spark (puerto con Hefesto); Iris, Dédalo y Ares publican ahí sus decisiones y PRs con el MCP que ya existe. Si la abres a diario → D (M-L; la 2.0 es D). Si no → C. B no lo recomiendo.
    - Terminado: respuesta B/C/D o «prueba primero».
@@ -47,7 +48,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 8. **¿Cuál es tu instalación «de producción»?** [decide Oscar] · S
    - npm publica 1.7.1, pero `~/Projects/Prism` está en `chore/prepare-v1.5.0` con una BD de junio. No veo Prism corriendo en la Spark.
-   - **Respondido 08/12 (vía Zeus)**: la usabas en tu Mac, con la 1.7.1. Pendiente: **copia de la `prism.db` del Mac** para probar la migración 1.7 → 2.0 (no hace falta si la decisión 1 es C).
+   - **Resuelta 08/12 (vía Zeus)**: la usabas en tu Mac con la 1.7.1, pero «no hace falta migrar nada»: no hay instalación que conservar. No se pide la `prism.db`. La v2 arranca con BD limpia.
 
 9. **Imagen Docker en GHCR por release (issue #215)** [decide Oscar] · M
    - **Recomiendo sí**: el lanzamiento ya exige probar Docker; publicar `ghcr.io/oscarmenendezgarcia/prism:<versión>` en cada tag cuesta poco más.
@@ -60,9 +61,8 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 ### Checklist para publicar
 
 - [ ] `prism init` registra el MCP donde Claude Code lo lee
-- [ ] Test de migración 1.7 → 2.0 con datos reales y backup previo
 - [ ] README, docs/ y SECURITY.md describen la v2
-- [ ] CHANGELOG 2.0.0 y guía de actualización probada
+- [ ] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración)
 - [ ] Docker, proxy inverso, agentes reales y móvil probados
 - [ ] Empaquetado 2.0.0 probado en directorio limpio
 - [ ] PR `v2` → `main` (decisiones 4 y 5)
@@ -81,12 +81,10 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 - **`cd mcp && npm test` falla** [autónomo] · S
   - `node --test tests/` no acepta un directorio en Node 22. CI no lo nota porque usa el glob.
   - Terminado: el script usa el glob y pasa 73/73.
-- **Migración 1.7 → 2.0 con red de seguridad** [autónomo] · M
-  - Ya existen `migrateToIssues` (`src/services/store.js`) y el backup `prism.db.before-v2` (cubierto en `tests/store.test.js:444`), pero la migración con datos reales solo se probó a mano en octubre.
-  - Terminado: fixture de una BD 1.7 real (tareas, arcs, pipelines, adjuntos) en el repo y test que comprueba incidencias, épicas, comentarios e historial; si falla, el servidor no arranca a medias y explica cómo volver. Además, migrada una copia de `~/Projects/Prism/data/prism.db` (en /tmp, nunca la original) con el resultado anotado aquí.
-- **CHANGELOG 2.0.0 y guía de actualización** [autónomo] · S
-  - Qué entra, qué se va y por qué (pipelines, Folio, terminal), backup automático, agentes apagados por defecto, primer admin, volver a `@1`.
-  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md y `docs/upgrading-to-v2.md`, probada en local desde una instalación 1.7.1 de npm.
+- ~~**Migración 1.7 → 2.0 con datos reales**~~ — **quitada 08/12** (Oscar: «no hace falta migrar nada»). `migrateToIssues` y su test unitario se quedan como están, sin más inversión.
+- **CHANGELOG 2.0.0** [autónomo] · S
+  - Qué entra, qué se va y por qué (pipelines, Folio, terminal), agentes apagados por defecto, primer admin. La 2.0 es instalación nueva: migrar desde 1.x no está soportado oficialmente; quien quiera la 1.x, `@1`.
+  - Terminado: sección `[2.0.0] — sin publicar` en CHANGELOG.md con esa nota (sin guía de actualización).
 - **docs/ al día y SECURITY.md** [autónomo] · M
   - architecture, endpoints, mcp-server e installation aún hablan de pipelines/Folio/terminal.
   - Terminado: sin referencias a lo quitado; endpoints y herramientas MCP coinciden con el código; SECURITY.md con el riesgo de la decisión 6.
@@ -129,3 +127,4 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 - 08/12: Dédalo crea su backlog en `prism-v2-plan/` y comprueba tests y build en verde.
 - 08/12: Iris crea este backlog, repite la línea base (verde) y une el de Dédalo aquí. Es la única fuente desde hoy.
+- 08/12: Oscar (vía Zeus): sin migración. Fuera el test con datos reales y la guía de actualización; decisión 8 resuelta; la v2 arranca limpia.
