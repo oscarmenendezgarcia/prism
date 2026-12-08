@@ -31,6 +31,7 @@ import { CommentsSection } from '@/components/board/CommentsSection';
 import { TaskRunPanel } from '@/components/runs/TaskRunPanel';
 import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
+import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import * as api from '@/api/client';
@@ -54,6 +55,9 @@ const DETAIL_FIELD_BASE =
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select insets its text by a few more pixels than an input does: this lines them up.
 const DETAIL_INPUT_CLASS = `${DETAIL_FIELD_CLASS} pl-3`;
+
+/** How long a click on the description waits to be sure it is not the start of a double click. */
+const DESCRIPTION_CLICK_DELAY_MS = 250;
 
 // ---------------------------------------------------------------------------
 // Copy-to-clipboard helper
@@ -175,6 +179,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localTitle, setLocalTitle]             = useState('');
   const [localAssigned, setLocalAssigned]       = useState('');
   const [localDescription, setLocalDescription] = useState('');
+  /** The description shows as Markdown until someone starts editing it. */
+  const [editingDescription, setEditingDescription] = useState(false);
   const [localEstimate, setLocalEstimate]       = useState('');
   const [localDueDate, setLocalDueDate]         = useState('');
   const [activityTab, setActivityTab]           = useState<'comments' | 'history'>('comments');
@@ -196,6 +202,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const panelRef         = useRef<HTMLDivElement | null>(null);
   const titleInputRef    = useRef<HTMLTextAreaElement | null>(null);
   const descTextareaRef  = useRef<HTMLTextAreaElement | null>(null);
+  const descViewRef      = useRef<HTMLDivElement | null>(null);
+  /** A click on the rendered description waiting to become an edit. */
+  const descClickTimer   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Element that triggered the panel open — focus returns here on close. */
   const triggerRef       = useRef<Element | null>(null);
 
@@ -208,6 +217,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
     setLocalAssigned(detailTask.assigned ?? '');
     setLocalDescription(detailTask.description ?? '');
     descriptionBase.current = detailTask.description ?? '';
+    setEditingDescription(false);
+    clearTimeout(descClickTimer.current);
     setLocalEstimate(detailTask.estimate != null ? String(detailTask.estimate) : '');
     setLocalDueDate(detailTask.dueDate ?? '');
     setActivityTab('comments');
@@ -246,7 +257,18 @@ export function TaskDetailPanel(): React.ReactElement | null {
     el.style.height = '0';
     el.style.height = `${el.scrollHeight}px`;
     // Closing unmounts the fields, and a hidden tab measures nothing: measure again on coming back.
-  }, [localDescription, detailTask?.id, isOpen, mobileTab]);
+  }, [localDescription, detailTask?.id, isOpen, mobileTab, editingDescription]);
+
+  // Starting an edit from the rendered view puts the caret at the end of the text.
+  useEffect(() => {
+    const el = descTextareaRef.current;
+    if (!editingDescription || !el || document.activeElement === el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [editingDescription]);
+
+  // A click waiting to become an edit does not outlive the panel.
+  useEffect(() => () => clearTimeout(descClickTimer.current), []);
 
   // ── Return focus on close ────────────────────────────────────────────────
 
@@ -418,6 +440,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
       setLocalDescription(resumedEdit.text);
     }
     if (resumedEdit.focus) {
+      if (!isTitle) setEditingDescription(true);
       requestAnimationFrame(() => (isTitle ? titleInputRef : descTextareaRef).current?.focus());
     }
     useAppStore.setState({ resumedEdit: null });
@@ -564,6 +587,43 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
 
+  // An empty description stays a textarea, so its placeholder invites writing one.
+  const showDescriptionEditor = editingDescription || !localDescription.trim();
+  const descriptionEditable = canEdit && descriptionReady;
+  const startEditingDescription = () => {
+    if (descriptionEditable) setEditingDescription(true);
+  };
+  const handleDescriptionViewClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // A link opens, and selecting text to copy it does not start an edit.
+    if ((e.target as HTMLElement).closest('a')) return;
+    clearTimeout(descClickTimer.current);
+    // A second click within the delay is a double click selecting a word: no edit.
+    if (e.detail > 1) return;
+    descClickTimer.current = setTimeout(() => {
+      if (window.getSelection()?.isCollapsed === false) return;
+      startEditingDescription();
+    }, DESCRIPTION_CLICK_DELAY_MS);
+  };
+  const handleDescriptionViewKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Only on the block itself: Enter on a link inside follows the link.
+    if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
+    e.preventDefault();
+    startEditingDescription();
+  };
+  const handleDescriptionBlur = () => {
+    // Switching to another window saves too, but the edit is still there on coming back.
+    if (document.hasFocus()) setEditingDescription(false);
+    handleSaveDescription();
+  };
+  const handleDescriptionKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // A field that cannot be edited leaves Escape to close the panel.
+    if (e.key !== 'Escape' || !descriptionEditable) return;
+    e.preventDefault();
+    // Leaving saves, as blur does; focus goes back to the rendered text to carry on from there.
+    e.currentTarget.blur();
+    requestAnimationFrame(() => (descViewRef.current ?? panelRef.current)?.focus());
+  };
+
   // ── Shared sub-elements ──────────────────────────────────────────────────
 
   const closeButton = (
@@ -692,21 +752,54 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
               {/* Description */}
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="detail-description" className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
-                  Description
-                </label>
-                <textarea
-                  id="detail-description"
-                  ref={descTextareaRef}
-                  value={localDescription}
-                  onChange={(e) => setLocalDescription(e.target.value)}
-                  onBlur={handleSaveDescription}
-                  readOnly={!canEdit || !descriptionReady}
-                  aria-busy={!descriptionReady}
-                  rows={1}
-                  className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-secondary leading-relaxed placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
-                  placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
-                />
+                <div className="flex items-center justify-between gap-2 min-h-[1.25rem]">
+                  <label id="detail-description-label" htmlFor="detail-description" className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
+                    Description
+                  </label>
+                  {!showDescriptionEditor && descriptionEditable && (
+                    <button
+                      type="button"
+                      onClick={startEditingDescription}
+                      aria-label="Edit description"
+                      data-testid="edit-description"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[11px] text-text-tertiary hover:text-text-primary hover:bg-surface-variant/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                    >
+                      <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">edit</span>
+                      Edit
+                    </button>
+                  )}
+                </div>
+                {showDescriptionEditor ? (
+                  <textarea
+                    id="detail-description"
+                    ref={descTextareaRef}
+                    value={localDescription}
+                    onChange={(e) => setLocalDescription(e.target.value)}
+                    onFocus={() => setEditingDescription(true)}
+                    onBlur={handleDescriptionBlur}
+                    onKeyDown={handleDescriptionKeyDown}
+                    data-escape-local={descriptionEditable || undefined}
+                    readOnly={!descriptionEditable}
+                    aria-busy={!descriptionReady}
+                    rows={1}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-secondary leading-relaxed placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
+                  />
+                ) : (
+                  <div
+                    ref={descViewRef}
+                    role="group"
+                    aria-labelledby="detail-description-label"
+                    aria-busy={!descriptionReady}
+                    tabIndex={descriptionEditable ? 0 : undefined}
+                    onClick={handleDescriptionViewClick}
+                    onKeyDown={handleDescriptionViewKeyDown}
+                    data-testid="detail-description-view"
+                    className={`w-full min-h-[1.5rem] break-words border-b border-transparent rounded-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-[border-color] duration-fast ease-default ${descriptionEditable ? 'cursor-text hover:border-border/25' : ''} ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                  >
+                    <MarkdownViewer content={localDescription} allowImages={false} />
+                  </div>
+                )}
               </div>
 
               <ChildIssues key={issue.id} task={issue} spaceId={activeSpaceId} readOnly={!detailLoaded} />

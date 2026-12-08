@@ -3,7 +3,7 @@
  * store, with only the server replaced.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { EditConflictDialog } from '../../src/components/modals/EditConflictDialog';
@@ -28,7 +28,16 @@ function setup() {
   render(<><TaskDetailPanel /><EditConflictDialog /></>);
 }
 
-const description = () => screen.getByLabelText(/^description$/i) as HTMLTextAreaElement;
+const descriptionView = () => screen.queryByTestId('detail-description-view');
+/** The description's textarea: a description with text shows as Markdown until Edit is pressed. */
+const description = () => {
+  const edit = screen.queryByTestId('edit-description');
+  if (edit) fireEvent.click(edit);
+  return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+};
+/** A click on the rendered description waits 250 ms to be sure it is not a double click. */
+const clickTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+const settleClick = () => act(() => { vi.advanceTimersByTime(300); });
 const title = () => screen.getByLabelText(/issue title/i) as HTMLTextAreaElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 const conflict = (theirs: string) => new api.ApiError('x', 409, 'EDIT_CONFLICT', { field: 'description', theirs, by: 'Bea', at: null });
@@ -39,7 +48,11 @@ beforeEach(() => {
   vi.spyOn(api, 'getTaskForPanel').mockResolvedValue(null);
   vi.spyOn(api, 'getUsers').mockResolvedValue([]);
   vi.spyOn(api, 'getTaskRuns').mockResolvedValue({});
+  // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe('what arrives while the panel is open', () => {
   it('shows in a field nobody has touched, even with focus in it', () => {
@@ -157,6 +170,7 @@ describe('after a conflict', () => {
     await conflictOver();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(useAppStore.getState().resumedEdit).toBeNull());
+    await waitFor(() => expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus());
     arrives({ description: 'From a third' });
     expect(description().value).toBe('Mine');
     vi.mocked(api.updateTask).mockClear();
@@ -238,8 +252,15 @@ describe('a description the board only has the beginning of', () => {
   it('cannot be edited until the whole issue arrives, and says it is loading', async () => {
     const arrive = whole();
     open();
-    expect(description().readOnly).toBe(true);
-    expect(description()).toHaveAttribute('aria-busy', 'true');
+    clickTimers();
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    settleClick();
+    vi.useRealTimers();
+    expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
+    expect(descriptionView()).not.toHaveAttribute('tabindex');
+    expect(screen.queryByTestId('edit-description')).not.toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().readOnly).toBe(false);
     expect(description()).toHaveAttribute('aria-busy', 'false');
@@ -249,10 +270,12 @@ describe('a description the board only has the beginning of', () => {
   it('is not saved by leaving the field or closing the panel before it arrives', async () => {
     whole();
     open();
-    description().focus();
-    fireEvent.blur(description());
-    fireEvent.change(description(), { target: { value: 'typed over a read-only field somehow' } });
-    fireEvent.blur(description());
+    clickTimers();
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    fireEvent.keyDown(descriptionView()!, { key: 'Enter' });
+    settleClick();
+    vi.useRealTimers();
+    fireEvent.blur(descriptionView()!);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
     expect(api.updateTask).not.toHaveBeenCalled();
@@ -286,7 +309,12 @@ describe('a description the board only has the beginning of', () => {
     vi.mocked(api.updateTask).mockRejectedValueOnce(new Error('Network'));
     open();
     await act(async () => { await useAppStore.getState().updateTask('t1', { priority: 'high' }); });
-    expect(description().readOnly).toBe(true);
+    expect(descriptionView()).toHaveAttribute('aria-busy', 'true');
+    clickTimers();
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    settleClick();
+    vi.useRealTimers();
+    expect(document.getElementById('detail-description')).toBeNull();
     await arrive();
     expect(description().value).toBe(FULL);
   });
