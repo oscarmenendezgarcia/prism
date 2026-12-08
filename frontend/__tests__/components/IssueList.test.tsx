@@ -61,7 +61,7 @@ describe('IssueList', () => {
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');
     expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
-    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database?');
+    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database? · since 12m ago');
     expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
     // Narrow screens hide the Agent column: the chip goes under the title instead.
     expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');

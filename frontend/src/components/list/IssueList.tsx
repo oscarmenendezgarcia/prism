@@ -74,7 +74,12 @@ function Signal({ task }: { task: Task }) {
   const view = workerView(task.worker, now);
   if (view === 'blocked') {
     const line = workerStateLine(task.worker, view);
-    return <span className={`block truncate text-xs ${WORKER_STATE_TONE.blocked}`} title={line}>{line}</span>;
+    return (
+      <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`} title={line}>
+        <span className="truncate">{line}</span>
+        <span className="flex-shrink-0 whitespace-pre"> · since {formatRelativeTime(task.worker.lastSeenAt, now)}</span>
+      </span>
+    );
   }
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>

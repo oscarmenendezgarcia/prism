@@ -18,7 +18,7 @@ export function WorkerLine({ task }: { task: Task }) {
     const view = workerView(worker, now);
     const seen = formatRelativeTime(worker.lastSeenAt, now);
     const progress = view === 'working' ? worker.lastProgress?.text : undefined;
-    const text = view === 'blocked' ? workerStateLine(worker, view) : `${WORKER_STATE_TEXT[view]} · ${seen}`;
+    const waiting = view === 'blocked' ? workerStateLine(worker, view) : undefined;
     return (
       <div className="flex flex-col items-start gap-1 min-w-0 w-full" data-testid="worker-line">
         <WorkerChip worker={worker} view={view} details={[`since ${formatRelativeTime(worker.claimedAt, now)}`]} />
@@ -27,8 +27,13 @@ export function WorkerLine({ task }: { task: Task }) {
             <span data-testid="worker-progress" className="truncate" title={progress}>{progress}</span>
             <span className="flex-shrink-0 whitespace-pre"> · {seen}</span>
           </p>
+        ) : waiting ? (
+          <p data-testid="worker-status" className={`flex items-end min-w-0 max-w-full text-xs leading-snug ${WORKER_STATE_TONE.blocked}`}>
+            <span className="min-w-0 line-clamp-2" title={waiting}>{waiting}</span>
+            <span data-testid="worker-waiting-since" className="flex-shrink-0 whitespace-pre"> · since {seen}</span>
+          </p>
         ) : (
-          <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${WORKER_STATE_TONE[view]}`}>{text}</p>
+          <p data-testid="worker-status" className={`text-xs leading-snug line-clamp-2 ${WORKER_STATE_TONE[view]}`}>{`${WORKER_STATE_TEXT[view]} · ${seen}`}</p>
         )}
       </div>
     );
@@ -64,16 +69,20 @@ export function WorkerLineCompact({ task }: { task: Task }) {
   const who = task.worker ?? task.lastWorker;
   if (!who) return null;
   const view = task.worker ? workerView(task.worker, now) : undefined;
+  const seen = task.worker ? formatRelativeTime(task.worker.lastSeenAt, now) : '';
   return (
     <span className="flex items-center gap-2 min-w-0" data-testid="worker-line-compact">
       <WorkerChip worker={who} view={view} className="min-w-0" />
-      <span className={`truncate text-xs ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>
-        {!view
-          ? `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`
-          : view === 'blocked'
-            ? workerStateLine(task.worker!, view)
-            : `${WORKER_STATE_TEXT[view]} · ${formatRelativeTime(task.worker!.lastSeenAt, now)}`}
-      </span>
+      {view === 'blocked' ? (
+        <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`}>
+          <span className="truncate">{workerStateLine(task.worker!, view)}</span>
+          <span className="flex-shrink-0 whitespace-pre"> · since {seen}</span>
+        </span>
+      ) : (
+        <span className={`truncate text-xs ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>
+          {view ? `${WORKER_STATE_TEXT[view]} · ${seen}` : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`}
+        </span>
+      )}
     </span>
   );
 }

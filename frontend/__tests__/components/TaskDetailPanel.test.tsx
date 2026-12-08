@@ -952,7 +952,7 @@ describe('TaskDetailPanel — agents', () => {
     useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
     render(<TaskDetailPanel />);
     const summary = screen.getByTestId('detail-worker-summary');
-    expect(summary).toHaveTextContent('Waiting for you: Which database?');
+    expect(summary).toHaveTextContent('Waiting for you: Which database? · since just now');
     expect(summary.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
     expect(summary).toHaveAccessibleName(expect.stringContaining('Codex · Pam'));
     fireEvent.click(summary);
