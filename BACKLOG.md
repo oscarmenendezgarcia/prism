@@ -1,7 +1,7 @@
 # Prism v2 — Backlog
 
 Lo lleva Iris. **Única fuente** desde el 08/12/2026: incluye el backlog de Dédalo (`~/Projects/prism-v2-plan/BACKLOG.md`, ya retirado). Zeus lo revisa cada día a las 11:00.
-Base: `origin/v2` (1ff45c7). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227).
+Base: `origin/v2` (1b22fb3). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227).
 
 Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
@@ -12,18 +12,22 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-| # | Decisión | Recomendación de Iris |
+**Ninguna abierta.** Quedan solo los OK de ejecución, cuando toque: merge `v2` → `main`, publicar la beta en `next` y publicar la 2.0.0.
+
+### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
+
+| # | Decisión | Resuelta |
 |---|---|---|
 | A | Posicionamiento | «El tablero donde tu equipo y sus agentes, de cualquier harness, cogen trabajo, y siempre ves quién está detrás» |
 | B | Identidad del agente | Token por miembro + harness, creado por el miembro |
-| C | Ejecutor de agentes de la v2 (Prism lanza los CLI en el servidor) | Fuera de la UI y apagado en la 2.0; borrar en la 2.1 (elimina el riesgo de permisos) |
-| D | Reglas del reclamo | Un agente por tarea, caduca a los 30 min sin señal (salvo bloqueado), sin acciones destructivas; preguntas en el harness, no en Prism |
-| E | ¿Entra la Entrega 5 (webhooks, avisos)? | No; a la 2.1 |
-| F | Cómo se publica | `prism-kanban@2.0.0`; antes `2.0.0-beta.1` en `next` 1-2 semanas con nuestros bots |
-| G | Merge `v2` → `main` | Merge commit solo para esa PR |
-| H | Imagen Docker en GHCR | Sí |
-| I | Prueba con gente real | La beta con nuestros bots cuenta; una persona más, opcional |
-| J | ¿La barra ⌘K (aprobada el 08/12) entra en la 2.0 o espera a la 2.1? | Entra si está lista antes de la beta; si no, 2.1 sin retrasar el lanzamiento. El actor tipado en el historial sí entra en la 2.0 |
+| C | Ejecutor de agentes | Sale de la UI y queda apagado en la 2.0; se borra en la 2.1 |
+| D | Reglas del reclamo | Un agente por tarea, caduca a los 30 min sin señal (salvo bloqueado), sin acciones destructivas; preguntas en el harness |
+| E | Entrega 5 (webhooks, avisos) | A la 2.1 |
+| F | Publicación | Primero `2.0.0-beta.1` en `next` 1-2 semanas con nuestros bots; luego `prism-kanban@2.0.0` |
+| G | Merge `v2` → `main` | Merge commit solo para esa PR (con OK de Oscar en el momento) |
+| H | Docker | Imagen en GHCR |
+| I | Gente real | La beta con nuestros bots cuenta; una persona más, opcional |
+| J | Barra ⌘K | Entra solo si está lista antes de la beta; si no, 2.1 sin retrasar. El actor tipado sí entra en la 2.0 |
 
 ---
 
@@ -49,19 +53,16 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ## Para cerrar la v2
 
-### Decisiones de Oscar (detalle)
+### Ruta de cierre (tras A–J)
 
-A. **Posicionamiento** · S — sustituye a la de Dédalo («tracker para un equipo pequeño…»). Terminado: frase aprobada; guía README y docs.
-B. **Identidad del agente** · S — el miembro queda garantizado por el token; el harness es declarado (no verificable). Descartado: que el agente diga en cada llamada quién es (suplantable).
-C. **Ejecutor de agentes** · S-M — si sí, tarea [autónomo] «Retirar el ejecutor de la UI» (M). Sustituye a la antigua decisión 6.
-D. **Reglas del reclamo** · S — detalle en el contrato §2.
-E. **Entrega 5** · S — la 2.0 = v2 actual + agentes externos.
-F. **Publicación** · S — la 1.7 sigue en `@1`; rama `v1.x` solo para seguridad.
-G. **Merge** · S — el repo solo permite squash; activar merge commit para esa PR y desactivarlo después.
-H. **Docker en GHCR (#215)** · M — el lanzamiento ya exige probar Docker.
-I. **Prueba con gente real** · S.
+1. Ahora: retirar el ejecutor de la UI, lista de harness abierta, actor tipado completo.
+2. Docs (README con la frase de A, docs/, SECURITY.md), CHANGELOG, imagen Docker en GHCR, guías de harness.
+3. `2.0.0-beta.1` en `next` (**OK de Oscar**) → 1-2 semanas con nuestros bots (Zeus, Dédalo, Prometeo…) cogiendo tareas reales. ⌘K entra solo si está lista aquí.
+4. Arreglos de la beta → PR `v2` → `main` con merge commit (**OK de Oscar**) → tag, release, `npm publish` 2.0.0 e imagen `:2` (**OK de Oscar**).
 
-Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el estado «Te espera» con motivo; fuera Answer, hilo, opciones y «?N») · **variante de harness + miembro = A, chip «Codex · Pam» con punto de estado** (Oscar vía Zeus, 08/12) · ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
+Notas de A–J: B — el miembro lo garantiza el token; el harness es declarado. F — la 1.7 sigue en `@1`; rama `v1.x` solo para seguridad. G — el repo solo permite squash: activar merge commit para esa PR y desactivarlo después. H — #215.
+
+Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el estado «Te espera» con motivo; fuera Answer, hilo, opciones y «?N») · **variante de harness + miembro = A, chip «Codex · Pam» con punto de estado** (Oscar vía Zeus, 08/12) · ¿se retoma la v2? (sí, con agentes externos, 08/12) · instalación de producción y migración (no hace falta migrar, 08/12).
 
 ### No bloqueantes (se quedan así salvo que digas otra cosa)
 
@@ -70,14 +71,17 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
 
 ### Checklist para publicar
 
-- [ ] `prism init` registra el MCP donde Claude Code lo lee
-- [ ] Contrato de agentes programado y probado con ≥3 harness reales
+- [x] `prism init` registra el MCP donde Claude Code lo lee (#229)
+- [x] Contrato de agentes programado (#231) y chip en la UI (#232)
+- [ ] Contrato probado con ≥3 harness reales
+- [ ] Ejecutor fuera de la UI (C)
 - [ ] README, docs/ y SECURITY.md describen la v2
 - [ ] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración)
-- [ ] Docker, proxy inverso y móvil probados
-- [ ] Empaquetado 2.0.0 probado en directorio limpio
-- [ ] PR `v2` → `main` (F y G)
-- [ ] Tag, release de GitHub y `npm publish` (OK de Oscar)
+- [ ] Imagen Docker en GHCR, proxy inverso y móvil probados
+- [ ] Empaquetado probado en directorio limpio
+- [ ] `2.0.0-beta.1` en `next` (OK de Oscar) y 1-2 semanas de beta
+- [ ] PR `v2` → `main` con merge commit (OK de Oscar)
+- [ ] Tag, release de GitHub, `npm publish` 2.0.0 (OK de Oscar)
 - [ ] Limpieza de ramas y worktrees
 
 ---
@@ -102,7 +106,10 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
   - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
 - **Herramientas MCP del contrato** [autónomo] · M — *PR #231*
   - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
-- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *PR #232 contra `v2`, apilada sobre #231 (965/965 tests): chip en tarjetas, columna y facetas, «Te esperan», bloque «Trabajando ahora», historial y tokens en Ajustes. Pasada de diseño hecha (08/12, capturas en `workspace/shots/pr232/`); CI verde y MERGEABLE; **retenida hasta que Zeus enseñe las capturas a Oscar**. Hallazgos en «Pulido del chip» (Siguiente)*
+- **Retirar el ejecutor de la UI** [autónomo; C aceptada 09/12] · M — **siguiente que hago**, rama `feat/v2-retire-executor`.
+  - Fuera de la UI todo lo que lanza CLI en el servidor (botón Run, paneles de run, `taskRuns`), apagado por defecto en el servidor; se lleva lo último de preguntas: tipos `question`/`answer` en REST, formulario de respuesta y `pendingQuestionText`. El código del ejecutor se borra en la 2.1.
+  - Terminado: ninguna pantalla ofrece ejecutar; las rutas del ejecutor responden 404/410 salvo ajuste explícito; tests backend, frontend y MCP en verde; build OK; reviewer sin P0/P1; PR contra `v2`.
+- **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *Hecho: PR #232 fusionada en `v2` (1b22fb3, 08/12) con OK de Oscar, tras el pulido y el chip móvil*
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
 - **Filtro por harness y miembro + «Te esperan»** [autónomo] · S — *API en #231, UI en #232*
   - Terminado: facetas guardables en filtros guardados; tests.
@@ -116,7 +123,7 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
 
 ## Después del contrato y del chip A (chip A elegido; aprobado por Oscar vía Zeus, 08/12)
 
-- **Barra de comandos ⌘K en lenguaje natural** [autónomo; ¿entra en la 2.0? → decisión J] · L
+- **Barra de comandos ⌘K en lenguaje natural** [autónomo; J: entra en la 2.0 solo si está lista antes de la beta] · L
   - Escribe «crea una tarea para arreglar el login en móvil antes del viernes y que la coja Codex», «mueve la de login a review y asígnasela a Pam», «¿qué tiene bloqueado Codex?», «etiqueta las nuevas». El modelo traduce a acciones del tablero; **se enseña el plan antes de aplicarlo**; todo lo que borra pide confirmación siempre.
   - Modelo: el de la Spark vía **LiteLLM, ruta compatible con OpenAI**; URL, modelo y clave por configuración del servidor (nunca en el repo ni en el cliente). Prometeo midió 83 % de acierto en argumentos y rechazo correcto de lo ambiguo. Si su modelo pequeño (`~/.codync/bots/e8cb886f-…/workspace/prism-tiny/`) llega con herramientas recortadas, solo cambia el modelo tras la ruta.
   - **Fuente única: las definiciones de herramientas del servidor MCP**; al modelo se le muestra un subconjunto (crear, mover, asignar, etiquetar, buscar, comentar; borrar solo con confirmación). Nombres de tareas, miembros y columnas se resuelven en el cliente contra el snapshot del tablero; si hay ambigüedad, se pregunta en la propia barra.
@@ -134,7 +141,7 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
 
 ## Siguiente
 
-- **Pulido del chip (en #232)** [autónomo; Oscar eligió «arreglar antes de mergear», 08/12] · S — **hecho en la misma rama** (commits 5da22e1…025fbfc): los 5 resueltos, revisado con `impeccable` y el reviewer (6 notas P2 aplicadas), tests 1271/965/84 y build OK. Capturas: `workspace/pr232-pulido-capturas.html`. **#232 sigue sin mergear hasta que Oscar las vea.** Terminado: los 5 resueltos y capturas de escritorio y móvil sin regresiones.
+- ~~**Pulido del chip (en #232)**~~ · S — hecho y fusionado con #232 (08/12): los 5 resueltos.
   1. Móvil, detalle: «Trabajando ahora» solo está en la pestaña Detalles; en Contenido no se ve que un agente la tiene. Mostrar el chip bajo el título.
   2. Móvil, lista: no aparece ni el agente ni su estado (solo el avatar del asignado). Poner el chip compacto o el punto de estado.
   3. Tarjeta «Te espera»: el botón «Answer» relleno en primario pesa más que el título, y la insignia «?1» de debajo repite la señal. Botón secundario o ghost y quitar la insignia cuando ya está la línea.
@@ -142,30 +149,30 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
   5. Comentarios de agente: el avatar «O» (miembro) y el chip «Codex · Oscar» se repiten; fecha absoluta «Dec 8, 2026 - 13:12» junto a «just now»; «expires … without a signal» se lee raro. Quedarse con el chip, usar fecha relativa con la absoluta en el title y «caduca en 30 min sin señal».
 
 
-- **Sin preguntas ni respuestas en Prism (en #232)** [autónomo; Oscar vía Zeus, 08/12] · S — **hecho** (02f0cc9…f31787a). Decisiones con menos piezas: el reclamo solo tiene `working | blocked`; `kanban_block_task(id, reason)` basta; el agente sale del bloqueo informando progreso (fuera `unblock` en API, MCP y botón); un bloqueado no caduca (la persona responde en el harness, puede tardar) y se libera a mano, al borrar su token o al desactivar al miembro; `?waiting=1` = bloqueados; se ve «Waiting for you: motivo · hace X». Fuera `kanban_answer_comment`, `options`, «?N» y Answer. Queda solo para el ejecutor antiguo (se va con «Retirar el ejecutor de la UI»): tipos `question`/`answer` en REST, el formulario de respuesta y `pendingQuestionText`. Tests 967/81/1265, build OK, reviewer sin P0/P1. Capturas: `workspace/pr232-sin-preguntas.html`. Terminado: CI verde y Oscar ve las capturas.
+- ~~**Sin preguntas ni respuestas en Prism (en #232)**~~ · S — **hecho y fusionado con #232** (02f0cc9…f31787a). Decisiones con menos piezas: el reclamo solo tiene `working | blocked`; `kanban_block_task(id, reason)` basta; el agente sale del bloqueo informando progreso (fuera `unblock` en API, MCP y botón); un bloqueado no caduca (la persona responde en el harness, puede tardar) y se libera a mano, al borrar su token o al desactivar al miembro; `?waiting=1` = bloqueados; se ve «Waiting for you: motivo · hace X». Fuera `kanban_answer_comment`, `options`, «?N» y Answer. Queda solo para el ejecutor antiguo (se va con «Retirar el ejecutor de la UI»): tipos `question`/`answer` en REST, el formulario de respuesta y `pendingQuestionText`. Tests 967/81/1265, build OK, reviewer sin P0/P1. Capturas: `workspace/pr232-sin-preguntas.html`. Terminado: CI verde y Oscar ve las capturas.
 - **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M
   - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, se bloquean y entregan una tarea con PR en una instalación de prueba.
-- **Retirar el ejecutor de la UI** (si C = sí) · M — se lleva también lo último de preguntas: tipos `question`/`answer`, formulario de respuesta y `pendingQuestionText`.
-- **CHANGELOG 2.0.0** [autónomo] · S — entra: agentes externos; se va: pipelines, Folio, terminal, ejecutor; instalación nueva.
-- **docs/ al día y SECURITY.md** [autónomo] · M — sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente.
-- **README de la v2** [autónomo, tras A] · M — qué es, instalar en un comando, conectar un agente, capturas nuevas.
-- **Probar Docker, proxy inverso y móvil** [autónomo; el móvil físico, Oscar] · M
-- **Empaquetar 2.0.0** [autónomo] · S — `npm pack` en directorio limpio: `prism init`, login, incidencia, un agente reclama por MCP.
+- **CHANGELOG 2.0.0** [autónomo] · S — entra: agentes externos, chip, actor tipado; se va: pipelines, Folio, terminal, ejecutor (apagado); instalación nueva. Terminado: sección 2.0.0-beta.1 en CHANGELOG.md.
+- **docs/ al día y SECURITY.md** [autónomo] · M — sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente. Terminado: grep sin pipelines/Folio/ejecutor salvo notas de retirada.
+- **README de la v2** [autónomo; frase de A] · M — qué es, instalar en un comando, conectar un agente, capturas nuevas. Terminado: README en `v2` con capturas reales.
+- **Imagen Docker en GHCR** [autónomo hasta el push de la imagen; H aceptada] · M — workflow que construye `ghcr.io/oscarmenendezgarcia/prism` en tags (`2.0.0-beta.1` → `:next`). Terminado: la imagen se construye y arranca en local con volumen de datos; el workflow solo publica con tag (el tag lo pone Oscar).
+- **Probar proxy inverso y móvil** [autónomo; el móvil físico, Oscar] · M
+- **Empaquetar** [autónomo] · S — `npm pack` en directorio limpio: `prism init`, login, incidencia, un agente reclama por MCP.
 - **Limpiar ramas `feat/v2-*` mergeadas en local** [autónomo] · S
 
 ## Release (siempre con OK de Oscar)
 
-- **PR `v2` → `main`** [decide Oscar] · S — tras F y G.
-- **Publicar 2.0.0** [decide Oscar] · S — tag, release, `npm publish`; `npx prism-kanban@2` arranca en limpio; `@1` instala la 1.7.1.
+- **Beta `2.0.0-beta.1` en `next`** [OK de Oscar en el momento] · S — tras el checklist hasta empaquetar. Terminado: `npx prism-kanban@next` arranca en limpio; nuestros bots la usan 1-2 semanas; incidencias de la beta en este backlog.
+- **PR `v2` → `main`** [OK de Oscar] · S — merge commit solo para esa PR (G).
+- **Publicar 2.0.0** [OK de Oscar] · S — tag, release, `npm publish`, imagen `:2`; `npx prism-kanban@2` arranca en limpio; `@1` instala la 1.7.1.
 - **Limpieza final** [autónomo, tras la PR] · S
 
 ## Más adelante
 
-- Webhooks y avisos al agente y a las personas (Entrega 5) · L
+- **2.1**: webhooks y avisos al agente y a las personas (Entrega 5, decisión E) · L · borrar el código del ejecutor (C) · M · ⌘K si no llega a la beta (J)
 - Modelo pequeño propio detrás de la barra ⌘K · M — lo estudia Prometeo; si llega con herramientas recortadas, solo cambia el modelo tras la ruta LiteLLM. Si pide los esquemas del MCP, se los paso. Reglas para la barra de comandos (Prometeo, informe `…/e8cb886f-…/workspace/prism-tiny/INFORME-crear-tarea.md`): las fechas relativas («antes del viernes») las resuelve un módulo determinista con la fecha de hoy, no el modelo; el asignado se valida contra el equipo y los harness activos y, si no existe, se pregunta en vez de fallar
 - Varios agentes en la misma tarea (subtareas por agente) · M
 - Verificar el harness (firma o atestación del cliente) · L
-- Borrar el código del ejecutor · M
 - Email, seguidores, enlazar PR/commits automáticamente · M-L
 - Backlog y sprints · L · Importador de Jira · M · SSO y permisos por espacio · L
 - PR en GitLab y Gitea · M · Partir el bundle del frontend · S
@@ -188,3 +195,5 @@ Resueltas: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda el est
 - 08/12 (tarde): Oscar (vía Zeus): «busquemos siempre la simplicidad» y fuera las preguntas y respuestas de Prism. Hecho en #232 (02f0cc9…f31787a): solo estado «Te espera» con motivo; contrato, MCP, API y UI simplificados. Sigue sin merge hasta el OK de Oscar.
 - 08/12: Prometeo (vía Zeus) fija el esquema de ⌘K: `ref`/`assignee` traducidos en el cliente, `mode` nunca se reenvía, subconjunto campo a campo, `actor_kind` desde `req.user.agent`, filas no fiables sin cuentas y tabla `command_bar_proposals` con export JSONL. Añadido a ⌘K y al actor tipado.
 - 08/12: contrato del esquema de ⌘K propuesto a Prometeo en `docs/command-bar-contract.md` (ruta, formato `tools`, subconjunto campo a campo). Ruta aún sin implementar.
+- 08/12 (14:05): #232 fusionada en `v2` (1b22fb3) con OK de Oscar.
+- 09/12: Oscar (vía Zeus) acepta A–J tal como las propuse: ejecutor fuera de la UI, webhooks a la 2.1, beta 1-2 semanas con nuestros bots, Docker en GHCR, ⌘K solo si llega. Sin decisiones abiertas; quedan los OK de beta, merge a `main` y publicación. Empiezo «Retirar el ejecutor de la UI».
