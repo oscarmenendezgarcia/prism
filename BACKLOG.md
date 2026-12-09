@@ -74,7 +74,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 - [x] `prism init` registra el MCP donde Claude Code lo lee (#229)
 - [x] Contrato de agentes programado (#231) y chip en la UI (#232)
 - [ ] Contrato probado con ≥3 harness reales
-- [ ] Ejecutor fuera de la UI (C)
+- [x] Ejecutor fuera de la UI (C) (#233)
 - [ ] README, docs/ y SECURITY.md describen la v2
 - [ ] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración)
 - [ ] Imagen Docker en GHCR, proxy inverso y móvil probados
@@ -97,7 +97,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 - **Descripción en Markdown** [autónomo] · S — *Hecho: PR #230 fusionada en `v2` (43b9ddb, 08/12) tras pasada en navegador (render, HTML escapado, sin cargar imágenes, clic/Escape/doble clic, sin errores de consola). Detalle: el enlace `javascript:` queda con estilo de enlace sin href*
   - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
-- **Lista de harness abierta** [autónomo] · S — hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
+- **Lista de harness abierta** [autónomo] · S — **siguiente que hago**. Tras #233 el selector de asignado aún ofrece los agentes del ejecutor (Claude Code, opencode…) como «(off here)»: se resuelve aquí. Hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
   - Ojo (Iris, 08/12): `AGENT_IDS` es también la lista de CLI del ejecutor (`taskRuns.js`, `taskRunner.js`): añadir Codex ahí haría que el ejecutor intente lanzarlo. Y el brief dice que el responsable es una persona y el harness sale del token (#231). Plan: separar «harness conocidos» (tokens, chip, filtros) de «CLI del ejecutor», y que asignar a «Codex» signifique «lo puede coger Codex» en vez de un asignado agente. Se hace sobre `v2` cuando entre #231.
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
 - **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *Hecho: PR #231 fusionada en `v2` (6951506, 08/12)*
@@ -106,7 +106,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
   - Terminado: endpoints del contrato §3 con lease de 30 min, `409 CLAIMED`, bloque `worker`/`lastWorker` y eventos en el historial; test de dos agentes reclamando a la vez.
 - **Herramientas MCP del contrato** [autónomo] · M — *PR #231*
   - Terminado: `claim`, `report_progress`, `block`, `submit`, `release` y `find_issues claimable`; preguntas con `options`; tests MCP en verde.
-- **Retirar el ejecutor de la UI** [autónomo; C aceptada 09/12] · M — **siguiente que hago**, rama `feat/v2-retire-executor`.
+- ~~**Retirar el ejecutor de la UI**~~ [autónomo; C aceptada 09/12] · M — *Hecho: PR #233 fusionada en `v2` (325165d, 09/12). Rutas del ejecutor → 404 `EXECUTOR_DISABLED` salvo `PRISM_EXECUTOR=1`; solo comentarios `note`; fuera Run, panel, Request changes y respuesta. Además: borradas 73 copias `.js` de tsc que tapaban los `.tsx` desde #232 (Vite cogía las `.js`) y `noEmit` en tsconfig. Tests 167/167 · 1212 · 82, build OK, CI verde, reviewer sin P0 (2 P1 arreglados)*
   - Fuera de la UI todo lo que lanza CLI en el servidor (botón Run, paneles de run, `taskRuns`), apagado por defecto en el servidor; se lleva lo último de preguntas: tipos `question`/`answer` en REST, formulario de respuesta y `pendingQuestionText`. El código del ejecutor se borra en la 2.1.
   - Terminado: ninguna pantalla ofrece ejecutar; las rutas del ejecutor responden 404/410 salvo ajuste explícito; tests backend, frontend y MCP en verde; build OK; reviewer sin P0/P1; PR contra `v2`.
 - **Chip de trabajador en tarjeta, lista y detalle** [autónomo; variante A elegida] · M — *Hecho: PR #232 fusionada en `v2` (1b22fb3, 08/12) con OK de Oscar, tras el pulido y el chip móvil*
@@ -196,4 +196,5 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 - 08/12: Prometeo (vía Zeus) fija el esquema de ⌘K: `ref`/`assignee` traducidos en el cliente, `mode` nunca se reenvía, subconjunto campo a campo, `actor_kind` desde `req.user.agent`, filas no fiables sin cuentas y tabla `command_bar_proposals` con export JSONL. Añadido a ⌘K y al actor tipado.
 - 08/12: contrato del esquema de ⌘K propuesto a Prometeo en `docs/command-bar-contract.md` (ruta, formato `tools`, subconjunto campo a campo). Ruta aún sin implementar.
 - 08/12 (14:05): #232 fusionada en `v2` (1b22fb3) con OK de Oscar.
-- 09/12: Oscar (vía Zeus) acepta A–J tal como las propuse: ejecutor fuera de la UI, webhooks a la 2.1, beta 1-2 semanas con nuestros bots, Docker en GHCR, ⌘K solo si llega. Sin decisiones abiertas; quedan los OK de beta, merge a `main` y publicación. Empiezo «Retirar el ejecutor de la UI».
+- 09/12: Oscar (vía Zeus) acepta A–J tal como las propuse: ejecutor fuera de la UI, webhooks a la 2.1, beta 1-2 semanas con nuestros bots, Docker en GHCR, ⌘K solo si llega. Sin decisiones abiertas; quedan los OK de beta, merge a `main` y publicación.
+- 09/12: #233 (ejecutor fuera de la UI) fusionada en `v2` (325165d). Siguiente: lista de harness abierta.
