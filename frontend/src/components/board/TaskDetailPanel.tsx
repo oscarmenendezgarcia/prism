@@ -30,15 +30,12 @@ import { isOverdue, parentIssueOf, PRIORITIES, TYPES } from '@/utils/issues';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { WorkerLineCompact } from '@/components/board/WorkerLine';
-import { TaskRunPanel } from '@/components/runs/TaskRunPanel';
-import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import * as api from '@/api/client';
-import type { Comment, ModelCliTool, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
-import { agentIsOn } from '@/utils/agents';
+import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 
 // ---------------------------------------------------------------------------
 // Shared input style for the details column's editable fields
@@ -149,7 +146,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const updateTask           = useAppStore((s) => s.updateTask);
   const addComment           = useAppStore((s) => s.addComment);
   const patchComment         = useAppStore((s) => s.patchComment);
-  const answerQuestion       = useAppStore((s) => s.answerQuestion);
   const detailLoaded         = useAppStore((s) => s.detailLoaded);
   const detailFailed         = useAppStore((s) => s.detailFailed);
   const allEpics             = useAppStore((s) => s.epics);
@@ -159,7 +155,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const showToast            = useAppStore((s) => s.showToast);
   const openAttachmentModal  = useAppStore((s) => s.openAttachmentModal);
   const canEdit              = useCanEdit();
-  const activeSpace          = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId));
   const openMarkdownModal    = useAppStore((s) => s.openMarkdownModal);
   const activeSpaceId        = useAppStore((s) => s.activeSpaceId);
 
@@ -354,8 +349,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
   // ── Save helpers ─────────────────────────────────────────────────────────
 
-  const taskRunView = useTaskRunStore((s) => (detailTask ? s.views[detailTask.id] : undefined));
-
   // What opened the panel may be a card or just a name, so nothing is editable until the whole
   // issue is here: a field that only looks empty would replace what it really holds.
   const handleTitleBlur = useCallback(() => {
@@ -505,19 +498,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     [detailTask, patchComment],
   );
 
-  const handleRequestChanges = useCallback(
-    (text: string) => useTaskRunStore.getState().requestChanges(activeSpaceId, detailTask?.id ?? '', text),
-    [activeSpaceId, detailTask?.id],
-  );
-
-  const handleAnswerQuestion = useCallback(
-    async (commentId: string, text: string) => {
-      if (!detailTask) return;
-      await answerQuestion(detailTask.id, commentId, text);
-    },
-    [detailTask, answerQuestion],
-  );
-
   const handleCopyKey = useCallback(async (key: string) => {
     try {
       await copyToClipboard(key);
@@ -578,14 +558,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const parentIssue = parentIssueOf(issue);
   const epics = allEpics.filter((epic) => epic.id !== issue.id);
   const comments = detailTask.comments ?? [];
-  const hasOpenQuestion = comments.some((c) => c.type === 'question' && !c.resolved);
-  const canRequestChanges = !!taskRunView
-    && detailLoaded
-    && column !== 'todo'
-    && ['failed', 'stopped', 'done'].includes(taskRunView.status)
-    && !hasOpenQuestion
-    && detailTask?.assigned === taskRunView.cliTool
-    && agentIsOn(activeSpace, taskRunView.cliTool as ModelCliTool);
   const saveIssue = (patch: UpdateTaskPayload) => {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
@@ -768,8 +740,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
               )}
               </div>
 
-              {column && !isEpic && <TaskRunPanel task={issue} column={column} spaceId={activeSpaceId} />}
-
               {/* Description */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2 min-h-[1.25rem]">
@@ -856,8 +826,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   comments={comments}
                   onCommentCreated={handleCommentCreated}
                   onCommentUpdated={handleCommentUpdated}
-                  onAnswerQuestion={handleAnswerQuestion}
-                  onRequestChanges={canRequestChanges ? handleRequestChanges : undefined}
                 />}
               </div>
                 )}

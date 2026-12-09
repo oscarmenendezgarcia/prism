@@ -4,11 +4,8 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { EMPTY_SPACE_HOOKS, readSpaceHooks, SpaceHookSection } from '@/components/runs/SpaceHookSection';
-import { SpaceAgentsSection } from '@/components/runs/SpaceAgentsSection';
-import { getColumnTotals, updateSpaceAgents, updateSpaceHooks, updateSpaceStatuses, validateDirectory } from '@/api/client';
-import type { SpaceAgents, SpaceHooks, Status } from '@/types';
-import { defaultFinishStatus } from '@/utils/issues';
+import { getColumnTotals, updateSpaceStatuses, validateDirectory } from '@/api/client';
+import type { Status } from '@/types';
 import { StatusesEditor, StatusRow, toStatusRows } from './StatusesEditor';
 import type { ApiError } from '@/api/client';
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/shared/Modal';
@@ -32,10 +29,6 @@ export function SpaceModal() {
   const [workingDirectory, setWorkingDirectory] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [hooks, setHooks] = useState<SpaceHooks>(EMPTY_SPACE_HOOKS);
-  const [hookError, setHookError] = useState('');
-  const [agents, setAgents] = useState<SpaceAgents>({});
-  const [agentsError, setAgentsError] = useState('');
   const [directoryError, setDirectoryError] = useState('');
   const [key, setKey] = useState('');
   const [keyError, setKeyError] = useState('');
@@ -43,7 +36,6 @@ export function SpaceModal() {
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [statusError, setStatusError] = useState('');
-  const [finishStatus, setFinishStatus] = useState<string | undefined>();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const isOpen = spaceModal?.open ?? false;
@@ -53,10 +45,6 @@ export function SpaceModal() {
   // Pre-fill and reset on open
   useEffect(() => {
     if (isOpen) {
-      setHookError('');
-      setHooks(readSpaceHooks(space?.hooks));
-      setAgents(space?.hooks?.agents ?? {});
-      setAgentsError('');
       setDirectoryError('');
       setName(mode === 'rename' && space ? space.name : '');
       setWorkingDirectory(mode === 'rename' && space ? (space.workingDirectory ?? '') : '');
@@ -67,7 +55,6 @@ export function SpaceModal() {
       setMoves({});
       setCounts({});
       setStatusError('');
-      setFinishStatus(space?.finishStatusId);
       if (mode === 'rename' && space) {
         getColumnTotals(space.id)
           .then(setCounts)
@@ -82,13 +69,10 @@ export function SpaceModal() {
   const currentSpace = useAppStore((s) => s.spaces.find((sp) => sp.id === space?.id)) ?? space;
   const savedStatuses: Status[] = currentSpace?.statuses ?? [];
   const removed = savedStatuses.filter((s) => !rows.some((r) => r.id === s.id));
-  const finishable = rows.flatMap((r) => (r.id && r.category !== 'todo' ? [{ id: r.id, name: r.name }] : []));
-  const shownFinish = finishable.some((s) => s.id === finishStatus) ? finishStatus : defaultFinishStatus(rows);
 
   function handleRemoveStatus(row: StatusRow) {
     setRows(rows.filter((r) => r.rowKey !== row.rowKey));
     setStatusError('');
-    if (row.id && row.id === finishStatus) setFinishStatus(undefined);
     // Issues cannot go to a status that is also going.
     setMoves(Object.fromEntries(Object.entries(moves).filter(([, target]) => target !== row.id)));
   }
@@ -136,10 +120,7 @@ export function SpaceModal() {
         await createSpace(trimmed, wd, trimmedKey || undefined);
         closeModal();
       } else if (mode === 'rename' && space) {
-        const { spaces, loadSpaces } = useAppStore.getState();
-        const saved = readSpaceHooks((spaces.find((sp) => sp.id === space.id) ?? space).hooks);
-        const next: SpaceHooks = { checkCommand: hooks.checkCommand?.trim() || null, autoPr: hooks.autoPr };
-        setHookError('');
+        const { loadSpaces } = useAppStore.getState();
         setStatusError('');
         setKeyError('');
         // First, because the server refuses these while an agent runs, and then nothing
@@ -155,29 +136,6 @@ export function SpaceModal() {
             setStatusError((err as Error).message);
             return;
           }
-          await loadSpaces();
-        }
-        const savedAgents = (useAppStore.getState().spaces.find((sp) => sp.id === space.id) ?? space).hooks?.agents ?? {};
-        if (JSON.stringify(agents) !== JSON.stringify(savedAgents)) {
-          setAgentsError('');
-          try {
-            await updateSpaceAgents(space.id, agents);
-          } catch (err) {
-            setAgentsError((err as Error).message);
-            return;
-          }
-          await loadSpaces();
-        }
-        const finishChanged = !!finishStatus && finishStatus !== useAppStore.getState().spaces.find((sp) => sp.id === space.id)?.finishStatusId;
-        if (finishChanged) next.finishStatus = finishStatus;
-        if (finishChanged || next.checkCommand !== saved.checkCommand || next.autoPr !== saved.autoPr) {
-          try {
-            await updateSpaceHooks(space.id, next);
-          } catch (err) {
-            setHookError((err as Error).message);
-            return;
-          }
-          // Now, in case the rest fails: the board and a reopened form must show them.
           await loadSpaces();
         }
         await renameSpace(space.id, trimmed, wd ?? '', trimmedKey || undefined);
@@ -291,21 +249,6 @@ export function SpaceModal() {
           </span>
         </div>
 
-        {mode === 'rename' && space && (
-          <>
-            <SpaceHookSection
-              hooks={hooks}
-              onChange={setHooks}
-              statuses={finishable}
-              hasUnsavedStatuses={rows.some((r) => !r.id)}
-              finishStatus={shownFinish}
-              onFinishStatusChange={setFinishStatus}
-            />
-            {hookError && <span className="text-xs text-error block" role="alert">{hookError}</span>}
-            <SpaceAgentsSection agents={agents} onChange={setAgents} />
-            {agentsError && <span className="text-xs text-error block" role="alert">{agentsError}</span>}
-          </>
-        )}
       </ModalBody>
 
       <ModalFooter>

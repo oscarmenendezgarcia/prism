@@ -27,7 +27,6 @@ import { Toast } from '@/components/shared/Toast';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { useAppStore } from '@/stores/useAppStore';
 import { usePolling } from '@/hooks/usePolling';
-import { useTaskRunsPolling } from '@/hooks/useTaskRunsPolling';
 import { getIssue } from '@/api/client';
 import { readLocation, writeLocation } from '@/utils/issueFilters';
 
@@ -144,7 +143,6 @@ function AppContent() {
   }, [openGlobalSearch]);
 
   usePolling();
-  useTaskRunsPolling();
 
   return (
     <div className="flex flex-col h-full">

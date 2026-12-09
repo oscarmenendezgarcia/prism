@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {keepUnchanged, allTasks, boardIndex, formatDueDate, isAwaitingReview, isOverdue, mapBoard, parentIssueOf, priorityOf, statusDotClass, typeOf } from '../../src/utils/issues';
-import type { BoardTasks, Space, Status, Task } from '../../src/types';
+import {keepUnchanged, allTasks, boardIndex, formatDueDate, isOverdue, mapBoard, parentIssueOf, priorityOf, statusDotClass, typeOf } from '../../src/utils/issues';
+import type { BoardTasks, Status, Task } from '../../src/types';
 
 const issue = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, type: 'feature', createdAt: '', updatedAt: '', ...over,
@@ -102,26 +102,6 @@ describe('statusDotClass', () => {
 
   it('tells apart the categories, and the first in-progress status from the later ones', () => {
     expect(statuses.map((s) => statusDotClass(s, statuses))).toEqual(['bg-text-disabled', 'bg-primary', 'bg-warning', 'bg-success']);
-  });
-});
-
-describe('isAwaitingReview', () => {
-  const space: Space = { id: 's', name: 'S', finishStatusId: 'review', createdAt: '', updatedAt: '' };
-
-  it('is true in the status where agents finish', () => {
-    expect(isAwaitingReview(issue('t', { statusId: 'review' }), space)).toBe(true);
-  });
-
-  it('is false in any other status', () => {
-    expect(isAwaitingReview(issue('t', { statusId: 'doing' }), space)).toBe(false);
-  });
-
-  it('is false with no space known', () => {
-    expect(isAwaitingReview(issue('t', { statusId: 'review' }), undefined)).toBe(false);
-  });
-
-  it('is false when neither the issue nor the space has a status', () => {
-    expect(isAwaitingReview(issue('t'), { ...space, finishStatusId: undefined })).toBe(false);
   });
 });
 

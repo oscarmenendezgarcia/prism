@@ -3,7 +3,7 @@
  * and how a status or a date reads.
  */
 
-import type { BoardTasks, Priority, Space, Status, Task, TaskType } from '@/types';
+import type { BoardTasks, Priority, Status, Task, TaskType } from '@/types';
 
 export const PRIORITIES: { id: Priority; label: string; icon: string; className: string }[] = [
   { id: 'urgent', label: 'Urgent', icon: 'keyboard_double_arrow_up', className: 'text-error' },
@@ -102,17 +102,6 @@ export function statusDotClass(status: Status, statuses: Status[]): string {
   if (status.category === 'todo') return 'bg-text-disabled';
   const first = statuses.find((s) => s.category === 'in-progress');
   return first?.id === status.id ? 'bg-primary' : 'bg-warning';
-}
-
-/** What a card in this status would show as Space settings' "move to" when none was chosen. */
-export function defaultFinishStatus(statuses: { id?: string; category: string }[]): string | undefined {
-  return statuses.find((s) => s.id === 'in-review' && s.category !== 'todo')?.id
-    ?? statuses.find((s) => s.category === 'done' && s.id)?.id;
-}
-
-/** An agent finished this and a person has not moved it on yet. */
-export function isAwaitingReview(task: Task, space: Space | undefined): boolean {
-  return !!task.statusId && task.statusId === space?.finishStatusId;
 }
 
 /** A due date as "Nov 3", with the year if it is not this one. */

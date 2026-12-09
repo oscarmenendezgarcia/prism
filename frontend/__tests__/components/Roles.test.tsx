@@ -8,8 +8,6 @@ import { CommentsSection } from '../../src/components/board/CommentsSection';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
 import { SpaceTabs } from '../../src/components/layout/SpaceTabs';
 import { AssigneeSelect } from '../../src/components/shared/AssigneeSelect';
-import { TaskRunFooter } from '../../src/components/runs/TaskRunFooter';
-import { useTaskRunStore } from '../../src/stores/useTaskRunStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { useAppStore } from '../../src/stores/useAppStore';
 import * as api from '../../src/api/client';
@@ -60,12 +58,11 @@ describe('what each role sees', () => {
 
   it('a viewer reads comments and cannot write one', () => {
     signIn('viewer');
-    const props = { spaceId: 's', taskId: 't', onCommentCreated: vi.fn(), onCommentUpdated: vi.fn(), onAnswerQuestion: vi.fn() };
+    const props = { spaceId: 's', taskId: 't', onCommentCreated: vi.fn(), onCommentUpdated: vi.fn() };
     const comments = [{ id: 'c', author: 'Bea', text: 'Which one?', type: 'question' as const, resolved: false, createdAt: '2026-01-01T00:00:00Z' }];
     render(<CommentsSection {...props} comments={comments} />);
     expect(screen.getByText('Which one?')).toBeInTheDocument();
     expect(screen.queryByTestId('add-comment-form')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('answer-form')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /resolve/i })).not.toBeInTheDocument();
   });
 
@@ -192,50 +189,5 @@ describe('AssigneeSelect', () => {
   it('keeps an agent that was turned off, so that the issue still reads right', () => {
     render(<AssigneeSelect id="a" value="hermes" onChange={() => {}} />);
     expect(options()).toHaveValue('hermes');
-  });
-});
-
-describe('Run, when the assigned agent is not the one that ran', () => {
-  const VIEW = { runId: 'r', taskId: 't1', status: 'stopped', cliTool: 'claude', model: null, iteration: 1, createdAt: '', updatedAt: '', closedAt: null, result: null, hook: null, failure: null };
-  const ON = (agents: object) => ({ id: 's', name: 'Web', workingDirectory: '/repo', hooks: { checkCommand: null, autoPr: false, agents }, createdAt: '', updatedAt: '' });
-
-  beforeEach(() => {
-    signIn('member');
-    useTaskRunStore.setState({ views: { t1: VIEW }, busyTaskIds: new Set(), harnesses: null } as never);
-  });
-
-  const renderFooter = (assigned: string) => render(<TaskRunFooter task={{ ...TASK, assigned }} column="in-progress" spaceId="s" />);
-
-  it('offers Retry on the agent that ran, while it is the one assigned and on', () => {
-    useAppStore.setState({ spaces: [ON({ claude: { enabled: true } })], activeSpaceId: 's' } as never);
-    renderFooter('claude');
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
-  });
-
-  it('offers Run, not Retry, once it is given to another agent', () => {
-    useAppStore.setState({ spaces: [ON({ claude: { enabled: false }, opencode: { enabled: true, model: 'a/b' } })], activeSpaceId: 's' } as never);
-    renderFooter('opencode');
-    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^run$/i })).toBeEnabled();
-  });
-
-  it('offers neither once it is given to a person', () => {
-    useAppStore.setState({ spaces: [ON({ claude: { enabled: true } })], activeSpaceId: 's' } as never);
-    renderFooter('Bea Ruiz');
-    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^run$/i })).not.toBeInTheDocument();
-  });
-
-  it('offers no Retry while the agent is off', () => {
-    useAppStore.setState({ spaces: [ON({ claude: { enabled: false } })], activeSpaceId: 's' } as never);
-    renderFooter('claude');
-    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
-  });
-
-  it('a viewer sees no Run or Retry', () => {
-    signIn('viewer');
-    useAppStore.setState({ spaces: [ON({ claude: { enabled: true } })], activeSpaceId: 's' } as never);
-    renderFooter('claude');
-    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument();
   });
 });
