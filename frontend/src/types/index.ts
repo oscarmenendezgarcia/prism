@@ -19,19 +19,6 @@ export type Priority = 'urgent' | 'high' | 'medium' | 'low';
 
 export type ModelCliTool = 'claude' | 'opencode' | 'pi' | 'hermes';
 
-/** A harness discovered on this machine via GET /api/v1/harnesses. */
-export interface HarnessInfo {
-  cliTool:     ModelCliTool;
-  available:   boolean;
-  path:        string | null;
-  modelFormat: 'preset' | 'provider/model';
-  installUrl:  string;
-}
-
-export interface HarnessesResponse {
-  harnesses: HarnessInfo[];
-}
-
 /** A space (project board). */
 export interface Space {
   id: string;
@@ -64,53 +51,6 @@ export interface SpaceHooks {
 }
 
 export type SpaceAgents = Partial<Record<ModelCliTool, { enabled: boolean; model?: string }>>;
-
-/** A task's latest run, as GET /spaces/:id/task-runs returns it. */
-export interface TaskRunView {
-  runId: string;
-  taskId: string;
-  status: 'working' | 'checking' | 'question' | 'failed' | 'stopped' | 'done';
-  cliTool: string;
-  model: string | null;
-  iteration: number;
-  createdAt: string;
-  updatedAt: string;
-  closedAt: string | null;
-  result: {
-    branch: string;
-    baseBranch: string | null;
-    ref: string | null;
-    fileCount: number | null;
-    additions: number | null;
-    deletions: number | null;
-    saveError: string | null;
-    head?: string | null;
-    pr?: { url: string; number: number; pushedHead: string | null } | null;
-  } | null;
-  hook: {
-    name: string;
-    type: 'command' | 'pr';
-    command?: string;
-    status: 'running' | 'passed' | 'failed' | 'interrupted';
-    exitCode?: number | null;
-    timedOut?: boolean;
-    outputTail?: string;
-  } | null;
-  failure: {
-    kind: 'agent' | 'check' | 'pr' | 'save';
-    exitCode: number | null;
-    timedOut?: boolean;
-    reason?: string | null;
-  } | null;
-}
-
-export interface ChangedFile {
-  path: string;
-  oldPath?: string;
-  additions: number;
-  deletions: number;
-  binary: boolean;
-}
 
 /** Attachment metadata (content stripped in list responses, except for type='link'). */
 export interface Attachment {
@@ -233,8 +173,6 @@ export interface Task {
   parentKey?: string | null;
   /** How many issues directly under it are done. */
   progress?: { done: number; total: number };
-  /** The first open question comment, for its footer. Cards have this instead of comments. */
-  pendingQuestionText?: string;
   /** The description is only its beginning. Never to be saved back: see openDetailPanel. */
   descriptionTruncated?: boolean;
   /** In the detail panel: the issue it hangs from. */
@@ -436,16 +374,6 @@ export interface MarkdownModalState {
   content: string;
   /** Optional source file path (shown in a footer banner). */
   source?: string;
-}
-
-/** Run object returned by the run actions. */
-export interface BackendRun {
-  runId: string;
-  status: 'pending' | 'running' | 'blocked' | 'completed' | 'failed' | 'interrupted';
-  spaceId: string;
-  taskId: string;
-  createdAt: string;
-  updatedAt?: string;
 }
 
 // ---------------------------------------------------------------------------

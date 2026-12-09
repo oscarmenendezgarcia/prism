@@ -19,14 +19,9 @@ import type {
   UpdateTaskPayload,
   MoveTaskResponse,
   AttachmentContent,
-  BackendRun,
   Comment,
   SearchResponse,
   ValidationResult,
-  HarnessesResponse,
-  TaskRunView,
-  ChangedFile,
-  SpaceHooks,
   HistoryEntry,
   Status,
   AuthStatus,
@@ -36,7 +31,6 @@ import type {
   WorkerHarnessId,
   Invite,
   Role,
-  SpaceAgents,
   User,
 } from '@/types';
 
@@ -129,9 +123,6 @@ export const getAccountLink = (token: string): Promise<AccountLink> =>
 
 export const redeemAccountLink = (token: string, body: { name?: string; password: string }): Promise<{ user: User }> =>
   apiFetch<{ user: User }>(`/auth/links/${encodeURIComponent(token)}`, { method: 'POST', body: JSON.stringify(body) });
-
-export const updateSpaceAgents = (spaceId: string, agents: SpaceAgents): Promise<Space> =>
-  apiFetch<Space>(`/spaces/${spaceId}/agents`, { method: 'PUT', body: JSON.stringify(agents) });
 
 export const getUnlinkedAssignees = (): Promise<string[]> => apiFetch<string[]>('/assignees/unlinked');
 
@@ -480,85 +471,6 @@ export const updateComment = (
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
-
-/**
- * Answer an open question of a run of the executor: post the answer comment
- * (type 'answer', linked via parentId) and then mark the question as resolved.
- * The server unblocks the run when that was its last open question.
- */
-export const answerQuestion = async (
-  spaceId: string,
-  taskId: string,
-  questionCommentId: string,
-  text: string,
-  author = 'user',
-): Promise<{ question: Comment; answer: Comment }> => {
-  const answer = await createComment(spaceId, taskId, {
-    author,
-    text,
-    type: 'answer',
-    parentId: questionCommentId,
-  });
-  const question = await updateComment(spaceId, taskId, questionCommentId, { resolved: true });
-  return { question, answer };
-};
-
-// ---------------------------------------------------------------------------
-// Task runs
-// ---------------------------------------------------------------------------
-
-/**
- * Discover installed CLI harnesses and their availability.
- */
-export const getHarnesses = (): Promise<HarnessesResponse> =>
-  apiFetch<HarnessesResponse>('/harnesses');
-
-const postJson = <T>(path: string, body: unknown): Promise<T> =>
-  apiFetch<T>(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-/** Latest run of each task in a space, by task ID. */
-export const getTaskRuns = (spaceId: string): Promise<Record<string, TaskRunView>> =>
-  apiFetch<Record<string, TaskRunView>>(`/spaces/${spaceId}/task-runs`);
-
-export const startTaskRun = (spaceId: string, taskId: string): Promise<BackendRun> =>
-  postJson<BackendRun>(`/spaces/${spaceId}/tasks/${taskId}/run`, {});
-
-export const requestTaskChanges = (spaceId: string, taskId: string, text: string): Promise<BackendRun> =>
-  postJson<BackendRun>(`/spaces/${spaceId}/tasks/${taskId}/request-changes`, { text });
-
-export const closeTaskRun = (spaceId: string, taskId: string): Promise<BackendRun> =>
-  postJson<BackendRun>(`/spaces/${spaceId}/tasks/${taskId}/close`, {});
-
-export const getRunFiles = (runId: string): Promise<{ files: ChangedFile[] }> =>
-  apiFetch<{ files: ChangedFile[] }>(`/runs/${runId}/diff`);
-
-export const getRunFilePatch = (runId: string, filePath: string): Promise<{ patch: string; truncated: boolean }> =>
-  apiFetch<{ patch: string; truncated: boolean }>(`/runs/${runId}/diff?path=${encodeURIComponent(filePath)}`);
-
-export const stopRun = (runId: string): Promise<BackendRun> =>
-  postJson<BackendRun>(`/runs/${runId}/stop`, {});
-
-export const createTaskPullRequest = (spaceId: string, taskId: string): Promise<BackendRun> =>
-  postJson<BackendRun>(`/spaces/${spaceId}/tasks/${taskId}/pr`, {});
-
-export const updateSpaceHooks = (spaceId: string, hooks: SpaceHooks): Promise<Space> =>
-  apiFetch<Space>(`/spaces/${spaceId}/hooks`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(hooks),
-  });
-
-/** Try a stopped or failed run again. */
-export const resumeRun = (runId: string): Promise<BackendRun> =>
-  apiFetch<BackendRun>(`/runs/${runId}/resume`, { method: 'POST' });
-
-/** The output of the run's latest agent turn. */
-export const getRunLog = async (runId: string): Promise<string> =>
-  (await apiFetch<{ log: string }>(`/runs/${runId}/log`)).log;
 
 // ---------------------------------------------------------------------------
 // Global task search API (ADR-1: global-search)

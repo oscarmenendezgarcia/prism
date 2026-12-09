@@ -1,5 +1,8 @@
 'use strict';
 
+// The executor is off by default (it goes in 2.1). One test asks it to run an epic.
+process.env.PRISM_EXECUTOR = '1';
+
 /**
  * Issues: keys, statuses, epics and sub-tasks, per-field history, comments in their own
  * table, and the upgrade from tasks with arcs.
@@ -405,7 +408,7 @@ describe('issues over HTTP', () => {
     it('keeps them with the issue, and removes them with it', async () => {
       const made = await issue();
       const url = `/spaces/${space.id}/tasks/${made.id}`;
-      const posted = await call('POST', `${url}/comments`, { author: 'Ana', text: 'hi', type: 'question' });
+      const posted = await call('POST', `${url}/comments`, { author: 'Ana', text: 'hi', type: 'note' });
       assert.equal(posted.status, 201);
       assert.equal((await call('PATCH', `${url}/comments/${posted.json.id}`, { resolved: true })).json.resolved, true);
 

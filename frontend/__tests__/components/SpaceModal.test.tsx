@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SpaceModal } from '../../src/components/modals/SpaceModal';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { getColumnTotals, getTasks, updateSpaceHooks, updateSpaceStatuses, validateDirectory } from '../../src/api/client';
+import { getColumnTotals, getTasks, updateSpaceStatuses, validateDirectory } from '../../src/api/client';
 import type { Space } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -11,7 +11,6 @@ vi.mock('../../src/api/client', () => ({
   deleteTask: vi.fn(), createSpace: vi.fn(), renameSpace: vi.fn(), deleteSpace: vi.fn(),
   getAttachmentContent: vi.fn(),
   validateDirectory: vi.fn().mockImplementation(async (p: string) => ({ path: p, isValid: true, isGitRepo: true })),
-  updateSpaceHooks: vi.fn().mockResolvedValue({}),
   updateSpaceStatuses: vi.fn().mockResolvedValue({}),
 }));
 
@@ -19,11 +18,6 @@ beforeEach(() => {
   useAppStore.setState({ ...useAppStore.getInitialState(), spaceModal: null, spaces: [] });
   vi.clearAllMocks();
 });
-
-// Not typed: the modal's delayed autofocus could take the focus midway.
-function setCheckCommand(command: string) {
-  fireEvent.change(screen.getByLabelText(/Check command/), { target: { value: command } });
-}
 
 describe('SpaceModal', () => {
   it('does not render when closed', () => {
@@ -99,61 +93,14 @@ describe('SpaceModal', () => {
     });
   });
 
-  it('saves the check with the rest of the space', async () => {
-    const mockRename = vi.fn().mockResolvedValue(undefined);
-    const space = { id: 's1', name: 'Old', createdAt: '', updatedAt: '' };
-    const mockLoad = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename, loadSpaces: mockLoad, spaces: [space] } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-    setCheckCommand('  npm test  ');
-    fireEvent.click(screen.getByLabelText('Open a pull request automatically'));
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(mockRename).toHaveBeenCalled());
-    expect(updateSpaceHooks).toHaveBeenCalledWith('s1', { checkCommand: 'npm test', autoPr: true });
-    expect(mockLoad).toHaveBeenCalled();
-  });
-
-  it('does not touch the check when it did not change', async () => {
-    const mockRename = vi.fn().mockResolvedValue(undefined);
-    const space = { id: 's1', name: 'Old', hooks: { checkCommand: 'x', autoPr: false }, createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename, spaces: [space] } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(mockRename).toHaveBeenCalled());
-    expect(updateSpaceHooks).not.toHaveBeenCalled();
-  });
-
-  it('stays open with the reason when the server refuses the check', async () => {
-    vi.mocked(updateSpaceHooks).mockRejectedValueOnce(new Error('Wait for the running tasks'));
-    const mockRename = vi.fn();
-    const space = { id: 's1', name: 'Old', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-    setCheckCommand('x');
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Wait for the running tasks'));
-    expect(mockRename).not.toHaveBeenCalled();
-  });
-
-  it('treats an older list of hooks as no check', async () => {
-    const mockRename = vi.fn().mockResolvedValue(undefined);
-    const space = { id: 's1', name: 'Old', hooks: [{ name: 'CI', command: 'x' }], createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename, spaces: [space] } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-    expect(screen.getByLabelText(/Check command/)).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(mockRename).toHaveBeenCalled());
-    expect(updateSpaceHooks).not.toHaveBeenCalled();
-  });
-
-  it('has no check settings in create mode', () => {
-    useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
+  it('has no settings of the agent executor', () => {
+    const space = { id: 's1', name: 'Old', hooks: { checkCommand: 'x', autoPr: true, agents: { claude: { enabled: true } } }, createdAt: '', updatedAt: '' };
+    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, spaces: [space] } as any);
     render(<SpaceModal />);
     expect(screen.queryByLabelText(/Check command/)).toBeNull();
+    expect(screen.queryByLabelText('Open a pull request automatically')).toBeNull();
+    expect(screen.queryByTestId('finish-status')).toBeNull();
+    expect(screen.queryByTestId('agents-section')).toBeNull();
   });
 
   it('checks the working directory on save, and stays open if it is not valid', async () => {
@@ -269,7 +216,6 @@ describe('SpaceModal', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('A key has 2 to 10 capital letters');
       expect(mockRename).not.toHaveBeenCalled();
       expect(updateSpaceStatuses).not.toHaveBeenCalled();
-      expect(updateSpaceHooks).not.toHaveBeenCalled();
       expect(useAppStore.getState().closeSpaceModal).not.toHaveBeenCalled();
     });
 
@@ -392,11 +338,9 @@ describe('SpaceModal', () => {
       vi.mocked(updateSpaceStatuses).mockRejectedValueOnce(new Error('Wait for the running tasks to finish before changing this.'));
       const { renameSpace, loadSpaces, closeSpaceModal } = openRename();
       fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: 'Building' } });
-      setCheckCommand('npm test');
       fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'SHOP' } });
       save();
       expect(await screen.findByRole('alert')).toHaveTextContent('Wait for the running tasks');
-      expect(updateSpaceHooks).not.toHaveBeenCalled();
       expect(renameSpace).not.toHaveBeenCalled();
       expect(loadSpaces).not.toHaveBeenCalled();
       expect(closeSpaceModal).not.toHaveBeenCalled();
@@ -427,84 +371,17 @@ describe('SpaceModal', () => {
       await waitFor(() => expect(closeSpaceModal).toHaveBeenCalled());
     });
 
-    // ── Finish status ───────────────────────────────────────────────────────
-
-    it('shows where agents finish, among the saved statuses that are not to-do ones', () => {
-      openRename();
-      const select = screen.getByTestId('finish-status');
-      expect(select).toHaveValue('review');
-      expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Doing', 'In review', 'Done']);
-    });
-
-    it('has no finish status when creating a space', () => {
-      useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
-      render(<SpaceModal />);
-      expect(screen.queryByTestId('finish-status')).not.toBeInTheDocument();
-    });
-
-    it('saves a new finish status with the hooks', async () => {
-      const { renameSpace, loadSpaces } = openRename();
-      fireEvent.change(screen.getByTestId('finish-status'), { target: { value: 'done' } });
-      save();
-      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
-      expect(updateSpaceHooks).toHaveBeenCalledWith('s1', { checkCommand: null, autoPr: false, finishStatus: 'done' });
-      expect(loadSpaces).toHaveBeenCalled();
-    });
-
-    it('does not send the finish status when it did not change', async () => {
-      const { renameSpace } = openRename();
-      setCheckCommand('npm test');
-      save();
-      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
-      expect(updateSpaceHooks).toHaveBeenCalledWith('s1', { checkCommand: 'npm test', autoPr: false });
-    });
-
-    it('does not offer a status being removed, and does not send it', async () => {
-      const { renameSpace } = openRename();
-      fireEvent.click(screen.getByRole('button', { name: 'Remove In review' }));
-      const options = Array.from(screen.getByTestId('finish-status').querySelectorAll('option')).map((o) => o.textContent);
-      expect(options).toEqual(['Doing', 'Done']);
-      save();
-      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
-      expect(updateSpaceHooks).not.toHaveBeenCalled();
-    });
-
-    it('forgets a new finish status when that status is then removed', async () => {
-      const { renameSpace } = openRename();
-      fireEvent.change(screen.getByTestId('finish-status'), { target: { value: 'doing' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Doing' }));
-      save();
-      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
-      expect(updateSpaceHooks).not.toHaveBeenCalled();
-    });
-
-    it('saves the statuses before the finish status, and stays open if it is refused', async () => {
-      vi.mocked(updateSpaceHooks).mockRejectedValueOnce(new Error('finishStatus must be one of: todo'));
-      const { renameSpace, loadSpaces, closeSpaceModal } = openRename();
-      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: 'Building' } });
-      fireEvent.change(screen.getByTestId('finish-status'), { target: { value: 'done' } });
-      save();
-      expect(await screen.findByRole('alert')).toHaveTextContent('finishStatus must be one of');
-      expect(vi.mocked(updateSpaceStatuses).mock.invocationCallOrder[0])
-        .toBeLessThan(vi.mocked(updateSpaceHooks).mock.invocationCallOrder[0]);
-      // The statuses did change, so the board must already show them.
-      expect(loadSpaces).toHaveBeenCalled();
-      expect(renameSpace).not.toHaveBeenCalled();
-      expect(closeSpaceModal).not.toHaveBeenCalled();
-    });
-
-    // Fails today: spaceModal.space stays the copy from when the form opened, so the second
-    // Save sends QA as new again, and the server removes the first QA and creates another.
+    // spaceModal.space stays the copy from when the form opened: a second Save must not send
+    // QA as new again, or the server would remove the first QA and create another.
     it('does not create a new status twice when saving again after a refusal', async () => {
-      vi.mocked(updateSpaceHooks).mockRejectedValueOnce(new Error('Wait for the running tasks'));
       const { renameSpace } = openRename();
+      renameSpace.mockRejectedValueOnce(new Error('Server on fire'));
       fireEvent.click(screen.getByTestId('add-status'));
       fireEvent.change(screen.getByLabelText('Status name 5'), { target: { value: 'QA' } });
-      setCheckCommand('npm test');
       save();
       await screen.findByRole('alert');
       save();
-      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      await waitFor(() => expect(renameSpace).toHaveBeenCalledTimes(2));
       const sentAgain = vi.mocked(updateSpaceStatuses).mock.calls.slice(1).flatMap(([, statuses]) => statuses);
       expect(sentAgain.filter((s) => s.name === 'QA' && !s.id)).toEqual([]);
     });

@@ -71,7 +71,7 @@ describe('TaskCard with an agent', () => {
   });
 
   it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {
-    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) }, pendingQuestionText: 'An executor question' });
+    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
     const status = screen.getByTestId('worker-status');
     expect(status).toHaveTextContent('Waiting for you: Client or webhook? · 5m ago');

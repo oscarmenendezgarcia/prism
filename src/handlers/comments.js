@@ -8,11 +8,11 @@
  *   PATCH /api/v1/spaces/:spaceId/tasks/:taskId/comments/:commentId
  *
  * Comments live in their own table. Persistence delegates to the Store (no direct file I/O).
- * Questions and answers are only for runs of Prism's own executor: an external agent asks in
- * its own harness, and says here that it waits for a person with kanban_block_task.
+ * New comments are notes. An agent asks in its own harness, and says here that it waits for
+ * a person with kanban_block_task. Questions and answers of older versions are still read.
  *
  * Schema of a Comment:
- *   { id, author, text, type: 'note'|'question'|'answer',
+ *   { id, author, text, type: 'note' (older ones: 'question'|'answer'),
  *     parentId?: string,
  *     resolved: boolean,
  *     createdAt: ISO8601, updatedAt?: ISO8601 }
@@ -22,17 +22,12 @@ const path = require('path');
 
 const { sendJSON, sendError, parseBody, readActor, readWorker } = require('../utils/http');
 const { workerSnapshot } = require('../utils/workerHarnesses');
-// Required at module level (not lazily) so that the same initialized instance
-// (with _store set by pipelineManager.init) is used across all handler calls.
-// Lazy require inside handlers risks getting an uninitialized module instance
-// when the test suite clears pipelineManager from the Node module cache.
-const taskRunner = require('../services/taskRunner');
 
 // ---------------------------------------------------------------------------
 // Validation constants
 // ---------------------------------------------------------------------------
 
-const VALID_COMMENT_TYPES   = ['note', 'question', 'answer'];
+const VALID_COMMENT_TYPES   = ['note'];
 const AUTHOR_MAX_LEN        = 100;
 const TEXT_MAX_LEN          = 5000;
 const COMMENT_MAX_COUNT     = 200;
@@ -219,11 +214,11 @@ async function handleUpdateComment(req, res, store, spaceId, taskId, commentId) 
 
     const now             = new Date().toISOString();
     const existingComment = comments[commentIndex];
-    // Resolving its own question would bring the agent back with nobody having answered.
+    // Whether a comment is dealt with is for people to say.
     if ((req.user?.role === 'agent' || req.user?.agent) && 'resolved' in body) {
       return sendError(res, 403, 'FORBIDDEN', 'An agent cannot resolve comments.');
     }
-    // Anyone who can write can resolve a question. The words are their author's.
+    // Anyone who can write can resolve a comment. The words are their author's.
     const changesWords = ('text' in body && body.text.trim() !== existingComment.text) || ('type' in body && body.type !== existingComment.type);
     if (changesWords && req.user?.role !== 'admin' && existingComment.authorId !== req.user?.id) {
       return sendError(res, 403, 'FORBIDDEN', 'Only its author or an admin can change a comment.');
@@ -237,12 +232,6 @@ async function handleUpdateComment(req, res, store, spaceId, taskId, commentId) 
     };
 
     store.updateComment(spaceId, taskId, updatedComment);
-
-    if (body.resolved === true && existingComment.type === 'question') {
-      taskRunner.questionAnswered(taskId, {
-        startedBy: req.user && !req.user.unverified ? { id: req.user.id, name: req.user.name } : null,
-      });
-    }
 
     return sendJSON(res, 200, updatedComment);
   } catch (err) {

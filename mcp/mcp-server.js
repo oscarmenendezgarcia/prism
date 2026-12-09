@@ -547,20 +547,13 @@ server.tool(
     spaceId: requiredSpaceIdSchema,
     taskId:  taskIdSchema.describe('Task ID to comment on.'),
     text:    z.string().describe('Comment body (max 5000 characters).'),
-    type:    z
-      .enum(['note', 'question'])
-      .optional()
-      .describe(
-        "'note' (the default). " +
-        "'question' only when Prism itself launched you to run this card: it asks the user, and you stop.",
-      ),
     author: z
       .string()
       .optional()
       .describe("Author name. Defaults to 'user'."),
   },
-  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author }) => {
-    return addComment({ spaceId, taskId, text, type: type ?? 'note', author: author ?? 'user' });
+  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, author }) => {
+    return addComment({ spaceId, taskId, text, type: 'note', author: author ?? 'user' });
   }),
 );
 

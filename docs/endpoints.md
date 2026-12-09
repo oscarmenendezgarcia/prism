@@ -16,7 +16,7 @@
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/spaces/:spaceId/board` | What the board shows: `{ columns: { [statusId]: { tasks, total, rankBefore?, rankAfter? } }, epics }`. The first 100 cards of a column, the last 50 of a done one, in rank order. Params: `?limits=<statusId>:<n>,...` (max 2000), the filters of `/issues`, `?include=<id>,...` (max 20: cards to bring past the limit of their column, not added to `total`), `?totals=1` (just `{ totals: { [statusId]: n } }`). Cards carry `epic`, `parentKey`, `progress`, `pendingQuestionText` (the first open question comment) and at most 400 characters of description (`descriptionTruncated`), and no comments. Answers with an `ETag`, and 304 to an `If-None-Match` that still holds |
+| GET | `/spaces/:spaceId/board` | What the board shows: `{ columns: { [statusId]: { tasks, total, rankBefore?, rankAfter? } }, epics }`. The first 100 cards of a column, the last 50 of a done one, in rank order. Params: `?limits=<statusId>:<n>,...` (max 2000), the filters of `/issues`, `?include=<id>,...` (max 20: cards to bring past the limit of their column, not added to `total`), `?totals=1` (just `{ totals: { [statusId]: n } }`). Cards carry `epic`, `parentKey`, `progress` and at most 400 characters of description (`descriptionTruncated`), and no comments. Answers with an `ETag`, and 304 to an `If-None-Match` that still holds |
 | GET | `/spaces/:spaceId/issues` | A page of the issues that match: `{ tasks, total }`, with what a card carries and without descriptions. Filters, any of the values of a field, and fields together: `?status=`, `?assignee=`, `?type=`, `?priority=`, `?epic=`, `?label=`, repeated for several (an empty `assignee` or `epic` means none; an epic holds itself, its issues and their sub-tasks); `?due=overdue\|week\|none` with `?today=YYYY-MM-DD` for the day of whoever asks; `?q=` (title or key); of agents `?claimable=1` (an agent could take it now: to do, `agentsAllowed`, no live claim, nothing open it waits for, not an epic), `?waiting=1` (an agent waits for a person: its claim is blocked), `?harness=` (working on it now, or delivered it) and `?workingFor=<member id>` (working on it now), the last two repeated for several. `?sort=key\|title\|status\|priority\|assignee\|type\|epic\|estimate\|due\|updated\|created`, `?dir=asc\|desc` (default `key`, `desc`; no value goes last), `?offset=`, `?limit=` (default 100, max 200). `ETag` and 304 as the board. `?fields=id` gives `{ ids, total }` of the first 500 |
 | GET | `/spaces/:spaceId/issues/labels` | The labels in use: `{ labels }` |
 | PATCH | `/spaces/:spaceId/tasks/bulk` | Change up to 500 issues, all or none, each with its history: `{ ids, changes: { statusId?, assigned?, priority?, addLabels?, removeLabels? } }`, where an empty `assigned` unassigns. Answers `{ updated }`, those that changed. What stops one stops them all and says which: 404 with `missing`, the ids that are not there; 400; or 409 `TASK_RUN_ACTIVE` |
@@ -44,6 +44,7 @@
 | POST | `/spaces/:spaceId/tasks/:id/block` | `{ reason }` (required text): state `blocked`, shown as «Waiting for you: <reason>». The agent asks in its own harness, where the person answers it; Prism does not carry questions or answers. A blocked claim does not expire; a member or an admin can still release it |
 | POST | `/spaces/:spaceId/tasks/:id/submit` | `{ prUrl, summary? }` (http or https): saves `prUrl`, moves to In review if the space has it and the issue is not done already, ends the claim and keeps `lastWorker` `{ …worker, branch?, claimedAt, submittedAt, pr: { url, number? } }` |
 | DELETE | `/spaces/:spaceId/tasks/:id/claim` | Let go `{ reason? }`: the agent that holds it, or a member or an admin. The issue goes to the first to-do status |
+| POST | `/spaces/:spaceId/tasks/:id/comments` | Add a comment `{ text, type: 'note', parentId? }`. Only `note`: 400 `VALIDATION_ERROR` for `question` or `answer`, which older comments may still have |
 
 An issue carries `agentsAllowed` (default true, settable on create and update by people), `prUrl`, `lastWorker` and `worker`: `{ harness, harnessLabel, member: { id, name }, model, label, state: working|blocked, blockReason, branch, claimedAt, lastSeenAt, expiresAt, lastProgress: { text, at } | null }`, null when nobody is on it or the claim expired. Moving the issue to a done or to-do status ends the claim unless the agent that holds it moved it: the history says `released`, by whoever moved it (with their `actorMeta`), with `newValue` `moved`. A server without accounts (tests) takes `harness` and `label` from the body of these calls, `other` if none.
 | PUT | `/spaces/:spaceId/tasks/:id/attachments` | Replace attachments array entirely (empty array clears all) |
@@ -130,6 +131,19 @@ that check sits at the single entry point shared by the UI, MCP and REST.
 
 Params: `?type=`, `?limit=` (default 20, max 200), `?from=`, `?to=`, `?cursor=`
 
+## Agent executor (off by default in 2.0)
+
+Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`. When it is off, these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).
+
+| Method | Path |
+|--------|------|
+| POST | `/spaces/:spaceId/tasks/:id/run`, `/request-changes`, `/close`, `/pr` |
+| GET | `/spaces/:spaceId/task-runs` |
+| GET | `/runs/:runId/diff`, `/runs/:runId/log` |
+| POST | `/runs/:runId/stop`, `/runs/:runId/resume` |
+| PUT | `/spaces/:spaceId/agents`, `/spaces/:spaceId/hooks` |
+| GET | `/harnesses` |
+
 ## Pipeline runs
 
 | Method | Path | Description |
@@ -158,6 +172,8 @@ Params: `?type=`, `?limit=` (default 20, max 200), `?from=`, `?to=`, `?cursor=`
 | `space-agent` | `<space.workingDirectory>/.claude/agents/*.md` |
 
 ## Harnesses
+
+Part of the executor: 404 `EXECUTOR_DISABLED` unless `PRISM_EXECUTOR=1`.
 
 | Method | Path | Description |
 |--------|------|-------------|

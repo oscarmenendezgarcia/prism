@@ -8,7 +8,6 @@
 
 import { create } from 'zustand';
 import * as api from '@/api/client';
-import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { updateSpace as apiUpdateSpace } from '@/api/client';
 import type {
   IssueFilters,
@@ -218,7 +217,7 @@ interface AppState {
 
   /**
    * Update an existing comment (resolve / re-open / edit text).
-   * Updates detailTask.comments, and what the card says about its questions.
+   * Updates detailTask.comments.
    * Throws on API failure.
    */
   patchComment: (
@@ -226,15 +225,6 @@ interface AppState {
     commentId: string,
     patch: { resolved?: boolean; text?: string },
   ) => Promise<void>;
-
-  /**
-   * Answer an open question: posts the linked 'answer' comment and marks the
-   * question as resolved (the server unblocks a run waiting on it, when it
-   * was the task's last open question).
-   * Optimistically updates the question and appends the answer in place.
-   * Throws on API failure.
-   */
-  answerQuestion: (taskId: string, questionCommentId: string, text: string) => Promise<void>;
 
   // ── Epic filter ───────────────────────────────────────────────────────────
 
@@ -285,15 +275,10 @@ const boardQueryKey = (s: { filters: IssueFilters; columnLimits: Record<string, 
 
 const filterScope = (filters: IssueFilters) => (hasFilters(filters) ? JSON.stringify(filters) : '');
 
-/** The first open question of a run of the executor, as its card shows it, from its comments. */
-function questionsOf(comments: Comment[] | undefined): Pick<Task, 'pendingQuestionText'> {
-  return { pendingQuestionText: (comments ?? []).find((c) => c.type === 'question' && !c.resolved)?.text };
-}
-
 /** What the server worked out for a card, which an answer about just that issue does not bring. */
 function cardFields(card: Task): Partial<Task> {
-  const { epic, parentKey, progress, pendingQuestionText } = card;
-  return { epic, parentKey, progress, pendingQuestionText };
+  const { epic, parentKey, progress } = card;
+  return { epic, parentKey, progress };
 }
 
 /** A column with these ranks put back, in the order they give. */
@@ -322,15 +307,11 @@ async function writeComment<T>(write: () => Promise<T>, taskId: string): Promise
   }
 }
 
-/** Change the comments of the issue in the panel, and what its card says about them. */
+/** Change the comments of the issue in the panel. */
 function applyToComments(taskId: string, change: (comments: Comment[]) => Comment[]): void {
-  const { detailTask: open, tasks } = useAppStore.getState();
+  const open = useAppStore.getState().detailTask;
   if (open?.id !== taskId) return;
-  const comments = change(open.comments ?? []);
-  useAppStore.setState({
-    detailTask: { ...open, comments },
-    tasks: mapBoard(tasks, (t) => (t.id === taskId ? { ...t, ...questionsOf(comments) } : t)),
-  });
+  useAppStore.setState({ detailTask: { ...open, comments: change(open.comments ?? []) } });
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -969,24 +950,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const updated = await writeComment(() => api.updateComment(activeSpaceId, taskId, commentId, patch), taskId);
       applyToComments(taskId, (comments) => comments.map((c) => (c.id === commentId ? updated : c)));
-      if (patch.resolved) void useTaskRunStore.getState().load(activeSpaceId); // The agent may be starting again.
     } catch (err) {
       showToast(`Failed to update comment: ${(err as Error).message}`, 'error');
-      throw err;
-    }
-  },
-
-  answerQuestion: async (taskId, questionCommentId, text) => {
-    const { activeSpaceId, showToast } = get();
-    try {
-      const { question, answer } = await writeComment(() => api.answerQuestion(activeSpaceId, taskId, questionCommentId, text), taskId);
-      applyToComments(taskId, (comments) => [
-        ...comments.map((c) => (c.id === questionCommentId ? { ...c, ...question } : c)),
-        answer,
-      ]);
-      void useTaskRunStore.getState().load(activeSpaceId); // The agent may be starting again.
-    } catch (err) {
-      showToast(`Failed to answer question: ${(err as Error).message}`, 'error');
       throw err;
     }
   },

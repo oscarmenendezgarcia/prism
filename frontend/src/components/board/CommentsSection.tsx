@@ -2,14 +2,11 @@
  * CommentsSection — threaded comment list + new-comment form for the TaskDetailPanel.
  *
  * Layout:
- *   - Questions: amber/yellow pill header + "pending" / "resolved" badge + body text
- *   - Answers: 12px left-indent, grey-neutral colour, nested under their parent question
  *   - Notes: grey-neutral, no threading badge
- *   - Answer form: inline textarea + submit, rendered under every open (unresolved) question
- *   - Add-comment form: textarea for loose notes
- *
- * Questions and answers are only those of a run of Prism's own executor: an external agent
- * asks in its own harness, and its comments here are notes.
+ *   - Questions and answers of the old executor, still shown: amber pill header + "pending" /
+ *     "resolved" badge; answers indented under their question. Nothing asks or answers them now:
+ *     an agent asks in its own harness, and its comments here are notes.
+ *   - Add-comment form: textarea for notes
  *
  * ADR-1 (task-comments): reads task.comments[] (embedded in Task, returned by GET task).
  * Wire-up: caller supplies spaceId/taskId/comments and callbacks so this component stays pure.
@@ -22,7 +19,6 @@ import { WorkerMark } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { workerTitle } from '@/utils/workers';
-import { Button } from '@/components/shared/Button';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 
 // ---------------------------------------------------------------------------
@@ -37,10 +33,6 @@ interface CommentsSectionProps {
   onCommentCreated: (payload: { author: string; text: string; type: Comment['type']; parentId?: string }) => Promise<void>;
   /** Called when a question is resolved/un-resolved. */
   onCommentUpdated: (commentId: string, patch: { resolved?: boolean; text?: string }) => Promise<void>;
-  /** Called when an open question is answered (posts the answer + resolves the question). */
-  onAnswerQuestion: (commentId: string, text: string) => Promise<void>;
-  /** When set, the comment form also offers to send the text to the agent as changes to make. */
-  onRequestChanges?: (text: string) => Promise<void>;
   /** Whether interactions are disabled (e.g. while a mutation is in flight). */
   disabled?: boolean;
 }
@@ -119,8 +111,8 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
             <button
               type="button"
               onClick={() => onResolveToggle(comment.id, !comment.resolved)}
-              aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve without answering'}
-              title={comment.resolved ? 'Mark as unresolved' : 'Resolve without answering'}
+              aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
+              title={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
               className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
             >
               <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">
@@ -145,11 +137,10 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
 
 interface AddCommentFormProps {
   onSubmit: (type: Comment['type'], text: string) => Promise<void>;
-  onRequestChanges?: (text: string) => Promise<void>;
   disabled?: boolean;
 }
 
-function AddCommentForm({ onSubmit, onRequestChanges, disabled }: AddCommentFormProps) {
+function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
   const initial = useAuthStore((s) => s.status?.user?.name?.[0]?.toUpperCase()) ?? 'Y';
   const [text, setText]             = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -165,20 +156,6 @@ function AddCommentForm({ onSubmit, onRequestChanges, disabled }: AddCommentForm
       setSubmitting(false);
     }
   }, [text, onSubmit, submitting, disabled]);
-
-  const handleRequestChanges = useCallback(async () => {
-    const trimmed = text.trim();
-    if (!trimmed || submitting || disabled || !onRequestChanges) return;
-    setSubmitting(true);
-    try {
-      await onRequestChanges(trimmed);
-      setText('');
-    } catch {
-      // The store already showed the error as a toast. Keep the draft to retry.
-    } finally {
-      setSubmitting(false);
-    }
-  }, [text, onRequestChanges, submitting, disabled]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -206,82 +183,6 @@ function AddCommentForm({ onSubmit, onRequestChanges, disabled }: AddCommentForm
         className="flex-1 min-w-0 bg-surface-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
       />
     </div>
-    {onRequestChanges && (
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" disabled={disabled || submitting || !text.trim()} onClick={() => { void handleSubmit(); }}>
-          Just comment
-        </Button>
-        <Button variant="primary" size="sm" disabled={disabled || submitting || !text.trim()} onClick={() => { void handleRequestChanges(); }}>
-          Request changes
-        </Button>
-      </div>
-    )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// AnswerForm — inline form to answer an open question
-// ---------------------------------------------------------------------------
-
-interface AnswerFormProps {
-  questionId: string;
-  questionAuthor: string;
-  onAnswer: (commentId: string, text: string) => Promise<void>;
-  disabled?: boolean;
-}
-
-function AnswerForm({ questionId, questionAuthor, onAnswer, disabled }: AnswerFormProps) {
-  const [text, setText]           = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const trimmed = text.trim();
-
-  const handleSubmit = useCallback(async () => {
-    if (!trimmed || submitting || disabled) return;
-    setSubmitting(true);
-    try {
-      await onAnswer(questionId, trimmed);
-      setText('');
-    } catch {
-      // The store action already surfaced the failure as a toast; keep the
-      // draft so the user can retry without retyping their answer.
-      console.warn('[CommentsSection] answer submit failed — draft preserved');
-    } finally {
-      setSubmitting(false);
-    }
-  }, [questionId, trimmed, submitting, disabled, onAnswer]);
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void handleSubmit();
-    }
-  }, [handleSubmit]);
-
-  return (
-    <div
-      className="ml-11 pl-3 border-l border-border/60 mt-2 flex items-start gap-2"
-      data-testid="answer-form"
-    >
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={handleKeyDown}
-        disabled={disabled || submitting}
-        rows={1}
-        placeholder={`Write an answer…`}
-        aria-label={`Answer to question from ${questionAuthor}`}
-        className="flex-1 min-w-0 bg-surface border border-warning/25 rounded-lg px-3 py-2 text-[13px] text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-1 focus:ring-warning/50 focus:border-warning/50 disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
-      />
-      <Button
-        variant="primary"
-        size="sm"
-        disabled={disabled || submitting || !trimmed}
-        onClick={() => { void handleSubmit(); }}
-      >
-        {submitting ? 'Answering…' : 'Answer'}
-      </Button>
     </div>
   );
 }
@@ -294,8 +195,6 @@ export function CommentsSection({
   comments,
   onCommentCreated,
   onCommentUpdated,
-  onAnswerQuestion,
-  onRequestChanges,
   disabled: disabledProp,
 }: CommentsSectionProps): React.ReactElement {
   // The server signs comments with who is signed in.
@@ -354,14 +253,6 @@ export function CommentsSection({
                 onResolveToggle={comment.type === 'question' ? handleResolveToggle : undefined}
                 disabled={disabled}
               />
-              {/* Inline answer form — only for open questions */}
-              {comment.type === 'question' && !comment.resolved && !disabled && onAnswerQuestion && (
-                <AnswerForm
-                  questionId={comment.id}
-                  questionAuthor={comment.author}
-                  onAnswer={onAnswerQuestion}
-                />
-              )}
               {/* Nested answers — indented under parent */}
               {(answersByParent[comment.id] ?? []).map((answer) => (
                 <CommentBubble
@@ -377,7 +268,7 @@ export function CommentsSection({
       )}
 
       {/* Add-comment form */}
-      {canEdit && <AddCommentForm onSubmit={handleSubmit} onRequestChanges={onRequestChanges} disabled={disabled} />}
+      {canEdit && <AddCommentForm onSubmit={handleSubmit} disabled={disabled} />}
     </div>
   );
 }

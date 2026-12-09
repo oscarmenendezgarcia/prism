@@ -469,6 +469,11 @@ describe('working an issue', () => {
     for (const name of ['kanban_unblock_task', 'kanban_answer_comment']) assert.ok(!names.includes(name), `${name} is gone`);
   });
 
+  it('kanban_add_comment only leaves notes: it has no type to ask a question', async () => {
+    const tool = (await rpc('tools/list', {}, 905)).result.tools.find((t) => t.name === 'kanban_add_comment');
+    assert.equal('type' in tool.inputSchema.properties, false);
+  });
+
   it('kanban_find_issues claimable=true finds what an agent can take', async () => {
     first = (await call('kanban_create_task', { title: 'Loop one', type: 'feature' }, 901)).data;
     second = (await call('kanban_create_task', { title: 'Loop two', type: 'bug' }, 902)).data;

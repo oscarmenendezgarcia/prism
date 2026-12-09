@@ -8,7 +8,11 @@
  * Each agent process is detached and reports through a done file, so it survives a server
  * restart and the next server picks it up.
  *
+ * Off unless the server starts with PRISM_EXECUTOR=1: in 2.0 agents take issues themselves
+ * (docs/agent-contract.md), and this goes in 2.1.
+ *
  * Environment variables:
+ *   PRISM_EXECUTOR         - 1 turns the executor on (default: off)
  *   PRISM_AGENT_TIMEOUT_MS - Kill an agent after this long (default: 1h)
  *   PRISM_STALL_TIMEOUT_MS - Kill an agent with no output for this long (default: 15min)
  *   PRISM_MAX_RUNS         - Runs going at once (default: 5)
@@ -927,16 +931,6 @@ async function handleAgentExit(runId, exitCode, signalledPid) {
     return;
   }
 
-  // The user answered while the agent was still going, so it has not seen the answer.
-  // Not if it was turned off or taken off the issue since: then this is where it ends.
-  if (run.answeredDuringTurn && run.startedBy && !mayContinue(run)) delete run.answeredDuringTurn;
-  if (run.answeredDuringTurn) {
-    log('agent.turn_for_answer', { runId });
-    await waitForExit(signalledPid);
-    launchTurn(run);
-    return;
-  }
-
   writeRun(run);
   log('agent.done', { runId });
   await finishRun(runId, signalledPid);
@@ -962,7 +956,6 @@ function launchTurn(run, { newTurn = true } = {}) {
   // A failed check stays on the run: the agent's prompt shows it.
   if (run.hook?.status !== 'failed') run.hook = null;
   delete run.blockedReason;
-  delete run.answeredDuringTurn;
   delete run.closedAt; // Its worktree is back.
   // A branch of unsaved work from an earlier turn may be gone by now.
   if (run.result) run.result.ref = null;
@@ -982,8 +975,13 @@ function launchTurn(run, { newTurn = true } = {}) {
 // Public API
 // ---------------------------------------------------------------------------
 
+/** @returns {boolean} Whether this server runs agents itself (PRISM_EXECUTOR=1). */
+function isEnabled() {
+  return process.env.PRISM_EXECUTOR === '1';
+}
+
 /**
- * Pick up where the last server left off. Runs from the pipeline versions end here: they
+ * Pick up where the last server left off, when the executor is on. Runs from the pipeline versions end here: they
  * stay on record, but nothing can continue them.
  *
  * @param {string} dataDir
@@ -992,6 +990,7 @@ function launchTurn(run, { newTurn = true } = {}) {
 function init(dataDir, store) {
   _dataDir = dataDir;
   _store   = store;
+  if (!isEnabled()) return;
   fs.mkdirSync(process.env.PIPELINE_RUNS_DIR || path.join(dataDir, 'runs'), { recursive: true });
 
   const workingDirs = new Set();
@@ -1249,6 +1248,8 @@ function listRunViews(spaceId) {
  * @returns {boolean}
  */
 function hasActiveRun(taskId) {
+  // Off, nothing runs: a run left from before cannot lock its issue.
+  if (!isEnabled()) return false;
   return taskLocks.has(taskId) || isTaskRun(_store.findActiveRunByTaskId(taskId));
 }
 
@@ -1257,6 +1258,7 @@ function hasActiveRun(taskId) {
  * @returns {boolean} Whether a space has a run that has not ended.
  */
 function spaceHasActiveRun(spaceId) {
+  if (!isEnabled()) return false;
   // One being set up holds its task's lock before it is written down.
   if ([...taskLocks.keys()].some((taskId) => _store.getTask(spaceId, taskId))) return true;
   return _store.listActiveRuns().some((run) => isTaskRun(run) && run.spaceId === spaceId);
@@ -1439,43 +1441,6 @@ run.status = 'running';
 }
 
 /**
- * A question on a task was answered. Once none is open, the agent that asked runs again
- * with the answers in its prompt.
- *
- * @param {string} taskId
- */
-function questionAnswered(taskId, { startedBy = null } = {}) {
-  const found = _store.findActiveRunByTaskId(taskId);
-  if (!isTaskRun(found)) return;
-  // An answer brings the agent back, so the same rules apply as to starting it: an agent that
-  // was turned off or taken off the issue stays stopped, and can be run again as usual.
-  if (startedBy && !mayContinue(found)) {
-    if (found.status === 'blocked') {
-      found.status = 'interrupted';
-      writeRun(found);
-      log('run.not_resumed', { runId: found.runId });
-    } else {
-      delete found.answeredDuringTurn;
-    }
-    return;
-  }
-  if (found.status === 'running' && found.agent.status === 'running') {
-    found.answeredDuringTurn = true;
-    writeRun(found);
-    return;
-  }
-  if (found.status !== 'blocked') return;
-  // Not limited by PRISM_MAX_RUNS: the user would lose the answer's turn.
-  withTaskLock(taskId, async () => {
-    const run = readRun(found.runId);
-    if (run?.status !== 'blocked' || openQuestions(run).length > 0) return;
-    log('run.unblocked', { runId: run.runId });
-    if (startedBy) run.startedBy = startedBy;
-    launchTurn(run);
-  }).catch((err) => log('run.unblock_error', { taskId, message: err.message }));
-}
-
-/**
  * Stop whatever a run is doing and save what it did. It can be resumed later.
  *
  * @param {string} runId
@@ -1583,6 +1548,7 @@ function getRun(runId) {
 }
 
 module.exports = {
+  isEnabled,
   init,
   createRun,
   getRun,
@@ -1596,7 +1562,6 @@ module.exports = {
   resumeRun,
   stopRun,
   createPullRequest,
-  questionAnswered,
   stopRunsStartedBy,
   readAgentLog,
   abortAll,

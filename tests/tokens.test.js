@@ -1,5 +1,8 @@
 'use strict';
 
+// The executor is off by default (it goes in 2.1). These tests run agents through it.
+process.env.PRISM_EXECUTOR = '1';
+
 /**
  * Tokens of the API: a person's act as them and never above their role, and a run's are good
  * for that run alone.

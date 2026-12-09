@@ -16,7 +16,6 @@ import type { Task, Column } from '@/types';
 import { CardActionMenu } from '@/components/board/CardActionMenu';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanDelete, useCanEdit } from '@/stores/useAuthStore';
-import { useTaskRunStore } from '@/stores/useTaskRunStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
 import { formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
@@ -25,7 +24,6 @@ import { getGradient, getInitials } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
 import { WorkerLine } from '@/components/board/WorkerLine';
-import { TaskRunFooter } from '@/components/runs/TaskRunFooter';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -65,10 +63,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   // Per-task mutation flag — only this card's actions get disabled while its
   // own move/delete is in flight; the rest of the board stays interactive.
   const isMutating        = useAppStore((s) => s.mutatingTaskIds.has(task.id));
-  const isActiveTask      = useTaskRunStore((s) => {
-    const status = s.views[task.id]?.status;
-    return status === 'working' || status === 'checking';
-  });
   const openDetailPanel   = useAppStore((s) => s.openDetailPanel);
   const canEdit           = useCanEdit();
   const canDelete         = useCanDelete(task);
@@ -165,7 +159,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         isDone ? 'opacity-60 grayscale-[25%]' : '',
         isDragging ? 'opacity-40' : '',
-        isActiveTask ? 'border-primary/30 animate-glow-pulse' : '',
         // A shadow, so that marking the gap moves nothing around it.
         isDragOverThis && insertBeforeThis  ? 'shadow-[0_-4px_0_-2px_var(--color-primary)]' : '',
         isDragOverThis && !insertBeforeThis ? 'shadow-[0_4px_0_-2px_var(--color-primary)]' : '',
@@ -350,8 +343,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             />
           </div>
         </div>}
-
-        {!isEpic && <TaskRunFooter task={task} column={task.category ?? 'todo'} spaceId={activeSpaceId} />}
         </div>
       </div>
     </article>

@@ -1,6 +1,6 @@
 /**
  * Unit tests for the redesigned TaskCard component.
- * T-007: Verifies three-zone layout, conditional rendering, active run,
+ * T-007: Verifies three-zone layout, conditional rendering,
  *        more_vert button, hover overlay presence, and absence of old elements.
  */
 
@@ -8,7 +8,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { useTaskRunStore } from '../../src/stores/useTaskRunStore';
 import { useDragStore } from '../../src/stores/useDragStore';
 import type { Task } from '../../src/types';
 
@@ -82,12 +81,6 @@ const DRAG_HANDLERS = {
 // Store reset helper
 // ---------------------------------------------------------------------------
 
-function setRunStatus(taskId: string, status: string) {
-  useTaskRunStore.setState({
-    views: { [taskId]: { runId: 'r1', taskId, status, cliTool: 'claude', model: null, iteration: 1, createdAt: '', updatedAt: '', closedAt: null, result: null, hook: null, failure: null } },
-  } as never);
-}
-
 function resetStores(overrides: Record<string, unknown> = {}) {
   useAppStore.setState({
     activeSpaceId: 'space-1',
@@ -97,7 +90,6 @@ function resetStores(overrides: Record<string, unknown> = {}) {
     tasks: { todo: [], 'in-progress': [], done: [] },
     ...overrides,
   });
-  useTaskRunStore.setState({ views: {} });
 }
 
 beforeEach(() => {
@@ -160,44 +152,6 @@ describe('TaskCard — Zone A (identity)', () => {
   it('does NOT render an open_in_full expand button', () => {
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
     expect(screen.queryByLabelText(/open (task|issue) detail/i)).not.toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Zone A — active run indicator
-// ---------------------------------------------------------------------------
-
-describe('TaskCard — active run', () => {
-  it('applies animate-glow-pulse while the agent works on this task', () => {
-    setRunStatus('task-1', 'working');
-    const { container } = render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('animate-glow-pulse');
-  });
-
-  it('applies border-primary/30 while its check runs', () => {
-    setRunStatus('task-1', 'checking');
-    const { container } = render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('border-primary/30');
-  });
-
-  it('does not glow when a different task is running', () => {
-    setRunStatus('other-task', 'working');
-    const { container } = render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).not.toContain('animate-glow-pulse');
-  });
-
-  it('does not glow once the run ended', () => {
-    setRunStatus('task-1', 'done');
-    const { container } = render(<TaskCard task={BASE_TASK} column="done" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).not.toContain('animate-glow-pulse');
   });
 });
 
@@ -339,11 +293,10 @@ describe('TaskCard — issue tags', () => {
     expect(tags).toHaveTextContent('urgent-fix');
   });
 
-  it('shows the progress of an epic, and no Run on it', () => {
+  it('shows the progress of an epic', () => {
     render(<TaskCard task={{ ...EPIC, category: 'todo', progress: { done: 1, total: 2 } }} column="todo" />);
     expect(screen.getByTestId('epic-progress')).toHaveTextContent('50% · 1 of 2 done');
     expect(screen.queryByTestId('subtask-count')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument();
   });
 
   it('counts the sub-tasks of an issue', () => {
@@ -370,19 +323,15 @@ describe('TaskCard — issue tags', () => {
     expect(screen.queryByTestId('due-date')).not.toBeInTheDocument();
   });
 
-  it('offers Run according to the category of the status, not its id', () => {
+  it('offers no Run, even for an issue assigned to an agent that is on', () => {
     resetStores({ spaces: [{ ...SPACE, workingDirectory: '/repo', hooks: { checkCommand: null, autoPr: false, agents: { claude: { enabled: true } } } }] });
-    const { unmount } = render(<TaskCard task={issue({ category: 'todo', assigned: 'claude' })} column="backlog" />);
-    expect(screen.getByRole('button', { name: /^.*run$/i })).toBeInTheDocument();
-    unmount();
-    render(<TaskCard task={issue({ category: 'done', assigned: 'claude' })} column="todo" />);
+    render(<TaskCard task={issue({ category: 'todo', assigned: 'claude' })} column="todo" />);
     expect(screen.queryByRole('button', { name: /^.*run$/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument();
   });
 
-  it('an issue assigned to a person cannot run, and an agent reads by its name', () => {
-    resetStores({ spaces: [{ ...SPACE, workingDirectory: '/repo', hooks: { checkCommand: null, autoPr: false, agents: { claude: { enabled: true } } } }] });
+  it('a person and an agent read by their names', () => {
     const { unmount } = render(<TaskCard task={issue({ category: 'todo', assigned: 'Ana López' })} column="todo" />);
-    expect(screen.queryByRole('button', { name: /^.*run$/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('avatar')).toBeInTheDocument();
     unmount();
     render(<TaskCard task={issue({ category: 'todo', assigned: 'claude' })} column="todo" />);
