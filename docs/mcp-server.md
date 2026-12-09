@@ -80,7 +80,7 @@ Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). T
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_comment` | `spaceId`, `taskId`, `text` | `type` (def `'note'`), `author` (def `'user'`) | Add a note. `type: 'question'` is only for an agent that Prism's own executor launched on the card: it asks the user and the run waits for the answer. An agent working from its own harness asks there, and uses `kanban_block_task`. Returns the comment. |
+| `kanban_add_comment` | `spaceId`, `taskId`, `text` | `author` (def `'user'`) | Add a note: the only kind of comment. An agent asks in its own harness, and uses `kanban_block_task` to say it waits for a person. Returns the comment. |
 
 ## Attachments
 
