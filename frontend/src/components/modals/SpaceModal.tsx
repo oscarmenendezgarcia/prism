@@ -245,7 +245,7 @@ export function SpaceModal() {
             <span className="text-xs text-error mt-1 block" role="alert">{directoryError}</span>
           )}
           <span id="space-wd-hint" className="text-xs text-text-disabled mt-1 block">
-            A git repository on the server. Agents work in it when they run issues in this space.
+            A git repository on the server.
           </span>
         </div>
 

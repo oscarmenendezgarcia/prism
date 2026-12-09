@@ -53,6 +53,9 @@ describe('a server without the executor', () => {
       ['GET', '/runs/r1/log'],
       ['POST', '/runs/r1/stop'],
       ['POST', '/runs/r1/resume'],
+      ['PUT', `/spaces/${space.id}/agents`],
+      ['PUT', `/spaces/${space.id}/hooks`],
+      ['GET', '/harnesses'],
     ];
     for (const [method, urlPath] of routes) {
       const res = await call(method, urlPath, method === 'POST' ? {} : undefined);
