@@ -1248,6 +1248,8 @@ function listRunViews(spaceId) {
  * @returns {boolean}
  */
 function hasActiveRun(taskId) {
+  // Off, nothing runs: a run left from before cannot lock its issue.
+  if (!isEnabled()) return false;
   return taskLocks.has(taskId) || isTaskRun(_store.findActiveRunByTaskId(taskId));
 }
 
@@ -1256,6 +1258,7 @@ function hasActiveRun(taskId) {
  * @returns {boolean} Whether a space has a run that has not ended.
  */
 function spaceHasActiveRun(spaceId) {
+  if (!isEnabled()) return false;
   // One being set up holds its task's lock before it is written down.
   if ([...taskLocks.keys()].some((taskId) => _store.getTask(spaceId, taskId))) return true;
   return _store.listActiveRuns().some((run) => isTaskRun(run) && run.spaceId === spaceId);

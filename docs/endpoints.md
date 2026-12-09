@@ -133,7 +133,7 @@ Params: `?type=`, `?limit=` (default 20, max 200), `?from=`, `?to=`, `?cursor=`
 
 ## Agent executor (off by default in 2.0)
 
-Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`; then these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).
+Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`. When it is off, these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).
 
 | Method | Path |
 |--------|------|
@@ -141,6 +141,8 @@ Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUT
 | GET | `/spaces/:spaceId/task-runs` |
 | GET | `/runs/:runId/diff`, `/runs/:runId/log` |
 | POST | `/runs/:runId/stop`, `/runs/:runId/resume` |
+| PUT | `/spaces/:spaceId/agents`, `/spaces/:spaceId/hooks` |
+| GET | `/harnesses` |
 
 ## Pipeline runs
 
@@ -170,6 +172,8 @@ Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUT
 | `space-agent` | `<space.workingDirectory>/.claude/agents/*.md` |
 
 ## Harnesses
+
+Part of the executor: 404 `EXECUTOR_DISABLED` unless `PRISM_EXECUTOR=1`.
 
 | Method | Path | Description |
 |--------|------|-------------|

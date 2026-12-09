@@ -194,10 +194,11 @@ async function runTests() {
 
   suite('buildDirectCardBlock(spaceId, taskId, agentId)');
 
-  await test('names the task and tells the agent how to ask', () => {
+  await test('names the task and tells the agent to leave open points in a note', () => {
     const block = buildDirectCardBlock('s1', 't1', 'prism-agent');
     assert(block.includes('t1'), 'task id present');
-    assert(block.includes('type: "question"'), 'question example present');
+    assert(!block.includes('type: "question"'), 'no question to ask: Prism takes notes only');
+    assert(block.includes('leave a note saying what is open'), 'open points go in a note');
     assert(block.includes('Do NOT move this card'), 'the card is not the agent\'s to move');
   });
 

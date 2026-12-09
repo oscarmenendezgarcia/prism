@@ -70,4 +70,14 @@ describe('a server without the executor', () => {
     const deleted = await call('DELETE', `/spaces/${space.id}/tasks/${issue.id}`);
     assert.equal(deleted.status, 200, JSON.stringify(deleted.json));
   });
+  test('a run left from an earlier version does not lock its issue', async () => {
+    const other = (await call('POST', `/spaces/${space.id}/tasks`, { title: 'Had a run', type: 'chore' })).json;
+    const now = new Date().toISOString();
+    server.store.upsertRun({
+      runId: 'old-run', spaceId: space.id, taskId: other.id, status: 'blocked', direct: true, createdAt: now, updatedAt: now,
+      agentConfig: { cliTool: 'claude' }, agent: { status: 'completed', cliTool: 'claude' }, blockedReason: { commentId: 'c', text: 'Which?' },
+    });
+    assert.equal((await call('PUT', `/spaces/${space.id}/tasks/${other.id}/move`, { to: 'done' })).status, 200);
+    assert.equal((await call('DELETE', `/spaces/${space.id}/tasks/${other.id}`)).status, 200);
+  });
 });
