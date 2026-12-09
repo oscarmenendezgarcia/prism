@@ -613,10 +613,10 @@ describe('addComment', () => {
     let capturedBody;
     mockHandler = async (req, res) => {
       capturedBody = await readBody(req);
-      respond(res, 201, { id: 'c-2', type: 'answer', text: 'answer text', author: 'user', resolved: false, createdAt: '2026-01-01T00:00:00.000Z', parentId: 'q-1' });
+      respond(res, 201, { id: 'c-2', type: 'note', text: 'reply text', author: 'user', resolved: false, createdAt: '2026-01-01T00:00:00.000Z', parentId: 'q-1' });
     };
 
-    await addComment({ spaceId: 'sp1', taskId: 'tk1', text: 'answer text', type: 'answer', author: 'user', parentId: 'q-1' });
+    await addComment({ spaceId: 'sp1', taskId: 'tk1', text: 'reply text', type: 'note', author: 'user', parentId: 'q-1' });
     assert.equal(capturedBody.parentId, 'q-1');
   });
 

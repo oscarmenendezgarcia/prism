@@ -125,25 +125,22 @@ async function run() {
     firstCommentId = res.body.id;
   });
 
-  await test('crea comentario tipo "question"', async () => {
-    const res = await request('POST', BASE, {
-      author: 'developer-agent',
-      text: '¿Cuál es el límite de paginación?',
-      type: 'question',
-    });
-    assert(res.status === 201, `Expected 201, got ${res.status}`);
-    assert(res.body.type === 'question', 'type debe ser question');
+  await test('devuelve 400 para los tipos "question" y "answer": los comentarios nuevos son notas', async () => {
+    for (const type of ['question', 'answer']) {
+      const res = await request('POST', BASE, { author: 'developer-agent', text: '¿Cuál es el límite de paginación?', type });
+      assert(res.status === 400, `Expected 400 for ${type}, got ${res.status}`);
+      assert(res.body.error.code === 'VALIDATION_ERROR', `Expected VALIDATION_ERROR for ${type}`);
+    }
   });
 
-  await test('crea comentario tipo "answer" con parentId', async () => {
+  await test('crea una nota con parentId', async () => {
     const res = await request('POST', BASE, {
       author: 'senior-architect',
       text: 'El límite es 200 por ahora.',
-      type: 'answer',
+      type: 'note',
       parentId: firstCommentId,
     });
     assert(res.status === 201, `Expected 201, got ${res.status}`);
-    assert(res.body.type === 'answer', 'type debe ser answer');
     assert(res.body.parentId === firstCommentId, 'parentId debe coincidir');
   });
 
@@ -204,7 +201,7 @@ async function run() {
       type: 'invalid-type',
     });
     assert(res.status === 400, `Expected 400, got ${res.status}`);
-    assert(res.body.error.message.includes('note, question, answer'), 'debe listar tipos válidos');
+    assert(res.body.error.message.includes('one of: note'), 'debe listar el tipo válido');
   });
 
   await test('devuelve 400 si author supera 100 chars', async () => {
@@ -231,7 +228,7 @@ async function run() {
     const res = await request('POST', BASE, {
       author: 'agent',
       text: 'respuesta a un comment inexistente',
-      type: 'answer',
+      type: 'note',
       parentId: 'non-existent-uuid-1234',
     });
     assert(res.status === 400, `Expected 400, got ${res.status}`);
@@ -318,10 +315,10 @@ async function run() {
     assert(res.body.text === 'Nota actualizada con más contexto.', 'texto no actualizado');
   });
 
-  await test('cambia el tipo de un comment', async () => {
+  await test('devuelve 400 si cambia el tipo de un comment a "question"', async () => {
     const res = await request('PATCH', `${BASE}/${firstCommentId}`, { type: 'question' });
-    assert(res.status === 200, `Expected 200, got ${res.status}`);
-    assert(res.body.type === 'question', 'type no actualizado');
+    assert(res.status === 400, `Expected 400, got ${res.status}`);
+    assert(res.body.error.code === 'VALIDATION_ERROR', 'Expected VALIDATION_ERROR');
   });
 
   await test('devuelve 400 si body está vacío (sin campos patch)', async () => {
@@ -340,7 +337,7 @@ async function run() {
   await test('devuelve 400 si type es inválido en PATCH', async () => {
     const res = await request('PATCH', `${BASE}/${firstCommentId}`, { type: 'invalid' });
     assert(res.status === 400, `Expected 400, got ${res.status}`);
-    assert(res.body.error.message.includes('note, question, answer'), 'debe listar tipos válidos');
+    assert(res.body.error.message.includes('one of: note'), 'debe listar el tipo válido');
   });
 
   await test('devuelve 400 si resolved no es boolean', async () => {

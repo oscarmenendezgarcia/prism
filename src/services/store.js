@@ -872,11 +872,6 @@ function createStore(dataDir) {
     doneAmong: db.prepare(
       "SELECT id FROM tasks WHERE space_id = ? AND column = 'done' AND id IN (SELECT value FROM json_each(?))"
     ),
-    openQuestionsOf: db.prepare(`
-      SELECT task_id, text FROM comments
-       WHERE task_id IN (SELECT value FROM json_each(?)) AND type = 'question' AND resolved = 0
-       ORDER BY created_at ASC, rowid ASC
-    `),
     childrenPage: db.prepare(
       `${TASK_SELECT} WHERE t.space_id = ? AND t.parent_id = ? ORDER BY t.number ASC LIMIT ?`
     ),
@@ -1708,12 +1703,6 @@ function createStore(dataDir) {
     );
     const progress = progressById(spaceId, ids);
     const doneIds = doneAmong(spaceId, [...new Set(tasks.flatMap((task) => task.dependsOn ?? []))]);
-    const questions = new Map();
-    if (ids.length > 0) {
-      for (const row of stmts.openQuestionsOf.all(JSON.stringify(ids))) {
-        if (!questions.has(row.task_id)) questions.set(row.task_id, row.text);
-      }
-    }
 
     return tasks.map((task) => {
       const parent = task.parentId ? parents.get(task.parentId) : undefined;
@@ -1723,14 +1712,12 @@ function createStore(dataDir) {
         if (parent.type === 'epic') epic = { id: parent.id, title: parent.title };
         else if (grandparent?.type === 'epic') epic = { id: grandparent.id, title: grandparent.title };
       }
-      const question = questions.get(task.id);
       return {
         ...task,
         epic,
         parentKey: parent && parent.type !== 'epic' && spaceKey && parent.number != null ? `${spaceKey}-${parent.number}` : null,
         progress: progress.get(task.id) ?? { done: 0, total: 0 },
         ...blockedFields(task, doneIds),
-        ...(question && { pendingQuestionText: question.slice(0, BOARD_DESCRIPTION_CHARS) }),
       };
     });
   }

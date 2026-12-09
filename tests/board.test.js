@@ -410,24 +410,11 @@ describe('GET /spaces/:id/board', () => {
       assert.equal(find(body, task.id).isBlocked, false);
     });
 
-    test('the first open question of a run of the executor, and not its comments', async () => {
-      const task = await create({ title: 'Asked' });
-      const quiet = await create({ title: 'Quiet' });
-      const post = (fields) => json(port, 'POST', tasksUrl(`/${task.id}/comments`), { author: 'dev', ...fields });
-      const first = await post({ text: 'First question?', type: 'question' });
-      await post({ text: 'Second question?', type: 'question' });
-      await post({ text: 'A note', type: 'note' });
-      assert.equal(first.status, 201, JSON.stringify(first.json));
-
-      let card = find((await json(port, 'GET', url())).json, task.id);
-      assert.equal(card.pendingQuestionText, 'First question?');
-      assert.equal('pendingQuestions' in card, false);
-      assert.equal('comments' in card, false);
-      assert.equal('pendingQuestionText' in find((await json(port, 'GET', url())).json, quiet.id), false);
-
-      await json(port, 'PATCH', tasksUrl(`/${task.id}/comments/${first.json.id}`), { resolved: true });
-      card = find((await json(port, 'GET', url())).json, task.id);
-      assert.equal(card.pendingQuestionText, 'Second question?');
+    test('without its comments', async () => {
+      const task = await create({ title: 'Commented' });
+      const posted = await json(port, 'POST', tasksUrl(`/${task.id}/comments`), { author: 'dev', text: 'A note', type: 'note' });
+      assert.equal(posted.status, 201, JSON.stringify(posted.json));
+      assert.equal('comments' in find((await json(port, 'GET', url())).json, task.id), false);
     });
 
     test('its attachments without their content, except a link', async () => {

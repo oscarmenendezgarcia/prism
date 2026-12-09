@@ -408,7 +408,7 @@ describe('issues over HTTP', () => {
     it('keeps them with the issue, and removes them with it', async () => {
       const made = await issue();
       const url = `/spaces/${space.id}/tasks/${made.id}`;
-      const posted = await call('POST', `${url}/comments`, { author: 'Ana', text: 'hi', type: 'question' });
+      const posted = await call('POST', `${url}/comments`, { author: 'Ana', text: 'hi', type: 'note' });
       assert.equal(posted.status, 201);
       assert.equal((await call('PATCH', `${url}/comments/${posted.json.id}`, { resolved: true })).json.resolved, true);
 

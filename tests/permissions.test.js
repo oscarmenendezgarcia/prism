@@ -222,7 +222,7 @@ describe('who signs what', () => {
   });
 
   test('only its author or an admin changes the words of a comment; anyone who writes can resolve', async () => {
-    const q = (await t.api('POST', `${url}/${issue.id}/comments`, { cookie: t.member.cookie, body: { text: 'Which one?', type: 'question' } })).json;
+    const q = (await t.api('POST', `${url}/${issue.id}/comments`, { cookie: t.member.cookie, body: { text: 'Which one?', type: 'note' } })).json;
     const other = t.admin;
     const c = `${url}/${issue.id}/comments/${q.id}`;
     const stranger = await (async () => {
@@ -230,7 +230,6 @@ describe('who signs what', () => {
       return (await t.api('POST', `/api/v1/auth/links/${invite.json.path.split('/').pop()}`, { body: { name: 'Dani', password: PASSWORD } })).cookie;
     })();
     assert.equal((await t.api('PATCH', c, { cookie: stranger, body: { text: 'Forged words' } })).status, 403);
-    assert.equal((await t.api('PATCH', c, { cookie: stranger, body: { type: 'note' } })).status, 403);
     assert.equal((await t.api('PATCH', c, { cookie: stranger, body: { resolved: true } })).status, 200);
     assert.equal((await t.api('PATCH', c, { cookie: t.member.cookie, body: { text: 'Better words' } })).status, 200);
     assert.equal((await t.api('PATCH', c, { cookie: other.cookie, body: { text: 'Moderated' } })).status, 200);

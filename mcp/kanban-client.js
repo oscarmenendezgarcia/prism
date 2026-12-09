@@ -384,7 +384,7 @@ export async function deleteSpace(id) {
 /**
  * Create a comment on a task.
  *
- * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question', author?: string, parentId?: string }} params
+ * @param {{ spaceId: string, taskId: string, text: string, type: 'note', author?: string, parentId?: string }} params
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
 export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId }) {

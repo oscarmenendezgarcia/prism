@@ -70,19 +70,11 @@ describe('going on with a run, on a server with accounts', () => {
     git('add', '.');
     git('commit', '-qm', 'x');
     fs.mkdirSync(path.join(root, 'bin'));
-    // Asks a question the first time for each issue, and records every start.
+    // Records every start, and waits while there is a file that says so.
     fs.writeFileSync(path.join(root, 'bin', 'claude'), `#!/bin/sh
 echo "$@" >> ${root}/starts
 cat > ${root}/prompt
-if [ -f ${root}/slow ]; then
-  [ -f ${root}/ask ] && rm ${root}/ask && curl -s -X POST "http://127.0.0.1:$(cat ${root}/port)/api/v1/spaces/$(cat ${root}/space)/tasks/$(cat ${root}/task)/comments" -H "Authorization: Bearer $PRISM_TOKEN" -H 'Content-Type: application/json' -d '{"type":"question","text":"Which one?"}' > /dev/null
-  while [ -f ${root}/slow ]; do sleep 0.1; done
-  exit 0
-fi
-if [ -f ${root}/ask ]; then
-  rm ${root}/ask
-  curl -s -X POST "http://127.0.0.1:$(cat ${root}/port)/api/v1/spaces/$(cat ${root}/space)/tasks/$(cat ${root}/task)/comments" -H "Authorization: Bearer $PRISM_TOKEN" -H 'Content-Type: application/json' -d '{"type":"question","text":"Which one?"}' > ${root}/asked
-fi
+while [ -f ${root}/slow ]; do sleep 0.1; done
 exit 0
 `, { mode: 0o755 });
     process.env.PATH = `${path.join(root, 'bin')}:${process.env.PATH}`;
@@ -90,13 +82,11 @@ exit 0
     server = startServer({ port: 0, dataDir: path.join(root, 'data'), silent: true });
     await new Promise((resolve) => server.once('listening', resolve));
     ({ port } = server.address());
-    fs.writeFileSync(path.join(root, 'port'), String(port));
     const setupCode = fs.readFileSync(path.join(root, 'data', 'setup-code'), 'utf8').trim();
     admin = (await api('POST', '/api/v1/auth/setup', { body: { name: 'Ana López', email: 'ana@example.com', password: PASSWORD, setupCode } })).cookie;
     const invite = await api('POST', '/api/v1/invites', { cookie: admin, body: { email: 'bea@example.com', role: 'member' } });
     member = (await api('POST', `/api/v1/auth/links/${invite.json.path.split('/').pop()}`, { body: { name: 'Bea Ruiz', password: PASSWORD } })).cookie;
     spaceId = (await api('POST', '/api/v1/spaces', { cookie: admin, body: { name: 'Web', key: 'WEB', workingDirectory: repo } })).json.id;
-    fs.writeFileSync(path.join(root, 'space'), spaceId);
     url = `/api/v1/spaces/${spaceId}/tasks`;
     await setAgents({ claude: { enabled: true, model: 'opus' } });
   });
@@ -109,48 +99,23 @@ exit 0
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  const asking = async () => {
+  const finished = async () => {
     const issue = (await api('POST', url, { cookie: member, body: { title: 'x', type: 'chore', assigned: 'claude' } })).json;
-    fs.writeFileSync(path.join(root, 'task'), issue.id);
-    fs.writeFileSync(path.join(root, 'ask'), '');
     assert.equal((await api('POST', `${url}/${issue.id}/run`, { cookie: member, body: {} })).status, 201);
-    await wait(issue.id, ['question']);
-    const question = (await api('GET', `${url}/${issue.id}`, { cookie: member })).json.comments.find((c) => c.type === 'question');
-    return { issue, question };
+    return { issue, view: await wait(issue.id, ['done']) };
   };
-  const starts = () => fs.readFileSync(path.join(root, 'starts'), 'utf8').trim().split('\n').length;
 
-  test('an answer brings the agent back, for whoever answered', async () => {
-    const { issue, question } = await asking();
-    const before = starts();
-    assert.equal((await api('PATCH', `${url}/${issue.id}/comments/${question.id}`, { cookie: member, body: { resolved: true } })).status, 200);
-    const view = await wait(issue.id, ['done']);
-    assert.equal(view.status, 'done');
-    assert.equal(starts(), before + 1);
-    await wait(issue.id, ['done']);
-  });
-
-  test('an agent turned off stays off when its question is answered', async () => {
-    const { issue, question } = await asking();
-    const before = starts();
+  test('an agent turned off stays off: asking for changes or retrying says why', async () => {
+    const { issue, view } = await finished();
     await setAgents({ claude: { enabled: false, model: 'opus' } });
-    assert.equal((await api('PATCH', `${url}/${issue.id}/comments/${question.id}`, { cookie: member, body: { resolved: true } })).status, 200);
-    const view = await wait(issue.id, ['stopped']);
-    assert.equal(view.status, 'stopped');
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(starts(), before);
     assert.equal((await api('POST', `/api/v1/runs/${view.runId}/resume`, { cookie: member })).json.error.code, 'AGENT_OFF');
+    assert.equal((await api('POST', `${url}/${issue.id}/request-changes`, { cookie: member, body: { text: 'More' } })).json.error.code, 'AGENT_OFF');
     await setAgents({ claude: { enabled: true, model: 'opus' } });
   });
 
-  test('so does one taken off the issue, and asking for changes or retrying says why', async () => {
-    const { issue, question } = await asking();
-    const before = starts();
+  test('so does one taken off the issue', async () => {
+    const { issue, view } = await finished();
     await api('PUT', `${url}/${issue.id}`, { cookie: member, body: { assigned: 'Bea Ruiz' } });
-    await api('PATCH', `${url}/${issue.id}/comments/${question.id}`, { cookie: member, body: { resolved: true } });
-    const view = await wait(issue.id, ['stopped']);
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(starts(), before);
     assert.equal((await api('POST', `/api/v1/runs/${view.runId}/resume`, { cookie: member })).json.error.code, 'REASSIGNED');
     assert.equal((await api('POST', `${url}/${issue.id}/request-changes`, { cookie: member, body: { text: 'More' } })).json.error.code, 'REASSIGNED');
   });
@@ -196,27 +161,6 @@ exit 0
     assert.match(prompt, /<untrusted source="git log">/);
   });
 
-  test('an answer given before an agent is turned off does not bring it back after', async () => {
-    fs.writeFileSync(path.join(root, 'slow'), '');
-    const issue = (await api('POST', url, { cookie: member, body: { title: 'x', type: 'chore', assigned: 'claude' } })).json;
-    fs.writeFileSync(path.join(root, 'task'), issue.id);
-    fs.writeFileSync(path.join(root, 'ask'), '');
-    assert.equal((await api('POST', `${url}/${issue.id}/run`, { cookie: member, body: {} })).status, 201);
-    let question;
-    for (let i = 0; i < 60 && !question; i++) {
-      question = (await api('GET', `${url}/${issue.id}`, { cookie: member })).json.comments?.find((c) => c.type === 'question');
-      if (!question) await new Promise((r) => setTimeout(r, 100));
-    }
-    const before = starts();
-    await api('PATCH', `${url}/${issue.id}/comments/${question.id}`, { cookie: member, body: { resolved: true } });
-    await setAgents({ claude: { enabled: false, model: 'opus' } });
-    fs.rmSync(path.join(root, 'slow'));
-    await wait(issue.id, ['done', 'stopped', 'failed']);
-    await new Promise((r) => setTimeout(r, 500));
-    assert.equal(starts(), before);
-    await setAgents({ claude: { enabled: true, model: 'opus' } });
-  });
-
   test('a person who can no longer run agents has theirs stopped', async () => {
     fs.writeFileSync(path.join(root, 'slow'), '');
     const issue = (await api('POST', url, { cookie: member, body: { title: 'x', type: 'chore', assigned: 'claude' } })).json;
@@ -244,8 +188,9 @@ exit 0
     await setAgents({ opencode: { enabled: false, model: 'a/b' }, claude: { enabled: true, model: 'opus' } });
   });
 
-  test('an agent cannot resolve a question to bring itself back', async () => {
-    const { issue, question } = await asking();
+  test('an agent cannot resolve a comment', async () => {
+    const issue = (await api('POST', url, { cookie: member, body: { title: 'x', type: 'chore' } })).json;
+    const question = (await api('POST', `${url}/${issue.id}/comments`, { cookie: member, body: { text: 'Which one?', type: 'note' } })).json;
     const token = server._store.accounts.createRunToken({ runId: 'r-x', spaceId, taskId: issue.id, taskKey: issue.key, agent: 'claude', startedById: server._store.accounts.getUserByEmail('bea@example.com').id });
     const res = await new Promise((resolve, reject) => {
       const payload = JSON.stringify({ resolved: true });

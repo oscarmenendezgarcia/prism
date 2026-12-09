@@ -37,30 +37,10 @@ case "$mode" in
     exit 0 ;;
   slow) sleep 3; echo "work $n" >> agent-work.txt; exit 0 ;;
   slower) sleep 7; echo "work $n" >> agent-work.txt; exit 0 ;;
-  question-then-slow)
-    echo slow > "$W/mode"
-    curl -s -X POST "$KANBAN_API_URL/spaces/$PRISM_TEST_SPACE/tasks/$PRISM_TEST_TASK/comments" \\
-      -H 'Content-Type: application/json' \\
-      -d '{"author":"claude","type":"question","text":"Second question?"}' > /dev/null
-    exit 0 ;;
   break-worktree) rm -f .git; exit 0 ;;
   vanish) rm -rf "$PWD"; exit 0 ;;
-  question-and-keep-going)
-    echo slower > "$W/mode"
-    curl -s -X POST "$KANBAN_API_URL/spaces/$PRISM_TEST_SPACE/tasks/$PRISM_TEST_TASK/comments" \\
-      -H 'Content-Type: application/json' \\
-      -d '{"author":"claude","type":"question","text":"Totals too?"}' > /dev/null
-    echo "$n" > "$W/asked"
-    sleep 5
-    exit 0 ;;
   block) echo $$ > "$W/agent-pid"; sleep 60 & wait ;;
   leftover) sleep 60 & echo $! > "$(cat "$W/pidfile")"; sleep 1; exit 0 ;;
-  question)
-    echo ok > "$W/mode"
-    curl -s -X POST "$KANBAN_API_URL/spaces/$PRISM_TEST_SPACE/tasks/$PRISM_TEST_TASK/comments" \\
-      -H 'Content-Type: application/json' \\
-      -d '{"author":"claude","type":"question","text":"Which one?"}' > /dev/null
-    exit 0 ;;
   noop) exit 0 ;;
   nested)
     git init -q nested && cd nested && git config user.email a@a && git config user.name a \\
@@ -468,34 +448,6 @@ describe('task runs', () => {
     assert.match(lastPrompt(), /three tests broke/);
   });
 
-  test('a question pauses the card and the answer relaunches the agent', async () => {
-    setMode('question');
-    const taskId = await makeTask();
-    // The fake agent needs the ids to post its question.
-    const baseEnv = env;
-    await stopServer();
-    env = { ...env, PRISM_TEST_SPACE: space, PRISM_TEST_TASK: taskId };
-    await startServer();
-
-    await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
-    const asked = await waitFor(taskId, 'question');
-    assert.equal(asked.result, null);
-
-    const { json: task } = await call('GET', `/spaces/${space}/tasks/${taskId}`);
-    const question = task.comments.find((c) => c.type === 'question');
-    assert.equal((await call('POST', `/spaces/${space}/tasks/${taskId}/request-changes`, { text: 'x' })).status, 409);
-
-    await call('POST', `/spaces/${space}/tasks/${taskId}/comments`, { author: 'user', type: 'answer', parentId: question.id, text: 'The first' });
-    await call('PATCH', `/spaces/${space}/tasks/${taskId}/comments/${question.id}`, { resolved: true });
-
-    await waitFor(taskId, 'done');
-    assert.match(lastPrompt(), /The first/);
-
-    await stopServer();
-    env = baseEnv;
-    await startServer();
-  });
-
   test('closing removes the worktree and keeps the branch; changes bring it back', async () => {
     const taskId = await makeTask();
     const { json: run } = await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
@@ -572,47 +524,19 @@ describe('task runs', () => {
     await waitFor(other, 'stopped');
   });
 
-  const withTaskEnv = async (taskId, fn) => {
-    const baseEnv = env;
-    await stopServer();
-    env = { ...env, PRISM_TEST_SPACE: space, PRISM_TEST_TASK: taskId };
-    await startServer();
-    try {
-      await fn();
-    } finally {
-      await stopServer();
-      env = baseEnv;
-      await startServer();
-    }
-  };
-
-  const answerOpenQuestion = async (taskId, text) => {
-    const { json: task } = await call('GET', `/spaces/${space}/tasks/${taskId}`);
-    const question = task.comments.find((c) => c.type === 'question' && !c.resolved);
-    await call('POST', `/spaces/${space}/tasks/${taskId}/comments`, { author: 'user', type: 'answer', parentId: question.id, text });
-    await call('PATCH', `/spaces/${space}/tasks/${taskId}/comments/${question.id}`, { resolved: true });
-  };
-
   test('a sentinel from an earlier turn does not end a later one', async () => {
     const taskId = await makeTask();
-    await withTaskEnv(taskId, async () => {
-      setMode('question');
-      const { json: run } = await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
-      await waitFor(taskId, 'question');
-      await answerOpenQuestion(taskId, 'First');
-      await waitFor(taskId, 'done');
+    const { json: run } = await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
+    await waitFor(taskId, 'done');
 
-      setMode('question-then-slow');
-      await call('POST', `/spaces/${space}/tasks/${taskId}/request-changes`, { text: 'Again' });
-      await waitFor(taskId, 'question');
-      const before = git(repo, 'log', '--format=%H', run.worktree.branch);
-      await answerOpenQuestion(taskId, 'Second');
-      await waitFor(taskId, 'working');
-      await new Promise((r) => setTimeout(r, 1000));
-      assert.equal((await view(taskId)).status, 'working', 'the slow agent is still working');
-      await waitFor(taskId, 'done');
-      assert.notEqual(git(repo, 'log', '--format=%H', run.worktree.branch), before, 'its work reached the branch');
-    });
+    setMode('slow');
+    const before = git(repo, 'log', '--format=%H', run.worktree.branch);
+    await call('POST', `/spaces/${space}/tasks/${taskId}/request-changes`, { text: 'Again' });
+    await waitFor(taskId, 'working');
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.equal((await view(taskId)).status, 'working', 'the slow agent is still working');
+    await waitFor(taskId, 'done');
+    assert.notEqual(git(repo, 'log', '--format=%H', run.worktree.branch), before, 'its work reached the branch');
   });
 
   test('a final result in an earlier turn\'s log does not end a later turn', async () => {
@@ -728,63 +652,6 @@ describe('task runs', () => {
     assert.equal(git(repo, 'status', '--porcelain'), '', 'nothing touched the checkout');
   });
 
-  test('every round of questions reaches the agent', async () => {
-    const baseEnv = env;
-    const taskId = await makeTask();
-    await stopServer();
-    env = { ...env, PRISM_TEST_SPACE: space, PRISM_TEST_TASK: taskId };
-    await startServer();
-    try {
-      setMode('question');
-      await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
-      await waitFor(taskId, 'question');
-      await answerOpenQuestion(taskId, 'A1');
-      await waitFor(taskId, 'done');
-      setMode('question');
-      await call('POST', `/spaces/${space}/tasks/${taskId}/request-changes`, { text: 'More' });
-      await waitFor(taskId, 'question');
-      setMode('question');
-      await answerOpenQuestion(taskId, 'A2');
-      await waitFor(taskId, 'question');
-      setMode('ok');
-      const turns = prompts();
-      await answerOpenQuestion(taskId, 'A3');
-      await waitFor(taskId, 'done');
-      assert.equal(prompts(), turns + 1, 'the agent ran again with the answer');
-      assert.match(lastPrompt(), /A3/);
-    } finally {
-      await stopServer();
-      env = baseEnv;
-      await startServer();
-    }
-  });
-
-  test('retrying a stopped question does not run the check over unfinished work', async () => {
-    const marker = path.join(work, 'question-hook-ran');
-    await setCheck(`touch ${marker}`);
-    const taskId = await makeTask();
-    await withTaskEnv(taskId, async () => {
-      setMode('question');
-      const { json: run } = await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
-      await waitFor(taskId, 'question');
-      await call('POST', `/runs/${run.runId}/stop`);
-      await waitFor(taskId, 'stopped');
-
-      const refused = await call('POST', `/runs/${run.runId}/resume`);
-      assert.equal(refused.status, 409);
-      assert.equal(refused.json.error.code, 'OPEN_QUESTION');
-      assert.ok(!fs.existsSync(marker));
-
-      await answerOpenQuestion(taskId, 'Answered late');
-      setMode('ok');
-      const turns = prompts();
-      assert.equal((await call('POST', `/runs/${run.runId}/resume`)).status, 200);
-      await waitFor(taskId, 'done');
-      assert.equal(prompts(), turns + 1, 'the agent ran again');
-      assert.match(lastPrompt(), /Answered late/);
-    });
-  });
-
   test('a check takes its background processes with it', async () => {
     const pidFile = path.join(work, 'bg-pid');
     await setCheck(`sh -c 'trap "" TERM; sleep 60' & echo $! > ${pidFile}; exit 0`);
@@ -837,22 +704,6 @@ describe('task runs', () => {
     for (let i = 0; i < 100 && !lastPrompt().includes('One more thing'); i++) await new Promise((r) => setTimeout(r, 100));
     assert.doesNotMatch(lastPrompt(), /FAILED CHECK/);
     await waitFor(taskId, 'done');
-  });
-
-  test('an answer given before the agent exits reaches it in another turn', async () => {
-    const taskId = await makeTask();
-    await withTaskEnv(taskId, async () => {
-      setMode('question-and-keep-going');
-      fs.rmSync(path.join(agentDir, 'asked'), { force: true });
-      await call('POST', `/spaces/${space}/tasks/${taskId}/run`, {});
-      for (let i = 0; i < 100 && !fs.existsSync(path.join(agentDir, 'asked')); i++) await new Promise((r) => setTimeout(r, 100));
-      assert.equal((await view(taskId)).status, 'working');
-      setMode('ok');
-      await answerOpenQuestion(taskId, 'Yes, totals too');
-      const done = await waitFor(taskId, 'done');
-      assert.equal(done.iteration, 2);
-      assert.match(lastPrompt(), /Yes, totals too/);
-    });
   });
 
   test('a board or space with a run going cannot be cleared or deleted', async () => {
