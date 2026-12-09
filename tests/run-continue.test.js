@@ -1,5 +1,8 @@
 'use strict';
 
+// The executor is off by default (it goes in 2.1). These tests run agents through it.
+process.env.PRISM_EXECUTOR = '1';
+
 /**
  * Whether an agent may go on with a run: an answer, a retry or a request for changes follow
  * the same rules as starting it. On a server with real accounts.

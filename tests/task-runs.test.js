@@ -1,5 +1,8 @@
 'use strict';
 
+// The executor is off by default (it goes in 2.1). These tests run agents through it.
+process.env.PRISM_EXECUTOR = '1';
+
 /**
  * Task runs, end to end: a real server process, a real git repo, and a fake
  * `claude` on PATH that does what a control file says.

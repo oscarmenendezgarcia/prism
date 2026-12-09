@@ -168,6 +168,10 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // -------------------------------------------------------------------------
     // Direct task runs — BEFORE SPACES_TASKS_ROUTE to avoid regex swallowing.
     // -------------------------------------------------------------------------
+    if (!taskRunner.isEnabled() && [TASK_RUN_ACTION_ROUTE, SPACE_TASK_RUNS_ROUTE, RUN_ACTION_ROUTE].some((route) => route.test(urlPath))) {
+      return sendError(res, 404, 'EXECUTOR_DISABLED', 'This server does not run agents. Start it with PRISM_EXECUTOR=1 to turn the executor on.');
+    }
+
     const taskRunActionMatch = TASK_RUN_ACTION_ROUTE.exec(urlPath);
     if (taskRunActionMatch) {
       const [, spaceId, taskId, action] = taskRunActionMatch;

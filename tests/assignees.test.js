@@ -1,5 +1,8 @@
 'use strict';
 
+// The executor is off by default (it goes in 2.1). These tests run agents through it.
+process.env.PRISM_EXECUTOR = '1';
+
 /**
  * Assigning people and agents, and which agent a run uses, on a server with real accounts.
  * Run with: node --test tests/assignees.test.js

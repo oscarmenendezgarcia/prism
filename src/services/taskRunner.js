@@ -8,7 +8,11 @@
  * Each agent process is detached and reports through a done file, so it survives a server
  * restart and the next server picks it up.
  *
+ * Off unless the server starts with PRISM_EXECUTOR=1: in 2.0 agents take issues themselves
+ * (docs/agent-contract.md), and this goes in 2.1.
+ *
  * Environment variables:
+ *   PRISM_EXECUTOR         - 1 turns the executor on (default: off)
  *   PRISM_AGENT_TIMEOUT_MS - Kill an agent after this long (default: 1h)
  *   PRISM_STALL_TIMEOUT_MS - Kill an agent with no output for this long (default: 15min)
  *   PRISM_MAX_RUNS         - Runs going at once (default: 5)
@@ -982,8 +986,13 @@ function launchTurn(run, { newTurn = true } = {}) {
 // Public API
 // ---------------------------------------------------------------------------
 
+/** @returns {boolean} Whether this server runs agents itself (PRISM_EXECUTOR=1). */
+function isEnabled() {
+  return process.env.PRISM_EXECUTOR === '1';
+}
+
 /**
- * Pick up where the last server left off. Runs from the pipeline versions end here: they
+ * Pick up where the last server left off, when the executor is on. Runs from the pipeline versions end here: they
  * stay on record, but nothing can continue them.
  *
  * @param {string} dataDir
@@ -992,6 +1001,7 @@ function launchTurn(run, { newTurn = true } = {}) {
 function init(dataDir, store) {
   _dataDir = dataDir;
   _store   = store;
+  if (!isEnabled()) return;
   fs.mkdirSync(process.env.PIPELINE_RUNS_DIR || path.join(dataDir, 'runs'), { recursive: true });
 
   const workingDirs = new Set();
@@ -1583,6 +1593,7 @@ function getRun(runId) {
 }
 
 module.exports = {
+  isEnabled,
   init,
   createRun,
   getRun,
