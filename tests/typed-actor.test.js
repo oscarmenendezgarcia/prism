@@ -173,6 +173,47 @@ describe('the typed actor of the history', () => {
   });
 });
 
+describe('what cannot pass as another', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(async () => { delete process.env.PRISM_CLAIM_LEASE_MS; await t.close(); });
+
+  test('nobody can be called Prism, and only Prism itself is system', async () => {
+    const invite = await t.api('POST', '/api/v1/invites', { cookie: t.admin.cookie, body: { email: 'prism@example.com', role: 'member' } });
+    const joined = await t.api('POST', `/api/v1/auth/links/${invite.json.path.split('/').pop()}`, { body: { name: 'prism', password: PASSWORD } });
+    assert.equal(joined.status, 400);
+
+    process.env.PRISM_CLAIM_LEASE_MS = '50';
+    const task = await t.issue('Lapses');
+    const codex = await t.agentFor(t.bea, { harness: 'codex' });
+    assert.equal((await codex.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
+    await sleep(80);
+    // A member's request sets the expiry off: what expires is still Prism's.
+    await t.api('GET', `/api/v1/spaces/${t.space.id}/issues`, { cookie: t.bea.cookie });
+    delete process.env.PRISM_CLAIM_LEASE_MS;
+    const rows = await history(t, task);
+    const expired = rows.find((e) => e.field === 'expired');
+    assert.ok(expired, JSON.stringify(rows.map((e) => e.field)));
+    assert.equal(expired.actorKind, 'system');
+    assert.ok(rows.filter((e) => e.actor === 'Prism').every((e) => e.actorKind === 'system'));
+  });
+
+  test('deleting an issue changes others, and corrects nothing', async () => {
+    const parent = await t.issue('Parent', { type: 'epic' });
+    const dep = await t.issue('Dependency');
+    const child = await t.issue('Child');
+    const codex = await t.agentFor(t.bea, { harness: 'codex' });
+    const set = await codex.call('PUT', t.url(child), { body: { parentId: parent.id, dependsOn: [dep.id] } });
+    assert.equal(set.status, 200, JSON.stringify(set.json));
+    assert.equal((await t.api('DELETE', t.url(parent), { cookie: t.admin.cookie })).status < 300, true);
+    assert.equal((await t.api('DELETE', t.url(dep), { cookie: t.admin.cookie })).status < 300, true);
+    const rows = await history(t, child);
+    const cleared = rows.filter((e) => (e.field === 'parentId' || e.field === 'dependsOn') && e.actorKind === 'member');
+    assert.equal(cleared.length, 2, JSON.stringify(rows));
+    assert.ok(cleared.every((e) => e.correctsId === null));
+  });
+});
+
 describe('without accounts', () => {
   test('nothing recorded is to be trusted, nor names a member', async () => {
     const { startTestServer } = require('./helpers/server');
@@ -180,7 +221,7 @@ describe('without accounts', () => {
     const base = `/api/v1/spaces/default/tasks`;
     try {
       const api = (...args) => call(server.port, ...args);
-      const task = (await api('POST', base, { body: { title: 'Local', type: 'chore' }, headers: { 'X-Prism-Actor': 'Somebody' } })).json;
+      const task = (await api('POST', base, { body: { title: 'Local', type: 'chore' }, headers: { 'X-Prism-Actor': 'Prism' } })).json;
       await api('PUT', `${base}/${task.id}`, { body: { title: 'Local 2' } });
       const rows = (await api('GET', `${base}/${task.id}/history`)).json.history;
       assert.ok(rows.length >= 2);

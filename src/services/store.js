@@ -23,9 +23,6 @@ const { createClaims } = require('./claims');
 const { agentFromOldName } = require('../utils/agents');
 const { currentActor } = require('../utils/requestActor');
 
-/** What Prism does on its own: a claim that lapses, a status that goes. */
-const SYSTEM_ACTOR = { kind: 'system', memberId: null, harness: null, requestId: null, trusted: true };
-
 /** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
 const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 'labels', 'assigned', 'dueDate', 'estimate', 'parentId', 'dependsOn']);
 const { FILTER_JOINS, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
@@ -477,10 +474,16 @@ function addAgentSchema(db) {
   addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
   addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
   // Who acted, typed (utils/requestActor.js): from the session or token, never from the request.
+  const typedBefore = db.prepare("SELECT 1 FROM pragma_table_info('task_history') WHERE name = 'actor_kind'").get();
   addColumns('task_history', {
     actor_meta: 'TEXT', actor_kind: `TEXT NOT NULL DEFAULT 'member'`, member_id: 'TEXT', harness: 'TEXT', model: 'TEXT',
     request_id: 'TEXT', trusted: 'INTEGER NOT NULL DEFAULT 1', corrects_id: 'INTEGER',
   });
+  // Rows from before say only a name: their kind is a guess, and none is to be trusted.
+  if (!typedBefore) {
+    db.exec(`UPDATE task_history SET trusted = 0, actor_kind = CASE
+      WHEN actor_meta IS NOT NULL THEN 'agent' WHEN actor = 'Prism' THEN 'system' ELSE 'member' END`);
+  }
   addColumns('comments', { worker: 'TEXT' });
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_claims (
@@ -1280,14 +1283,16 @@ function createStore(dataDir) {
    * last in a field of content corrects it, and the row says which one.
    *
    * @param {object|null} [meta] - The harness and member behind an agent's act, if it was one.
+   * @param {{ cascade?: boolean }} [opts] - cascade: a change that follows from another (an
+   *   issue deleted), which corrects nothing.
    */
-  function recordHistory(taskId, actor, field, oldValue, newValue, meta = null) {
+  function recordHistory(taskId, actor, field, oldValue, newValue, meta = null, { cascade = false } = {}) {
     const snapshot = meta && workerSnapshot(meta);
-    const who = actor === undefined || actor === null || actor === 'Prism' ? SYSTEM_ACTOR : currentActor();
-    // Without accounts only an agent's own act says it is one.
+    const who = currentActor();
+    // An act with an agent behind it is one. Without accounts that is what the client says.
     const kind = snapshot && who.kind === 'member' ? 'agent' : who.kind;
     let correctsId = null;
-    if (kind === 'member' && CORRECTABLE_FIELDS.has(field)) {
+    if (kind === 'member' && !cascade && CORRECTABLE_FIELDS.has(field)) {
       const last = stmts.lastOfField.get(taskId, field);
       if (last && (last.actor_kind === 'agent' || last.actor_kind === 'command_bar')) correctsId = last.id;
     }
@@ -2038,7 +2043,7 @@ function createStore(dataDir) {
       const removedKey = historyValue(spaceId, 'parentId', taskId);
       for (const child of stmts.getChildren.all(taskId)) {
         stmts.setParent.run(null, new Date().toISOString(), spaceId, child.id);
-        recordHistory(child.id, actor, 'parentId', removedKey, null);
+        recordHistory(child.id, actor, 'parentId', removedKey, null, null, { cascade: true });
       }
 
       // Clean up reverse references in other tasks' dependsOn arrays, while keys still read.
@@ -2055,7 +2060,7 @@ function createStore(dataDir) {
         );
         recordHistory(
           row.id, actor, 'dependsOn',
-          historyValue(spaceId, 'dependsOn', deps), historyValue(spaceId, 'dependsOn', newDeps),
+          historyValue(spaceId, 'dependsOn', deps), historyValue(spaceId, 'dependsOn', newDeps), null, { cascade: true },
         );
         cleanedCount++;
       }
