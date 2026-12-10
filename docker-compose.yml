@@ -1,20 +1,18 @@
+# Prism 2.0 from this checkout. With the published image instead of building it:
+#   image: ghcr.io/oscarmenendezgarcia/prism:next
+# The first run prints a link to create the admin account: see `docker compose logs`.
 services:
   prism:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     ports:
-      - "${PORT:-3000}:${PORT:-3000}"
+      # Only this machine by default. To open it to the network, drop «127.0.0.1:».
+      - "127.0.0.1:${PORT:-3000}:3000"
     volumes:
-      # Persist Kanban board data across container restarts.
-      - ./data:/app/data
+      - prism-data:/data
     environment:
-      PORT: ${PORT:-3000}
-      PRISM_HOST: 0.0.0.0
-      # Making the first account asks for a code: see it in `docker compose logs`.
-      DATA_DIR: ${DATA_DIR:-/app/data}
-      # Override ALLOWED_ORIGINS when running behind a reverse proxy or on a
-      # custom domain (e.g. ALLOWED_ORIGINS=https://myapp.example.com).
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Browser origins other than the page itself, comma-separated.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
     restart: unless-stopped
+
+volumes:
+  prism-data:
