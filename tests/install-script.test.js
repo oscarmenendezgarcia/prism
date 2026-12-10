@@ -291,7 +291,6 @@ describe('prism init — correctness', () => {
       const r = prism('init', '--data-dir', dir, '--force', '--silent');
       assert.equal(r.status, 0);
       const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-      assert.ok(settings.pipeline, 'pipeline key must be present after --force overwrite');
       assert.ok(settings.ui, 'ui key must be present after --force overwrite');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -317,29 +316,12 @@ describe('prism init — correctness', () => {
       prism('init', '--data-dir', dir, '--silent');
       const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
 
-      // pipeline
-      assert.equal(typeof settings.pipeline, 'object', 'pipeline must be object');
-      assert.equal(typeof settings.pipeline.agentsDir, 'string', 'agentsDir must be string');
-      assert.equal(typeof settings.pipeline.timeout, 'number', 'timeout must be number');
-      assert.equal(typeof settings.pipeline.maxConcurrent, 'number', 'maxConcurrent must be number');
-      assert.ok(settings.pipeline.timeout > 0, 'timeout must be positive');
-      assert.ok(settings.pipeline.maxConcurrent > 0, 'maxConcurrent must be positive');
-
       // ui
       assert.equal(typeof settings.ui, 'object', 'ui must be object');
       assert.ok(['dark', 'light'].includes(settings.ui.theme), 'ui.theme must be dark|light');
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
 
-  test('TC-021b: agentsDir defaults to ~/.claude/agents', () => {
-    const dir = mktmp();
-    try {
-      prism('init', '--data-dir', dir, '--silent');
-      const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-      const expected = path.join(INIT_HOME, '.claude', 'agents');
-      assert.equal(settings.pipeline.agentsDir, expected);
+      // Nothing in 2.0 reads the pipeline settings of 1.x.
+      assert.equal(settings.pipeline, undefined, 'pipeline must not be written');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

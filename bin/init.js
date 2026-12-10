@@ -42,11 +42,6 @@ const PACKAGE_ROOT = path.resolve(__dirname, '..');
 
 function defaultSettings() {
   return {
-    pipeline: {
-      agentsDir:     path.join(os.homedir(), '.claude', 'agents'),
-      timeout:       600000,
-      maxConcurrent: 5,
-    },
     ui: {
       theme: 'dark',
     },

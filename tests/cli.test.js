@@ -196,7 +196,7 @@ describe('bin/cli.js', () => {
       runCli(['init', '--data-dir', tmp, '--silent', '--force']);
 
       const content = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-      assert.ok(content.pipeline, '--force should restore default settings with pipeline key');
+      assert.deepEqual(content, { ui: { theme: 'dark' } }, '--force should restore default settings');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
