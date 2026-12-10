@@ -43,6 +43,7 @@ const { createRouter }       = require('./src/routes');
 const { resolveDataDir }     = require('./src/utils/dataDir');
 const { resolveAccess, allowRequest } = require('./src/utils/access');
 const { createAuth }         = require('./src/handlers/auth');
+const { withRequest }        = require('./src/utils/requestActor');
 const { loadOrCreateSetupCode, removeSetupCode, setupUrl } = require('./src/utils/setupCode');
 
 // ---------------------------------------------------------------------------
@@ -157,7 +158,8 @@ function startServer(options = {}) {
     console.warn('[startup] PRISM_TOKEN no longer gives access to this server. Remove it, and sign in with an account.');
   }
 
-  const server = http.createServer((req, res) => {
+  // Whatever a request changes knows who asks: the history reads it (utils/requestActor.js).
+  const server = http.createServer((req, res) => withRequest(req, () => {
     if (!allowRequest(access, req, res)) return;
     if (!auth.admit(req, res)) return;
     auth.handle(req, res).then((handled) => (handled ? undefined : mainRouter(req, res))).catch((err) => {
@@ -166,7 +168,7 @@ function startServer(options = {}) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) });
       res.end(payload);
     });
-  });
+  }));
 
   server.listen(port, access.host, () => {
     const boundPort = server.address().port;

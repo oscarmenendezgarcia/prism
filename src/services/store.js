@@ -21,6 +21,13 @@ const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
 const { agentFromOldName } = require('../utils/agents');
+const { currentActor } = require('../utils/requestActor');
+
+/** What Prism does on its own: a claim that lapses, a status that goes. */
+const SYSTEM_ACTOR = { kind: 'system', memberId: null, harness: null, requestId: null, trusted: true };
+
+/** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
+const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 'labels', 'assigned', 'dueDate', 'estimate', 'parentId', 'dependsOn']);
 const { FILTER_JOINS, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
 const DEFAULT_PRIORITY = 'medium';
@@ -469,7 +476,11 @@ function addAgentSchema(db) {
   // The access of a token has a CHECK that cannot change, so a kind is a column of its own.
   addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
   addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
-  addColumns('task_history', { actor_meta: 'TEXT' });
+  // Who acted, typed (utils/requestActor.js): from the session or token, never from the request.
+  addColumns('task_history', {
+    actor_meta: 'TEXT', actor_kind: `TEXT NOT NULL DEFAULT 'member'`, member_id: 'TEXT', harness: 'TEXT', model: 'TEXT',
+    request_id: 'TEXT', trusted: 'INTEGER NOT NULL DEFAULT 1', corrects_id: 'INTEGER',
+  });
   addColumns('comments', { worker: 'TEXT' });
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_claims (
@@ -921,9 +932,24 @@ function createStore(dataDir) {
     updateComment: db.prepare('UPDATE comments SET text = ?, type = ?, resolved = ?, updated_at = ? WHERE id = ? AND task_id = ?'),
     touchTask: db.prepare('UPDATE tasks SET updated_at = ? WHERE space_id = ? AND id = ?'),
     insertHistory: db.prepare(`
-      INSERT INTO task_history (task_id, actor, field, old_value, new_value, created_at, actor_meta) VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO task_history (task_id, actor, field, old_value, new_value, created_at, actor_meta,
+                                actor_kind, member_id, harness, model, request_id, trusted, corrects_id)
+      VALUES (@taskId, @actor, @field, @oldValue, @newValue, @createdAt, @actorMeta,
+              @kind, @memberId, @harness, @model, @requestId, @trusted, @correctsId)
     `),
     getHistory: db.prepare('SELECT * FROM task_history WHERE task_id = ? ORDER BY id DESC'),
+    claimModel: db.prepare('SELECT model FROM task_claims WHERE task_id = ? AND member_id = ? AND harness = ?'),
+    lastOfField: db.prepare('SELECT id, actor_kind FROM task_history WHERE task_id = ? AND field = ? ORDER BY id DESC LIMIT 1'),
+    corrections: db.prepare(`
+      SELECT c.task_id, t.space_id, c.field, c.old_value, c.new_value, c.created_at, c.member_id,
+             p.actor_kind AS p_kind, p.harness AS p_harness, p.model AS p_model, p.request_id AS p_request_id,
+             p.new_value AS p_value, p.created_at AS p_created_at
+        FROM task_history c
+        JOIN task_history p ON p.id = c.corrects_id
+        JOIN tasks t ON t.id = c.task_id
+       WHERE c.trusted = 1 AND p.trusted = 1
+       ORDER BY c.id
+    `),
     setParent: db.prepare('UPDATE tasks SET parent_id = ?, updated_at = ? WHERE space_id = ? AND id = ?'),
 
     // ── pipeline_runs ────────────────────────────────────────────────────────
@@ -1248,9 +1274,31 @@ function createStore(dataDir) {
     return String(value);
   }
 
-  /** @param {object|null} [meta] - The harness and member behind an agent's act, if it was one. */
+  /**
+   * Record a change. Who made it, typed, comes from the request it is made in (or Prism, with
+   * none): see utils/requestActor.js. A person changing what an agent or the command bar set
+   * last in a field of content corrects it, and the row says which one.
+   *
+   * @param {object|null} [meta] - The harness and member behind an agent's act, if it was one.
+   */
   function recordHistory(taskId, actor, field, oldValue, newValue, meta = null) {
-    stmts.insertHistory.run(taskId, actor ?? 'Prism', field, oldValue, newValue, new Date().toISOString(), toJson(meta && workerSnapshot(meta)));
+    const snapshot = meta && workerSnapshot(meta);
+    const who = actor === undefined || actor === null || actor === 'Prism' ? SYSTEM_ACTOR : currentActor();
+    // Without accounts only an agent's own act says it is one.
+    const kind = snapshot && who.kind === 'member' ? 'agent' : who.kind;
+    let correctsId = null;
+    if (kind === 'member' && CORRECTABLE_FIELDS.has(field)) {
+      const last = stmts.lastOfField.get(taskId, field);
+      if (last && (last.actor_kind === 'agent' || last.actor_kind === 'command_bar')) correctsId = last.id;
+    }
+    stmts.insertHistory.run({
+      taskId, actor: actor ?? 'Prism', field, oldValue, newValue, createdAt: new Date().toISOString(), actorMeta: toJson(snapshot),
+      // Without accounts the member is only what the client said.
+      kind, memberId: who.trusted ? who.memberId ?? snapshot?.member.id ?? null : null, harness: snapshot?.harness ?? who.harness,
+      // An agent's edits carry the model it claimed the issue with.
+      model: snapshot?.model ?? (kind === 'agent' ? stmts.claimModel.get(taskId, who.memberId, who.harness)?.model ?? null : null),
+      requestId: who.requestId, trusted: who.trusted ? 1 : 0, correctsId,
+    });
   }
 
   function getHistory(taskId) {
@@ -1262,6 +1310,27 @@ function createStore(dataDir) {
       newValue:  row.new_value,
       createdAt: row.created_at,
       actorMeta: fromJson(row.actor_meta) ?? null,
+      actorKind: row.actor_kind,
+      memberId:  row.member_id ?? null,
+      harness:   row.harness ?? null,
+      model:     row.model ?? null,
+      requestId: row.request_id ?? null,
+      trusted:   row.trusted === 1,
+      correctsId: row.corrects_id ?? null,
+    }));
+  }
+
+  /**
+   * Each correction a person made to what an agent or the command bar set, with what it was
+   * set to: pairs to learn from. Only rows of known people and agents.
+   *
+   * @returns {Array<{ taskId: string, spaceId: string, field: string, proposal: object, correction: object }>}
+   */
+  function listCorrections() {
+    return stmts.corrections.all().map((row) => ({
+      taskId: row.task_id, spaceId: row.space_id, field: row.field,
+      proposal: { value: row.p_value, actorKind: row.p_kind, harness: row.p_harness, model: row.p_model, requestId: row.p_request_id, at: row.p_created_at },
+      correction: { value: row.new_value, memberId: row.member_id, at: row.created_at },
     }));
   }
 
@@ -2259,6 +2328,7 @@ function createStore(dataDir) {
     getTasksByIds,
     checkHierarchy,
     getHistory,
+    listCorrections,
     insertTask,
     updateTask,
     addComment,

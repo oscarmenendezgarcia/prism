@@ -277,6 +277,17 @@ export interface HistoryEntry {
   createdAt: string;
   /** Who it was, when an agent did it. */
   actorMeta?: WorkerIdentity | null;
+  /** Who acted, typed from the session or token: never from the request. */
+  actorKind?: 'member' | 'agent' | 'command_bar' | 'system';
+  memberId?: string | null;
+  harness?: string | null;
+  model?: string | null;
+  /** Groups the acts of one order. */
+  requestId?: string | null;
+  /** False on a server without accounts: nobody is known for sure. */
+  trusted?: boolean;
+  /** The change of an agent or the command bar that this one, by a person, corrects. */
+  correctsId?: number | null;
 }
 
 /** Payload for POST /spaces/:spaceId/tasks */
