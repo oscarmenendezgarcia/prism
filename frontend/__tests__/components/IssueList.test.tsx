@@ -23,7 +23,7 @@ vi.mock('@/api/client', async (original) => ({
   deleteSavedFilter: vi.fn(),
   getBoard: vi.fn(async () => null),
   getAssignees: vi.fn(async () => []),
-  getWorkerHarnesses: vi.fn(async () => []),
+  getWorkerHarnesses: vi.fn(async () => ({ harnesses: [], executor: false })),
 }));
 
 const statuses = [{ id: 'todo', name: 'To do', category: 'todo' }, { id: 'done', name: 'Done', category: 'done' }] as const;
@@ -525,7 +525,7 @@ describe('SavedFilters', () => {
 
 describe('agent filters in the bar', () => {
   beforeEach(() => {
-    vi.mocked(api.getWorkerHarnesses).mockResolvedValue([{ id: 'codex', label: 'Codex' }, { id: 'pi', label: 'pi' }]);
+    vi.mocked(api.getWorkerHarnesses).mockResolvedValue({ harnesses: [{ id: 'codex', label: 'Codex' }, { id: 'pi', label: 'pi' }], executor: false });
     useAuthStore.setState({ people: [{ id: 'm1', name: 'Pam', email: '', role: 'member', active: true }], loadPeople: vi.fn(async () => {}) } as never);
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
   });
@@ -553,7 +553,8 @@ describe('agent filters in the bar', () => {
   it('chooses an agent and a member from the panel', async () => {
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
-    fireEvent.click(await screen.findByLabelText('Codex'));
+    await screen.findAllByLabelText('Codex');
+    fireEvent.click(screen.getAllByLabelText('Codex')[1]); // the second Codex: the first is the assignee, for any agent of Codex
     fireEvent.click(screen.getAllByLabelText('Pam')[1]); // the second Pam: the first is an assignee
     fireEvent.click(screen.getByLabelText('Open to agents'));
     expect(useAppStore.getState().filters).toEqual({ harness: ['codex'], workingFor: ['m1'], claimable: true });

@@ -15,7 +15,10 @@ const path = require('path');
 const { CATEGORIES }                       = require('../constants');
 const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor, readWorker } = require('../utils/http');
 const { createClaimHandlers } = require('./claims');
-const { agentIsOn, isAgentId } = require('../utils/agents');
+const { agentIsOn, harnessOfIssue, isExecutorAgent } = require('../utils/agents');
+
+/** An assignee as the board writes it: a harness by its name («codex» → «Codex»), anyone else as given. */
+const canonicalAssignee = (name) => harnessOfIssue(name)?.label ?? name;
 const { isReadableAttachment } = require('../utils/attachments');
 const taskRunner                           = require('../services/taskRunner');
 const { SORTS, VALID_PRIORITIES, VALID_TYPES, nextLabels, parseIssueFilters } = require('../utils/issueFilters');
@@ -211,7 +214,7 @@ function validateDependsOnField(value) {
  * @returns {{ router: Function, ensureDataFiles: Function }}
  */
 /**
- * Whether this may be set as the assignee: an active person, an agent that is on here, or
+ * Whether this may be set as the assignee: an active person, a harness, an agent that is on here, or
  * what it already is, such as a name from before accounts. Only with accounts: without them
  * there is nobody to check against.
  *
@@ -219,9 +222,11 @@ function validateDependsOnField(value) {
  */
 function assigneeProblem(req, store, spaceId, assigned, current) {
   if (req.user?.unverified || assigned === undefined || !assigned || assigned === current) return null;
-  if (isAgentId(assigned)) {
+  if (isExecutorAgent(assigned)) {
     return agentIsOn(store.getSpace(spaceId), assigned) ? null : `${assigned} is off in this space.`;
   }
+  // For whoever works from that harness to take.
+  if (harnessOfIssue(assigned)) return null;
   const person = store.accounts.listUsers().find((u) => u.name === assigned);
   return person?.active ? null : `'${assigned}' is not on the team.`;
 }
@@ -390,7 +395,7 @@ function createApp(spaceId, store) {
         type,
         description: typeof description === 'string' ? description.trim() : undefined,
         assigned:    typeof assigned === 'string' && assigned.trim().length > 0
-                       ? assigned.trim()
+                       ? canonicalAssignee(assigned.trim())
                        : undefined,
         priority:    body.priority,
         labels:      Array.isArray(body.labels) && body.labels.length > 0 ? cleanLabels(body.labels) : undefined,
@@ -469,8 +474,11 @@ function createApp(spaceId, store) {
     }
   }
 
+  /** Filters of a query. An assignee that names a harness finds it however it is written. */
   function parseFilters(qs) {
-    return parseIssueFilters(qs, { types: VALID_TYPES, priorities: VALID_PRIORITIES });
+    const parsed = parseIssueFilters(qs, { types: VALID_TYPES, priorities: VALID_PRIORITIES });
+    if (parsed.filters?.assignee) parsed.filters.assignee = parsed.filters.assignee.map(canonicalAssignee);
+    return parsed;
   }
 
   /**
@@ -486,6 +494,8 @@ function createApp(spaceId, store) {
       const qs = new URL(req.url, 'http://x').searchParams;
       const parsed = parseFilters(qs);
       if (parsed.error) return sendError(res, 400, 'VALIDATION_ERROR', parsed.error);
+      // An agent looking for work does not see what is for another harness.
+      if (parsed.filters.claimable && req.user?.agent) parsed.filters.claimableBy = req.user.agent.harness;
       const sort = qs.get('sort') ?? 'key';
       if (!Object.hasOwn(SORTS, sort)) {
         return sendError(res, 400, 'VALIDATION_ERROR', `Invalid sort '${sort}'. Must be one of: ${Object.keys(SORTS).join(', ')}`);
@@ -567,7 +577,7 @@ function createApp(spaceId, store) {
     if ('statusId' in changes && !target) errors.push(`statusId must be one of: ${statuses.map((s) => s.id).join(', ')}`);
     if (errors.length > 0) return sendError(res, 400, 'VALIDATION_ERROR', errors.join('; '));
 
-    const assigned = changes.assigned?.trim();
+    const assigned = changes.assigned?.trim() && canonicalAssignee(changes.assigned.trim());
     const clean = {
       ...('statusId' in changes && { statusId: changes.statusId }),
       ...('assigned' in changes && { assigned }),
@@ -634,7 +644,7 @@ function createApp(spaceId, store) {
 
       const colFilter  = qs.get('status') || qs.get('column') || null;
       const category   = qs.get('category') || null;
-      const assigned   = qs.get('assigned') || null;
+      const assigned   = qs.get('assigned') ? canonicalAssignee(qs.get('assigned')) : null;
       const limitRaw   = qs.get('limit');
       const cursor     = qs.get('cursor')   || null;
 
@@ -1090,7 +1100,7 @@ function createApp(spaceId, store) {
 
       if ('assigned' in body) {
         const trimmed = body.assigned.trim();
-        patch.assigned = trimmed.length > 0 ? trimmed : undefined;
+        patch.assigned = trimmed.length > 0 ? canonicalAssignee(trimmed) : undefined;
       }
 
       if ('priority' in body) patch.priority = body.priority;

@@ -284,7 +284,7 @@ server.tool(
     assigned: z
       .string()
       .optional()
-      .describe('Optional name to assign the task to.'),
+      .describe('Optional assignee: a person on the team, or a harness such as Codex or Claude Code, so that only an agent working from it can claim the issue.'),
     dependsOn: z
       .array(z.string())
       .max(20)
@@ -324,7 +324,7 @@ server.tool(
     title: z.string().optional().describe('New title.'),
     type:  z.enum(['feature', 'bug', 'tech-debt', 'chore', 'epic']).optional().describe('New type.'),
     description: z.string().optional().describe('New description.'),
-    assigned:    z.string().optional().describe('New assigned agent.'),
+    assigned:    z.string().optional().describe('New assignee: a person on the team, or a harness such as Codex or Claude Code, so that only an agent working from it can claim the issue. Empty to unassign.'),
     attachments: z
       .array(
         // oneOf — exactly one attachment type applies.

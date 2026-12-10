@@ -59,7 +59,7 @@ describe('the list of issues', () => {
     spaceId = (await call(port, 'POST', '/api/v1/spaces', { name: 'List', key: 'LST' })).json.id;
     epic = await create({ title: 'Checkout', type: 'epic' });
     other = await create({ title: 'Accounts', type: 'epic' });
-    parent = await create({ title: 'Pay with card', parentId: epic.id, priority: 'urgent', assigned: 'opencode', labels: ['pay', 'web'], dueDate: '2020-01-01', estimate: 5 });
+    parent = await create({ title: 'Pay with card', parentId: epic.id, priority: 'urgent', assigned: 'OpenCode', labels: ['pay', 'web'], dueDate: '2020-01-01', estimate: 5 });
     child = await create({ title: 'Ñandú 100% done', parentId: parent.id, priority: 'low', labels: ['web'], dueDate: '2099-01-01', estimate: 1 });
     bug = await create({ title: 'Login_fails', type: 'bug', parentId: other.id, priority: 'high', assigned: 'claude' });
     done = await create({ title: 'Old thing', dueDate: '2020-01-01' });
@@ -91,7 +91,7 @@ describe('the list of issues', () => {
       assert.deepEqual(await titles('?status=done'), ['Old thing']);
       assert.deepEqual(await titles('?priority=urgent&priority=high'), ['Login_fails', 'Pay with card']);
       assert.deepEqual(await titles('?type=bug'), ['Login_fails']);
-      assert.deepEqual(await titles('?assignee=opencode'), ['Pay with card']);
+      assert.deepEqual(await titles('?assignee=OpenCode'), ['Pay with card']);
       assert.deepEqual(await titles('?label=pay'), ['Pay with card']);
       assert.deepEqual(await titles('?label=pay&label=web'), ['Ñandú 100% done', 'Pay with card']);
     });
@@ -105,7 +105,7 @@ describe('the list of issues', () => {
       const none = await titles('?assignee=');
       assert.ok(none.includes('Nothing set'));
       assert.ok(!none.includes('Pay with card'));
-      const some = await titles('?assignee=&assignee=opencode');
+      const some = await titles('?assignee=&assignee=OpenCode');
       assert.ok(some.includes('Nothing set') && some.includes('Pay with card'));
     });
 
@@ -240,7 +240,7 @@ describe('the list of issues', () => {
       const after = await get(b.id);
       assert.equal(after.statusId, 'in-progress');
       assert.equal(after.priority, 'high');
-      assert.equal(after.assigned, 'opencode');
+      assert.equal(after.assigned, 'OpenCode');
       assert.deepEqual(after.labels, ['keep', 'new']);
       const { history } = (await call(port, 'GET', `/api/v1/spaces/${spaceId}/tasks/${b.id}/history`)).json;
       for (const field of ['status', 'priority', 'assigned', 'labels']) assert.ok(history.some((h) => h.field === field), field);
@@ -254,7 +254,7 @@ describe('the list of issues', () => {
     });
 
     test('an empty assignee unassigns', async () => {
-      const a = await create({ title: 'Unassign', assigned: 'opencode' });
+      const a = await create({ title: 'Unassign', assigned: 'OpenCode' });
       assert.equal((await bulk({ ids: [a.id], changes: { assigned: '' } })).status, 200);
       assert.equal((await get(a.id)).assigned, undefined);
     });

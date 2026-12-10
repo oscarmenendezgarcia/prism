@@ -23,7 +23,7 @@ const agent: ApiToken = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.getApiTokens).mockResolvedValue([personal, agent]);
-  vi.mocked(api.getWorkerHarnesses).mockResolvedValue([{ id: 'claude-code', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }]);
+  vi.mocked(api.getWorkerHarnesses).mockResolvedValue({ harnesses: [{ id: 'claude-code', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }], executor: false });
   useAuthStore.setState({ status: { user: { role: 'member' } } } as never);
   useAppStore.setState({ spaces: [{ id: 's1', name: 'Web', statuses: [] }, { id: 's2', name: 'Docs', statuses: [] }] as never, showToast: vi.fn() } as never);
 });

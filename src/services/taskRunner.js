@@ -41,7 +41,7 @@ const {
   untrusted,
 } = require('../utils/promptBuilder');
 
-const { AGENT_DISPLAY_NAMES, agentIsOn } = require('../utils/agents');
+const { AGENT_DISPLAY_NAMES, agentIsOn, executorIsOn } = require('../utils/agents');
 const { isReadableAttachment } = require('../utils/attachments');
 
 const AGENT_NAME          = 'prism-agent';
@@ -977,7 +977,7 @@ function launchTurn(run, { newTurn = true } = {}) {
 
 /** @returns {boolean} Whether this server runs agents itself (PRISM_EXECUTOR=1). */
 function isEnabled() {
-  return process.env.PRISM_EXECUTOR === '1';
+  return executorIsOn();
 }
 
 /**

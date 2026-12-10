@@ -69,6 +69,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
   const loadPeople = useAuthStore((s) => s.loadPeople);
   const [labels, setLabels] = useState<string[]>([]);
   const [harnesses, setHarnesses] = useState<Option[]>(NO_HARNESSES);
+  const [executor, setExecutor] = useState(false);
   const [text, setText] = useState(filters.q ?? '');
   const debouncedText = useDebounce(text, 250);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -85,7 +86,11 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
 
   useEffect(() => {
     let current = true;
-    api.getWorkerHarnesses().then((found) => { if (current) setHarnesses(found.map((h) => ({ id: h.id, label: h.label }))); }).catch(() => {});
+    api.getWorkerHarnesses().then((found) => {
+      if (!current) return;
+      setHarnesses(found.harnesses.map((h) => ({ id: h.id, label: h.label })));
+      setExecutor(found.executor === true);
+    }).catch(() => {});
     return () => { current = false; };
   }, []);
 
@@ -130,7 +135,10 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
   const assignees: Option[] = [
     { id: '', label: 'Unassigned' },
     ...people.filter((p) => p.active).map((p) => ({ id: p.name, label: p.name })),
-    ...AGENT_IDS.map((agent) => ({ id: agent, label: AGENT_NAMES[agent] })),
+    // An issue can be for any agent of a harness; «Other» names none.
+    ...harnesses.filter((h) => h.id !== 'other').map((h) => ({ id: h.label, label: h.label })),
+    // Agents Prism runs, where this server runs them.
+    ...(executor ? AGENT_IDS.map((agent) => ({ id: agent, label: AGENT_NAMES[agent] })) : []),
   ];
   // A value chosen before, or in a link, stays visible until someone removes it.
   const withChosen = (options: Option[], chosen: string[] | undefined, gone?: string): Option[] => [

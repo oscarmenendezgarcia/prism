@@ -12,7 +12,7 @@ const { sendJSON, sendError, parseBody } = require('../utils/http');
 const { ROLES, normalizeEmail } = require('../services/accounts');
 const { mayRequest } = require('../utils/permissions');
 const { isAgentId, isReservedName } = require('../utils/agents');
-const { WORKER_HARNESS_IDS, harnessLabel, isWorkerHarness } = require('../utils/workerHarnesses');
+const { harnessLabel, harnessOfAssignee, isWorkerHarness, workerHarnesses } = require('../utils/workerHarnesses');
 
 const COOKIE_PREFIX = 'prism_session';
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
@@ -330,7 +330,7 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
   /** Names issues are assigned to from before accounts, which nobody answers to yet. */
   function unlinkedAssignees() {
     const known = new Set(accounts.listUsers().map((u) => u.name));
-    return [...new Set(assignees())].filter((name) => !known.has(name) && !isAgentId(name)).sort();
+    return [...new Set(assignees())].filter((name) => !known.has(name) && !isAgentId(name) && !harnessOfAssignee(name)).sort();
   }
 
   async function handleClaimAssignee(req, res, userId) {
@@ -346,7 +346,7 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
 
   /** The part of a new token that is about an agent, or the answer to send if it is wrong. */
   function agentTokenFields(body) {
-    if (!isWorkerHarness(body.harness)) return { error: `harness must be one of: ${WORKER_HARNESS_IDS.join(', ')}.` };
+    if (!isWorkerHarness(body.harness)) return { error: `harness must be one of: ${workerHarnesses().map((h) => h.id).join(', ')}.` };
     const label = typeof body.label === 'string' ? body.label.trim() : '';
     if (body.label !== undefined && body.label !== null && typeof body.label !== 'string') return { error: 'label must be a text.' };
     if (label.length > NAME_MAX) return { error: `The label must have up to ${NAME_MAX} characters.` };

@@ -8,6 +8,7 @@ import { CommentsSection } from '../../src/components/board/CommentsSection';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
 import { SpaceTabs } from '../../src/components/layout/SpaceTabs';
 import { AssigneeSelect } from '../../src/components/shared/AssigneeSelect';
+import { forgetHarnessList as forgetHarnesses } from '../../src/utils/harnessList';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { useAppStore } from '../../src/stores/useAppStore';
 import * as api from '../../src/api/client';
@@ -172,22 +173,49 @@ describe('AssigneeSelect', () => {
   const options = () => (screen.getByRole('combobox') as HTMLSelectElement);
   const option = (text: string) => screen.getByRole('option', { name: text }) as HTMLOptionElement;
 
-  it('lists active people, and agents with those off disabled', () => {
+  const serve = (harnesses: Array<{ id: string; label: string }>, executor = false) => {
+    forgetHarnesses();
+    vi.spyOn(api, 'getWorkerHarnesses').mockResolvedValue({ harnesses, executor } as never);
+  };
+
+  it('lists active people and the harnesses of the server, without «Other»', async () => {
+    serve([{ id: 'codex', label: 'Codex' }, { id: 'aider', label: 'Aider' }, { id: 'other', label: 'Other' }]);
     render(<AssigneeSelect id="a" value="" onChange={() => {}} />);
     expect(option('Bea Ruiz')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Carlos Mena' })).not.toBeInTheDocument();
-    expect(option('Claude Code').disabled).toBe(false);
-    expect(option('Hermes (off here)').disabled).toBe(true);
+    expect(await screen.findByRole('option', { name: 'Aider' })).toBeInTheDocument();
+    expect(option('Codex')).toHaveValue('Codex');
+    expect(screen.queryByRole('option', { name: 'Other' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Run by Prism' })).not.toBeInTheDocument();
+  });
+
+  it('shows agents Prism runs only where this server runs them, and they are on', async () => {
+    serve([{ id: 'codex', label: 'Codex' }], true);
+    render(<AssigneeSelect id="a" value="" onChange={() => {}} />);
+    const group = await screen.findByRole('group', { name: 'Run by Prism' });
+    expect(group).toHaveTextContent('Claude Code');
+    expect(group).not.toHaveTextContent('Hermes');
+  });
+
+  it('reads an issue for a harness as that harness, however it was written', async () => {
+    serve([{ id: 'codex', label: 'Codex' }, { id: 'opencode', label: 'OpenCode' }]);
+    render(<AssigneeSelect id="a" value="opencode" onChange={() => {}} />);
+    await screen.findByRole('option', { name: 'OpenCode' });
+    expect(options()).toHaveValue('OpenCode');
+    expect(screen.queryByRole('option', { name: /no account/ })).not.toBeInTheDocument();
   });
 
   it('keeps showing someone who left, or a name from before accounts, as what it is', () => {
+    serve([]);
     render(<AssigneeSelect id="a" value="Carlos Mena" onChange={() => {}} />);
     expect(options()).toHaveValue('Carlos Mena');
     expect(option('Carlos Mena (no account)')).toBeInTheDocument();
   });
 
-  it('keeps an agent that was turned off, so that the issue still reads right', () => {
+  it('keeps an agent Prism runs that was turned off, so that the issue still reads right', async () => {
+    serve([{ id: 'hermes', label: 'Hermes' }], true);
     render(<AssigneeSelect id="a" value="hermes" onChange={() => {}} />);
+    expect(await screen.findByRole('option', { name: 'Hermes (off here)' })).toBeInTheDocument();
     expect(options()).toHaveValue('hermes');
   });
 });

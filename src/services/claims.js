@@ -15,6 +15,7 @@
 
 const crypto = require('crypto');
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
+const { harnessOfIssue } = require('../utils/agents');
 
 const LEASE_MS = 30 * 60 * 1000;
 const HISTORY_TEXT_MAX = 500;
@@ -156,9 +157,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   const reviewStatusOf = (statuses) => statuses.find((s) => s.id === 'in-review')
     ?? statuses.find((s) => s.category === 'in-progress' && /review|revisi/i.test(s.name));
 
-  function claimProblem(task, statuses) {
+  function claimProblem(task, statuses, worker) {
     if (task.type === 'epic') return 'An epic is not worked on: claim one of its issues.';
     if (task.agentsAllowed === false) return 'Agents are not allowed on this issue.';
+    const forHarness = harnessOfIssue(task.assigned);
+    if (forHarness && forHarness.id !== worker.harness) return `This issue is for ${forHarness.label}.`;
     if (task.category === 'done' || task.statusId === reviewStatusOf(statuses)?.id) return 'This issue is no longer open for work.';
     if ((task.dependsOn ?? []).length > 0 && stmts.openDeps.get(JSON.stringify(task.dependsOn)).n > 0) return 'This issue waits for others that are not done.';
     return null;
@@ -184,7 +187,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
         return { task: getTask(spaceId, taskId) };
       }
       const statuses = getStatuses(spaceId);
-      const problem = claimProblem(task, statuses);
+      const problem = claimProblem(task, statuses, worker);
       if (problem) return fail('NOT_CLAIMABLE', problem);
 
       stmts.insert.run({
