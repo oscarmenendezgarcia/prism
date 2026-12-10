@@ -82,5 +82,10 @@ To keep an issue for one harness, assign it to that harness («Codex»): only it
 | Harness | How | Result |
 |---|---|---|
 | Claude Code 2.1 | `claude -p` with the MCP server, on 2.0 (10/12/2026) | Found, claimed, reported, blocked, reported again and submitted; the history shows each step as the agent, with harness and model |
-| OpenCode, pi, Hermes | The `mcp add` commands above, from each CLI's `--help` | Not yet run against a board |
-| Codex | From Codex's documentation | Not yet run against a board |
+| pi 1.5 | The MCP entry `prism init` writes, started from a packaged global install, on 2.0 (10/12/2026) | The same loop end to end: found, claimed with a model and a branch, reported, blocked with a reason, unblocked by the next report, submitted with the PR. The card read «pi · Oscar» and the history attributed all eight steps to the agent |
+| OpenCode, Hermes | The `mcp add` commands above, from each CLI's `--help` | The commands are from each CLI's own help; neither has been run against a board — this machine has no model provider signed in for them |
+| Codex | From Codex's documentation | Not installed here; not run against a board |
+
+What «the loop» means, checked each time against the board and its history rather than the
+agent's own words: `kanban_find_issues` with `claimable` → `kanban_claim_task` →
+`kanban_report_progress` → `kanban_block_task` → `kanban_report_progress` → `kanban_submit_task`.
