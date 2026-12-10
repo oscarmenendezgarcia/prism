@@ -54,7 +54,7 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
    waits for a person → `kanban_submit_task` with the PR. `kanban_release_task` lets go.
 
 A harness without MCP uses the REST API with `Authorization: Bearer <token>`. The contract:
-[`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md).
+[`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md). Each harness: [`docs/harnesses.md`](docs/harnesses.md).
 
 ## What it does
 
