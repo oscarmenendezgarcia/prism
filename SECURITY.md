@@ -18,14 +18,15 @@ Say what is affected, how to reproduce it, and the version. You will get an answ
 
 ## Security model
 
-**Where it listens.** Prism listens on `127.0.0.1` by default. On loopback it refuses requests
-whose `Host` header does not name this machine (against DNS rebinding), unless the name is in
-`ALLOWED_HOSTS`, and any browser request whose `Origin` is neither same-origin nor in
+**Where it listens.** Prism listens on `127.0.0.1` by default. There it refuses requests whose
+`Host` header does not name this machine or a name in `ALLOWED_HOSTS` (against DNS rebinding).
+On any address, it refuses browser requests whose `Origin` is neither same-origin nor in
 `ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or Docker, which publishes
 the port on every interface of the host) exposes the sign-in page to whoever can reach it; put
 it behind HTTPS.
 
-**Accounts.** Apart from signing in, setting up the first account and using an invitation or reset link, every request to the API needs an account. The first account, the admin, is made
+**Accounts.** Apart from signing in, making the first account, and opening an invitation or a
+reset link, every request to the API needs an account. The first account, the admin, is made
 with a setup code the server prints on its first run and keeps in `<dataDir>/setup-code`, so
 whoever arrives first cannot take it. Roles — viewer, member, admin — are checked on every route
 (`src/utils/permissions.js`); a route that is not listed may be read by anyone signed in and
