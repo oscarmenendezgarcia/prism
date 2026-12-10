@@ -4,7 +4,9 @@
  * src/utils/doctor/checks.js — Individual `prism doctor` check functions.
  *
  * Each check is a pure function with signature:
- *   (ctx) => { name, status: 'pass'|'fail', message, details? }
+ *   (ctx) => { name, status: 'pass'|'warn'|'fail', message, details? }
+ *
+ * 'warn' reports something worth knowing that does not fail the doctor.
  *
  * ctx shape:
  *   ctx.env         — process.env (or stub)
@@ -96,12 +98,30 @@ function checkBetterSqlite3(ctx) {
 
 /**
  * Spawns `claude --version` with a 2 s timeout and shell:false.
- * Uses a version-ish pattern to validate stdout.
+ * Only the executor (PRISM_EXECUTOR=1) launches `claude` itself; with it
+ * off, the default in 2.0, a missing or broken CLI is a warning.
  *
+ * @param {object} ctx
+ * @returns {{ name: string, status: 'pass'|'warn'|'fail', message: string }}
+ */
+function checkClaudeCli(ctx) {
+  const result = probeClaudeCli(ctx);
+  const executorOn = (ctx.env || {}).PRISM_EXECUTOR === '1';
+  if (result.status === 'fail' && !executorOn) {
+    return {
+      name:    result.name,
+      status:  'warn',
+      message: `${result.message} — only needed with PRISM_EXECUTOR=1, which is off`,
+    };
+  }
+  return result;
+}
+
+/**
  * @param {object} ctx
  * @returns {{ name: string, status: 'pass'|'fail', message: string }}
  */
-function checkClaudeCli(ctx) {
+function probeClaudeCli(ctx) {
   const deps       = ctx.deps || {};
   const _spawnSync = deps.spawnSync || childProcess.spawnSync;
 

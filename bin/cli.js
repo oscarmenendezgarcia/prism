@@ -68,7 +68,8 @@ prism stop:
 
 prism doctor:
   Checks Node.js version, git, better-sqlite3, Claude CLI,
-  data-dir writability, and server status. Exit 0 if all pass, 1 if any fail.
+  data-dir writability, and server status. Exit 0 unless a check fails, 1 if
+  any does. A missing Claude CLI is only a warning unless PRISM_EXECUTOR=1.
   --json                Print machine-readable JSON instead of text
 
 prism reset-password:
