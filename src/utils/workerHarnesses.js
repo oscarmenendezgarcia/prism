@@ -38,7 +38,8 @@ function extraHarnesses(env = process.env.PRISM_HARNESSES) {
 function workerHarnesses() {
   const list = [...DEFAULT_HARNESSES];
   for (const extra of extraHarnesses()) {
-    if (!list.some((h) => h.id === extra.id || h.label.toLowerCase() === extra.label.toLowerCase())) list.push(extra);
+    const taken = [...list, OTHER].some((h) => h.id === extra.id || h.label.toLowerCase() === extra.label.toLowerCase());
+    if (!taken) list.push(extra);
   }
   return [...list, OTHER];
 }

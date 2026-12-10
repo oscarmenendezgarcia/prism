@@ -138,9 +138,9 @@ export const createApiToken = (body: { name: string; access: ApiToken['access'];
 export const createAgentToken = (body: AgentTokenPayload): Promise<ApiToken & { secret: string }> =>
   apiFetch<ApiToken & { secret: string }>('/tokens', { method: 'POST', body: JSON.stringify({ kind: 'agent', ...body }) });
 
-/** The harnesses an agent token can be made for, and what the board calls them. */
-export const getWorkerHarnesses = async (): Promise<Array<{ id: WorkerHarnessId; label: string }>> =>
-  (await apiFetch<{ harnesses: Array<{ id: WorkerHarnessId; label: string }> }>('/worker-harnesses')).harnesses;
+/** The harnesses an agent can work from, and what the board calls them; whether this server runs agents itself. */
+export const getWorkerHarnesses = (): Promise<{ harnesses: Array<{ id: WorkerHarnessId; label: string }>; executor: boolean }> =>
+  apiFetch<{ harnesses: Array<{ id: WorkerHarnessId; label: string }>; executor: boolean }>('/worker-harnesses');
 
 /** Free an issue an agent holds («Liberar»): it goes back to To do. */
 export const releaseClaim = (spaceId: string, taskId: string, reason?: string): Promise<Task> =>

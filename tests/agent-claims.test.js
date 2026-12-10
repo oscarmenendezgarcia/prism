@@ -735,6 +735,47 @@ describe('an issue assigned to a harness', () => {
   });
 });
 
+describe('old assignees that name a harness', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(() => t.close());
+
+  test('the list of work and the claim agree, however the name was written', async () => {
+    const store = t.server._store;
+    const old = await t.issue('Old opencode');
+    const capital = await t.issue('Capital Pi');
+    store.updateTask(t.space.id, old.id, { assigned: 'opencode' });
+    store.updateTask(t.space.id, capital.id, { assigned: ' Pi' });
+    const claude = await t.agentFor(t.bea, { harness: 'claude-code' });
+    const pi = await t.agentFor(t.bea, { harness: 'pi' });
+    const ids = async (agent) => (await agent.call('GET', `/api/v1/spaces/${t.space.id}/issues?claimable=1`)).json.tasks.map((x) => x.title).sort();
+
+    assert.deepEqual(await ids(claude), []);
+    assert.equal((await claude.call('POST', t.url(old, '/claim'), { body: {} })).status, 409);
+    assert.deepEqual(await ids(pi), ['Capital Pi']);
+    assert.equal((await pi.call('POST', t.url(capital, '/claim'), { body: {} })).status, 200);
+
+    // With the executor on, «opencode» is the agent Prism runs, not the harness.
+    process.env.PRISM_EXECUTOR = '1';
+    try {
+      assert.deepEqual(await ids(claude), ['Old opencode']);
+      assert.equal((await claude.call('POST', t.url(old, '/claim'), { body: {} })).status, 200);
+    } finally {
+      delete process.env.PRISM_EXECUTOR;
+    }
+  });
+
+  test('a filter by assignee finds a harness by id or name', async () => {
+    const task = await t.issue('Filtered', { assigned: 'Gemini CLI' });
+    for (const query of ['assignee=gemini', 'assignee=GEMINI%20CLI']) {
+      const found = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?${query}`, { cookie: t.bea.cookie })).json.tasks.map((x) => x.id);
+      assert.deepEqual(found, [task.id], query);
+    }
+    const listed = (await t.api('GET', `/api/v1/spaces/${t.space.id}/tasks?assigned=gemini`, { cookie: t.bea.cookie })).json;
+    assert.equal(listed.total, 1);
+  });
+});
+
 describe('harnesses of this installation', () => {
   test('PRISM_HARNESSES adds them before «Other», and they can be assigned', () => {
     const { workerHarnesses, harnessOfAssignee, extraHarnesses } = require('../src/utils/workerHarnesses');
@@ -751,6 +792,13 @@ describe('harnesses of this installation', () => {
       if (before === undefined) delete process.env.PRISM_HARNESSES; else process.env.PRISM_HARNESSES = before;
     }
     assert.deepEqual(extraHarnesses(''), []);
+    process.env.PRISM_HARNESSES = 'other:Mine,foo:Other';
+    try {
+      assert.deepEqual(workerHarnesses().filter((h) => h.id === 'other' || h.id === 'foo'), [{ id: 'other', label: 'Other' }], '«Other» stays one and last');
+      assert.equal(harnessOfAssignee('Other'), null);
+    } finally {
+      if (before === undefined) delete process.env.PRISM_HARNESSES; else process.env.PRISM_HARNESSES = before;
+    }
   });
 });
 

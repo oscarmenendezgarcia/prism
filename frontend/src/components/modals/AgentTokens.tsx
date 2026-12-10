@@ -32,7 +32,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
   const fail = useCallback((err: unknown) => showToast(err instanceof Error ? err.message : 'That did not work.', 'error'), [showToast]);
 
   useEffect(() => {
-    api.getWorkerHarnesses().then((found) => { setHarnesses(found); if (found[0]) setHarness((now) => (found.some((h) => h.id === now) ? now : found[0].id)); }).catch(fail);
+    api.getWorkerHarnesses().then(({ harnesses: found }) => { setHarnesses(found); if (found[0]) setHarness((now) => (found.some((h) => h.id === now) ? now : found[0].id)); }).catch(fail);
   }, [fail]);
 
   const toggleSpace = (id: string) => setSpaceIds((now) => (now.includes(id) ? now.filter((s) => s !== id) : [...now, id]));

@@ -400,7 +400,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // -------------------------------------------------------------------------
     // The harnesses an agent token can be made for, and what the board calls them.
     if (WORKER_HARNESSES_ROUTE.test(urlPath)) {
-      if (method === 'GET') return sendJSON(res, 200, { harnesses: workerHarnesses() });
+      if (method === 'GET') return sendJSON(res, 200, { harnesses: workerHarnesses(), executor: taskRunner.isEnabled() });
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
 

@@ -14,7 +14,8 @@
 'use strict';
 
 const crypto = require('crypto');
-const { workerSnapshot, harnessLabel, harnessOfAssignee } = require('../utils/workerHarnesses');
+const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
+const { harnessOfIssue } = require('../utils/agents');
 
 const LEASE_MS = 30 * 60 * 1000;
 const HISTORY_TEXT_MAX = 500;
@@ -159,7 +160,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   function claimProblem(task, statuses, worker) {
     if (task.type === 'epic') return 'An epic is not worked on: claim one of its issues.';
     if (task.agentsAllowed === false) return 'Agents are not allowed on this issue.';
-    const forHarness = harnessOfAssignee(task.assigned);
+    const forHarness = harnessOfIssue(task.assigned);
     if (forHarness && forHarness.id !== worker.harness) return `This issue is for ${forHarness.label}.`;
     if (task.category === 'done' || task.statusId === reviewStatusOf(statuses)?.id) return 'This issue is no longer open for work.';
     if ((task.dependsOn ?? []).length > 0 && stmts.openDeps.get(JSON.stringify(task.dependsOn)).n > 0) return 'This issue waits for others that are not done.';

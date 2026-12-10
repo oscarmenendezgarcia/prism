@@ -15,14 +15,10 @@ const path = require('path');
 const { CATEGORIES }                       = require('../constants');
 const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor, readWorker } = require('../utils/http');
 const { createClaimHandlers } = require('./claims');
-const { agentIsOn, isAgentId } = require('../utils/agents');
-const { harnessOfAssignee } = require('../utils/workerHarnesses');
-
-/** An agent Prism runs itself, where this server runs them: its ids are also those of some harnesses. */
-const isExecutorAgent = (name) => isAgentId(name) && taskRunner.isEnabled();
+const { agentIsOn, harnessOfIssue, isExecutorAgent } = require('../utils/agents');
 
 /** An assignee as the board writes it: a harness by its name («codex» → «Codex»), anyone else as given. */
-const canonicalAssignee = (name) => (isExecutorAgent(name) ? name : harnessOfAssignee(name)?.label ?? name);
+const canonicalAssignee = (name) => harnessOfIssue(name)?.label ?? name;
 const { isReadableAttachment } = require('../utils/attachments');
 const taskRunner                           = require('../services/taskRunner');
 const { SORTS, VALID_PRIORITIES, VALID_TYPES, nextLabels, parseIssueFilters } = require('../utils/issueFilters');
@@ -230,7 +226,7 @@ function assigneeProblem(req, store, spaceId, assigned, current) {
     return agentIsOn(store.getSpace(spaceId), assigned) ? null : `${assigned} is off in this space.`;
   }
   // For whoever works from that harness to take.
-  if (harnessOfAssignee(assigned)) return null;
+  if (harnessOfIssue(assigned)) return null;
   const person = store.accounts.listUsers().find((u) => u.name === assigned);
   return person?.active ? null : `'${assigned}' is not on the team.`;
 }
@@ -478,8 +474,11 @@ function createApp(spaceId, store) {
     }
   }
 
+  /** Filters of a query. An assignee that names a harness finds it however it is written. */
   function parseFilters(qs) {
-    return parseIssueFilters(qs, { types: VALID_TYPES, priorities: VALID_PRIORITIES });
+    const parsed = parseIssueFilters(qs, { types: VALID_TYPES, priorities: VALID_PRIORITIES });
+    if (parsed.filters?.assignee) parsed.filters.assignee = parsed.filters.assignee.map(canonicalAssignee);
+    return parsed;
   }
 
   /**
@@ -645,7 +644,7 @@ function createApp(spaceId, store) {
 
       const colFilter  = qs.get('status') || qs.get('column') || null;
       const category   = qs.get('category') || null;
-      const assigned   = qs.get('assigned') || null;
+      const assigned   = qs.get('assigned') ? canonicalAssignee(qs.get('assigned')) : null;
       const limitRaw   = qs.get('limit');
       const cursor     = qs.get('cursor')   || null;
 

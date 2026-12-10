@@ -11,6 +11,7 @@
  */
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
+const { AGENT_IDS, executorIsOn } = require('./agents');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
 const FLAG_FIELDS = ['claimable', 'waiting'];
@@ -167,11 +168,15 @@ function issueConditions(filters = {}, spaceKey = null) {
   }
   if (filters.waiting) conditions.push(`(tc.task_id IS NOT NULL AND tc.state = 'blocked')`);
   if (filters.claimable) {
-    // An issue assigned to a harness is for agents of that harness only.
-    const others = workerHarnesses().filter((h) => h.id !== 'other' && h.id !== filters.claimableBy).map((h) => JSON.stringify(h.label));
+    // An issue assigned to a harness is for agents of that harness only: the rule of
+    // harnessOfIssue, by id or name in any case, but not an agent Prism runs.
     if (filters.claimableBy !== undefined) {
+      const others = workerHarnesses().filter((h) => h.id !== 'other' && h.id !== filters.claimableBy).flatMap((h) => [h.id, h.label.toLowerCase()]);
       params.fOtherHarnesses = JSON.stringify(others);
-      conditions.push(`(t.assigned IS NULL OR t.assigned NOT IN (SELECT value FROM json_each(@fOtherHarnesses)))`);
+      params.fExecutorIds = JSON.stringify(executorIsOn() ? AGENT_IDS.map((id) => JSON.stringify(id)) : []);
+      conditions.push(`NOT (t.assigned IS NOT NULL
+        AND prism_lower(trim(json_extract(t.assigned, '$'))) IN (SELECT value FROM json_each(@fOtherHarnesses))
+        AND t.assigned NOT IN (SELECT value FROM json_each(@fExecutorIds)))`);
     }
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
       AND NOT (${live})
