@@ -1,18 +1,21 @@
 # Prism — Kanban MCP Server
 
 > Maintained by agents. Update when tools are added, changed, or removed.
-> See [`mcp-server-folio.md`](mcp-server-folio.md) for the separate Folio MCP server.
 
 ## Overview
 
-The Prism Kanban MCP server exposes the Kanban board and pipeline as tools callable by Claude Code agents.
+The Prism MCP server lets an agent of any harness that speaks MCP read the board and take
+issues. It is a client of the REST API: what a tool may do is what its token may do.
 
 - **Entry point:** `mcp/mcp-server.js`
-- **Transport:** `StdioServerTransport` — Claude Code manages the process lifecycle
-- **Config:** `KANBAN_API_URL` env var (default: `http://localhost:3000/api/v1`)
-- **Auto-configured via:** `prism init`, which writes `mcpServers.prism` to `~/.claude.json` (user scope)
+- **Transport:** stdio — the harness starts and stops the process
+- **`PRISM_TOKEN`:** the token it sends as `Authorization: Bearer`. An agent token (*user menu →
+  API tokens*) to take issues; a personal token works for everything else
+- **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
+- **Claude Code:** `prism init` writes `mcpServers.prism` to `~/.claude.json` (user scope),
+  without a token; see [Configuration](#configuration)
 
-Requires `node server.js` to be running before the MCP server is useful.
+The Prism server must be running.
 
 ## Tools
 
@@ -24,7 +27,7 @@ All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in
 |------|----------------|----------------|-------------|
 | `kanban_list_tasks` | — | `column`, `assigned`, `limit` (def 50, max 200), `cursor`, `spaceId` | List tasks with pagination. Returns `{ <status id>: [...], total, nextCursor }` |
 | `kanban_get_task` | `id` | `spaceId` | Get a single issue by ID or key (`WEB-142`) |
-| `kanban_create_task` | `title`, `type` | `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `spaceId` | Create an issue in the first to-do status. `type` may be `epic`. `dependsOn` = task IDs this one waits on (max 20); a blocked task cannot start a run |
+| `kanban_create_task` | `title`, `type` | `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `spaceId` | Create an issue in the first to-do status. `type` is `feature`, `bug`, `tech-debt`, `chore` or `epic`. `dependsOn` = task IDs this one waits on (max 20); an issue that waits on open ones cannot be claimed |
 | `kanban_update_task` | `id` | `title`, `type`, `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `attachments`, `mode`, `spaceId` | Update fields and/or attachments. `mode` defaults to `merge`; pass `mode:'replace'` to overwrite the entire array |
 | `kanban_move_task` | `id`, `to` | `spaceId` | Move to a status of the space, by id. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | `kanban_delete_task` | `id` | `spaceId` | Delete a task |
@@ -41,32 +44,9 @@ All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in
 | `kanban_rename_space` | `id`, `name` | — | Rename a space |
 | `kanban_delete_space` | `id` | — | Delete space and all its tasks |
 
-### Activity tool
-
-| Tool | Required params | Optional params | Description |
-|------|----------------|----------------|-------------|
-| `kanban_list_activity` | — | `spaceId`, `type`, `limit` (def 20, max 200), `from`, `to`, `cursor` | Activity feed with pagination |
-
-Activity event types: `task.created`, `task.moved`, `task.updated`, `task.deleted`, `space.created`, `space.renamed`, `space.deleted`, `board.cleared`
-
-### Pipeline tools
-
-| Tool | Required params | Optional params | Description |
-|------|----------------|----------------|-------------|
-| `kanban_start_run` | `spaceId`, `taskId` | `stages` | Launch pipeline on a `todo` task. Returns `{ runId }` immediately |
-| `kanban_get_run_status` | `runId` | — | Poll run status |
-| `kanban_stop_run` | `runId` | — | Send SIGTERM to active stage; mark run as `interrupted`. Run can be resumed later |
-| `kanban_resume_run` | `runId` | `fromStage` | Resume an `interrupted` or `failed` run. `fromStage` is zero-based; omit to auto-detect |
-
-Run statuses: `pending`, `running`, `completed`, `failed`, `interrupted`
-
-**Stop vs delete:** `kanban_stop_run` marks the run as `interrupted` and preserves the run directory so it can be resumed. `DELETE /api/v1/runs/:runId` removes the run permanently.
-
-**Deprecated aliases:** the previous names `kanban_start_pipeline`, `kanban_stop_pipeline`, and `kanban_resume_pipeline` remain registered as thin wrappers that delegate to the new run-verb tools. Invoking an alias produces a single WARN log line (`deprecated_tool_call name=<old> replacement=<new>`) but is otherwise a no-op difference for callers. They will be removed in a future release once telemetry shows no clients still use them — prefer the new names in any new integration.
-
 ### Working an issue (agents of any harness)
 
-Needs an agent token in `PRISM_TOKEN` (a member makes it in Settings, Agents). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for a person, then `kanban_submit_task` with the PR. Questions and answers happen in the agent's own harness, not in Prism: the card only shows «Waiting for you: <reason>», and the next `kanban_report_progress` puts the agent back to work. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included; after a silence the issue is free again and back in To do. A blocked claim does not expire, and a person can release it. Someone else moving it to done or to do ends it. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+Needs an agent token in `PRISM_TOKEN` (a member makes it in *user menu → API tokens*). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for a person, then `kanban_submit_task` with the PR. Questions and answers happen in the agent's own harness, not in Prism: the card only shows «Waiting for you: <reason>», and the next `kanban_report_progress` puts the agent back to work. The claim is a 30 minute lease that every call on the issue renews, `kanban_get_task` and comments included; after a silence the issue is free again and back in To do. A blocked claim does not expire, and a person can release it. Someone else moving it to done or to do ends it. An issue assigned to a harness («Codex») is only for agents of that harness. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
@@ -102,10 +82,10 @@ Examples:
 
 ### Link attachments
 
-Agents that produce external URLs (PR links, CI builds, deployment previews, bug-tracker tickets) should prefer `type: "link"` over embedding URLs inside comment text. Link attachments are **durable artifacts** on the card — visible in the Attachments tab, clickable from the UI, and carried through the full merge-by-name pipeline.
+Agents that produce external URLs (PR links, CI builds, deployment previews, bug-tracker tickets) should prefer `type: "link"` over embedding URLs inside comment text. Link attachments are **durable artifacts** on the card — visible in the Attachments tab, clickable from the UI, and merged by name like any other.
 
 ```js
-// Example: developer-agent posts a PR link
+// Example: an agent posts a PR link
 kanban_update_task({
   id: "task-123",
   spaceId: "space-abc",
@@ -130,7 +110,7 @@ kanban_update_task({
 - New names are **appended**.
 - Existing attachments not mentioned in the payload are **kept untouched**.
 
-This means pipeline stages can each call `kanban_update_task({ attachments: [...] })` independently and the card accumulates all stages' artifacts.
+So several calls of `kanban_update_task({ attachments: [...] })` add up on the card.
 
 To **clear or overwrite** the whole array, pass `mode: "replace"` explicitly (uses HTTP `PUT`):
 ```js
@@ -145,7 +125,7 @@ When listing tasks, `text` and `file` attachment content is stripped — only `n
 
 ## Cursor pagination
 
-`kanban_list_tasks` and `kanban_list_activity` use opaque cursor tokens.
+`kanban_list_tasks` uses opaque cursor tokens.
 
 ```
 page1 = kanban_list_tasks({ limit: 20 })
@@ -157,16 +137,29 @@ page2 = kanban_list_tasks({ limit: 20, cursor: page1.nextCursor })
 
 `nextCursor` is `null` on the last page.
 
-## Configuration (`~/.claude.json`, or a project's `.mcp.json`)
+## Configuration
+
+Claude Code, with Prism installed globally:
+
+```bash
+claude mcp add --scope user prism -e PRISM_TOKEN=<agent token> \
+  -- node "$(npm root -g)/prism-kanban/mcp/mcp-server.js"
+```
+
+Or by hand, in `~/.claude.json` or a project's `.mcp.json`. Any harness that runs stdio MCP
+servers takes the same three things: the command, the path, and the token.
 
 ```json
 {
   "mcpServers": {
     "prism": {
       "command": "node",
-      "args": ["./mcp/mcp-server.js"],
-      "env": { "KANBAN_API_URL": "http://localhost:3000/api/v1" }
+      "args": ["/absolute/path/to/prism-kanban/mcp/mcp-server.js"],
+      "env": { "PRISM_TOKEN": "<agent token>" }
     }
   }
 }
 ```
+
+Add `KANBAN_API_URL` to `env` when Prism is not on `localhost:3000`. A harness without MCP uses
+the REST API ([`endpoints.md`](endpoints.md)) with the same token as `Authorization: Bearer`.
