@@ -474,16 +474,19 @@ function addAgentSchema(db) {
   addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
   addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
   // Who acted, typed (utils/requestActor.js): from the session or token, never from the request.
-  const typedBefore = db.prepare("SELECT 1 FROM pragma_table_info('task_history') WHERE name = 'actor_kind'").get();
-  addColumns('task_history', {
-    actor_meta: 'TEXT', actor_kind: `TEXT NOT NULL DEFAULT 'member'`, member_id: 'TEXT', harness: 'TEXT', model: 'TEXT',
-    request_id: 'TEXT', trusted: 'INTEGER NOT NULL DEFAULT 1', corrects_id: 'INTEGER',
-  });
-  // Rows from before say only a name: their kind is a guess, and none is to be trusted.
-  if (!typedBefore) {
-    db.exec(`UPDATE task_history SET trusted = 0, actor_kind = CASE
-      WHEN actor_meta IS NOT NULL THEN 'agent' WHEN actor = 'Prism' THEN 'system' ELSE 'member' END`);
-  }
+  // Columns and backfill together: a start that dies halfway leaves neither.
+  db.transaction(() => {
+    const typedBefore = db.prepare("SELECT 1 FROM pragma_table_info('task_history') WHERE name = 'actor_kind'").get();
+    addColumns('task_history', {
+      actor_meta: 'TEXT', actor_kind: `TEXT NOT NULL DEFAULT 'member'`, member_id: 'TEXT', harness: 'TEXT', model: 'TEXT',
+      request_id: 'TEXT', trusted: 'INTEGER NOT NULL DEFAULT 1', corrects_id: 'INTEGER',
+    });
+    // Rows from before say only a name: their kind is a guess, and none is to be trusted.
+    if (!typedBefore) {
+      db.exec(`UPDATE task_history SET trusted = 0, actor_kind = CASE
+        WHEN actor_meta IS NOT NULL THEN 'agent' WHEN actor = 'Prism' THEN 'system' ELSE 'member' END`);
+    }
+  })();
   addColumns('comments', { worker: 'TEXT' });
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_claims (
