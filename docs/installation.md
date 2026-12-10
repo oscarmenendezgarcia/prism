@@ -99,18 +99,27 @@ The entry has no token. Add the agent token to it, so the agent acts for you:
 
 ## Docker
 
-From a clone of the repository:
+The beta's image, for amd64 and arm64:
+
+```bash
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:next
+docker logs prism                                   # the first-account link
+docker exec prism prism reset-password <email>      # if the only admin forgets theirs
+```
+
+Or from a clone of the repository, which builds the same image:
 
 ```bash
 docker compose up -d --build     # → http://localhost:3000
 docker compose logs prism        # the first-account link
 ```
 
-The board is kept in `./data`. Inside the container Prism listens on all addresses, and
-`docker-compose.yml` publishes the port on every interface of the host: anyone who can reach
-that port reaches the sign-in page. Set `PORT` to change the port.
-
-A ready-made image on GHCR is coming with the beta.
+The board is kept in the `prism-data` volume (`/data` in the container). Inside the container
+Prism listens on all addresses; both commands publish the port on `127.0.0.1` only. To reach it
+from the network, publish it without `127.0.0.1:` (anyone who can reach that port reaches the
+sign-in page), or put a reverse proxy in front. Set `PORT` to change the host port of
+`docker compose`. The image has no agent CLIs: agents work from their own harness and connect
+with a token.
 
 ---
 

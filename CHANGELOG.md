@@ -26,7 +26,7 @@ upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
   it, and no other. The list of harnesses grows per installation with `PRISM_HARNESSES`. (#234)
 - **A typed actor in the history.** Each change says whether a person, an agent or Prism made
   it, with member, harness and model, from the session or token — never from the request. When
-  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#235)
+  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#236)
 - **Issues.** Tasks became issues with keys (`WEB-142`), statuses as columns, epics, sub-tasks,
   dependencies, labels, priorities, due dates, estimates and a history of every change. The
   description renders as Markdown, safely. (#230)
@@ -36,6 +36,9 @@ upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
 - **A list of issues** with the board's filters, changes to many at once, and **saved filters**,
   for yourself or for the team.
 - **A board that loads what is on screen** and asks for the rest; one motion system for cards.
+
+- **A Docker image** on GHCR, `ghcr.io/oscarmenendezgarcia/prism`: `:next` for the beta, for
+  amd64 and arm64, with the data in a `/data` volume. (#235)
 
 ### Changed
 - **Prism listens on localhost by default**, and asks for an account beyond it.
