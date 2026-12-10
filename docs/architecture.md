@@ -4,74 +4,97 @@
 
 ## Stack
 
-- **Backend:** Node.js native HTTP (no framework) — `server.js`
-- **Frontend:** React 19 + TypeScript + Tailwind CSS v4 + Vite + Zustand
-- **Persistence:** `data/spaces.json` + per-space `data/<space-id>/{todo,in-progress,done}.json`
-- **Build output:** `dist/` (served by backend in production)
-- **MCP server:** `mcp/mcp-server.js` — exposes Kanban tools to Claude agents
-- **Terminal:** `terminal.js` — PTY support via node-pty + xterm.js (WebSocket)
+- **Backend:** Node.js native HTTP, no framework — `server.js`, routes in `src/routes/index.js`,
+  handlers in `src/handlers/`
+- **Persistence:** SQLite via `better-sqlite3`, one file: `<dataDir>/prism.db` —
+  `src/services/store.js`
+- **Frontend:** React 19 + TypeScript + Tailwind CSS v4 + Vite + Zustand (`frontend/`), built
+  into `dist/` and served by the backend
+- **MCP server:** `mcp/mcp-server.js` (stdio), a client of the REST API through
+  `mcp/kanban-client.js`
+
+## A request
+
+1. **Access** (`src/utils/access.js`). On loopback, the `Host` header must name this machine
+   or be in `ALLOWED_HOSTS` (DNS rebinding); a browser `Origin` must be same-origin or in
+   `ALLOWED_ORIGINS`.
+2. **Who** (`src/handlers/auth.js`). A session cookie, or `Authorization: Bearer <token>`. A
+   token counts for that request alone; a wrong one does not fall back to the cookie.
+3. **May they** (`src/utils/permissions.js`). The least role for every route. What is not
+   listed: anyone signed in reads, only an admin writes. Agent tokens go through
+   `agentMayRequest` instead.
+4. **The router** and its handler.
+
+Who signs a change comes from the session or the token — `readActor(req)`, and
+`readWorker(req)` for an agent — never from the request body or headers.
 
 ## Data model
 
-```
-spaces.json                  ← list of spaces { id, name, pipeline?, createdAt, updatedAt }
-data/<spaceId>/
-  todo.json                  ← Task[]
-  in-progress.json           ← Task[]
-  done.json                  ← Task[]
-data/runs/<runId>/
-  run.json                   ← PipelineRun
-  stage-<N>.log              ← agent stdout stream
-activity.json                ← ActivityEvent[] (global)
-```
+| Table | Holds |
+|-------|-------|
+| `spaces`, `space_keys` | Spaces and their issue keys (`WEB`); old keys keep resolving |
+| `statuses` | The statuses of each space, each in a category: todo, in-progress, done |
+| `tasks` | Issues: key, status, rank, type (an epic too), parent, dependencies, labels, priority, due date, estimate, Markdown description, attachments, `agentsAllowed`, `prUrl`, `lastWorker` |
+| `task_claims` | The claim an agent holds on an issue: one per issue, `working` or `blocked` |
+| `task_history` | Every change of every issue, with who made it |
+| `comments` | Notes on issues |
+| `saved_filters` | Filters of a person, or shared with the team |
+| `users`, `sessions`, `account_links` | Accounts, sessions, invitations and reset links |
+| `api_tokens` | Personal and agent tokens (`kind`, `harness`, `label`, `space_ids`) |
 
-### Task shape
+Passwords are scrypt hashes. Session, link and API token secrets are stored only as SHA-256
+hashes (`src/services/accounts.js`).
 
-```json
-{
-  "id": "uuid",
-  "title": "string (max 200)",
-  "type": "task | research",
-  "description": "string? (max 1000)",
-  "assigned": "string?",
-  "attachments": [{ "name": "string", "type": "text | file", "content": "string?" }],
-  "createdAt": "ISO-8601",
-  "updatedAt": "ISO-8601"
-}
-```
+## Accounts
 
-### Space shape
+Roles: viewer, member, admin. The first account is the admin, made with the setup code the
+server prints on its first run (`<dataDir>/setup-code`). Admins invite people; a person makes
+their own API tokens. `prism reset-password <email>` makes a reset link from the server's
+shell.
 
-```json
-{
-  "id": "uuid",
-  "name": "string",
-  "pipeline": ["agent-id", "..."],
-  "workingDirectory": "string?",
-  "createdAt": "ISO-8601",
-  "updatedAt": "ISO-8601"
-}
-```
+## Agents
 
-## Pipeline
+An external agent, from any harness, works with an **agent token** that a member makes for a
+harness and a set of spaces. The token acts as that member, at most a member, and only in its
+spaces; the harness is what the member declared. The contract is in
+[`agent-contract.md`](agent-contract.md).
 
-Default order: `senior-architect → ux-api-designer → developer-agent → qa-engineer-e2e`
+- **Claims** (`src/services/claims.js`): claim → progress → block → submit, or release. A claim
+  is a 30 minute lease that any call of the agent on the issue renews. Nothing runs on a timer:
+  an expired claim is removed the next time someone looks, the issue goes back to To do, and
+  the history says `expired`. A blocked claim does not expire. Moving the issue to done or to do
+  ends it.
+- **Harnesses** (`src/utils/workerHarnesses.js`): a known list, plus `PRISM_HARNESSES` per
+  installation. Assigning an issue to a harness by name («Codex») means only agents of that
+  harness may claim it.
+- **Typed actor.** Each history entry says whether a member, an agent, the command bar or the
+  system made it (`actorKind`), with member, harness and model, all from the session or token.
+  When a person corrects what an agent set, the pair is kept; an admin exports them from
+  `GET /api/v1/history/corrections` as JSON Lines.
 
-Per-space custom pipelines can override this order. Triggered via:
-- `kanban_start_run` MCP tool (formerly `kanban_start_pipeline` — still accepted as a deprecated alias)
-- `POST /api/v1/runs`
+## Frontend
 
-Runs are async — poll `kanban_get_run_status` or `GET /api/v1/runs/:runId`.
+The app polls the board (and the list, when it is open) every 3 seconds. The board loads what is on
+screen (`GET /spaces/:id/board`, a page per column) and answers with an `ETag`, so an unchanged
+board costs a 304.
 
-Agent mode: `PIPELINE_AGENT_MODE=subagent` (default) uses `--agent <id>`.
+## Legacy agent executor
 
-Stage timeout: `PIPELINE_STAGE_TIMEOUT_MS` (default: `3600000` — 1 hour).
+Prism launching agent CLIs on the server itself (`src/services/taskRunner.js`, with run tokens
+from `createRunToken` limited by `runMayRequest`, and people's text wrapped by `untrusted()` in
+its prompts). Out of the UI and off by default: its routes answer 404 `EXECUTOR_DISABLED` unless
+the server starts with `PRISM_EXECUTOR=1`. Removed in 2.1.
 
-## Key ADRs
+## Removed in 2.0
 
-| # | Decision |
-|---|----------|
-| ADR-001 | Native Node.js HTTP, no framework |
-| ADR-002 | Direct disk persistence via JSON files |
-| ADR-1 (Spaces) | Directory-per-space model, legacy route shim |
-| ADR-1 (Pipeline) | Async pipeline with per-stage logs and run state |
+Pipelines, Folio and the terminal.
+
+## Key decisions
+
+| Decision | Why |
+|----------|-----|
+| Native Node.js HTTP, no framework | Few dependencies; the server is small |
+| One SQLite file | No database server to run |
+| Agents take issues; Prism does not run them | Harnesses bring their own sub-agents and models. Prism keeps the board and shows who works |
+| A claim is a lease, checked when read | No timers or workers to keep in step |
+| Who acts comes from the session or token | A request cannot sign as someone else |
