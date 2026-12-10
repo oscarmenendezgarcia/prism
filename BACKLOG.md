@@ -12,14 +12,12 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-**La 2.0.0-beta.1 está lista para publicar — pendiente del OK de Oscar** (10/12, Iris). El checklist de abajo está todo en verde menos dos cosas que no bloquean (el tercer harness y el móvil físico). Lo que lleva el OK, en orden:
+**2.0.0-beta.1: OK de Oscar dado (10/12, vía Zeus). Bloqueada en `npm publish`: esta máquina no tiene sesión de npm** (`ENEEDAUTH`; no hay `NPM_TOKEN` ni workflow de publicación). Estado:
 
-1. Subir `version` a `2.0.0-beta.1` en `package.json` (hoy 1.7.1) y fijar `install.sh` a `prism-kanban@1` para que el one-liner no lleve a nadie a la beta.
-2. `npm publish --tag next` (el `--tag` es obligatorio: sin él `latest` apuntaría a una beta y `prism update` se lo ofrecería a quien tenga 1.7).
-3. Tag `v2.0.0-beta.1` → la imagen `ghcr.io/oscarmenendezgarcia/prism:next` (#235 ya la construye y publica sola con el tag).
+1. ✅ `version` 2.0.0-beta.1 e `install.sh` fijado a `prism-kanban@1`: PR #240 fusionada en `v2` (4e82136). Tests 183/183, MCP 82/82, frontend 1215/1215, build y `npm pack` OK.
+2. ⏳ `npm publish --tag next` — **decide Oscar cómo**: (a) lo lanza él desde una máquina con sesión: `git checkout 4e82136 && npm ci && npm publish --tag next` (**recomendado**, sin dejar tokens en la Spark); (b) un token granular de npm solo para `prism-kanban` como secreto de GitHub + workflow de publicación con el tag.
+3. ⏸ Tag `v2.0.0-beta.1` (imagen `:next`): retenido hasta que npm tenga la beta, para que salgan juntas. Lo pongo yo en cuanto esté.
 4. 1-2 semanas con nuestros bots; después, merge `v2` → `main` (G, merge commit solo para esa PR) y 2.0.0.
-
-**Con el OK pendiente no se hace nada de esto**: ni tag, ni npm, ni GHCR, ni `main`.
 
 Antes de ese OK no había ninguna decisión abierta.
 
@@ -191,6 +189,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 10/12: OK de Oscar para la beta. #240 (versión + install.sh @1) fusionada en `v2` (4e82136). `npm publish` bloqueado sin sesión de npm en la Spark; tag retenido hasta entonces. `latest` sigue en 1.7.1.
 - 08/12: Dédalo crea su backlog y comprueba tests y build en verde. Iris lo une aquí; única fuente.
 - 08/12: Oscar (vía Zeus): sin migración; la v2 arranca limpia.
 - 08/12: nuevo modo de trabajo (Zeus): Iris sigue sola; a Oscar solo las decisiones, agrupadas en la tabla de arriba.
