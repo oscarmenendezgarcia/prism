@@ -42,7 +42,14 @@ upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
 
 ### Changed
 - **Prism listens on localhost by default**, and asks for an account beyond it.
-- **`prism init` registers the MCP server where Claude Code reads it** (`~/.claude.json`). (#229)
+- **`prism init` registers the MCP server where Claude Code reads it** (`~/.claude.json`), with
+  the agent token (`--token`, or `PRISM_TOKEN`) and the address of the server (`--url`, or the
+  port it started on) in the entry's env. Writing a token into that file brings it to `0600`. (#229, #238)
+- **`prism update` follows the channel you installed from** — `next` for a beta, `latest` for a
+  release — and never crosses it: a release install is not carried onto a prerelease, and 2.0
+  starts on a clean database. It installs the version it compared, and when your channel has
+  nothing newer it tells you what the other one has. (#238)
+- **`prism doctor` treats a missing `claude` CLI as a warning**, since only the executor needs it. (#238)
 - **The agent executor leaves the UI and is off by default.** Its routes answer 404
   `EXECUTOR_DISABLED` unless the server starts with `PRISM_EXECUTOR=1`; its code goes in 2.1.
   (#233)

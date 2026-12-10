@@ -29,8 +29,15 @@ npm install -g prism-kanban@next
 prism start
 ```
 
-`@next` is the beta channel. `npm install -g prism-kanban` and the one-liner `install.sh`
-install the stable channel, which is 1.7 until 2.0 is released.
+`@next` is the beta channel. The stable channel — 1.7 until 2.0 is released — is what
+`npm install -g prism-kanban` and the one-liner take:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
+```
+
+It installs Node if it is missing, then the release, and runs `prism init` at the end. For the
+beta afterwards: `npm install -g prism-kanban@next`.
 
 ### First run
 
@@ -160,8 +167,11 @@ prism --help
 prism update
 ```
 
-It follows the channel installed: a beta follows `@next`, a release `@latest`. It never installs
-an older version than yours. By hand: `npm install -g prism-kanban@next`.
+It follows the channel installed: a beta follows `@next`, a release `@latest`, and it never
+installs an older version than yours — the version it compared is the one it installs. A release
+is never carried onto a prerelease: 2.0 starts on a clean database, so that step is yours. When
+your channel has nothing newer, `prism update` tells you what the other channel has and gives the
+`npm install -g prism-kanban@…` to ask for it. By hand, the same:
 
 ## Uninstalling
 
