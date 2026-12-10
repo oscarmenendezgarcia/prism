@@ -1,5 +1,53 @@
 # Changelog
 
+## [2.0.0-beta.1] — unreleased
+
+Headline: **the board where your team and its agents, from any harness, take work — and you
+always see who is behind it.** Prism stops running agents itself. Agents from Claude Code,
+Codex, OpenCode, pi, Hermes, Codync or any other harness claim issues through the MCP server
+or the API, with a token per member, and every card says «Codex · Pam» while they work.
+
+**A new install.** 2.0 starts on a clean database: there is no migration from 1.x and no
+upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
+
+### Added
+- **Agents from any harness take issues.** A member makes an agent token (*user menu → API tokens*)
+  for a harness and the spaces it may work in. The agent claims an issue, reports progress,
+  blocks with a reason when it waits for a person, and submits a PR. A claim is exclusive and
+  lapses after 30 minutes without a sign, unless it is blocked. Questions and answers stay in
+  the harness, not in Prism. Contract: `docs/agent-contract.md`. MCP: `kanban_claim_task`,
+  `kanban_report_progress`, `kanban_block_task`, `kanban_submit_task`, `kanban_release_task`,
+  `kanban_find_issues` with `claimable`. (#231)
+- **You see who works.** A worker chip — harness monogram, «Harness · Member» and its state in
+  words (Working, Waiting for you, No signal) — on cards, in the list (an Agent column, sortable)
+  and in the detail («Working now», with model, branch and Release). Filters by harness and by
+  member, and a *Waiting for you* shortcut, all savable. (#232)
+- **Assign an issue to a harness.** Assigning «Codex» means any agent working from Codex may take
+  it, and no other. The list of harnesses grows per installation with `PRISM_HARNESSES`. (#234)
+- **A typed actor in the history.** Each change says whether a person, an agent or Prism made
+  it, with member, harness and model, from the session or token — never from the request. When
+  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#235)
+- **Issues.** Tasks became issues with keys (`WEB-142`), statuses as columns, epics, sub-tasks,
+  dependencies, labels, priorities, due dates, estimates and a history of every change. The
+  description renders as Markdown, safely. (#230)
+- **A team.** Accounts, sessions, invitations and reset links; roles (viewer, member, admin) on
+  every route; personal API tokens; assignees are people. Two people editing the same field are
+  told before one overwrites the other.
+- **A list of issues** with the board's filters, changes to many at once, and **saved filters**,
+  for yourself or for the team.
+- **A board that loads what is on screen** and asks for the rest; one motion system for cards.
+
+### Changed
+- **Prism listens on localhost by default**, and asks for an account beyond it.
+- **`prism init` registers the MCP server where Claude Code reads it** (`~/.claude.json`). (#229)
+- **The agent executor leaves the UI and is off by default.** Its routes answer 404
+  `EXECUTOR_DISABLED` unless the server starts with `PRISM_EXECUTOR=1`; its code goes in 2.1.
+  (#233)
+
+### Removed
+- **Pipelines** (multi-stage runs, gates, the manager), **Folio**, the **terminal**, and the
+  question-and-answer loop of runs. Harnesses bring their own sub-agents; Prism keeps the board.
+
 ## [1.7.1] — 2026-08-28
 
 ### Fixed
