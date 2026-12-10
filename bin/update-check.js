@@ -6,10 +6,15 @@
  * Compares the installed version of prism-kanban against the npm registry
  * and prints a notice to stderr if a newer version is available.
  *
+ * The channel follows the installed version: a prerelease (2.0.0-beta.1)
+ * checks the npm dist-tag `next`, any other version checks `latest`.
+ *
  * Public API:
- *   scheduleUpdateCheck(flags)      — fire-and-forget, never await
- *   fetchLatestVersion(timeoutMs?)  — exported for reuse by update.js
- *   getCachePath()                  — returns absolute path to cache file
+ *   scheduleUpdateCheck(flags)                 — fire-and-forget, never await
+ *   distTagFor(version)                        — 'next' for a prerelease, else 'latest'
+ *   fetchLatestVersion(timeoutMs?, fetchFn?, distTag?) — exported for reuse by update.js
+ *   isNewer(installed, candidate)              — semver comparison, prerelease included
+ *   getCachePath()                             — returns absolute path to cache file
  */
 
 const fs   = require('fs');
@@ -41,7 +46,7 @@ function getCachePath() {
 /**
  * Read and parse the cache file. Returns null on any error.
  * @param {string} cachePath
- * @returns {{ checkedAt: number, latestVersion: string } | null}
+ * @returns {{ checkedAt: number, latestVersion: string, distTag?: string } | null}
  */
 function readCache(cachePath) {
   try {
@@ -53,13 +58,16 @@ function readCache(cachePath) {
 }
 
 /**
- * Returns true if the cache exists and is younger than CACHE_TTL_MS.
- * @param {{ checkedAt: number } | null} cache
+ * Returns true if the cache exists, is younger than CACHE_TTL_MS and was
+ * written for the same dist-tag (a beta install must not reuse `latest`).
+ * @param {{ checkedAt: number, latestVersion: string, distTag?: string } | null} cache
+ * @param {string} distTag
  */
-function isCacheValid(cache) {
+function isCacheValid(cache, distTag) {
   if (!cache || typeof cache.checkedAt !== 'number' || typeof cache.latestVersion !== 'string') {
     return false;
   }
+  if (cache.distTag !== distTag) return false;
   return (Date.now() - cache.checkedAt) < CACHE_TTL_MS;
 }
 
@@ -67,11 +75,12 @@ function isCacheValid(cache) {
  * Write the cache file. Failures are silently ignored.
  * @param {string} cachePath
  * @param {string} latestVersion
+ * @param {string} distTag
  */
-function writeCache(cachePath, latestVersion) {
+function writeCache(cachePath, latestVersion, distTag) {
   try {
     fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-    const data = JSON.stringify({ checkedAt: Date.now(), latestVersion });
+    const data = JSON.stringify({ checkedAt: Date.now(), latestVersion, distTag });
     fs.writeFileSync(cachePath, data, 'utf8');
   } catch {
     // Cache write failure is never fatal
@@ -82,22 +91,34 @@ function writeCache(cachePath, latestVersion) {
 // Network
 // ---------------------------------------------------------------------------
 
-const NPM_REGISTRY_URL = 'https://registry.npmjs.org/prism-kanban/latest';
+const NPM_REGISTRY_URL = 'https://registry.npmjs.org/prism-kanban';
 
 /**
- * Fetch the latest published version from npm registry.
+ * The npm dist-tag an installed version updates from: prereleases (any
+ * version with a `-` suffix) follow `next`, releases follow `latest`.
+ * @param {string} version
+ * @returns {'next'|'latest'}
+ */
+function distTagFor(version) {
+  return parseVersion(version).prerelease.length > 0 ? 'next' : 'latest';
+}
+
+/**
+ * Fetch the version a dist-tag points to from the npm registry.
  * Rejects on timeout or network error.
  *
  * @param {number} [timeoutMs=2500]
  * @param {Function} [fetchFn=globalThis.fetch] — injectable for tests
+ * @param {string} [distTag='latest']
  * @returns {Promise<string>} resolved semver string
  */
-async function fetchLatestVersion(timeoutMs = 2500, fetchFn = globalThis.fetch) {
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('timeout')), timeoutMs)
-  );
+async function fetchLatestVersion(timeoutMs = 2500, fetchFn = globalThis.fetch, distTag = 'latest') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+  });
 
-  const fetchPromise = fetchFn(NPM_REGISTRY_URL, {
+  const fetchPromise = fetchFn(`${NPM_REGISTRY_URL}/${distTag}`, {
     headers: { Accept: 'application/json' },
   }).then(res => res.json()).then(json => {
     if (typeof json.version !== 'string') {
@@ -106,7 +127,8 @@ async function fetchLatestVersion(timeoutMs = 2500, fetchFn = globalThis.fetch) 
     return json.version;
   });
 
-  return Promise.race([fetchPromise, timeoutPromise]);
+  // Cleared so a finished check does not hold the process open until the timeout.
+  return Promise.race([fetchPromise, timeoutPromise]).finally(() => clearTimeout(timer));
 }
 
 // ---------------------------------------------------------------------------
@@ -114,23 +136,66 @@ async function fetchLatestVersion(timeoutMs = 2500, fetchFn = globalThis.fetch) 
 // ---------------------------------------------------------------------------
 
 /**
- * Semver comparator — compares MAJOR.MINOR.PATCH tuples numerically.
- * Pre-release suffixes (e.g. "-beta", "-rc.1") are stripped before comparison
- * so `Number('1-beta')` → NaN is never reached.
- * Returns true when `latest` is strictly greater than `installed`.
+ * Splits "2.0.0-beta.1+build" into numeric core [2, 0, 0] and prerelease
+ * identifiers ['beta', '1']. Build metadata is ignored, as semver says.
+ * @param {string} version
+ */
+function parseVersion(version) {
+  const [main, ...rest] = String(version).replace(/\+.*$/, '').split('-');
+  return {
+    core:       main.split('.').map(Number),
+    prerelease: rest.length > 0 ? rest.join('-').split('.') : [],
+  };
+}
+
+/**
+ * Semver precedence: negative when a < b, positive when a > b, 0 when equal.
+ * A prerelease ranks below its release (2.0.0-beta.1 < 2.0.0); prerelease
+ * identifiers compare numerically when both are numbers, numbers rank below
+ * words, words compare in ASCII order, and a longer list wins a tie.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareVersions(a, b) {
+  const va = parseVersion(a);
+  const vb = parseVersion(b);
+
+  for (let i = 0; i < 3; i++) {
+    const diff = (va.core[i] || 0) - (vb.core[i] || 0);
+    if (diff !== 0) return diff;
+  }
+
+  if (va.prerelease.length === 0 || vb.prerelease.length === 0) {
+    return vb.prerelease.length - va.prerelease.length;
+  }
+
+  const length = Math.max(va.prerelease.length, vb.prerelease.length);
+  for (let i = 0; i < length; i++) {
+    const x = va.prerelease[i];
+    const y = vb.prerelease[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const xNum = /^\d+$/.test(x);
+    const yNum = /^\d+$/.test(y);
+    if (xNum && yNum) return Number(x) - Number(y);
+    if (xNum) return -1;
+    if (yNum) return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * Returns true when `candidate` is strictly greater than `installed`.
  *
  * @param {string} installed
- * @param {string} latest
+ * @param {string} candidate
  * @returns {boolean}
  */
-function isNewer(installed, latest) {
-  const parse = v => String(v).replace(/-.*$/, '').split('.').map(Number);
-  const [iMaj, iMin, iPat] = parse(installed);
-  const [lMaj, lMin, lPat] = parse(latest);
-
-  if (lMaj !== iMaj) return lMaj > iMaj;
-  if (lMin !== iMin) return lMin > iMin;
-  return lPat > iPat;
+function isNewer(installed, candidate) {
+  return compareVersions(candidate, installed) > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -158,32 +223,34 @@ function printUpdateNotice(installed, latest) {
  * Perform the full check: read cache → fetch if stale → compare → print.
  * All errors are swallowed — this must never crash the CLI.
  *
- * @param {{ fetchFn?: Function }} [opts]
+ * @param {{ fetchFn?: Function, installedVersion?: string }} [opts]
  */
 async function runUpdateCheck(opts = {}) {
   const cachePath = getCachePath();
   const fetchFn   = opts.fetchFn || globalThis.fetch;
+  const installed = opts.installedVersion || installedVersion;
+  const distTag   = distTagFor(installed);
 
   try {
     const cache = readCache(cachePath);
 
     let latestVersion;
 
-    if (isCacheValid(cache)) {
+    if (isCacheValid(cache, distTag)) {
       latestVersion = cache.latestVersion;
     } else {
       // Stale or missing — fetch from npm
       try {
-        latestVersion = await fetchLatestVersion(2500, fetchFn);
-        writeCache(cachePath, latestVersion);
+        latestVersion = await fetchLatestVersion(2500, fetchFn, distTag);
+        writeCache(cachePath, latestVersion, distTag);
       } catch {
         // Network timeout or offline — fail silently
         return;
       }
     }
 
-    if (isNewer(installedVersion, latestVersion)) {
-      printUpdateNotice(installedVersion, latestVersion);
+    if (isNewer(installed, latestVersion)) {
+      printUpdateNotice(installed, latestVersion);
     }
   } catch {
     // Unexpected error — always fail silently in background check
@@ -208,11 +275,14 @@ function scheduleUpdateCheck(flags = {}) {
 
 module.exports = {
   scheduleUpdateCheck,
+  distTagFor,
   fetchLatestVersion,
+  isNewer,
   getCachePath,
   // Exported for tests
+  runUpdateCheck,
+  compareVersions,
   isCacheValid,
-  isNewer,
   printUpdateNotice,
   writeCache,
   readCache,

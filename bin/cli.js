@@ -70,7 +70,8 @@ prism reset-password:
   has forgotten theirs. Run it on the server, as the user that runs Prism.
 
 prism update:
-  Fetches the latest version from npm and installs it globally.
+  Installs the newest version of your channel globally: a beta (e.g. 2.0.0-beta.1)
+  follows the npm tag 'next', a release follows 'latest'. Never downgrades.
   Prompts for confirmation (auto-confirms in non-TTY/CI environments).
 `.trim();
 
