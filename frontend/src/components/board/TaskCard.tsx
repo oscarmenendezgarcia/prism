@@ -23,6 +23,8 @@ import { plainText } from '@/utils/plainText';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
+import { HarnessMark } from '@/components/shared/WorkerChip';
+import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import { WorkerLine } from '@/components/board/WorkerLine';
 
 // ---------------------------------------------------------------------------
@@ -90,7 +92,9 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
-  const agent = agentOf(task.assigned);
+  // An issue for any agent of a harness shows its monogram, as the chip does.
+  const assignedHarness = harnessNamed(KNOWN_HARNESSES, task.assigned);
+  const agent = assignedHarness ? null : agentOf(task.assigned);
   const hasWorker = Boolean(task.worker || task.lastWorker);
   // Whoever delivered stands for the assignee only while the issue is still theirs: once it went
   // to someone else, or back to do, the assignee shows too.
@@ -260,7 +264,9 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           {/* An agent working on it, or that delivered it, takes the place of the assignee line. */}
           {workerReplacesAssignee ? null : /* Assigned / Unassigned */ task.assigned ? (
             <>
-              {agent ? (
+              {assignedHarness ? (
+                <span data-testid="harness-avatar"><HarnessMark harness={assignedHarness.id} size="card" /></span>
+              ) : agent ? (
                 <span className="w-4 h-4 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" aria-hidden="true">
                   <HarnessIcon cliTool={agent} />
                 </span>

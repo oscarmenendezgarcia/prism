@@ -3,6 +3,7 @@
  * are in the page, so its size says nothing of how fast it goes.
  */
 
+import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ListSortField, Status, Task } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
@@ -12,7 +13,7 @@ import { agentOf, assigneeLabel } from '@/utils/agents';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { formatDueDate, isOverdue, priorityOf, statusDotClass, typeOf } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
-import { WorkerChip } from '@/components/shared/WorkerChip';
+import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerView } from '@/utils/workers';
@@ -42,7 +43,9 @@ function Assignee({ name }: { name?: string }) {
   if (!name) return <span className="text-xs text-text-tertiary"><span className="md:hidden" title="Unassigned">—</span><span className="hidden md:inline">Unassigned</span></span>;
   return (
     <span className="flex items-center gap-1.5 min-w-0" title={assigneeLabel(name)}>
-      {agentOf(name) ? (
+      {harnessNamed(KNOWN_HARNESSES, name) ? (
+        <HarnessMark harness={harnessNamed(KNOWN_HARNESSES, name)!.id} />
+      ) : agentOf(name) ? (
         <span className="w-5 h-5 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0">
           <span className="material-symbols-outlined text-xs leading-none text-text-secondary" aria-hidden="true">smart_toy</span>
         </span>
