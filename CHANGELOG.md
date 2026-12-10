@@ -23,10 +23,10 @@ upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
   and in the detail («Working now», with model, branch and Release). Filters by harness and by
   member, and a *Waiting for you* shortcut, all savable. (#232)
 - **Assign an issue to a harness.** Assigning «Codex» means any agent working from Codex may take
-  it, and no other. The list of harnesses grows per installation with `PRISM_HARNESSES`. (#234)
+  it, and no other. The list of harnesses grows per installation with `PRISM_HARNESSES`. (#234, #236)
 - **A typed actor in the history.** Each change says whether a person, an agent or Prism made
   it, with member, harness and model, from the session or token — never from the request. When
-  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#236)
+  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#237)
 - **Issues.** Tasks became issues with keys (`WEB-142`), statuses as columns, epics, sub-tasks,
   dependencies, labels, priorities, due dates, estimates and a history of every change. The
   description renders as Markdown, safely. (#230)

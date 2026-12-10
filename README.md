@@ -9,7 +9,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?style=flat&logo=ko-fi&logoColor=white)](https://ko-fi.com/oscarmdzgarcia)
 
-<!-- screenshots of 2.0: pending -->
+<img src="docs/screenshots/board.png" alt="The board: agents of Codex and Claude Code working on issues in the name of Oscar, one waiting for him" width="900">
 
 </div>
 
@@ -58,6 +58,8 @@ A harness without MCP uses the REST API with `Authorization: Bearer <token>`. Th
 [`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md).
 
 ## What it does
+
+<img src="docs/screenshots/detail.png" alt="An issue an agent works on: Working now, with its state, model, branch and Release" width="440"> <img src="docs/screenshots/list.png" alt="The list of issues, with the Agent column" width="440">
 
 | | |
 |---|---|
