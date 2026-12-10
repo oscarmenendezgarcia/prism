@@ -26,8 +26,16 @@ const DOT: Record<WorkerView, string> = {
 
 /** The monogram of a harness on its tone. `avatar` is the size of a comment's avatar. */
 export function WorkerMark({ worker, size = 'chip' }: { worker: WorkerIdentity; size?: 'compact' | 'chip' | 'avatar' }) {
-  const tone = HARNESS_TONES[worker.harness] ?? HARNESS_TONES.other;
-  const box = size === 'avatar' ? 'w-8 h-8 rounded-[9px] text-[13px]' : size === 'compact' ? 'w-3.5 h-3.5 rounded-[5px] text-[9px]' : 'w-[18px] h-[18px] rounded-[5px] text-[10px]';
+  return <HarnessMark harness={worker.harness} size={size} />;
+}
+
+/** The same monogram for a harness alone, such as an issue assigned to «Codex». */
+export function HarnessMark({ harness, size = 'chip' }: { harness: string; size?: 'card' | 'compact' | 'chip' | 'avatar' }) {
+  const tone = HARNESS_TONES[harness as WorkerIdentity['harness']] ?? HARNESS_TONES.other;
+  const box = size === 'avatar' ? 'w-8 h-8 rounded-[9px] text-[13px]'
+    : size === 'compact' ? 'w-3.5 h-3.5 rounded-[5px] text-[9px]'
+    : size === 'card' ? 'w-4 h-4 rounded-[5px] text-[9px]'
+    : 'w-[18px] h-[18px] rounded-[5px] text-[10px]';
   return (
     <span aria-hidden="true" data-testid="worker-mark" className={`flex-shrink-0 grid place-items-center font-bold leading-none select-none ${MARK_INK} ${box} ${tone.className}`}>
       {tone.mark}

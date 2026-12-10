@@ -126,3 +126,13 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('assigned-name')).toHaveTextContent('Oscar');
   });
 });
+
+describe('an issue assigned to a harness', () => {
+  it('shows the monogram of the harness, not the initials of a person', () => {
+    render(<TaskCard task={{ ...TASK, assigned: 'Codex' }} column="todo" />);
+    expect(screen.getByTestId('harness-avatar')).toHaveTextContent('X');
+    expect(screen.queryByTestId('avatar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('assigned-name')).toHaveTextContent('Codex');
+  });
+});
+
