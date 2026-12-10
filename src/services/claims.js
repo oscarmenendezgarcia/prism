@@ -16,6 +16,7 @@
 const crypto = require('crypto');
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
 const { harnessOfIssue } = require('../utils/agents');
+const { asSystem } = require('../utils/requestActor');
 
 const LEASE_MS = 30 * 60 * 1000;
 const HISTORY_TEXT_MAX = 500;
@@ -98,7 +99,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
    * A claim that went quiet ends: the issue is to do again, and unassigned if the claim had
    * assigned it and nobody changed that. `moveToTodo` false when the issue is being moved anyway.
    */
-  function expire(claim, { moveToTodo = true } = {}) {
+  function expire(claim, options) {
+    asSystem(() => expireNow(claim, options));
+  }
+
+  function expireNow(claim, { moveToTodo = true } = {}) {
     if (stmts.drop.run(claim.task_id).changes === 0) return;
     recordHistory(claim.task_id, 'Prism', 'expired', `${harnessLabel(claim.harness)} · ${claim.member_name}`, null, workerOfClaim(claim));
     const task = getTask(claim.space_id, claim.task_id);

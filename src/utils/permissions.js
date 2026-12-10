@@ -20,6 +20,8 @@ const RULES = [
   ['PUT DELETE',     /^\/api\/v1\/spaces\/[^/]+\/filters\/[^/]+$/, 'viewer'],
   ['DELETE',         /^\/api\/v1\/tokens\/[^/]+$/, 'viewer'],
   ['GET',            /^\/api\/v1\/runs\/[^/]+\/(diff|log)$/, 'member'],
+  // What people corrected of agents, across every space.
+  ['GET',            /^\/api\/v1\/history\/corrections$/, 'admin'],
   ['DELETE',         new RegExp(`^${TASKS}$`), 'admin'],
   ['POST',           new RegExp(`^${TASKS}$`), 'member'],
   ['PATCH',          new RegExp(`^${TASKS}/rank$`), 'member'],

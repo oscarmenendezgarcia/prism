@@ -67,7 +67,7 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 
 ### Historial
 
-Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona). Eventos: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
+Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona) y el **actor tipado**: `actorKind` (`member` | `agent` | `command_bar` | `system`), `memberId`, `harness`, `model`, `requestId`, `trusted` y `correctsId`, sacados de la sesión o el token (nunca de la petición). Una persona que cambia un campo de contenido que dejó un agente lo corrige (`correctsId`); los pares se exportan en `GET /api/v1/history/corrections` (JSONL, solo admin). Eventos: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
 
 ## 4. Conectar un harness
 

@@ -34,7 +34,7 @@ const harnessOfIssue = (assigned) => (isExecutorAgent(assigned) ? null : harness
 /** Names people cannot take: they would read as an agent or a harness, in an assignee or a signature. */
 function isReservedName(name) {
   const clean = String(name).trim().toLowerCase();
-  return isAgentId(clean) || harnessOfAssignee(clean) !== null || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
+  return clean === 'prism' || isAgentId(clean) || harnessOfAssignee(clean) !== null || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
 }
 
 /** @returns {string|null} The agent this old assignee meant, if any. */

@@ -398,6 +398,15 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // -------------------------------------------------------------------------
     // Harness discovery routes
     // -------------------------------------------------------------------------
+    // What people corrected of what agents set, one JSON a line: to learn from. Admins only.
+    if (urlPath === '/api/v1/history/corrections') {
+      if (method !== 'GET') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+      const body = store.listCorrections().map((pair) => JSON.stringify(pair)).join('\n');
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Content-Disposition': 'attachment; filename="prism-corrections.jsonl"' });
+      return res.end(body ? `${body}\n` : '');
+    }
+
+    // -------------------------------------------------------------------------
     // The harnesses an agent token can be made for, and what the board calls them.
     if (WORKER_HARNESSES_ROUTE.test(urlPath)) {
       if (method === 'GET') return sendJSON(res, 200, { harnesses: workerHarnesses(), executor: taskRunner.isEnabled() });
