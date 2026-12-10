@@ -7,7 +7,7 @@
  * Subcommands:
  *   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
  *   prism stop    [--data-dir <path>] [--force]
- *   prism init    [--data-dir <path>] [--force] [--no-start]
+ *   prism init    [--data-dir <path>] [--force] [--no-start] [--token <agent token>] [--url <server url>]
  *   prism update  [--no-update-check]
  *   prism doctor  [--data-dir <path>] [--json]
  *   prism reset-password <email> [--data-dir <path>]
@@ -33,7 +33,7 @@ prism — local-first issue tracker with agents as assignees
 Usage:
   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
   prism stop    [--data-dir <path>] [--force]
-  prism init    [--data-dir <path>] [--force] [--no-start]
+  prism init    [--data-dir <path>] [--force] [--no-start] [--token <agent token>] [--url <server url>]
   prism update
   prism doctor  [--data-dir <path>] [--json]
   prism reset-password <email> [--data-dir <path>]
@@ -46,8 +46,14 @@ Options shared across subcommands:
   --force               (stop) Send SIGKILL immediately; (init) overwrite existing settings.json
   --no-update-check     Skip the startup version check (env: PRISM_NO_UPDATE_CHECK)
 
-prism init options:
+prism init:
+  Creates the data directory, starts the server and registers the Prism MCP
+  server for Claude Code in ~/.claude.json. The agent needs an agent token:
+  make one in Prism (user menu → API tokens → agent token), then run
+  prism init --token <agent token> again.
   --no-start            Set everything up without starting the server
+  --token <token>       Agent token the MCP server uses (env: PRISM_TOKEN)
+  --url <server url>    Prism server the MCP server calls (default http://localhost:3000)
 
 prism start options:
   --port <n>            Port to listen on (default 3000, env: PORT)
@@ -115,6 +121,14 @@ function parseArgv(argv) {
       flags.host = arg.slice('--host='.length);
     } else if (arg === '--host') {
       flags.host = args[++i];
+    } else if (arg.startsWith('--token=')) {
+      flags.token = arg.slice('--token='.length);
+    } else if (arg === '--token') {
+      flags.token = args[++i];
+    } else if (arg.startsWith('--url=')) {
+      flags.url = arg.slice('--url='.length);
+    } else if (arg === '--url') {
+      flags.url = args[++i];
     } else if (arg.startsWith('--data-dir=')) {
       flags.dataDir = arg.slice('--data-dir='.length);
     } else if (arg === '--data-dir') {
