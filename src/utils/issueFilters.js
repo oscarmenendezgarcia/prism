@@ -10,7 +10,7 @@
  * waits for a person: it is blocked).
  */
 
-const { WORKER_HARNESS_IDS } = require('./workerHarnesses');
+const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
 const FLAG_FIELDS = ['claimable', 'waiting'];
@@ -48,8 +48,8 @@ function parseIssueFilters(qs, { types, priorities }) {
   const wrongPriority = filters.priority?.find((v) => !priorities.includes(v));
   if (wrongPriority !== undefined) return { error: `Invalid priority '${wrongPriority}'. Must be one of: ${priorities.join(', ')}` };
 
-  const wrongHarness = filters.harness?.find((v) => !WORKER_HARNESS_IDS.includes(v));
-  if (wrongHarness !== undefined) return { error: `Invalid harness '${wrongHarness}'. Must be one of: ${WORKER_HARNESS_IDS.join(', ')}` };
+  const wrongHarness = filters.harness?.find((v) => !isWorkerHarness(v));
+  if (wrongHarness !== undefined) return { error: `Invalid harness '${wrongHarness}'. Must be one of: ${workerHarnesses().map((h) => h.id).join(', ')}` };
   for (const field of FLAG_FIELDS) {
     const flag = qs.get(field);
     if (flag === null || flag === '' || flag === '0' || flag === 'false') continue;
@@ -167,6 +167,12 @@ function issueConditions(filters = {}, spaceKey = null) {
   }
   if (filters.waiting) conditions.push(`(tc.task_id IS NOT NULL AND tc.state = 'blocked')`);
   if (filters.claimable) {
+    // An issue assigned to a harness is for agents of that harness only.
+    const others = workerHarnesses().filter((h) => h.id !== 'other' && h.id !== filters.claimableBy).map((h) => JSON.stringify(h.label));
+    if (filters.claimableBy !== undefined) {
+      params.fOtherHarnesses = JSON.stringify(others);
+      conditions.push(`(t.assigned IS NULL OR t.assigned NOT IN (SELECT value FROM json_each(@fOtherHarnesses)))`);
+    }
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
       AND NOT (${live})
       AND NOT EXISTS (SELECT 1 FROM json_each(t.depends_on) d JOIN tasks dt ON dt.id = d.value WHERE dt.column != 'done'))`);

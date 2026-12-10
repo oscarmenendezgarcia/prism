@@ -7,7 +7,7 @@
 
 'use strict';
 
-const WORKER_HARNESSES = [
+const DEFAULT_HARNESSES = [
   { id: 'claude-code', label: 'Claude Code' },
   { id: 'codex',       label: 'Codex' },
   { id: 'opencode',    label: 'OpenCode' },
@@ -16,15 +16,50 @@ const WORKER_HARNESSES = [
   { id: 'codync',      label: 'Codync' },
   { id: 'cursor',      label: 'Cursor' },
   { id: 'gemini',      label: 'Gemini CLI' },
-  { id: 'other',       label: 'Otro' },
 ];
 
-const WORKER_HARNESS_IDS = WORKER_HARNESSES.map((harness) => harness.id);
+const OTHER = { id: 'other', label: 'Other' };
 
-const isWorkerHarness = (id) => WORKER_HARNESS_IDS.includes(id);
+/**
+ * More harnesses this installation knows, from PRISM_HARNESSES: «id:Label» separated by commas,
+ * such as «aider:Aider,goose:Goose». An id is lowercase letters, digits and dashes.
+ */
+function extraHarnesses(env = process.env.PRISM_HARNESSES) {
+  if (!env) return [];
+  return String(env).split(',').map((entry) => {
+    const [id, ...rest] = entry.split(':');
+    const clean = id.trim().toLowerCase();
+    const label = rest.join(':').trim() || clean;
+    return /^[a-z0-9][a-z0-9-]{0,39}$/.test(clean) ? { id: clean, label: label.slice(0, 40) } : null;
+  }).filter(Boolean);
+}
+
+/** The ones we know, those of this installation, and «Other» last for any other. */
+function workerHarnesses() {
+  const list = [...DEFAULT_HARNESSES];
+  for (const extra of extraHarnesses()) {
+    if (!list.some((h) => h.id === extra.id || h.label.toLowerCase() === extra.label.toLowerCase())) list.push(extra);
+  }
+  return [...list, OTHER];
+}
+
+const isWorkerHarness = (id) => workerHarnesses().some((harness) => harness.id === id);
 
 /** @returns {string} The name to show, or the id itself if it is not one we know. */
-const harnessLabel = (id) => WORKER_HARNESSES.find((harness) => harness.id === id)?.label ?? String(id ?? '');
+const harnessLabel = (id) => workerHarnesses().find((harness) => harness.id === id)?.label ?? String(id ?? '');
+
+/**
+ * The harness an assignee names, by id or name in any case: an issue assigned to «Codex» is
+ * for whoever works from Codex to take. «Other» is not one: it names nobody in particular.
+ *
+ * @returns {{ id: string, label: string }|null}
+ */
+function harnessOfAssignee(name) {
+  if (typeof name !== 'string') return null;
+  const clean = name.trim().toLowerCase();
+  if (!clean) return null;
+  return workerHarnesses().find((h) => h.id !== OTHER.id && (h.id === clean || h.label.toLowerCase() === clean)) ?? null;
+}
 
 /**
  * What is kept of who worked, wherever it is shown: not the token it came with.
@@ -35,4 +70,4 @@ function workerSnapshot({ harness, member, model = null, label = null }) {
   return { harness, harnessLabel: harnessLabel(harness), member: { id: member.id, name: member.name }, model: model ?? null, label: label ?? null };
 }
 
-module.exports = { workerSnapshot, WORKER_HARNESSES, WORKER_HARNESS_IDS, isWorkerHarness, harnessLabel };
+module.exports = { workerSnapshot, workerHarnesses, extraHarnesses, isWorkerHarness, harnessLabel, harnessOfAssignee };

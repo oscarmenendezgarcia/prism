@@ -5,6 +5,8 @@
 
 'use strict';
 
+const { harnessOfAssignee } = require('./workerHarnesses');
+
 const AGENT_IDS = ['claude', 'opencode', 'pi', 'hermes'];
 
 const AGENT_DISPLAY_NAMES = { claude: 'Claude Code', opencode: 'opencode', pi: 'pi', hermes: 'Hermes' };
@@ -17,10 +19,10 @@ const CLAUDE_ALIASES = [
 
 const isAgentId = (value) => AGENT_IDS.includes(value);
 
-/** Names people cannot take: they would read as an agent, in an assignee or a signature. */
+/** Names people cannot take: they would read as an agent or a harness, in an assignee or a signature. */
 function isReservedName(name) {
   const clean = String(name).trim().toLowerCase();
-  return isAgentId(clean) || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
+  return isAgentId(clean) || harnessOfAssignee(clean) !== null || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
 }
 
 /** @returns {string|null} The agent this old assignee meant, if any. */
