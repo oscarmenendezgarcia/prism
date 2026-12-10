@@ -8,8 +8,9 @@
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/spaces` | List all spaces |
-| POST | `/spaces` | Create a space `{ name, workingDirectory?, pipeline? }` |
-| PUT | `/spaces/:id` | Rename/update a space `{ name?, workingDirectory?, pipeline? }` |
+| POST | `/spaces` | Create a space `{ name, key?, workingDirectory? }` |
+| GET | `/spaces/:id` | Get a space |
+| PUT | `/spaces/:id` | Rename/update a space `{ name?, key?, workingDirectory?, pinned?, pinnedRank? }` |
 | DELETE | `/spaces/:id` | Delete a space and all its tasks |
 
 ## Tasks (space-scoped)
@@ -108,8 +109,7 @@ create and update, and validated at the boundary:
 - `blockedByCount` — how many are still unfinished
 
 Deleting a task scrubs its id out of every other task's `dependsOn` in the same transaction, so
-no dangling reference survives. **`POST /runs` refuses a blocked task with 409 `TASK_BLOCKED`**;
-that check sits at the single entry point shared by the UI, MCP and REST.
+no dangling reference survives. An agent cannot claim a blocked issue: 409 `NOT_CLAIMABLE`.
 
 ### GET /tasks response shape
 
@@ -123,15 +123,6 @@ that check sits at the single entry point shared by the UI, MCP and REST.
 }
 ```
 
-## Activity
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/spaces/:spaceId/activity` | Space activity feed |
-| GET | `/activity` | Global activity feed |
-
-Params: `?type=`, `?limit=` (default 20, max 200), `?from=`, `?to=`, `?cursor=`
-
 ## Agent executor (off by default in 2.0)
 
 Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`. When it is off, these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).
@@ -144,33 +135,6 @@ Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUT
 | POST | `/runs/:runId/stop`, `/runs/:runId/resume` |
 | PUT | `/spaces/:spaceId/agents`, `/spaces/:spaceId/hooks` |
 | GET | `/harnesses` |
-
-## Pipeline runs
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/runs` | Start pipeline `{ spaceId, taskId, stages? }`. **409 `TASK_BLOCKED`** when the task has unfinished dependencies |
-| GET | `/runs/:runId` | Get run status |
-| GET | `/runs/:runId/stages/:n/log` | Stream stage log |
-| DELETE | `/runs/:runId` | Abort/delete run |
-
-## Config
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/config/files[?spaceId=]` | List editable config files. If `spaceId` is provided, also includes `<workingDirectory>/CLAUDE.md` and `<workingDirectory>/.claude/agents/*.md` from the space's project dir. |
-| GET | `/config/files/:fileId[?spaceId=]` | Read file content |
-| PUT | `/config/files/:fileId[?spaceId=]` | Write file content |
-
-### Config file scopes
-
-| Scope | Source |
-|-------|--------|
-| `global` | `~/.claude/*.md` |
-| `agent` | `~/.claude/agents/*.md` |
-| `project` | `./CLAUDE.md` (Prism's own project dir) |
-| `space-project` | `<space.workingDirectory>/CLAUDE.md` |
-| `space-agent` | `<space.workingDirectory>/.claude/agents/*.md` |
 
 ## Harnesses
 

@@ -8,7 +8,7 @@ Preguntas y respuestas: en el harness de cada uno, no en Prism (decisión de Osc
 
 ## 1. Identidad: token de agente
 
-- Un miembro crea en *Ajustes → Agentes* un token de agente: `harness` (lista cerrada + «otro»), `label` opcional («Codex del portátil»), espacios permitidos, caducidad (90 días por defecto).
+- Un miembro crea en *menú de usuario → API tokens* un token de agente: `harness` (lista cerrada + «otro»), `label` opcional («Codex del portátil»), espacios permitidos, caducidad (90 días por defecto).
 - Se apoya en los tokens de API que ya existen (`createApiToken`, `accounts.js`). Columnas nuevas en `api_tokens`: `kind` (`personal`|`agent`), `harness`, `label`, `space_ids` (JSON, `null` = todos los espacios del miembro). `POST /api/v1/tokens {kind:'agent', harness, label?, spaceIds?, days?}`; lista de harness en `GET /api/v1/worker-harnesses` (`claude-code`, `codex`, `opencode`, `pi`, `hermes`, `codync`, `cursor`, `gemini`, los que añada la instalación con `PRISM_HARNESSES="aider:Aider,goose:Goose"` y `other`=«Other» al final).
 - Quien llama queda como el miembro (`role` = el suyo, como mucho `member`) más `agent: { tokenId, harness, harnessLabel, label, spaceIds }`; `readActor` sigue devolviendo el nombre del miembro y `readWorker(req)` el bloque del agente. El **miembro** lo garantiza el token; el **harness** es lo que el miembro declaró (no se puede verificar). Como pista secundaria se guarda `clientInfo.name` del `initialize` del MCP.
 - El **modelo** lo declara el agente al reclamar (`model`, opcional). Se muestra, no se usa para permisos.
@@ -71,7 +71,7 @@ Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (t
 
 ## 4. Conectar un harness
 
-Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_URL` y `PRISM_TOKEN`. Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync. Quien no hable MCP usa la REST con `Authorization: Bearer`.
+Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_TOKEN` (el token de agente del miembro) y `KANBAN_API_URL` (dónde está Prism, si no es `http://localhost:3000/api/v1`). Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync — con lo probado con cada uno en [`harnesses.md`](harnesses.md). Quien no hable MCP usa la REST con `Authorization: Bearer`.
 
 ## 5. Qué se va
 

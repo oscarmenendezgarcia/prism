@@ -1,0 +1,60 @@
+# Security
+
+## Supported versions
+
+| Version | Supported |
+|---------|-----------|
+| 2.0 (beta) | Yes |
+| 1.7.x | Security fixes only, on the `v1.x` branch |
+| Older | No |
+
+## Reporting a vulnerability
+
+Report it privately through GitHub: on
+[the repository](https://github.com/oscarmenendezgarcia/prism), *Security → Report a
+vulnerability*. Please do not open a public issue.
+
+Say what is affected, how to reproduce it, and the version. You will get an answer there.
+
+## Security model
+
+**Where it listens.** Prism listens on `127.0.0.1` by default. There it refuses requests whose
+`Host` header does not name this machine or a name in `ALLOWED_HOSTS` (against DNS rebinding).
+On any address, it refuses browser requests whose `Origin` is neither same-origin nor in
+`ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or Docker, which publishes
+the port on every interface of the host) exposes the sign-in page to whoever can reach it; put
+it behind HTTPS.
+
+**Accounts.** Apart from signing in, making the first account, and opening an invitation or a
+reset link, every request to the API needs an account. The first account, the admin, is made
+with a setup code the server prints on its first run and keeps in `<dataDir>/setup-code`, so
+whoever arrives first cannot take it. Roles — viewer, member, admin — are checked on every route
+(`src/utils/permissions.js`); a route that is not listed may be read by anyone signed in and
+changed only by an admin. Failed sign-ins are limited per client and per email.
+
+**Sessions.** An `HttpOnly`, `SameSite=Lax` cookie, `Secure` over HTTPS, valid for 30 days and
+renewed with use. Turning an account off ends its sessions.
+
+**Secrets at rest.** Passwords are scrypt hashes. Sessions, invitation and reset links, and API
+tokens are stored only as SHA-256 hashes: a copy of the database gives no way in
+(`src/services/accounts.js`).
+
+**Who signs a change** comes from the session or the token, never from the request.
+
+**Personal API tokens** act as their person, never above their role; a read-only one acts as a
+viewer. No token can manage accounts, invitations or tokens.
+
+**Agent tokens** act as the member who made them, and at most as a member, even when that
+member is an admin. They work only in the spaces chosen for them, and cannot delete issues or
+spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and
+tokens (`agentMayRequest`). A viewer's agent token only reads. They expire (30, 90 or 365 days)
+and stop working when their member's account is turned off.
+
+**The harness is declared, not verified.** An agent token says which harness it is for because
+its member said so. The member is what the token guarantees; the harness and the model shown on
+a card are what the member and the agent declared.
+
+**Text written by people is untrusted input.** Issue titles, descriptions and comments reach
+agents as they are. Only the legacy agent executor (off by default, `PRISM_EXECUTOR=1`, removed
+in 2.1) wraps that text as untrusted in its prompts; an agent working from its own harness reads
+it through the MCP server or the API without that marking, and should treat it as untrusted.
