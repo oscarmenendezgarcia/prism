@@ -149,8 +149,11 @@ describe('checkBetterSqlite3', () => {
 // ---------------------------------------------------------------------------
 
 describe('checkClaudeCli', () => {
+  const EXECUTOR_ON = { PRISM_EXECUTOR: '1' };
+
   it('passes when spawnSync returns status 0 and a version string', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: {
         spawnSync: () => ({ status: 0, stdout: '1.2.3 (Claude Code)\n', stderr: '', error: null }),
       },
@@ -160,8 +163,9 @@ describe('checkClaudeCli', () => {
     assert.ok(result.message.includes('1.2.3'));
   });
 
-  it('fails when spawnSync returns status 127 (not found)', () => {
+  it('fails when spawnSync returns status 127 (not found) with PRISM_EXECUTOR=1', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: {
         spawnSync: () => ({ status: 127, stdout: '', stderr: 'not found', error: null }),
       },
@@ -171,8 +175,9 @@ describe('checkClaudeCli', () => {
     assert.ok(result.message.includes('127'));
   });
 
-  it('fails on ENOENT error (binary not in PATH)', () => {
+  it('fails on ENOENT error (binary not in PATH) with PRISM_EXECUTOR=1', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: {
         spawnSync: () => ({
           status: null,
@@ -187,8 +192,9 @@ describe('checkClaudeCli', () => {
     assert.ok(result.message.toLowerCase().includes('not found'));
   });
 
-  it('fails on ETIMEDOUT error (process hangs)', () => {
+  it('fails on ETIMEDOUT error (process hangs) with PRISM_EXECUTOR=1', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: {
         spawnSync: () => ({
           status: null,
@@ -203,8 +209,9 @@ describe('checkClaudeCli', () => {
     assert.ok(result.message.includes('timed out'));
   });
 
-  it('fails on non-zero non-127 exit code', () => {
+  it('fails on non-zero non-127 exit code with PRISM_EXECUTOR=1', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: {
         spawnSync: () => ({ status: 1, stdout: '', stderr: 'error', error: null }),
       },
@@ -215,9 +222,36 @@ describe('checkClaudeCli', () => {
 
   it('result name is "claude-cli"', () => {
     const ctx = makeCtx({
+      env: EXECUTOR_ON,
       deps: { spawnSync: () => ({ status: 0, stdout: '1.0.0', error: null }) },
     });
     assert.equal(checkClaudeCli(ctx).name, 'claude-cli');
+  });
+
+  it('only warns when claude is not in PATH and the executor is off', () => {
+    const ctx = makeCtx({
+      env: {},
+      deps: {
+        spawnSync: () => ({
+          status: null,
+          stdout: '',
+          stderr: '',
+          error: Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+        }),
+      },
+    });
+    const result = checkClaudeCli(ctx);
+    assert.equal(result.status, 'warn');
+    assert.match(result.message, /not found in PATH/);
+    assert.match(result.message, /PRISM_EXECUTOR=1/);
+  });
+
+  it('only warns on a non-zero exit when the executor is off', () => {
+    const ctx = makeCtx({
+      env: { PRISM_EXECUTOR: '0' },
+      deps: { spawnSync: () => ({ status: 1, stdout: '', stderr: 'error', error: null }) },
+    });
+    assert.equal(checkClaudeCli(ctx).status, 'warn');
   });
 });
 
@@ -392,7 +426,7 @@ describe('CHECKS array', () => {
       for (const fn of CHECKS) {
         const r = fn(ctx);
         assert.ok(typeof r.name    === 'string' && r.name.length > 0,    `${fn.name}: name missing`);
-        assert.ok(r.status === 'pass' || r.status === 'fail',             `${fn.name}: bad status`);
+        assert.ok(['pass', 'warn', 'fail'].includes(r.status),          `${fn.name}: bad status`);
         assert.ok(typeof r.message === 'string' && r.message.length > 0, `${fn.name}: message missing`);
       }
     } finally {
@@ -431,6 +465,17 @@ describe('formatText', () => {
     const out = formatText(mixedResults);
     assert.ok(out.includes('5/6 checks passed'));
     assert.ok(out.includes('1 failed'));
+  });
+
+  it('counts a warning apart, and a warning alone is not a failure', () => {
+    const results = [
+      ...passingResults.slice(0, 3),
+      { name: 'claude-cli', status: 'warn', message: 'not found in PATH' },
+      ...passingResults.slice(4),
+    ];
+    const out = formatText(results);
+    assert.ok(out.includes('5/6 checks passed — 1 warning.'), out);
+    assert.ok(!out.includes('failed'));
   });
 
   it('includes check names in output', () => {
@@ -501,7 +546,7 @@ describe('integration: prism doctor --json', () => {
 
       for (const check of json.checks) {
         assert.ok(typeof check.name    === 'string', `name must be string in ${JSON.stringify(check)}`);
-        assert.ok(check.status === 'pass' || check.status === 'fail');
+        assert.ok(['pass', 'warn', 'fail'].includes(check.status));
         assert.ok(typeof check.message === 'string');
       }
     } finally {
@@ -568,6 +613,20 @@ describe('integration: prism doctor --json', () => {
         { NO_COLOR: '1' });
       assert.ok(result.stdout.includes('prism doctor'), `stdout: ${result.stdout}`);
       assert.ok(result.stdout.includes('checks passed'), `stdout: ${result.stdout}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('a missing claude CLI does not fail the doctor unless PRISM_EXECUTOR=1', () => {
+    const tmp = makeTmp();
+    try {
+      // An empty PATH hides claude (and git, which still fails on its own).
+      const off = JSON.parse(runCli(['doctor', '--json', '--data-dir', tmp], { PATH: '', PRISM_EXECUTOR: '' }).stdout);
+      assert.equal(off.checks.find(c => c.name === 'claude-cli').status, 'warn');
+
+      const on = JSON.parse(runCli(['doctor', '--json', '--data-dir', tmp], { PATH: '', PRISM_EXECUTOR: '1' }).stdout);
+      assert.equal(on.checks.find(c => c.name === 'claude-cli').status, 'fail');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

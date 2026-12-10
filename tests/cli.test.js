@@ -163,6 +163,23 @@ describe('bin/cli.js', () => {
     }
   });
 
+  it('init --token/--url write the MCP entry env and never print the token', () => {
+    const tmp  = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-cli-token-'));
+    const home = path.join(tmp, 'home');
+    fs.mkdirSync(home);
+    try {
+      const env = { ...process.env, HOME: home };
+      delete env.PRISM_TOKEN;
+      const result = runCli(['init', '--data-dir', path.join(tmp, 'data'), '--token', 'cli-secret', '--url=http://prism.lan:4000'], { env });
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(!result.stdout.includes('cli-secret') && !result.stderr.includes('cli-secret'));
+      const entry = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).mcpServers.prism;
+      assert.deepEqual(entry.env, { KANBAN_API_URL: 'http://prism.lan:4000/api/v1', PRISM_TOKEN: 'cli-secret' });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('init is idempotent (running twice does not overwrite settings.json)', () => {
     const tmp  = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-cli-idempotent-'));
     try {
@@ -196,7 +213,7 @@ describe('bin/cli.js', () => {
       runCli(['init', '--data-dir', tmp, '--silent', '--force']);
 
       const content = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-      assert.ok(content.pipeline, '--force should restore default settings with pipeline key');
+      assert.deepEqual(content, { ui: { theme: 'dark' } }, '--force should restore default settings');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

@@ -8,7 +8,7 @@
  * output as human-readable text (default) or machine-readable JSON (--json).
  *
  * Exit codes:
- *   0 — all checks passed
+ *   0 — no check failed (warnings do not count)
  *   1 — one or more checks failed (or uncaught internal error)
  */
 
@@ -24,9 +24,10 @@ const PACKAGE_ROOT = path.resolve(__dirname, '..');
 // ANSI color helpers
 // ---------------------------------------------------------------------------
 
-const ANSI_GREEN = '\x1b[32m';
-const ANSI_RED   = '\x1b[31m';
-const ANSI_RESET = '\x1b[0m';
+const ANSI_GREEN  = '\x1b[32m';
+const ANSI_YELLOW = '\x1b[33m';
+const ANSI_RED    = '\x1b[31m';
+const ANSI_RESET  = '\x1b[0m';
 
 /**
  * Returns true when the process stdout is a real TTY and NO_COLOR is unset.
@@ -36,8 +37,11 @@ function shouldColorize() {
   return Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 }
 
-function green(str) { return shouldColorize() ? `${ANSI_GREEN}${str}${ANSI_RESET}` : str; }
-function red(str)   { return shouldColorize() ? `${ANSI_RED}${str}${ANSI_RESET}`   : str; }
+function green(str)  { return shouldColorize() ? `${ANSI_GREEN}${str}${ANSI_RESET}`  : str; }
+function yellow(str) { return shouldColorize() ? `${ANSI_YELLOW}${str}${ANSI_RESET}` : str; }
+function red(str)    { return shouldColorize() ? `${ANSI_RED}${str}${ANSI_RESET}`    : str; }
+
+const STATUS_ICONS = { pass: () => green('✓'), warn: () => yellow('!'), fail: () => red('✗') };
 
 // ---------------------------------------------------------------------------
 // Text formatter
@@ -49,26 +53,31 @@ const NAME_COL_WIDTH = 26;
 /**
  * Format an array of check results as human-readable text.
  *
- * @param {{ name: string, status: 'pass'|'fail', message: string }[]} results
+ * @param {{ name: string, status: 'pass'|'warn'|'fail', message: string }[]} results
  * @returns {string}
  */
 function formatText(results) {
   const lines = ['prism doctor — environment check', ''];
 
   for (const r of results) {
-    const icon    = r.status === 'pass' ? green('✓') : red('✗');
+    const icon    = (STATUS_ICONS[r.status] || STATUS_ICONS.fail)();
     const padded  = r.name.padEnd(NAME_COL_WIDTH);
     lines.push(`  ${icon} ${padded} ${r.message}`);
   }
 
-  const passed = results.filter(r => r.status === 'pass').length;
-  const failed = results.length - passed;
+  const passed   = results.filter(r => r.status === 'pass').length;
+  const warnings = results.filter(r => r.status === 'warn').length;
+  const failed   = results.length - passed - warnings;
+
+  const outcomes = [];
+  if (warnings > 0) outcomes.push(`${warnings} warning${warnings === 1 ? '' : 's'}`);
+  if (failed > 0)   outcomes.push(`${failed} failed`);
 
   lines.push('');
-  if (failed === 0) {
+  if (outcomes.length === 0) {
     lines.push(`${passed}/${results.length} checks passed.`);
   } else {
-    lines.push(`${passed}/${results.length} checks passed — ${failed} failed.`);
+    lines.push(`${passed}/${results.length} checks passed — ${outcomes.join(', ')}.`);
   }
 
   return lines.join('\n');
@@ -124,7 +133,7 @@ function run(flags = {}) {
 
     // ── Run checks ────────────────────────────────────────────────────────────
     const results = CHECKS.map(fn => fn(ctx));
-    const ok      = results.every(r => r.status === 'pass');
+    const ok      = results.every(r => r.status !== 'fail');
 
     // ── Format and output ─────────────────────────────────────────────────────
     if (flags.json) {
