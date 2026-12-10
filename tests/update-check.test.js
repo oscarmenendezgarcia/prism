@@ -17,6 +17,7 @@ const {
   fetchLatestVersion,
   compareVersions,
   isNewer,
+  offeredTo,
   isCacheValid,
   runUpdateCheck,
 } = require('../bin/update-check.js');
@@ -67,6 +68,21 @@ describe('isNewer', () => {
   test('a newer beta, and the release, are offered to a beta install', () => {
     assert.equal(isNewer('2.0.0-beta.1', '2.0.0-beta.2'), true);
     assert.equal(isNewer('2.0.0-beta.1', '2.0.0'), true);
+  });
+});
+
+describe('offeredTo', () => {
+  test('a prerelease is offered to a beta install, never to a release one', () => {
+    assert.equal(offeredTo('1.7.1', 'latest', '1.7.2'), true);
+    assert.equal(offeredTo('1.7.1', 'latest', '2.0.0-beta.1'), false, 'npm latest is a pointer someone can move');
+    assert.equal(offeredTo('2.0.0-beta.1', 'next', '2.0.0-beta.2'), true);
+    assert.equal(offeredTo('2.0.0-beta.1', 'next', '2.0.0'), true);
+  });
+
+  test('nothing is offered that is not newer', () => {
+    assert.equal(offeredTo('1.7.2', 'latest', '1.7.1'), false);
+    assert.equal(offeredTo('2.0.0-beta.2', 'next', '2.0.0-beta.1'), false);
+    assert.equal(offeredTo('1.7.1', 'latest', '1.7.1'), false);
   });
 });
 
@@ -132,6 +148,17 @@ describe('runUpdateCheck', () => {
 
     assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/next'], 'the latest cache is not reused');
     assert.deepEqual(notices, []);
+  });
+
+  test('a 1.x install is never offered the 2.0 beta, whoever put it under latest', async (t) => {
+    const notices = [];
+    t.mock.method(process.stderr, 'write', (msg) => { notices.push(msg); return true; });
+    const urls = [];
+
+    await runUpdateCheck({ installedVersion: '1.7.1', fetchFn: registryReturning('2.0.0-beta.1', urls) });
+
+    assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/latest']);
+    assert.deepEqual(notices, [], 'a release that starts on a clean database is never pushed by a notice');
   });
 
   test('never announces a lower version', async (t) => {

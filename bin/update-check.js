@@ -100,7 +100,32 @@ const NPM_REGISTRY_URL = 'https://registry.npmjs.org/prism-kanban';
  * @returns {'next'|'latest'}
  */
 function distTagFor(version) {
-  return parseVersion(version).prerelease.length > 0 ? 'next' : 'latest';
+  return isPrerelease(version) ? 'next' : 'latest';
+}
+
+/**
+ * @param {string} version
+ * @returns {boolean} whether it carries a `-` prerelease suffix
+ */
+function isPrerelease(version) {
+  return parseVersion(version).prerelease.length > 0;
+}
+
+/**
+ * The one rule of the channels: a prerelease is only ever offered to someone
+ * already living on `next`. npm's `latest` is a pointer a person moves by hand,
+ * and `npm publish` without `--tag next` moves it to a beta — a 1.x install must
+ * never be walked onto a release that starts on a clean database by a notice it
+ * did not ask for, nor by the `prism update` that notice tells them to run.
+ *
+ * @param {string} installed
+ * @param {'latest'|'next'} distTag - the channel the install updates from
+ * @param {string} candidate
+ * @returns {boolean}
+ */
+function offeredTo(installed, distTag, candidate) {
+  if (!isNewer(installed, candidate)) return false;
+  return distTag === 'next' || !isPrerelease(candidate);
 }
 
 /**
@@ -249,7 +274,7 @@ async function runUpdateCheck(opts = {}) {
       }
     }
 
-    if (isNewer(installed, latestVersion)) {
+    if (offeredTo(installed, distTag, latestVersion)) {
       printUpdateNotice(installed, latestVersion);
     }
   } catch {
@@ -278,6 +303,8 @@ module.exports = {
   distTagFor,
   fetchLatestVersion,
   isNewer,
+  isPrerelease,
+  offeredTo,
   getCachePath,
   // Exported for tests
   runUpdateCheck,
