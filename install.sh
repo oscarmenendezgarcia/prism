@@ -96,7 +96,7 @@ if _need_node; then
     fi
 
     # Source nvm for the rest of this script
-    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban && prism init"
+    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban@1 && prism init"
   fi
 
   info "Installing Node.js LTS via nvm..."
@@ -118,8 +118,8 @@ fi
 # Step 3 — Install prism-kanban globally
 # ---------------------------------------------------------------------------
 
-info "Installing prism-kanban globally..."
-npm install -g prism-kanban
+info "Installing prism-kanban 1.x globally (the stable channel)..."
+npm install -g prism-kanban@1
 
 # Verify the CLI is on PATH
 if ! command -v prism > /dev/null 2>&1; then

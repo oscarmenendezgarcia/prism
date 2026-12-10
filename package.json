@@ -1,6 +1,6 @@
 {
   "name": "prism-kanban",
-  "version": "1.7.1",
+  "version": "2.0.0-beta.1",
   "description": "The board where your team and its agents, from any harness, take work, and you always see who is behind it.",
   "bin": {
     "prism": "bin/cli.js"

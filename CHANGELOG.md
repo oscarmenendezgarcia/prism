@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0-beta.1] — unreleased
+## [2.0.0-beta.1] — 2026-12-10
 
 Headline: **the board where your team and its agents, from any harness, take work — and you
 always see who is behind it.** Prism stops running agents itself. Agents from Claude Code,
