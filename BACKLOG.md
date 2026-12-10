@@ -1,7 +1,7 @@
 # Prism v2 — Backlog
 
 Lo lleva Iris. **Única fuente** desde el 08/12/2026: incluye el backlog de Dédalo (`~/Projects/prism-v2-plan/BACKLOG.md`, ya retirado). Zeus lo revisa cada día a las 11:00.
-Base: `origin/v2` (1b22fb3). `main` y npm `prism-kanban` siguen en v1.7.1. Entregas 1–4 hechas (PRs #219–#227).
+Base: `origin/v2` (dbe1f01, 10/12). `main` y npm `prism-kanban` siguen en v1.7.1. Fusionados en `v2` las entregas 1–4 (#219–#227) y el cierre de la 2.0 (#228–#239).
 
 Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
@@ -12,7 +12,16 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-**Ninguna abierta.** Quedan solo los OK de ejecución, cuando toque: merge `v2` → `main`, publicar la beta en `next` y publicar la 2.0.0.
+**La 2.0.0-beta.1 está lista para publicar — pendiente del OK de Oscar** (10/12, Iris). El checklist de abajo está todo en verde menos dos cosas que no bloquean (el tercer harness y el móvil físico). Lo que lleva el OK, en orden:
+
+1. Subir `version` a `2.0.0-beta.1` en `package.json` (hoy 1.7.1) y fijar `install.sh` a `prism-kanban@1` para que el one-liner no lleve a nadie a la beta.
+2. `npm publish --tag next` (el `--tag` es obligatorio: sin él `latest` apuntaría a una beta y `prism update` se lo ofrecería a quien tenga 1.7).
+3. Tag `v2.0.0-beta.1` → la imagen `ghcr.io/oscarmenendezgarcia/prism:next` (#235 ya la construye y publica sola con el tag).
+4. 1-2 semanas con nuestros bots; después, merge `v2` → `main` (G, merge commit solo para esa PR) y 2.0.0.
+
+**Con el OK pendiente no se hace nada de esto**: ni tag, ni npm, ni GHCR, ni `main`.
+
+Antes de ese OK no había ninguna decisión abierta.
 
 ### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
 
@@ -55,8 +64,8 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Ruta de cierre (tras A–J)
 
-1. Ahora: retirar el ejecutor de la UI, lista de harness abierta, actor tipado completo.
-2. Docs (README con la frase de A, docs/, SECURITY.md), CHANGELOG, imagen Docker en GHCR, guías de harness.
+1. ~~Retirar el ejecutor de la UI, lista de harness abierta, actor tipado completo~~ — hecho: #233, #234 (+ #236), #237.
+2. ~~Docs (README con la frase de A, docs/, SECURITY.md), CHANGELOG, imagen Docker en GHCR, guías de harness~~ — hecho: #235 (imagen) y #239 (README con capturas, CHANGELOG, SECURITY.md, `docs/harnesses.md`, `mcp/README.md`, `docs/` al día). Además #238: el CLI de la beta (canales, `prism init --token/--url`, `doctor`).
 3. `2.0.0-beta.1` en `next` (**OK de Oscar**) → 1-2 semanas con nuestros bots (Zeus, Dédalo, Prometeo…) cogiendo tareas reales. ⌘K entra solo si está lista aquí.
 4. Arreglos de la beta → PR `v2` → `main` con merge commit (**OK de Oscar**) → tag, release, `npm publish` 2.0.0 e imagen `:2` (**OK de Oscar**).
 
@@ -73,13 +82,14 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 - [x] `prism init` registra el MCP donde Claude Code lo lee (#229)
 - [x] Contrato de agentes programado (#231) y chip en la UI (#232)
-- [ ] Contrato probado con ≥3 harness reales
+- [ ] Contrato probado con ≥3 harness reales — **2 de 3**: Claude Code y pi, de punta a punta contra el tablero y su historial (10/12). OpenCode y Hermes no tienen proveedor de modelo con sesión en esta máquina y Codex no está instalado; sus comandos salen de la ayuda de cada CLI. Pendiente de una máquina con proveedor (Dédalo lleva Hermes).
 - [x] Ejecutor fuera de la UI (C) (#233)
-- [ ] README, docs/ y SECURITY.md describen la v2
-- [ ] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración)
-- [ ] Imagen Docker en GHCR, proxy inverso y móvil probados
-- [ ] Empaquetado probado en directorio limpio
-- [ ] `2.0.0-beta.1` en `next` (OK de Oscar) y 1-2 semanas de beta
+- [x] README, docs/ y SECURITY.md describen la v2 (#239; claims comprobados contra el código, y el modelo de seguridad ejecutado: `Host` en loopback, `Origin` en cualquier bind, cookie de sesión)
+- [x] CHANGELOG 2.0.0 (instalación nueva, sin guía de migración) (#239)
+- [x] Imagen Docker en GHCR (#235) — construida y probada en local (194 MB, arranca como `node`, `/data` sobrevive al reinicio, MCP con el SDK, `prism` en el PATH); el push solo con tag `v2.*`
+- [x] Proxy inverso probado (10/12): con un proxy que reescribe `Host` y añade `X-Forwarded-For`, `ALLOWED_HOSTS` deja pasar el nombre público, `ALLOWED_ORIGINS` la URL pública, un `Origin` desconocido sigue en 403, y con `PRISM_TRUST_PROXY=1` el bloqueo de intentos de acceso va por cliente y no por la IP del proxy (sin la variable, el proxy carga con la culpa, como dice la guía)
+- [x] Empaquetado probado en directorio limpio (#238): `npm pack` → `npm i -g` → servidor → token de agente → `prism init --token` → el MCP de esa entrada encuentra, reclama, informa, se bloquea y entrega; `~/.claude.json` en 0600, sin filtrar el token y sin tocar otras entradas
+- [ ] `2.0.0-beta.1` en `next` (OK de Oscar) y 1-2 semanas de beta — con el bump de `package.json` y `install.sh` fijado a `@1` (paso 1 de «Decisiones pendientes»)
 - [ ] PR `v2` → `main` con merge commit (OK de Oscar)
 - [ ] Tag, release de GitHub, `npm publish` 2.0.0 (OK de Oscar)
 - [ ] Limpieza de ramas y worktrees
@@ -97,7 +107,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 - **Descripción en Markdown** [autónomo] · S — *Hecho: PR #230 fusionada en `v2` (43b9ddb, 08/12) tras pasada en navegador (render, HTML escapado, sin cargar imágenes, clic/Escape/doble clic, sin errores de consola). Detalle: el enlace `javascript:` queda con estilo de enlace sin href*
   - Hoy es un textarea plano (`TaskDetailPanel.tsx:697`). Se ve renderizada y se edita al pulsar; mismo renderizado seguro que los comentarios (los agentes escriben ahí).
   - Terminado: tests de render, edición y enlaces/HTML seguros; build OK; PR contra `v2`.
-- **Lista de harness abierta** [autónomo] · S — *PR #234 abierta (10/12): reviewer OK en la 2.ª pasada (la 1.ª bloqueó: 2 P1 y 4 P2, corregidos); 981 · 1214 · 82 y build OK. Asignar a «Codex» = solo un agente de Codex puede cogerla; `PRISM_HARNESSES` amplía la lista; «Other» no asignable; filtros por asignado encuentran el harness; el ejecutor solo aparece con `PRISM_EXECUTOR=1`.* Tras #233 el selector de asignado aún ofrece los agentes del ejecutor (Claude Code, opencode…) como «(off here)»: se resuelve aquí. Hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
+- ~~**Lista de harness abierta**~~ [autónomo] · S — *Hecho: PR #234 (+ #236) fusionadas en `v2` (fa2b928, cfba497, 10/12). Antes (10/12): reviewer OK en la 2.ª pasada (la 1.ª bloqueó: 2 P1 y 4 P2, corregidos); 981 · 1214 · 82 y build OK. Asignar a «Codex» = solo un agente de Codex puede cogerla; `PRISM_HARNESSES` amplía la lista; «Other» no asignable; filtros por asignado encuentran el harness; el ejecutor solo aparece con `PRISM_EXECUTOR=1`.* Tras #233 el selector de asignado aún ofrece los agentes del ejecutor (Claude Code, opencode…) como «(off here)»: se resuelve aquí. Hoy `src/utils/agents.js` solo admite claude, opencode, pi y hermes, y la API rechaza «Codex» (`'Codex' is not on the team`; hallazgo de Prometeo, 08/12).
   - Ojo (Iris, 08/12): `AGENT_IDS` es también la lista de CLI del ejecutor (`taskRuns.js`, `taskRunner.js`): añadir Codex ahí haría que el ejecutor intente lanzarlo. Y el brief dice que el responsable es una persona y el harness sale del token (#231). Plan: separar «harness conocidos» (tokens, chip, filtros) de «CLI del ejecutor», y que asignar a «Codex» signifique «lo puede coger Codex» en vez de un asignado agente. Se hace sobre `v2` cuando entre #231.
   - Terminado: lista por defecto Codex, Claude Code, OpenCode, pi, Hermes y Codync, ampliable por instalación (ajuste) y con «otro» + nombre libre; asignar a «Codex» funciona en API y MCP; nombres reservados al día; tests.
 - **Tokens de agente (miembro + harness)** [autónomo; con la recomendación de B mientras Oscar no diga otra cosa] · M — *Hecho: PR #231 fusionada en `v2` (6951506, 08/12)*
@@ -113,7 +123,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
   - Terminado: como el boceto (estados con texto, teclado, móvil); revisado con `impeccable` y el reviewer; tests de componente.
 - **Filtro por harness y miembro + «Te esperan»** [autónomo] · S — *API en #231, UI en #232*
   - Terminado: facetas guardables en filtros guardados; tests.
-- **Actor tipado en `task_history` desde el día 1** [autónomo; aprobado por Oscar vía Zeus 08/12] · M — *rama `feat/v2-typed-actor` (10/12), en revisión: `actor_kind`, `member_id`, `harness`, `model`, `request_id`, `trusted`, `corrects_id` desde la sesión/token (AsyncLocalStorage por petición), export JSONL de correcciones (`GET /api/v1/history/corrections`, solo admin); 981 · 82 verdes. **Simplificación:** la tabla `command_bar_proposals` (frase, snapshot, propuesta) se hace con ⌘K, que es quien la rellena; hoy no tendría filas.*
+- ~~**Actor tipado en `task_history` desde el día 1**~~ [autónomo; aprobado por Oscar vía Zeus 08/12] · M — *Hecho: PR #237 fusionada en `v2` (425d1ba, 10/12). Probado contra el tip: 8 filas del historial atribuidas al agente con harness y modelo, creación atribuida al miembro, y la corrección de una persona sale en el export JSONL: `actor_kind`, `member_id`, `harness`, `model`, `request_id`, `trusted`, `corrects_id` desde la sesión/token (AsyncLocalStorage por petición), export JSONL de correcciones (`GET /api/v1/history/corrections`, solo admin); 981 · 82 verdes. **Simplificación:** la tabla `command_bar_proposals` (frase, snapshot, propuesta) se hace con ⌘K, que es quien la rellena; hoy no tendría filas.*
   - Hoy `task_history.actor` es texto libre (nombre del usuario, cabecera `X-Prism-Actor` declarable, o «API»/«Prism»): no distingue persona, agente ni modelo.
   - Añadir `actor_kind` (`member` | `agent` | `command_bar` | `system`), `member_id`, `harness`, `model` y `request_id` (agrupa las acciones de una misma orden ⌘K); el tipo sale del token o la sesión, nunca de la cabecera.
   - Correcciones: si una persona cambia un campo cuyo último valor puso un agente o la barra, el evento guarda `corrects_id` → par (propuesta, corrección) listo para entrenar. Export JSONL de esos pares.
@@ -150,14 +160,14 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 
 - ~~**Sin preguntas ni respuestas en Prism (en #232)**~~ · S — **hecho y fusionado con #232** (02f0cc9…f31787a). Decisiones con menos piezas: el reclamo solo tiene `working | blocked`; `kanban_block_task(id, reason)` basta; el agente sale del bloqueo informando progreso (fuera `unblock` en API, MCP y botón); un bloqueado no caduca (la persona responde en el harness, puede tardar) y se libera a mano, al borrar su token o al desactivar al miembro; `?waiting=1` = bloqueados; se ve «Waiting for you: motivo · hace X». Fuera `kanban_answer_comment`, `options`, «?N» y Answer. Queda solo para el ejecutor antiguo (se va con «Retirar el ejecutor de la UI»): tipos `question`/`answer` en REST, el formulario de respuesta y `pendingQuestionText`. Tests 967/81/1265, build OK, reviewer sin P0/P1. Capturas: `workspace/pr232-sin-preguntas.html`. Terminado: CI verde y Oscar ve las capturas.
-- **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M
+- **Conectar cada harness (docs + prueba real)** [autónomo; consultar a Hefesto si algo pesa en la Spark] · M — *guía hecha en #239 (`docs/harnesses.md`); probados de verdad Claude Code y pi (10/12). Quedan OpenCode, Codex y Hermes: hace falta una máquina con proveedor de modelo con sesión para ellos*
   - Terminado: guía para Claude Code, Codex, OpenCode, pi, Hermes y Codync; tres harness reales cogen, se bloquean y entregan una tarea con PR en una instalación de prueba.
-- **CHANGELOG 2.0.0** [autónomo] · S — *escrito en la rama `docs/v2-changelog` (10/12), sale en la PR de docs.* entra: agentes externos, chip, actor tipado; se va: pipelines, Folio, terminal, ejecutor (apagado); instalación nueva. Terminado: sección 2.0.0-beta.1 en CHANGELOG.md.
-- **docs/ al día y SECURITY.md** [autónomo] · M — *en curso en `docs/v2-changelog` (10/12).* sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente. Terminado: grep sin pipelines/Folio/ejecutor salvo notas de retirada.
-- **README de la v2** [autónomo; frase de A] · M — *texto en curso en `docs/v2-changelog`; capturas reales después.* qué es, instalar en un comando, conectar un agente, capturas nuevas. Terminado: README en `v2` con capturas reales.
-- **Imagen Docker en GHCR** [autónomo hasta el push de la imagen; H aceptada] · M — *PR #235 abierta (10/12): imagen de 194 MB (arm64) probada en local (setup, datos tras reinicio, CLI); el workflow solo publica con tag `v2.*` (`-beta` → `:next`). Pendiente: CI de la PR.* workflow que construye `ghcr.io/oscarmenendezgarcia/prism` en tags (`2.0.0-beta.1` → `:next`). Terminado: la imagen se construye y arranca en local con volumen de datos; el workflow solo publica con tag (el tag lo pone Oscar).
-- **Probar proxy inverso y móvil** [autónomo; el móvil físico, Oscar] · M
-- **Empaquetar** [autónomo] · S — `npm pack` en directorio limpio: `prism init`, login, incidencia, un agente reclama por MCP.
+- ~~**CHANGELOG 2.0.0**~~ [autónomo] · S — *Hecho: #239 fusionada en `v2` (dbe1f01, 10/12).* entra: agentes externos, chip, actor tipado; se va: pipelines, Folio, terminal, ejecutor (apagado); instalación nueva. Terminado: sección 2.0.0-beta.1 en CHANGELOG.md.
+- ~~**docs/ al día y SECURITY.md**~~ [autónomo] · M — *Hecho: #239 (10/12). Además `mcp/README.md` reescrito (describía el MCP de la 1.x) y `docs/agent-contract.md` corregido (`PRISM_URL` → `KANBAN_API_URL`).* sin referencias a lo quitado; endpoints y MCP coinciden con el código; modelo de tokens de agente. Terminado: grep sin pipelines/Folio/ejecutor salvo notas de retirada.
+- ~~**README de la v2**~~ [autónomo; frase de A] · M — *Hecho: #239 (10/12), con tres capturas reales de 2.0.* qué es, instalar en un comando, conectar un agente, capturas nuevas. Terminado: README en `v2` con capturas reales.
+- ~~**Imagen Docker en GHCR**~~ [autónomo hasta el push de la imagen; H aceptada] · M — *Hecho: #235 fusionada en `v2` (a19f3cc, 10/12). Antes:* imagen de 194 MB (arm64) probada en local (setup, datos tras reinicio, CLI); el workflow solo publica con tag `v2.*` (`-beta` → `:next`). Pendiente: CI de la PR.* workflow que construye `ghcr.io/oscarmenendezgarcia/prism` en tags (`2.0.0-beta.1` → `:next`). Terminado: la imagen se construye y arranca en local con volumen de datos; el workflow solo publica con tag (el tag lo pone Oscar).
+- ~~**Probar proxy inverso y móvil**~~ [autónomo; el móvil físico, Oscar] · M — proxy inverso probado el 10/12 (ver checklist). **Queda el móvil físico, que solo puede hacerlo Oscar**: abrir el tablero desde el móvil y decir si la lista, el chip y el detalle se ven bien (en móvil la lista oculta la columna Agente).
+- ~~**Empaquetar**~~ [autónomo] · S — *Hecho el 10/12: `npm pack` → `npm i -g` en prefijo limpio con `HOME` limpio → servidor → token de agente → `prism init --token` → el MCP de esa entrada reclama, informa, se bloquea y entrega. El token no se imprime, `~/.claude.json` queda en 0600 y las otras entradas se conservan.*
 - **Limpiar ramas `feat/v2-*` mergeadas en local** [autónomo] · S
 
 ## Release (siempre con OK de Oscar)
@@ -199,3 +209,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 - 09/12: Oscar (vía Zeus) acepta A–J tal como las propuse: ejecutor fuera de la UI, webhooks a la 2.1, beta 1-2 semanas con nuestros bots, Docker en GHCR, ⌘K solo si llega. Sin decisiones abiertas; quedan los OK de beta, merge a `main` y publicación.
 - 09/12: #233 (ejecutor fuera de la UI) fusionada en `v2` (325165d). Siguiente: lista de harness abierta.
 - 10/12 (Zeus, 11:00): seguir sola la ruta de cierre y apuntar la beta como «pendiente del OK de Oscar». PR #234 (lista de harness abierta, reviewer OK) y #235 (imagen Docker GHCR); actor tipado en `feat/v2-typed-actor` (en revisión); CHANGELOG, README, docs y SECURITY.md en `docs/v2-changelog`.
+- 10/12: #234 (lista de harness abierta, con #236), #235 (imagen GHCR), #237 (actor tipado) fusionadas en `v2`. Con eso la ruta de cierre [autónomo] queda terminada salvo docs.
+- 10/12: #238 (CLI de la beta) y #239 (docs, CHANGELOG, SECURITY, guías de harness) fusionadas en `v2`. La beta está lista para publicar: **pendiente del OK de Oscar** (bump + `install.sh` a `@1`, `npm publish --tag next`, tag `v2.0.0-beta.1`).
+- 10/12: probado de punta a punta contra el tip de `v2`: agente por MCP (pi) que reclama, informa, se bloquea, se desbloquea y entrega, con las 8 filas del historial atribuidas al agente (harness y modelo) y la corrección de una persona saliendo en `GET /api/v1/history/corrections`. Y en un `npm pack` instalado en limpio: `prism init --token` escribe la entrada (0600, sin filtrar el token) y el MCP de esa entrada trabaja el tablero.
+- 10/12: imagen Docker construida y probada en local; proxy inverso probado (`ALLOWED_HOSTS`, `ALLOWED_ORIGINS`, `PRISM_TRUST_PROXY`). Dos hallazgos del reviewer corregidos antes de publicar: `docs/agent-contract.md` hablaba de `PRISM_URL` (es `KANBAN_API_URL`) y `mcp/README.md` seguía describiendo el MCP de la 1.x con `~/.claude/settings.json`.
