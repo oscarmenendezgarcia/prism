@@ -12,8 +12,8 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 - **`PRISM_TOKEN`:** the token it sends as `Authorization: Bearer`. An agent token (*user menu →
   API tokens*) to take issues; a personal token works for everything else
 - **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
-- **Claude Code:** `prism init` writes `mcpServers.prism` to `~/.claude.json` (user scope),
-  without a token; see [Configuration](#configuration)
+- **Claude Code:** `prism init --token <agent token>` writes `mcpServers.prism` to
+  `~/.claude.json` (user scope) with the token; see [Configuration](#configuration)
 
 The Prism server must be running.
 

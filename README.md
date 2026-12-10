@@ -48,8 +48,7 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
      -- node "$(npm root -g)/prism-kanban/mcp/mcp-server.js"
    ```
 
-   Or run `prism init`, which writes the `prism` entry in `~/.claude.json`, and add
-   `PRISM_TOKEN` to its `env`.
+   Or `prism init --token <agent token>`, which writes the `prism` entry in `~/.claude.json`.
 3. Ask the agent to take work. The loop: `kanban_find_issues` with `claimable: true` →
    `kanban_claim_task` → `kanban_report_progress` → `kanban_block_task` with a reason when it
    waits for a person → `kanban_submit_task` with the PR. `kanban_release_task` lets go.
@@ -93,15 +92,13 @@ The MCP server reads `PRISM_TOKEN` (the agent token) and `KANBAN_API_URL` (defau
 ```bash
 prism start                     # start the server
 prism stop                      # stop it (--force to kill it)
-prism init                      # data directory, server, and the MCP entry for Claude Code
+prism init --token <t>          # data directory, server, and the MCP entry for Claude Code
 prism reset-password <email>    # a link to set a new password
 prism doctor                    # check the runtime (--json)
-prism update                    # install the latest stable release (@latest)
+prism update                    # the newest of your channel: @next on the beta, else @latest
 prism --help
 ```
 
-During the beta, update with `npm install -g prism-kanban@next`: `prism update` follows the
-stable channel.
 
 ## Docs
 

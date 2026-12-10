@@ -85,15 +85,17 @@ Sets Prism up for Claude Code in one step. Safe to run again.
    `prism` entry that earlier versions left in `~/.claude/settings.json`.
 4. Runs `claude mcp list` to check it, if `claude` is installed.
 
-The entry has no token. Add the agent token to it, so the agent acts for you:
+The agent needs a token to act for you: make an agent token in *user menu → API tokens*, then
 
-```json
-"prism": {
-  "command": "node",
-  "args": ["/path/to/prism-kanban/mcp/mcp-server.js"],
-  "env": { "PRISM_TOKEN": "<agent token>" }
-}
+```bash
+prism init --token <agent token>                       # or PRISM_TOKEN=<agent token> prism init
+prism init --token <agent token> --url http://localhost:4000   # a server not on :3000
 ```
+
+The token and the URL go into the entry's `env` as `PRISM_TOKEN` and `KANBAN_API_URL`
+(`~/.claude.json` keeps its permissions, or is created readable only by you). Without a token
+`prism init` still registers the server and says how to add one. Running it again without flags
+keeps what is saved. `--token` stays in your shell history: the `PRISM_TOKEN` form does not.
 
 ---
 
@@ -142,10 +144,10 @@ To listen on another address, use `--host <addr>` or `PRISM_HOST`.
 ```bash
 prism start [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
 prism stop [--force]                       # waits up to 35 s; --force kills it
-prism init [--data-dir <path>] [--no-start]
+prism init [--token <agent token>] [--url <server url>] [--data-dir <path>] [--no-start]
 prism reset-password <email>
-prism doctor [--json]                      # Node, git, better-sqlite3, claude, data dir, server
-prism update                               # installs prism-kanban@latest, the stable channel
+prism doctor [--json]                      # Node, git, better-sqlite3, claude (a warning unless PRISM_EXECUTOR=1), data dir, server
+prism update                               # the newest of your channel: @next on a beta, else @latest
 prism --version
 prism --help
 ```
@@ -154,13 +156,12 @@ prism --help
 
 ## Updating
 
-During the beta:
-
 ```bash
-npm install -g prism-kanban@next
+prism update
 ```
 
-`prism update` follows the stable channel (`@latest`): do not use it on the beta.
+It follows the channel installed: a beta follows `@next`, a release `@latest`. It never installs
+an older version than yours. By hand: `npm install -g prism-kanban@next`.
 
 ## Uninstalling
 
