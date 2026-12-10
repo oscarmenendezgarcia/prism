@@ -1,0 +1,70 @@
+name: Docker image
+
+# A tag publishes the image on GHCR: a pre-release such as v2.0.0-beta.1 as :next and its
+# version; a release such as v2.0.0 as :2, :2.0, :2.0.0 and :latest. Tags are put by hand,
+# when a release is approved. A pull request that touches the image only builds it.
+on:
+  push:
+    tags: ['v2.*']
+  pull_request:
+    branches: [v2, main]
+    paths: [Dockerfile, .dockerignore, docker-compose.yml, .github/workflows/docker.yml, package-lock.json]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build${{ startsWith(github.ref, 'refs/tags/') && ' and publish' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GHCR
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/prism
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
+            type=semver,pattern={{major}},enable=${{ !contains(github.ref_name, '-') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-') }}
+            type=raw,value=next,enable=${{ startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-') }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: The image starts and answers
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          docker buildx build --load -t prism:ci .
+          docker run -d --name prism -p 3000:3000 prism:ci
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/api/v1/auth/status && break; sleep 1; done
+          curl -fs http://127.0.0.1:3000/api/v1/auth/status
+          docker exec prism test -s /data/setup-code
+          docker exec prism prism --help >/dev/null
