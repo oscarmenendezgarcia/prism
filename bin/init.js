@@ -285,8 +285,11 @@ function registerMcp(packageRoot, homedir, connection = {}) {
     config.mcpServers = Object.assign({}, config.mcpServers || {}, {
       [MCP_KEY]: newEntry,
     });
-    // ~/.claude.json holds account data: keep its mode, or create it private.
-    const mode = fileExisted ? fs.statSync(claudeJsonPath).mode & 0o777 : 0o600;
+    // ~/.claude.json holds account data, and from now an agent token that lives
+    // for months: never leave it readable by the rest of the machine, whatever
+    // mode the file arrived with (Claude Code creates it at 0644).
+    const incoming = fileExisted ? (fs.statSync(claudeJsonPath).mode & 0o777) : 0o600;
+    const mode = hasToken ? (incoming & 0o600) : incoming;
     atomicWriteJson(claudeJsonPath, config, mode);
     action = fileExisted ? 'updated' : 'created';
   }
@@ -410,6 +413,11 @@ async function run(flags = {}) {
       process.exitCode = 2;
       return;
     }
+  } else if (port !== 3000) {
+    // The MCP server falls back to :3000. Prism started elsewhere (`PORT=4000 prism
+    // start`, `prism init --port 4000`) has to say so in the entry, or every call
+    // the agent makes lands on a server that is not there.
+    apiUrl = mcpApiUrl(`http://localhost:${port}`);
   }
 
   // ── Step 1: ensureDataDir (fatal on failure) ────────────────────────────

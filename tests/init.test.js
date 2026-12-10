@@ -85,6 +85,27 @@ describe('registerMcp', () => {
     assert.equal(fs.readFileSync(claudeJson, 'utf8'), before);
   });
 
+  test('a token in the file brings the mode down to 0600', () => {
+    // Claude Code creates ~/.claude.json itself, at 0644 under a normal umask.
+    // A 90-day agent token must not sit world-readable in it.
+    writeJson(claudeJson, { numStartups: 7, mcpServers: { other: { command: 'x' } } });
+    fs.chmodSync(claudeJson, 0o644);
+
+    const result = registerMcp(PACKAGE_ROOT, home, { token: 'tok-1' });
+
+    assert.deepEqual(result, { action: 'updated', hasToken: true });
+    assert.equal(fs.statSync(claudeJson).mode & 0o777, 0o600);
+    assert.deepEqual(readJson(claudeJson).mcpServers.other, { command: 'x' }, 'the rest is untouched');
+  });
+
+  test('without a token the file keeps the mode it had', () => {
+    writeJson(claudeJson, { mcpServers: {} });
+    fs.chmodSync(claudeJson, 0o644);
+
+    assert.deepEqual(registerMcp(PACKAGE_ROOT, home), { action: 'updated', hasToken: false });
+    assert.equal(fs.statSync(claudeJson).mode & 0o777, 0o644, 'no secret, no reason to change it');
+  });
+
   for (const [name, content] of [
     ['malformed JSON',        '{ "numStartups": 1, '],
     ['an array root',         '[]'],
@@ -305,6 +326,21 @@ describe('run', () => {
 
     assert.equal(entry.env.PRISM_TOKEN, 'env-token');
     assert.ok(!lines.join('\n').includes('env-token'));
+  });
+
+  // The MCP server falls back to :3000, so a Prism started on another port has to
+  // be named in the entry — this is the path init itself recommends ("set PORT=<n>").
+  test('a server on another port is written into the entry as KANBAN_API_URL', async (t) => {
+    const { lines, entry } = await runInit(t, { token: 'tok-port', port: 4000 });
+
+    assert.deepEqual(entry.env, { KANBAN_API_URL: 'http://localhost:4000/api/v1', PRISM_TOKEN: 'tok-port' });
+    assert.match(lines.join('\n'), /mcp url {4}: http:\/\/localhost:4000\/api\/v1/);
+  });
+
+  test('the default port writes no KANBAN_API_URL, since that is the server\u2019s own default', async (t) => {
+    const { entry } = await runInit(t, { token: 'tok-3000' });
+
+    assert.deepEqual(entry.env, { PRISM_TOKEN: 'tok-3000' });
   });
 
   test('an invalid --url stops before writing anything', async (t) => {
