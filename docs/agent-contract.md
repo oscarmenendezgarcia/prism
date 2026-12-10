@@ -71,7 +71,7 @@ Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (t
 
 ## 4. Conectar un harness
 
-Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_URL` y `PRISM_TOKEN`. Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync. Quien no hable MCP usa la REST con `Authorization: Bearer`.
+Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_TOKEN` (el token de agente del miembro) y `KANBAN_API_URL` (dónde está Prism, si no es `http://localhost:3000/api/v1`). Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync — con lo probado con cada uno en [`harnesses.md`](harnesses.md). Quien no hable MCP usa la REST con `Authorization: Bearer`.
 
 ## 5. Qué se va
 

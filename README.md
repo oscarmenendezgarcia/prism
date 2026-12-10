@@ -104,9 +104,11 @@ prism --help
 
 - [`docs/installation.md`](docs/installation.md) — install, Docker, data directory, troubleshooting
 - [`docs/agent-contract.md`](docs/agent-contract.md) — how an agent takes an issue
+- [`docs/harnesses.md`](docs/harnesses.md) — connect Claude Code, Codex, OpenCode, pi or Hermes
 - [`docs/mcp-server.md`](docs/mcp-server.md) — MCP tools
 - [`docs/endpoints.md`](docs/endpoints.md) — REST API
 - [`docs/architecture.md`](docs/architecture.md) — how it is built
+- [`docs/README.md`](docs/README.md) — the index of the above
 - [`SECURITY.md`](SECURITY.md) — supported versions, and how to report a vulnerability
 
 ## Development
