@@ -27,7 +27,7 @@ const spaceIdSchema = z
   .optional()
   .meta({ id: 'SpaceId' })
   .describe(
-    'Optional space ID. When provided, the operation targets that space. ' +
+      'Optional space ID. When provided, the operation targets that space. ' +
     "When omitted, the legacy default space ('default') is used."
   );
 
@@ -70,8 +70,8 @@ const listTasksFiltersSchema = z
   ])
   .meta({ id: 'ListTasksFilters' })
   .describe(
-    'Filter tasks by column, by assigned agent, or by both. ' +
-    'Omit the field entirely to return tasks from all columns / all agents.'
+      'Filter tasks by column, by assigned agent, or by both. ' +
+      'Omit the field entirely to return tasks from all columns / all agents.'
   );
 
 const workIdSchema = z.string().describe('The issue id (UUID) or its key, such as WEB-142.');
@@ -184,8 +184,8 @@ export const tools = {
   kanban_update_task: {
     description:
       'Updates fields of an existing issue (title, description, assigned, type, priority, labels, parentId, dueDate, estimate) and/or attachments. Only provided fields are changed. ' +
-    'For attachments, `mode` defaults to `merge` (upserts incoming items by `name` and keeps the rest). ' +
-    'Pass `mode:"replace"` to overwrite the entire array; an empty array under `replace` clears all attachments.',
+      'For attachments, `mode` defaults to `merge` (upserts incoming items by `name` and keeps the rest). ' +
+      'Pass `mode:"replace"` to overwrite the entire array; an empty array under `replace` clears all attachments.',
     params: {
       id:    z.string().describe('The task ID to update.'),
       title: z.string().optional().describe('New title.'),
@@ -292,9 +292,9 @@ export const tools = {
   kanban_search_tasks: {
     description:
       'Search tasks by text across all spaces. ' +
-    'Matches against task title and description using full-text search (FTS5, BM25 ranking). ' +
-    'Returns results with the task object, spaceId, spaceName, and column for each match. ' +
-    'Use this instead of iterating kanban_get_task over all spaces when you do not know the spaceId.',
+      'Matches against task title and description using full-text search (FTS5, BM25 ranking). ' +
+      'Returns results with the task object, spaceId, spaceName, and column for each match. ' +
+      'Use this instead of iterating kanban_get_task over all spaces when you do not know the spaceId.',
     params: {
       q: z
         .string()
@@ -312,11 +312,12 @@ export const tools = {
   kanban_add_comment: {
     description:
       'Add a note to a kanban task. ' +
-    'Working an issue from your own harness, ask your questions there, and use kanban_block_task to show that you wait for a person.',
+      'Working an issue from your own harness, ask your questions there, and use kanban_block_task to show that you wait for a person.',
     params: {
       spaceId: requiredSpaceIdSchema,
       taskId:  taskIdSchema.describe('Task ID to comment on.'),
       text:    z.string().describe('Comment body (max 5000 characters).'),
+      type:    z.enum(['note']).optional().describe('Comment type. Only note.'),
       author: z
         .string()
         .optional()
@@ -326,10 +327,10 @@ export const tools = {
   kanban_claim_task: {
     description:
       'Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. ' +
-    'Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. ' +
-    'The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. ' +
-    'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. ' +
-    'Claiming again what you hold just renews it.',
+      'Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. ' +
+      'The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. ' +
+      'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. ' +
+      'Claiming again what you hold just renews it.',
     params: {
       id:     workIdSchema,
       spaceId: workSpaceSchema,
@@ -349,7 +350,7 @@ export const tools = {
   kanban_block_task: {
     description:
       'Say that you cannot go on without a person, and why: the card shows "Waiting for you" with your reason. Ask your question in your own harness, where the person answers you; Prism does not carry it. ' +
-    'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
+      'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
     params: {
       id:     workIdSchema,
       spaceId: workSpaceSchema,

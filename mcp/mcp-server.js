@@ -396,8 +396,8 @@ server.tool(
   'kanban_add_comment',
   tools.kanban_add_comment.description,
   tools.kanban_add_comment.params,
-  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, author }) => {
-    return addComment({ spaceId, taskId, text, type: 'note', author: author ?? 'user' });
+  withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author }) => {
+    return addComment({ spaceId, taskId, text, type: type ?? 'note', author: author ?? 'user' });
   }),
 );
 
