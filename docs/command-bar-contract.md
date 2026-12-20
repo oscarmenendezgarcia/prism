@@ -111,7 +111,22 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 
 **Resolución** contra la BD del espacio:
 - `ref` con forma de clave (`WEB-12`): solo vale **si la frase la dice**, y debe existir en el espacio. El modelo se entrenó con el tablero de ejemplo del system prompt y en el gold *todas* las `ref` son claves de ese tablero (870/870), aunque la frase diga un título: en un tablero real esa clave sería otra tarea. Si la frase no la dice → `unresolved`.
-- `ref` como título: coincidencia exacta o fragmento, sin mayúsculas ni acentos; una sola tarea → vale; ninguna o varias → `unresolved`.
+- `ref` como título (no tiene forma de clave), en `resolveRef` de `src/services/commandBar/translate.js`. Todo se compara **plegado** (`fold`: NFD, sin marcas diacríticas, minúsculas, sin espacios en los extremos). Pasos, en orden; el primero que da algo decide:
+  1. **Coletillas fuera.** Del principio de la `ref` plegada (espacios seguidos reducidos a uno) se quita la primera de `REF_LEADS` que la empiece como palabras enteras (la `ref` es ella o empieza por ella + espacio), y se repite mientras quede alguna. Se prueban en este orden (exportada, ya plegada):
+     `la tarea de`, `la tarea que`, `la tarea`, `the task`, `la de`, `el de`, `lo de`, `la que`, `el que`, `los`, `las`, `el`, `la`, `lo`, `unos`, `unas`, `un`, `una`, `the`, `an`, `a`.
+     Ej.: «La tarea de los ajustes» → «ajustes»; «la de migrar el estado» → «migrar el estado».
+  2. **Título exacto**: el título plegado es igual a la `ref` plegada tal cual o a la `ref` sin coletillas. Una sola tarea → vale; varias → pasan como candidatas al resultado (ambiguo).
+  3. **Fragmento**: el título plegado contiene la `ref` sin coletillas como subcadena contigua (si quedó vacía, nada). Una → vale; varias → ambiguo.
+  4. **Por palabras**, solo si 2 y 3 no dieron ninguna. Palabras = texto plegado partido por lo que no es letra ni dígito (`/[^\p{L}\p{N}]+/u`). Palabras significativas de la `ref` sin coletillas = sus palabras menos `STOP_WORDS`, sin repetir. Si son **menos de 2** (`MIN_WORDS`), nada. Si no, casan las tareas cuyo título tiene **todas** esas palabras como palabras enteras (en cualquier orden, con otras entre medias; «migra» no casa con «migrar»). Ej.: «migrar el estado a la BD» → {migrar, estado, bd} → «Migrar el estado de espacios a la BD».
+
+  Resultado: una tarea → vale; varias → `unresolved` con `reason` «N tasks match «ref».»; ninguna → `unresolved` («No task of this space matches «ref».»).
+
+  `STOP_WORDS` (exportada, ya plegada):
+  - es, artículos y contracciones: `el la los las lo un una unos unas al del`
+  - es, preposiciones: `a ante bajo con contra de desde durante en entre hacia hasta mediante para por segun sin sobre tras`
+  - es, conjunciones: `y e o u ni que pero sino si como`
+  - en: `the an of to in on at by for with from into about as and or nor but if that`
+  - la tarea: `tarea tareas task tasks`
 - `assignee`: personas activas + harnesses (`pi`, `Hermes`…); sin cuentas, también quien ya tenga tareas. Se devuelve escrito como en el roster.
 
 **Validación**: tras traducir, solo contra `ALLOWED` de `src/services/commandBarTools.js` (nombre de tool, campos permitidos, `required`, y tipos/enums del esquema servido por la ruta tools, que es el recorte de `ALLOWED`). Nunca contra el `mcp/tools.schema.json` completo. Otra tool (`kanban_delete_task`, `kanban_clear_board`…) o campo → `invalid`. La salida del modelo también se valida antes: acción conocida, `confidence` válida, solo los campos de su acción, `mode` solo `replace`.
