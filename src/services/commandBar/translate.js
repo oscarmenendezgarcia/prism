@@ -1,0 +1,234 @@
+/**
+ * Prism — from what prism-2b answers to a phrase, to an action of Prism, checked.
+ *
+ * The model speaks its own vocabulary (docs/command-bar-contract.md, «Interpretar»): one JSON
+ * line with an `action` and a `confidence`. This turns it into a call to one of the tools of
+ * ALLOWED (src/services/commandBarTools.js), with what it names (a task, a person, a status)
+ * resolved against the space. Nothing here runs the call: it is only a suggestion.
+ */
+
+'use strict';
+
+const { ALLOWED, commandBarTools } = require('../commandBarTools');
+
+const CONFIDENCES = ['high', 'medium', 'low'];
+
+/** The fields each action of the model may have, besides `action` and `confidence`. */
+const MODEL_FIELDS = {
+  create_task: { required: ['title', 'type'], optional: ['description', 'priority', 'labels', 'assignee'] },
+  tag_task:    { required: ['ref', 'labels'], optional: ['mode'] },
+  assign_task: { required: ['ref', 'assignee'], optional: [] },
+  move_task:   { required: ['ref', 'to'], optional: [] },
+  find_issues: { required: [], optional: ['filters'] },
+  add_comment: { required: ['ref', 'text'], optional: ['type'] },
+  clarify:     { required: ['question'], optional: [] },
+  none:        { required: [], optional: [] },
+};
+
+const STRING_FIELDS = ['title', 'type', 'description', 'priority', 'assignee', 'ref', 'to', 'text', 'question'];
+
+/** A key such as PRIS-112, as the router reads them. */
+const KEY = /^[A-Za-z][A-Za-z0-9]{1,9}-\d+$/;
+
+/** For comparing what people write: no case, no accents. */
+const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+const invalid = (reason) => ({ result: 'invalid', reason });
+const unresolved = (reason) => ({ result: 'unresolved', reason });
+
+/**
+ * Read the model's answer: one JSON object of the vocabulary above, nothing else.
+ *
+ * @param {string} raw
+ * @returns {{ ok: true, output: object } | { ok: false, reason: string }}
+ */
+function parseModelOutput(raw) {
+  let output;
+  try {
+    output = JSON.parse(String(raw ?? '').trim());
+  } catch {
+    return { ok: false, reason: 'The model did not answer one JSON object.' };
+  }
+  if (!output || typeof output !== 'object' || Array.isArray(output)) return { ok: false, reason: 'The model did not answer one JSON object.' };
+  const fields = MODEL_FIELDS[output.action];
+  if (!fields) return { ok: false, reason: `Unknown action: ${JSON.stringify(output.action)}.` };
+  if (!CONFIDENCES.includes(output.confidence)) return { ok: false, reason: `Unknown confidence: ${JSON.stringify(output.confidence)}.` };
+  const allowed = new Set(['action', 'confidence', ...fields.required, ...fields.optional]);
+  const extra = Object.keys(output).filter((key) => !allowed.has(key));
+  if (extra.length) return { ok: false, reason: `${output.action} does not take ${extra.join(', ')}.` };
+  const missing = fields.required.filter((key) => output[key] === undefined);
+  if (missing.length) return { ok: false, reason: `${output.action} needs ${missing.join(', ')}.` };
+  for (const key of STRING_FIELDS) {
+    if (output[key] !== undefined && (typeof output[key] !== 'string' || !output[key].trim())) return { ok: false, reason: `${key} must be text.` };
+  }
+  if (output.labels !== undefined && (!Array.isArray(output.labels) || output.labels.some((l) => typeof l !== 'string'))) {
+    return { ok: false, reason: 'labels must be a list of text.' };
+  }
+  if (output.mode !== undefined && output.mode !== 'replace') return { ok: false, reason: `Unknown mode: ${JSON.stringify(output.mode)}.` };
+  if (output.filters !== undefined && (!output.filters || typeof output.filters !== 'object' || Array.isArray(output.filters))) {
+    return { ok: false, reason: 'filters must be an object.' };
+  }
+  return { ok: true, output };
+}
+
+/** Whether a value fits a field of the served schema: types, enums and sizes. */
+function fits(schema, value) {
+  if (schema.enum && !schema.enum.includes(value)) return false;
+  if (schema.type === 'string') return typeof value === 'string';
+  if (schema.type === 'array') {
+    if (!Array.isArray(value)) return false;
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) return false;
+    return !schema.items || value.every((item) => fits(schema.items, item));
+  }
+  return true;
+}
+
+/**
+ * Whether a call is one the bar may suggest: a tool of ALLOWED, with only its fields (and the
+ * space, which Prism puts), its required ones, and values its schema takes. Nothing else:
+ * no deleting, no clearing a board.
+ *
+ * @param {string} tool
+ * @param {object} args
+ * @returns {string|null} What is wrong.
+ */
+function checkAllowed(tool, args) {
+  const allowed = Object.hasOwn(ALLOWED, tool) ? ALLOWED[tool] : null;
+  if (!allowed) return `${tool} is not a tool the ⌘K bar may use.`;
+  const { spaceId, ...fields } = args;
+  if (typeof spaceId !== 'string' || !spaceId) return `${tool} needs the space.`;
+  const extra = Object.keys(fields).filter((field) => !allowed.fields.includes(field));
+  if (extra.length) return `${tool} does not take ${extra.join(', ')}.`;
+  const { parameters } = commandBarTools().tools.find((t) => t.function.name === tool).function;
+  const missing = (parameters.required ?? []).filter((field) => fields[field] === undefined);
+  if (missing.length) return `${tool} needs ${missing.join(', ')}.`;
+  for (const [field, value] of Object.entries(fields)) {
+    if (!fits(parameters.properties[field], value)) return `${tool}.${field} does not take ${JSON.stringify(value)}.`;
+  }
+  return null;
+}
+
+/**
+ * The task a ref names. A key only counts if the phrase says it: the model was trained on a
+ * board of example, and gives its keys for titles it recognises there, which here would be
+ * another task.
+ *
+ * @returns {{ task: object } | { reason: string }}
+ */
+function resolveRef(ref, phrase, tasks) {
+  if (KEY.test(ref.trim())) {
+    const key = ref.trim().toUpperCase();
+    const said = new RegExp(`(^|[^A-Za-z0-9])${key.replace('-', '\\-')}($|[^0-9])`, 'i').test(phrase);
+    if (!said) return { reason: `The model named ${key}, which the phrase does not say.` };
+    const task = tasks.find((t) => t.key && t.key.toUpperCase() === key);
+    return task ? { task } : { reason: `There is no ${key} in this space.` };
+  }
+  const wanted = fold(ref);
+  const exact = tasks.filter((t) => fold(t.title) === wanted);
+  if (exact.length === 1) return { task: exact[0] };
+  const found = exact.length ? exact : tasks.filter((t) => fold(t.title).includes(wanted));
+  if (found.length === 1) return { task: found[0] };
+  if (!found.length) return { reason: `No task of this space matches «${ref}».` };
+  return { reason: `${found.length} tasks match «${ref}».` };
+}
+
+/** Who a name is in the roster, written as the roster has it. */
+function resolveAssignee(name, roster) {
+  const found = roster.filter((person) => fold(person) === fold(name));
+  return found.length === 1 ? found[0] : null;
+}
+
+/** A status of the space, by its id or its name. */
+function resolveStatus(to, statuses) {
+  return statuses.find((s) => s.id === to) ?? statuses.find((s) => fold(s.name) === fold(to)) ?? null;
+}
+
+/**
+ * Turn the model's answer into a suggestion for this space.
+ *
+ * @param {string} raw - What the model answered.
+ * @param {string} phrase - What the person typed.
+ * @param {{ spaceId: string, tasks: Array<{ id: string, key: string|null, title: string, labels: string[] }>,
+ *           statuses: Array<{ id: string, name: string }>, roster: string[] }} board
+ * @returns {{ result: 'ok'|'invalid'|'unresolved'|'clarify'|'none', confidence?: string,
+ *             action?: { tool: string, args: object }, question?: string, reason?: string }}
+ */
+function translate(raw, phrase, board) {
+  const parsed = parseModelOutput(raw);
+  if (!parsed.ok) return invalid(parsed.reason);
+  const { output } = parsed;
+  const { confidence } = output;
+
+  const built = build(output, phrase, board);
+  if (built.result) return { ...built, confidence };
+  if (built.question !== undefined) return { result: 'clarify', confidence, question: built.question };
+  if (!built.tool) return { result: 'none', confidence };
+  // The space is the request's, never the model's.
+  if (Object.hasOwn(built.args, 'spaceId')) return { ...invalid(`${built.tool} does not take spaceId from the model.`), confidence };
+
+  const args = { ...built.args, spaceId: board.spaceId };
+  const problem = checkAllowed(built.tool, args);
+  if (problem) return { ...invalid(problem), confidence };
+  return { result: 'ok', confidence, action: { tool: built.tool, args } };
+}
+
+/** The call for an action of the model, before it is checked. */
+function build(output, phrase, board) {
+  const refOf = () => resolveRef(output.ref, phrase, board.tasks);
+
+  switch (output.action) {
+    case 'clarify': return { question: output.question };
+    case 'none': return {};
+
+    case 'create_task': {
+      const args = { title: output.title, type: output.type };
+      for (const field of ['description', 'priority', 'labels']) if (output[field] !== undefined) args[field] = output[field];
+      if (output.assignee !== undefined) {
+        const assigned = resolveAssignee(output.assignee, board.roster);
+        if (!assigned) return unresolved(`«${output.assignee}» is not on the team.`);
+        args.assigned = assigned;
+      }
+      return { tool: 'kanban_create_task', args };
+    }
+
+    case 'tag_task': {
+      const ref = refOf();
+      if (!ref.task) return unresolved(ref.reason);
+      // update_task replaces the labels: without mode, the model means to add them.
+      const labels = output.mode === 'replace'
+        ? output.labels
+        : [...ref.task.labels, ...output.labels.filter((label) => !ref.task.labels.includes(label))];
+      return { tool: 'kanban_update_task', args: { id: ref.task.id, labels } };
+    }
+
+    case 'assign_task': {
+      const ref = refOf();
+      if (!ref.task) return unresolved(ref.reason);
+      const assigned = resolveAssignee(output.assignee, board.roster);
+      if (!assigned) return unresolved(`«${output.assignee}» is not on the team.`);
+      return { tool: 'kanban_update_task', args: { id: ref.task.id, assigned } };
+    }
+
+    case 'move_task': {
+      const ref = refOf();
+      if (!ref.task) return unresolved(ref.reason);
+      const status = resolveStatus(output.to, board.statuses);
+      if (!status) return unresolved(`This space has no status «${output.to}».`);
+      return { tool: 'kanban_move_task', args: { id: ref.task.id, to: status.id } };
+    }
+
+    case 'find_issues':
+      // Its keys are already the tool's: flattened as they are, and checked like any field.
+      return { tool: 'kanban_find_issues', args: { ...output.filters } };
+
+    case 'add_comment': {
+      const ref = refOf();
+      if (!ref.task) return unresolved(ref.reason);
+      return { tool: 'kanban_add_comment', args: { taskId: ref.task.id, text: output.text, type: output.type ?? 'note' } };
+    }
+
+    default: return invalid(`Unknown action: ${output.action}.`);
+  }
+}
+
+module.exports = { MODEL_FIELDS, checkAllowed, parseModelOutput, translate };
