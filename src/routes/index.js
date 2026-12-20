@@ -19,6 +19,7 @@ const { handleStatic }                   = require('../handlers/static');
 const { handleGetHarnesses }             = require('../handlers/harnesses');
 const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { agentInstructions }             = require('../utils/agentInstructions');
+const { commandBarTools }                = require('../services/commandBarTools');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
@@ -67,6 +68,7 @@ const SEARCH_ROUTE          = /^\/api\/v1\/tasks\/search(\?|$)/;
 const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
 const WORKER_HARNESSES_ROUTE = /^\/api\/v1\/worker-harnesses$/;
+const COMMAND_BAR_TOOLS_ROUTE = /^\/api\/v1\/command-bar\/tools$/;
 
 // ---------------------------------------------------------------------------
 // Router factory
@@ -423,6 +425,12 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // server's `instructions`, for agents that use the REST API.
     if (urlPath === '/api/v1/agent-instructions') {
       if (method === 'GET') return sendJSON(res, 200, { text: agentInstructions(dataDir) });
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
+    // What the ⌘K bar's model may call, in OpenAI's tools format: docs/command-bar-contract.md.
+    if (COMMAND_BAR_TOOLS_ROUTE.test(urlPath)) {
+      if (method === 'GET') return sendJSON(res, 200, commandBarTools());
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
 
