@@ -19,9 +19,11 @@ function inline(node, defs) {
   if (!node || typeof node !== 'object') return node;
   const out = {};
   if (typeof node.$ref === 'string') {
-    const id = node.$ref.replace(/^#\/\$defs\//, '');
-    if (!(id in defs)) throw new Error(`Cannot inline ${node.$ref}`);
-    Object.assign(out, inline(defs[id], defs));
+    const name = node.$ref.replace(/^#\/\$defs\//, '');
+    if (!(name in defs)) throw new Error(`Cannot inline ${node.$ref}`);
+    // Some versions of zod keep the .meta({ id }) in the def: it is not part of the schema.
+    const { id: _id, ...def } = defs[name];
+    Object.assign(out, inline(def, defs));
   }
   for (const [key, value] of Object.entries(node)) {
     if (key === '$ref' || key === '$defs' || key === '$schema') continue;

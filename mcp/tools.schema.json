@@ -78,7 +78,6 @@
                 "description": "Filter by assigned agent only."
               }
             ],
-            "id": "ListTasksFilters",
             "description": "Filter tasks by column, by assigned agent, or by both. Omit the field entirely to return tasks from all columns / all agents."
           },
           "limit": {
@@ -92,7 +91,6 @@
             "type": "string"
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -226,7 +224,6 @@
             "maximum": 200
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -247,7 +244,6 @@
             "description": "The task ID (UUID) or key (WEB-142)."
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -353,7 +349,6 @@
             "type": "string"
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -556,7 +551,6 @@
             ]
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -584,7 +578,6 @@
             "description": "Status id to move it to."
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -609,7 +602,6 @@
             "description": "The task ID to delete."
           },
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -629,7 +621,6 @@
         "type": "object",
         "properties": {
           "spaceId": {
-            "id": "SpaceId",
             "type": "string",
             "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
           }
@@ -746,12 +737,10 @@
         "properties": {
           "spaceId": {
             "type": "string",
-            "id": "RequiredSpaceId",
             "description": "Space ID containing the task."
           },
           "taskId": {
             "type": "string",
-            "id": "TaskId",
             "description": "Task ID to comment on."
           },
           "text": {
