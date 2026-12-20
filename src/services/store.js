@@ -525,6 +525,35 @@ function addAgentSchema(db) {
   addColumns('task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
 }
 
+/** What the ⌘K bar's model made of each phrase, kept to learn from (shadow mode). */
+const COMMAND_BAR_RESULTS = ['ok', 'invalid', 'unresolved', 'clarify', 'none', 'model_error'];
+const COMMAND_BAR_VERDICTS = ['accepted', 'edited', 'rejected'];
+
+function addCommandBarSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS command_bar_proposals (
+      id          TEXT PRIMARY KEY,
+      created_at  TEXT NOT NULL,
+      actor       TEXT NOT NULL,
+      member_id   TEXT,
+      request_id  TEXT,
+      space_id    TEXT NOT NULL,
+      phrase      TEXT NOT NULL,
+      model       TEXT,
+      raw_output  TEXT,
+      latency_ms  INTEGER,
+      result      TEXT NOT NULL CHECK (result IN (${COMMAND_BAR_RESULTS.map((r) => `'${r}'`).join(', ')})),
+      reason      TEXT,
+      confidence  TEXT,
+      proposed    TEXT,
+      verdict     TEXT CHECK (verdict IN (${COMMAND_BAR_VERDICTS.map((v) => `'${v}'`).join(', ')})),
+      verdict_by  TEXT,
+      verdict_at  TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_command_bar_proposals_created ON command_bar_proposals(created_at);
+  `);
+}
+
 /** Assignees were free text. Those that meant an agent now say which one, the same way. */
 function nameAgentsByTheirId(db) {
   const setAssigned = db.prepare('UPDATE tasks SET assigned = ? WHERE assigned = ?');
@@ -750,6 +779,7 @@ function createStore(dataDir) {
   addAccountColumns(db);
   addAgentSchema(db);
   addArtifactSchema(db);
+  addCommandBarSchema(db);
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) {
     db.transaction(() => {
       nameAgentsByTheirId(db);
@@ -2312,6 +2342,57 @@ function createStore(dataDir) {
       .run(JSON.stringify(to), new Date().toISOString(), JSON.stringify(from)).changes;
   }
 
+  /** The issues of a space as a phrase can name them: by key or by title. */
+  function listTaskRefs(spaceId) {
+    return db.prepare('SELECT t.id, t.number, s.key AS space_key, t.title, t.labels FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ?')
+      .all(spaceId)
+      .map((row) => ({
+        id: row.id,
+        key: row.space_key && row.number != null ? `${row.space_key}-${row.number}` : null,
+        title: row.title,
+        labels: fromJson(row.labels) ?? [],
+      }));
+  }
+
+  /**
+   * Keep what the ⌘K bar's model made of a phrase.
+   *
+   * @returns {string} The id of the entry, to mark later what the person did with it.
+   */
+  function logCommandBar(entry) {
+    const id = crypto.randomUUID();
+    db.prepare(`INSERT INTO command_bar_proposals
+      (id, created_at, actor, member_id, request_id, space_id, phrase, model, raw_output, latency_ms, result, reason, confidence, proposed)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, new Date().toISOString(), entry.actor, entry.memberId ?? null, entry.requestId ?? null, entry.spaceId, entry.phrase,
+      entry.model ?? null, entry.rawOutput ?? null, entry.latencyMs ?? null, entry.result,
+      entry.reason ?? null, entry.confidence ?? null, entry.proposed ? JSON.stringify(entry.proposed) : null,
+    );
+    return id;
+  }
+
+  function rowToCommandBarEntry(row) {
+    if (!row) return null;
+    return {
+      id: row.id, createdAt: row.created_at, actor: row.actor, memberId: row.member_id, requestId: row.request_id, spaceId: row.space_id,
+      phrase: row.phrase, model: row.model, rawOutput: row.raw_output, latencyMs: row.latency_ms,
+      result: row.result, reason: row.reason, confidence: row.confidence,
+      proposed: row.proposed ? JSON.parse(row.proposed) : null,
+      verdict: row.verdict, verdictBy: row.verdict_by, verdictAt: row.verdict_at,
+    };
+  }
+
+  function getCommandBarEntry(id) {
+    return rowToCommandBarEntry(db.prepare('SELECT * FROM command_bar_proposals WHERE id = ?').get(id));
+  }
+
+  /** What the person did with a suggestion: accepted, edited or rejected. */
+  function setCommandBarVerdict(id, verdict, by) {
+    db.prepare('UPDATE command_bar_proposals SET verdict = ?, verdict_by = ?, verdict_at = ? WHERE id = ?')
+      .run(verdict, by, new Date().toISOString(), id);
+    return getCommandBarEntry(id);
+  }
+
   function close() {
     db.close();
   }
@@ -2394,10 +2475,15 @@ function createStore(dataDir) {
     accounts,
     assignees,
     renameAssignee,
+    // The ⌘K bar, in shadow mode
+    listTaskRefs,
+    logCommandBar,
+    getCommandBarEntry,
+    setCommandBarVerdict,
     dataDir,
     // Lifecycle
     close,
   };
 }
 
-module.exports = { createStore, DEFAULT_PRIORITY };
+module.exports = { createStore, DEFAULT_PRIORITY, COMMAND_BAR_RESULTS, COMMAND_BAR_VERDICTS };
