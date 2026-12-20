@@ -33,6 +33,58 @@ const KEY = /^[A-Za-z][A-Za-z0-9]{1,9}-\d+$/;
 /** For comparing what people write: no case, no accents. */
 const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
+/**
+ * What people put before the task they mean («la de migrar…»), dropped from the start of a ref
+ * before matching titles, again and again while one is there. Written folded; longest first, so
+ * «la tarea de» goes whole and not as «la» + «tarea de». Articles alone go too.
+ */
+const REF_LEADS = Object.freeze([
+  'la tarea de', 'la tarea que', 'la tarea', 'the task', 'la de', 'el de', 'lo de', 'la que', 'el que',
+  'los', 'las', 'el', 'la', 'lo', 'unos', 'unas', 'un', 'una', 'the', 'an', 'a',
+]);
+
+/**
+ * Words that say nothing about which task (articles, prepositions, conjunctions, «tarea»), in
+ * Spanish and English, folded. Matching by words leaves them out of the ref.
+ */
+const STOP_WORDS = Object.freeze([
+  // es: artículos y contracciones
+  'el', 'la', 'los', 'las', 'lo', 'un', 'una', 'unos', 'unas', 'al', 'del',
+  // es: preposiciones
+  'a', 'ante', 'bajo', 'con', 'contra', 'de', 'desde', 'durante', 'en', 'entre', 'hacia', 'hasta',
+  'mediante', 'para', 'por', 'segun', 'sin', 'sobre', 'tras',
+  // es: conjunciones
+  'y', 'e', 'o', 'u', 'ni', 'que', 'pero', 'sino', 'si', 'como',
+  // en: artículos, preposiciones, conjunciones
+  'the', 'an', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'into', 'about', 'as',
+  'and', 'or', 'nor', 'but', 'if', 'that',
+  // la tarea misma
+  'tarea', 'tareas', 'task', 'tasks',
+]);
+const STOP = new Set(STOP_WORDS);
+
+/** At least this many words that say something, for matching by words: one alone matches too much. */
+const MIN_WORDS = 2;
+
+/** The ref without what goes before the task: «la de migrar el estado» → «migrar el estado». Folded. */
+function stripLeads(ref) {
+  let text = fold(ref).replace(/\s+/g, ' ');
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const lead of REF_LEADS) {
+      if (text === lead || text.startsWith(`${lead} `)) {
+        text = text.slice(lead.length).trim();
+        changed = true;
+        break;
+      }
+    }
+  }
+  return text;
+}
+
+/** The words of a text, folded, split on what is neither letter nor digit. */
+const wordsOf = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
 const invalid = (reason) => ({ result: 'invalid', reason });
 const unresolved = (reason) => ({ result: 'unresolved', reason });
 
@@ -123,13 +175,27 @@ function resolveRef(ref, phrase, tasks) {
     const task = tasks.find((t) => t.key && t.key.toUpperCase() === key);
     return task ? { task } : { reason: `There is no ${key} in this space.` };
   }
-  const wanted = fold(ref);
-  const exact = tasks.filter((t) => fold(t.title) === wanted);
+  // The whole title, as said or without what goes before it.
+  const wanted = stripLeads(ref);
+  const exact = tasks.filter((t) => [fold(ref), wanted].includes(fold(t.title)));
   if (exact.length === 1) return { task: exact[0] };
-  const found = exact.length ? exact : tasks.filter((t) => fold(t.title).includes(wanted));
+  // A piece of the title, as it is in it.
+  let found = exact.length ? exact : wanted ? tasks.filter((t) => fold(t.title).includes(wanted)) : [];
+  // Its words, all of them in the title, in any order and with others between.
+  if (!found.length) found = byWords(wanted, tasks);
   if (found.length === 1) return { task: found[0] };
   if (!found.length) return { reason: `No task of this space matches «${ref}».` };
   return { reason: `${found.length} tasks match «${ref}».` };
+}
+
+/** The tasks whose title has every word of the ref that says something, if it has enough of them. */
+function byWords(ref, tasks) {
+  const wanted = [...new Set(wordsOf(ref).filter((word) => !STOP.has(word)))];
+  if (wanted.length < MIN_WORDS) return [];
+  return tasks.filter((t) => {
+    const title = new Set(wordsOf(t.title));
+    return wanted.every((word) => title.has(word));
+  });
 }
 
 /** Who a name is in the roster, written as the roster has it. */
@@ -229,4 +295,4 @@ function build(output, phrase, board) {
   }
 }
 
-module.exports = { MODEL_FIELDS, checkAllowed, parseModelOutput, translate };
+module.exports = { MIN_WORDS, MODEL_FIELDS, REF_LEADS, STOP_WORDS, checkAllowed, parseModelOutput, resolveRef, translate };

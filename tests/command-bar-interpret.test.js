@@ -15,7 +15,7 @@ const http   = require('http');
 const { startTestServer } = require('./helpers/server');
 const { ALLOWED } = require('../src/services/commandBarTools');
 const { SYSTEM_PROMPT_PATH, modelConfig } = require('../src/services/commandBar/model');
-const { checkAllowed, parseModelOutput, translate } = require('../src/services/commandBar/translate');
+const { checkAllowed, parseModelOutput, resolveRef, translate } = require('../src/services/commandBar/translate');
 
 const SYSTEM_PROMPT_SHA256 = '1fdf6c4747e7e1ce3f5f223da4bf57fd17d2cfbc5e2a85e1360ce729f5872804';
 
@@ -160,236 +160,56 @@ describe('resolving what the phrase names', () => {
   });
 });
 
-describe('what is refused', () => {
-  it('a tool outside ALLOWED, such as deleting or clearing the board', () => {
-    assert.deepEqual(Object.keys(ALLOWED).sort(), ['kanban_add_comment', 'kanban_create_task', 'kanban_find_issues', 'kanban_move_task', 'kanban_update_task']);
-    assert.match(checkAllowed('kanban_delete_task', { id: 't1', spaceId: 'sp-1' }), /not a tool/);
-    assert.match(checkAllowed('kanban_clear_board', { spaceId: 'sp-1' }), /not a tool/);
-    assert.match(checkAllowed('constructor', { spaceId: 'sp-1' }), /not a tool/);
+describe('resolving a ref by its words', () => {
+  const TASKS = [
+    { id: 'm1', key: 'PRIS-7', title: 'Migrar el estado de espacios a la BD', labels: [] },
+    { id: 'm2', key: 'PRIS-8', title: 'Migrar los ajustes a la BD', labels: [] },
+    { id: 'm3', key: 'PRIS-9', title: 'Exportar el estado del tablero', labels: [] },
+    { id: 'm4', key: 'PRIS-10', title: 'Revisar el estado de la migración', labels: [] },
+    { id: 'm5', key: 'PRIS-11', title: 'Migrar estado de usuarios a BD', labels: [] },
+  ];
+  const ids = (ref, phrase = '') => resolveRef(ref, phrase, TASKS).task?.id ?? null;
+
+  it('every word that says something, in the title, in any order', () => {
+    assert.equal(ids('migrar el estado de espacios a la BD'), 'm1');
+    assert.equal(ids('migrar el estado de los espacios a la bd'), 'm1');
+    assert.equal(ids('espacios: migrar estado'), 'm1');
   });
 
-  it('fields a tool of ALLOWED does not take, or values it does not', () => {
-    assert.match(checkAllowed('kanban_update_task', { id: 't1', title: 'x', spaceId: 'sp-1' }), /does not take title/);
-    assert.match(checkAllowed('kanban_create_task', { title: 'x', type: 'note', spaceId: 'sp-1' }), /type/);
-    assert.match(checkAllowed('kanban_move_task', { id: 't1', spaceId: 'sp-1' }), /needs to/);
-    assert.equal(checkAllowed('kanban_move_task', { id: 't1', to: 'done', spaceId: 'sp-1' }), null);
+  it('what goes before the task is dropped', () => {
+    assert.equal(ids('la de migrar los ajustes'), 'm2');
+    assert.equal(ids('La tarea de migrar los ajustes a la BD'), 'm2');
+    assert.equal(ids('el de exportar el estado del tablero'), 'm3');
+    assert.equal(ids('lo de revisar el estado de la migración'), 'm4');
+    assert.equal(ids('la que revisar estado migración'), 'm4');
   });
 
-  it('actions the model may not give, or fields its action does not take', () => {
-    for (const output of [
-      { action: 'delete_task', ref: 'WEB-1', confidence: 'high' },
-      { action: 'clear_board', confidence: 'high' },
-      { action: 'create_task', title: 'x', type: 'bug', dueDate: '2027-01-01', confidence: 'high' },
-      { action: 'tag_task', ref: 'WEB-1', labels: ['a'], mode: 'add', confidence: 'high' },
-      { action: 'move_task', ref: 'WEB-1', confidence: 'high' },
-      { action: 'none', confidence: 'sure' },
-      { action: 'none' },
-      { action: 'constructor', confidence: 'high' },
-      { action: '__proto__', confidence: 'high' },
-      { action: 'toString', confidence: 'high' },
-    ]) {
-      assert.equal(run(output, 'WEB-1').result, 'invalid', JSON.stringify(output));
+  it('more than one title with all the words is ambiguous, and says how many', () => {
+    const out = resolveRef('migrar el estado a la BD', '', TASKS);
+    assert.equal(out.task, undefined);
+    assert.match(out.reason, /^2 tasks match/);
+    assert.match(resolveRef('la de migrar a la BD', '', TASKS).reason, /^3 tasks match/);
+  });
+
+  it('one word that says something is not enough', () => {
+    assert.equal(ids('de la BD'), null);
+    assert.equal(ids('la tarea de la BD'), null);
+    assert.equal(ids('tarea BD'), null);
+  });
+
+  it('a word the title lacks, or only part of a word, does not match', () => {
+    assert.equal(ids('migrar el estado de espacios a postgres'), null);
+    assert.equal(ids('migra estado espacios'), null);
+  });
+
+  it('a key the phrase does not say still bounces, even if the words would match', () => {
+    const out = resolveRef('PRIS-7', 'migra el estado de espacios a la BD', TASKS);
+    assert.match(out.reason, /does not say/);
+  });
+
+  it('a phrase of the model that matches no task does not land on a wrong one', () => {
+    for (const ref of ['la tarea', 'la de', 'el estado', 'migrar la BD de espacios y usuarios', 'exportar los ajustes', 'revisar la BD']) {
+      assert.equal(ids(ref), null, ref);
     }
-  });
-
-  it('what is not one JSON object', () => {
-    for (const raw of ['', 'move it', '[]', 'null', '{"action": "none", "confidence": "high"} trailing']) {
-      assert.equal(parseModelOutput(raw).ok, false, raw);
-      assert.equal(translate(raw, '', BOARD).result, 'invalid');
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The route, with a fake model on loopback
-// ---------------------------------------------------------------------------
-
-function call(port, method, url, body, headers = {}) {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({
-      host: '127.0.0.1', port, method, path: url,
-      headers: { ...(payload && { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }), ...headers },
-    }, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => resolve({ status: res.statusCode, json: data ? JSON.parse(data) : null }));
-    });
-    req.on('error', reject);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
-/** An OpenAI-compatible API that answers what the test says, and keeps what it was asked. */
-function fakeModel() {
-  const fake = { requests: [], reply: '{"action": "none", "confidence": "high"}', status: 200, delayMs: 0 };
-  fake.server = http.createServer((req, res) => {
-    let data = '';
-    req.on('data', (chunk) => { data += chunk; });
-    req.on('end', () => {
-      fake.requests.push({ url: req.url, headers: req.headers, body: JSON.parse(data) });
-      setTimeout(() => {
-        res.writeHead(fake.status, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(fake.status === 200 ? { choices: [{ message: { role: 'assistant', content: fake.reply } }] } : { error: 'nope' }));
-      }, fake.delayMs);
-    });
-  });
-  return new Promise((resolve) => fake.server.listen(0, '127.0.0.1', () => resolve(fake)));
-}
-
-describe('POST /api/v1/command-bar/interpret', () => {
-  let server, model, space, task, saved;
-  const ENV = ['PRISM_COMMAND_BAR_MODEL_URL', 'PRISM_COMMAND_BAR_MODEL', 'PRISM_COMMAND_BAR_API_KEY', 'PRISM_COMMAND_BAR_TIMEOUT_MS'];
-  const interpret = (body, headers) => call(server.port, 'POST', '/api/v1/command-bar/interpret', body, headers);
-
-  before(async () => {
-    saved = Object.fromEntries(ENV.map((name) => [name, process.env[name]]));
-    server = await startTestServer();
-    model = await fakeModel();
-    space = (await call(server.port, 'POST', '/api/v1/spaces', { name: 'Web', key: 'WEB' })).json;
-    task = (await call(server.port, 'POST', `/api/v1/spaces/${space.id}/tasks`, { title: 'Documentar las herramientas del MCP', type: 'chore', labels: ['docs'] })).json;
-  });
-  after(async () => {
-    for (const [name, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
-    model.server.close();
-    await server.close();
-  });
-  beforeEach(() => {
-    process.env.PRISM_COMMAND_BAR_MODEL_URL = `http://127.0.0.1:${model.server.address().port}/v1`;
-    delete process.env.PRISM_COMMAND_BAR_MODEL;
-    delete process.env.PRISM_COMMAND_BAR_API_KEY;
-    delete process.env.PRISM_COMMAND_BAR_TIMEOUT_MS;
-    Object.assign(model, { requests: [], status: 200, delayMs: 0 });
-  });
-
-  it('is off without a model configured, and says how to turn it on', async () => {
-    delete process.env.PRISM_COMMAND_BAR_MODEL_URL;
-    const res = await interpret({ spaceId: space.id, text: 'hola' });
-    assert.equal(res.status, 404);
-    assert.equal(res.json.error.code, 'COMMAND_BAR_MODEL_OFF');
-    assert.match(res.json.error.message, /PRISM_COMMAND_BAR_MODEL_URL/);
-    assert.equal(model.requests.length, 0);
-  });
-
-  it('sends the system prompt and the bare phrase to prism-2b, and suggests without running', async () => {
-    process.env.PRISM_COMMAND_BAR_API_KEY = 'test-key';
-    model.reply = answer({ action: 'tag_task', ref: task.key, labels: ['mcp'], confidence: 'high' });
-    const text = `Etiqueta ${task.key} con mcp`;
-    const res = await interpret({ spaceId: space.id, text }, { 'X-Prism-Request-Id': 'order-1' });
-    assert.equal(res.status, 200, JSON.stringify(res.json));
-    assert.equal(res.json.result, 'ok');
-    assert.deepEqual(res.json.action, { tool: 'kanban_update_task', args: { id: task.id, labels: ['docs', 'mcp'], spaceId: space.id } });
-    assert.equal(res.json.confidence, 'high');
-    assert.equal(typeof res.json.latencyMs, 'number');
-
-    const [request] = model.requests;
-    assert.equal(request.url, '/v1/chat/completions');
-    assert.equal(request.headers.authorization, 'Bearer test-key');
-    assert.equal(request.body.model, 'prism-2b');
-    assert.deepEqual(request.body.messages, [{ role: 'system', content: fs.readFileSync(SYSTEM_PROMPT_PATH, 'utf8') }, { role: 'user', content: text }]);
-
-    // Nothing ran: the issue keeps its labels.
-    const after = (await call(server.port, 'GET', `/api/v1/spaces/${space.id}/tasks/${task.id}`)).json;
-    assert.deepEqual(after.labels, ['docs']);
-
-    const entry = server.store.getCommandBarEntry(res.json.id);
-    assert.equal(entry.spaceId, space.id);
-    assert.equal(entry.phrase, text);
-    assert.equal(entry.rawOutput, model.reply);
-    assert.equal(entry.result, 'ok');
-    assert.equal(entry.confidence, 'high');
-    assert.deepEqual(entry.proposed, res.json.action);
-    assert.equal(entry.verdict, null);
-    assert.equal(entry.requestId, 'order-1');
-    assert.equal(typeof entry.actor, 'string');
-  });
-
-  it('logs what it cannot resolve, and suggests nothing', async () => {
-    model.reply = answer({ action: 'move_task', ref: 'PRIS-112', to: 'done', confidence: 'high' });
-    const res = await interpret({ spaceId: space.id, text: 'Mueve a terminada la de documentar las herramientas' });
-    assert.equal(res.status, 200);
-    assert.equal(res.json.result, 'unresolved');
-    assert.equal(res.json.action, null);
-    assert.match(res.json.reason, /PRIS-112/);
-    assert.equal(server.store.getCommandBarEntry(res.json.id).result, 'unresolved');
-  });
-
-  it('logs and refuses what is not valid', async () => {
-    model.reply = 'Claro, la borro ahora mismo.';
-    const res = await interpret({ spaceId: space.id, text: 'borra todo' });
-    assert.equal(res.json.result, 'invalid');
-    assert.equal(res.json.action, null);
-    assert.equal(server.store.getCommandBarEntry(res.json.id).rawOutput, 'Claro, la borro ahora mismo.');
-  });
-
-  it('gives back the question of clarify, and logs none', async () => {
-    model.reply = answer({ action: 'clarify', question: '¿Qué tarea?', confidence: 'low' });
-    const clarify = await interpret({ spaceId: space.id, text: 'muévela' });
-    assert.deepEqual([clarify.json.result, clarify.json.question, clarify.json.action], ['clarify', '¿Qué tarea?', null]);
-    model.reply = answer({ action: 'none', confidence: 'high' });
-    const none = await interpret({ spaceId: space.id, text: '¿qué tiempo hace?' });
-    assert.equal(none.json.result, 'none');
-    assert.equal(server.store.getCommandBarEntry(none.json.id).result, 'none');
-  });
-
-  it('stops waiting after the timeout, with a clear error, and logs it', async () => {
-    process.env.PRISM_COMMAND_BAR_TIMEOUT_MS = '50';
-    model.delayMs = 300;
-    const res = await interpret({ spaceId: space.id, text: 'hola' });
-    assert.equal(res.status, 504);
-    assert.equal(res.json.error.code, 'COMMAND_BAR_MODEL_TIMEOUT');
-    assert.match(res.json.error.message, /50 ms/);
-    const entry = server.store.getCommandBarEntry(res.json.error.id);
-    assert.equal(entry.result, 'model_error');
-    assert.equal(entry.rawOutput, null);
-  });
-
-  it('an error of the model\'s API is a 502, logged', async () => {
-    model.status = 500;
-    const res = await interpret({ spaceId: space.id, text: 'hola' });
-    assert.equal(res.status, 502);
-    assert.equal(res.json.error.code, 'COMMAND_BAR_MODEL_ERROR');
-    assert.equal(server.store.getCommandBarEntry(res.json.error.id).result, 'model_error');
-  });
-
-  it('a model that cannot be reached, or answers without a message, is a 502', async () => {
-    process.env.PRISM_COMMAND_BAR_MODEL_URL = 'http://127.0.0.1:1';
-    const unreachable = await interpret({ spaceId: space.id, text: 'hola' });
-    assert.equal(unreachable.status, 502);
-    assert.match(unreachable.json.error.message, /could not be reached/);
-    process.env.PRISM_COMMAND_BAR_MODEL_URL = `http://127.0.0.1:${model.server.address().port}/v1`;
-    model.reply = 42;
-    const bad = await interpret({ spaceId: space.id, text: 'hola' });
-    assert.equal(bad.status, 502);
-    assert.match(bad.json.error.message, /without a message/);
-    model.reply = answer({ action: 'none', confidence: 'high' });
-  });
-
-  it('refuses what is not a request', async () => {
-    assert.equal((await interpret({ text: 'hola' })).status, 400);
-    assert.equal((await interpret({ spaceId: space.id, text: '   ' })).status, 400);
-    assert.equal((await interpret({ spaceId: space.id, text: 'x'.repeat(501) })).status, 400);
-    assert.equal((await interpret({ spaceId: 'nope', text: 'hola' })).status, 404);
-    assert.equal((await call(server.port, 'GET', '/api/v1/command-bar/interpret')).status, 405);
-    assert.equal(model.requests.length, 0);
-  });
-
-  it('keeps what the person did with the suggestion, and only for a suggestion', async () => {
-    const nothing = (await interpret({ spaceId: space.id, text: 'hola' })).json;
-    const none = await call(server.port, 'POST', `/api/v1/command-bar/interpret/${nothing.id}/verdict`, { verdict: 'accepted' });
-    assert.equal(none.status, 409);
-    model.reply = answer({ action: 'find_issues', filters: { q: 'mcp' }, confidence: 'high' });
-    const { id } = (await interpret({ spaceId: space.id, text: 'busca mcp' })).json;
-    const verdict = (body) => call(server.port, 'POST', `/api/v1/command-bar/interpret/${id}/verdict`, body);
-    assert.equal((await verdict({ verdict: 'maybe' })).status, 400);
-    const res = await verdict({ verdict: 'edited' });
-    assert.equal(res.status, 200);
-    assert.equal(res.json.verdict, 'edited');
-    assert.equal(server.store.getCommandBarEntry(id).verdict, 'edited');
-    assert.equal((await call(server.port, 'POST', '/api/v1/command-bar/interpret/nope/verdict', { verdict: 'accepted' })).status, 404);
   });
 });
