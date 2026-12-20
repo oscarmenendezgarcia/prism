@@ -74,6 +74,54 @@ Fuente única: el registro de herramientas de `mcp/mcp-server.js`. El backend no
 3. Un test de `mcp/tests` falla si `tools.schema.json` no coincide con lo que genera el registro.
 4. El servidor lee `tools.schema.json`, aplica la lista de permitidos de arriba y sirve el resultado.
 
+## Interpretar
+
+> **Estado: en la rama feat/v2-command-bar-interpret (PR contra `v2`, depende de #241), 20/12/2026; modo sombra, sin fusionar.**
+
+```
+POST /api/v1/command-bar/interpret        {"spaceId": "…", "text": "frase del usuario"}
+POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edited" | "rejected"}
+```
+
+**Flag.** Apagada por defecto. Sin `PRISM_COMMAND_BAR_MODEL_URL`, `interpret` responde `404 COMMAND_BAR_MODEL_OFF` y no llama a nada. Variables (solo entorno, nunca en el repo):
+
+| Variable | Qué | Por defecto |
+|---|---|---|
+| `PRISM_COMMAND_BAR_MODEL_URL` | URL base de LiteLLM (API compatible con OpenAI), p. ej. `http://127.0.0.1:4000/v1`. Se llama a `<url>/chat/completions`. **La enciende.** | — |
+| `PRISM_COMMAND_BAR_MODEL` | Alias del modelo | `prism-2b` |
+| `PRISM_COMMAND_BAR_API_KEY` | Clave de LiteLLM, si la pide (`Authorization: Bearer`) | — |
+| `PRISM_COMMAND_BAR_TIMEOUT_MS` | Espera máxima a la respuesta | `5000` |
+
+**Prompt.** `system` = `src/services/commandBar/system-prompt.txt`, el `messages[0].content` de `phase1/out/ds_v3/train.jsonl` byte a byte (sha256 `1fdf6c4747e7e1ce3f5f223da4bf57fd17d2cfbc5e2a85e1360ce729f5872804`, comprobado por test). `user` = **solo la frase**, recortada de espacios, sin estado del tablero (opción a, 20/12). No pasa por `untrusted()`: esa función la envuelve en etiquetas `<untrusted …>` que el modelo no vio al entrenar; como la salida no ejecuta nada y se valida contra `ALLOWED`, se prefiere no alterar el formato de entrenamiento. `temperature: 0`, `max_tokens: 512`. **GBNF pendiente**: hoy no se envía gramática; la salida se valida después.
+
+**Traducción** (tabla de Prometeo v1, 20/12):
+
+| action | tool | args |
+|---|---|---|
+| `create_task` | `kanban_create_task` | `title`, `type`, `description?`, `priority?`, `labels?`, `assigned` ← `assignee` (del roster). Sin columna: la decide Prism al aplicar. |
+| `tag_task` | `kanban_update_task` | `id` ← `ref`, `labels` = sin `mode`: **unión** de las actuales y las nuevas (actuales primero); `mode: "replace"`: tal cual. |
+| `assign_task` | `kanban_update_task` | `id` ← `ref`, `assigned` ← `assignee` (del roster). |
+| `move_task` | `kanban_move_task` | `id` ← `ref`, `to` = id del estado del espacio (por id, o por nombre sin mayúsculas ni acentos). |
+| `find_issues` | `kanban_find_issues` | las claves de `filters` aplanadas, **sin renombrar**. Sin `filters`: solo `spaceId`. |
+| `add_comment` | `kanban_add_comment` | `taskId` ← `ref`, `text`, `type` (`note` si falta). |
+| `clarify` | — | devuelve `question`. |
+| `none` | — | sin acción. |
+
+`spaceId` lo pone siempre el servidor, de la petición; si el modelo lo trae, la salida es `invalid`. `confidence` no va a la tool.
+
+**Resolución** contra la BD del espacio:
+- `ref` con forma de clave (`WEB-12`): solo vale **si la frase la dice**, y debe existir en el espacio. El modelo se entrenó con el tablero de ejemplo del system prompt y en el gold *todas* las `ref` son claves de ese tablero (870/870), aunque la frase diga un título: en un tablero real esa clave sería otra tarea. Si la frase no la dice → `unresolved`.
+- `ref` como título: coincidencia exacta o fragmento, sin mayúsculas ni acentos; una sola tarea → vale; ninguna o varias → `unresolved`.
+- `assignee`: personas activas + harnesses (`pi`, `Hermes`…); sin cuentas, también quien ya tenga tareas. Se devuelve escrito como en el roster.
+
+**Validación**: tras traducir, solo contra `ALLOWED` de `src/services/commandBarTools.js` (nombre de tool, campos permitidos, `required`, y tipos/enums del esquema servido por la ruta tools, que es el recorte de `ALLOWED`). Nunca contra el `mcp/tools.schema.json` completo. Otra tool (`kanban_delete_task`, `kanban_clear_board`…) o campo → `invalid`. La salida del modelo también se valida antes: acción conocida, `confidence` válida, solo los campos de su acción, `mode` solo `replace`.
+
+**Respuesta** `200`: `{ id, result, action, confidence, question?, reason?, latencyMs }`, con `result` ∈ `ok | invalid | unresolved | clarify | none` y `action` = `{ tool, args }` solo si `ok`. **No ejecuta nada**: aplicar al confirmar es el paso 3 (decide Oscar). Errores del modelo: `504 COMMAND_BAR_MODEL_TIMEOUT`, `502 COMMAND_BAR_MODEL_ERROR` (con `id` del registro).
+
+**Registro (modo sombra)**: tabla `command_bar_proposals` — `created_at`, `actor` (sesión, `readActor`), `member_id`, `request_id` (`X-Prism-Request-Id`), `space_id`, `phrase`, `model`, `raw_output`, `latency_ms`, `result` (+ `model_error`), `reason`, `confidence`, `proposed` (JSON), y `verdict` / `verdict_by` / `verdict_at` que marca `…/verdict` (su autor o un admin).
+
+**Permisos**: `member` y `admin` (quien edita tareas). Ni lectores, ni tokens de agente, ni tokens de ejecución, ni tokens de solo lectura.
+
 ## Vacíos de §8.4, respondidos el 12/12
 
 - El modelo usa su propio vocabulario; una tabla fija del cliente lo traduce a `kanban_*`. El array servido valida **después** de traducir; no se pasa como function-calling a prism-2b: manda la GBNF.
