@@ -35,8 +35,8 @@ const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLo
 
 /**
  * What people put before the task they mean («la de migrar…»), dropped from the start of a ref
- * before matching titles, again and again while one is there. Written folded; longest first, so
- * «la tarea de» goes whole and not as «la» + «tarea de». Articles alone go too.
+ * before matching titles, again and again while one is there. Written folded, and tried in this
+ * order, so «la tarea de» goes whole and not as «la» + «tarea de». Articles alone go too.
  */
 const REF_LEADS = Object.freeze([
   'la tarea de', 'la tarea que', 'la tarea', 'the task', 'la de', 'el de', 'lo de', 'la que', 'el que',
@@ -168,24 +168,40 @@ function checkAllowed(tool, args) {
  * @returns {{ task: object } | { reason: string }}
  */
 function resolveRef(ref, phrase, tasks) {
-  if (KEY.test(ref.trim())) {
-    const key = ref.trim().toUpperCase();
-    const said = new RegExp(`(^|[^A-Za-z0-9])${key.replace('-', '\\-')}($|[^0-9])`, 'i').test(phrase);
-    if (!said) return { reason: `The model named ${key}, which the phrase does not say.` };
+  const said = fold(ref);
+  const wanted = stripLeads(ref);
+  // A key, also after a lead («la WEB-12»).
+  const asKey = [ref.trim(), wanted].find((text) => KEY.test(text));
+  if (asKey) {
+    const key = asKey.toUpperCase();
+    const inPhrase = new RegExp(`(^|[^A-Za-z0-9])${key.replace('-', '\\-')}($|[^0-9])`, 'i').test(phrase);
+    if (!inPhrase) return { reason: `The model named ${key}, which the phrase does not say.` };
     const task = tasks.find((t) => t.key && t.key.toUpperCase() === key);
     return task ? { task } : { reason: `There is no ${key} in this space.` };
   }
   // The whole title, as said or without what goes before it.
-  const wanted = stripLeads(ref);
-  const exact = tasks.filter((t) => [fold(ref), wanted].includes(fold(t.title)));
+  const exact = tasks.filter((t) => [said, wanted].includes(fold(t.title)));
   if (exact.length === 1) return { task: exact[0] };
-  // A piece of the title, as it is in it.
-  let found = exact.length ? exact : wanted ? tasks.filter((t) => fold(t.title).includes(wanted)) : [];
+  // A piece of the title: as said, anywhere in it; without the lead, only whole words in a row,
+  // so that what is left («ci» of «lo de CI») does not match inside a word («migración»).
+  let found = exact.length ? exact : tasks.filter((t) => fold(t.title).includes(said));
+  if (!found.length && wordsOf(wanted).some((word) => !STOP.has(word))) {
+    found = tasks.filter((t) => containsRun(wordsOf(t.title), wordsOf(wanted)));
+  }
   // Its words, all of them in the title, in any order and with others between.
   if (!found.length) found = byWords(wanted, tasks);
   if (found.length === 1) return { task: found[0] };
   if (!found.length) return { reason: `No task of this space matches «${ref}».` };
   return { reason: `${found.length} tasks match «${ref}».` };
+}
+
+/** Whether `run` is in `words`, one after another. */
+function containsRun(words, run) {
+  if (!run.length) return false;
+  for (let i = 0; i + run.length <= words.length; i++) {
+    if (run.every((word, j) => words[i + j] === word)) return true;
+  }
+  return false;
 }
 
 /** The tasks whose title has every word of the ref that says something, if it has enough of them. */

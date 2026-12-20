@@ -110,14 +110,20 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 `spaceId` lo pone siempre el servidor, de la petición; si el modelo lo trae, la salida es `invalid`. `confidence` no va a la tool.
 
 **Resolución** contra la BD del espacio:
-- `ref` con forma de clave (`WEB-12`): solo vale **si la frase la dice**, y debe existir en el espacio. El modelo se entrenó con el tablero de ejemplo del system prompt y en el gold *todas* las `ref` son claves de ese tablero (870/870), aunque la frase diga un título: en un tablero real esa clave sería otra tarea. Si la frase no la dice → `unresolved`.
-- `ref` como título (no tiene forma de clave), en `resolveRef` de `src/services/commandBar/translate.js`. Todo se compara **plegado** (`fold`: NFD, sin marcas diacríticas, minúsculas, sin espacios en los extremos). Pasos, en orden; el primero que da algo decide:
-  1. **Coletillas fuera.** Del principio de la `ref` plegada (espacios seguidos reducidos a uno) se quita la primera de `REF_LEADS` que la empiece como palabras enteras (la `ref` es ella o empieza por ella + espacio), y se repite mientras quede alguna. Se prueban en este orden (exportada, ya plegada):
+- `ref` con forma de clave: la `ref` recortada, o la `ref` sin coletillas (paso 1 de abajo, p. ej. «la WEB-12»), cumple `/^[A-Za-z][A-Za-z0-9]{1,9}-\d+$/`. Solo vale **si la frase la dice** (sin mayúsculas: `(^|[^A-Za-z0-9])CLAVE($|[^0-9])`, así WEB-12 no es WEB-120), y debe existir en el espacio. El modelo se entrenó con el tablero de ejemplo del system prompt y en el gold *todas* las `ref` son claves de ese tablero (870/870), aunque la frase diga un título: en un tablero real esa clave sería otra tarea. Si la frase no la dice → `unresolved`.
+- `ref` como título (ni ella ni ella sin coletillas tiene forma de clave), en `resolveRef` de `src/services/commandBar/translate.js`. Todo se compara **plegado** (`fold`: NFD, sin marcas diacríticas, minúsculas, sin espacios en los extremos). Pasos, en orden; el primero que da algo decide:
+  1. **Coletillas fuera.** Del principio de la `ref` plegada (cada tramo de blancos `\s+` reducido a un espacio; a los títulos no se les hace) se quita la primera de `REF_LEADS` que la empiece como palabras enteras (la `ref` es ella o empieza por ella + espacio), y se repite mientras quede alguna. Se prueban en este orden (exportada, ya plegada):
      `la tarea de`, `la tarea que`, `la tarea`, `the task`, `la de`, `el de`, `lo de`, `la que`, `el que`, `los`, `las`, `el`, `la`, `lo`, `unos`, `unas`, `un`, `una`, `the`, `an`, `a`.
      Ej.: «La tarea de los ajustes» → «ajustes»; «la de migrar el estado» → «migrar el estado».
   2. **Título exacto**: el título plegado es igual a la `ref` plegada tal cual o a la `ref` sin coletillas. Una sola tarea → vale; varias → pasan como candidatas al resultado (ambiguo).
-  3. **Fragmento**: el título plegado contiene la `ref` sin coletillas como subcadena contigua (si quedó vacía, nada). Una → vale; varias → ambiguo.
+  3. **Fragmento**, en dos intentos:
+     - a) el título plegado contiene la `ref` plegada **tal cual** como subcadena (vale a media palabra: «documentar las herram»);
+     - b) solo si (a) no dio ninguna, y si la `ref` sin coletillas tiene al menos una palabra que no está en `STOP_WORDS`: las palabras del título contienen las palabras de la `ref` sin coletillas **seguidas y enteras** (palabras como en el paso 4). Así lo que queda de «lo de CI» no casa dentro de «migración».
+
+     Una → vale; varias → ambiguo.
   4. **Por palabras**, solo si 2 y 3 no dieron ninguna. Palabras = texto plegado partido por lo que no es letra ni dígito (`/[^\p{L}\p{N}]+/u`). Palabras significativas de la `ref` sin coletillas = sus palabras menos `STOP_WORDS`, sin repetir. Si son **menos de 2** (`MIN_WORDS`), nada. Si no, casan las tareas cuyo título tiene **todas** esas palabras como palabras enteras (en cualquier orden, con otras entre medias; «migra» no casa con «migrar»). Ej.: «migrar el estado a la BD» → {migrar, estado, bd} → «Migrar el estado de espacios a la BD».
+
+  **Asimetría**: coletillas y `STOP_WORDS` se quitan **solo de la `ref`**. El título se pliega y se parte en palabras, entero, sin quitarle nada: si dice «tarea» o «de», esas palabras siguen en él.
 
   Resultado: una tarea → vale; varias → `unresolved` con `reason` «N tasks match «ref».»; ninguna → `unresolved` («No task of this space matches «ref».»).
 
