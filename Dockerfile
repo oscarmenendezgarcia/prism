@@ -32,7 +32,7 @@ COPY package.json server.js ./
 COPY bin/ ./bin/
 COPY src/ ./src/
 COPY agents/ ./agents/
-COPY mcp/mcp-server.js mcp/kanban-client.js mcp/agent-token.js mcp/package.json ./mcp/
+COPY mcp/mcp-server.js mcp/kanban-client.js mcp/agent-token.js mcp/tools.js mcp/tools.schema.json mcp/package.json ./mcp/
 
 # `prism` on the PATH, for reset-password and doctor.
 RUN ln -s /app/bin/cli.js /usr/local/bin/prism \

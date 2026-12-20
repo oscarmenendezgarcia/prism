@@ -6,6 +6,7 @@
   "main": "mcp-server.js",
   "scripts": {
     "start": "node mcp-server.js",
+    "tools:export": "node tools-export.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
