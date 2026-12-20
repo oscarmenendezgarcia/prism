@@ -724,7 +724,7 @@ describe('the ⌘K bar\'s log', () => {
       req.resume();
       req.on('end', () => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ choices: [{ message: { content: '{"action": "none", "confidence": "high"}' } }] }));
+        res.end(JSON.stringify({ choices: [{ message: { content: '{"action": "find_issues", "confidence": "high"}' } }] }));
       });
     });
     await new Promise((resolve) => model.listen(0, '127.0.0.1', resolve));

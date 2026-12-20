@@ -82,6 +82,17 @@ describe('translating each action', () => {
     assert.equal(out.confidence, 'medium');
   });
 
+  it('tag_task never repeats a label', () => {
+    assert.deepEqual(run({ action: 'tag_task', ref: 'WEB-1', labels: ['ux', 'mcp', 'mcp'], confidence: 'high' }, 'WEB-1').action.args.labels, ['frontend', 'ux', 'mcp']);
+    assert.deepEqual(run({ action: 'tag_task', ref: 'WEB-1', labels: ['mcp', 'mcp'], mode: 'replace', confidence: 'high' }, 'WEB-1').action.args.labels, ['mcp']);
+  });
+
+  it('assign_task to someone not on the team is not resolved', () => {
+    const out = run({ action: 'assign_task', ref: 'WEB-2', assignee: 'Pam', confidence: 'high' }, 'asigna WEB-2 a Pam');
+    assert.equal(out.result, 'unresolved');
+    assert.equal(out.action, undefined);
+  });
+
   it('assign_task → kanban_update_task with assigned', () => {
     const out = run({ action: 'assign_task', ref: 'documentar las herramientas', assignee: 'hermes', confidence: 'high' });
     assert.deepEqual(out.action, { tool: 'kanban_update_task', args: { id: 't2', assigned: 'Hermes', spaceId: 'sp-1' } });
@@ -173,6 +184,9 @@ describe('what is refused', () => {
       { action: 'move_task', ref: 'WEB-1', confidence: 'high' },
       { action: 'none', confidence: 'sure' },
       { action: 'none' },
+      { action: 'constructor', confidence: 'high' },
+      { action: '__proto__', confidence: 'high' },
+      { action: 'toString', confidence: 'high' },
     ]) {
       assert.equal(run(output, 'WEB-1').result, 'invalid', JSON.stringify(output));
     }
@@ -342,6 +356,19 @@ describe('POST /api/v1/command-bar/interpret', () => {
     assert.equal(server.store.getCommandBarEntry(res.json.error.id).result, 'model_error');
   });
 
+  it('a model that cannot be reached, or answers without a message, is a 502', async () => {
+    process.env.PRISM_COMMAND_BAR_MODEL_URL = 'http://127.0.0.1:1';
+    const unreachable = await interpret({ spaceId: space.id, text: 'hola' });
+    assert.equal(unreachable.status, 502);
+    assert.match(unreachable.json.error.message, /could not be reached/);
+    process.env.PRISM_COMMAND_BAR_MODEL_URL = `http://127.0.0.1:${model.server.address().port}/v1`;
+    model.reply = 42;
+    const bad = await interpret({ spaceId: space.id, text: 'hola' });
+    assert.equal(bad.status, 502);
+    assert.match(bad.json.error.message, /without a message/);
+    model.reply = answer({ action: 'none', confidence: 'high' });
+  });
+
   it('refuses what is not a request', async () => {
     assert.equal((await interpret({ text: 'hola' })).status, 400);
     assert.equal((await interpret({ spaceId: space.id, text: '   ' })).status, 400);
@@ -351,8 +378,12 @@ describe('POST /api/v1/command-bar/interpret', () => {
     assert.equal(model.requests.length, 0);
   });
 
-  it('keeps what the person did with the suggestion', async () => {
-    const { id } = (await interpret({ spaceId: space.id, text: 'hola' })).json;
+  it('keeps what the person did with the suggestion, and only for a suggestion', async () => {
+    const nothing = (await interpret({ spaceId: space.id, text: 'hola' })).json;
+    const none = await call(server.port, 'POST', `/api/v1/command-bar/interpret/${nothing.id}/verdict`, { verdict: 'accepted' });
+    assert.equal(none.status, 409);
+    model.reply = answer({ action: 'find_issues', filters: { q: 'mcp' }, confidence: 'high' });
+    const { id } = (await interpret({ spaceId: space.id, text: 'busca mcp' })).json;
     const verdict = (body) => call(server.port, 'POST', `/api/v1/command-bar/interpret/${id}/verdict`, body);
     assert.equal((await verdict({ verdict: 'maybe' })).status, 400);
     const res = await verdict({ verdict: 'edited' });

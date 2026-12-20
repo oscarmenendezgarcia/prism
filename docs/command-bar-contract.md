@@ -118,7 +118,7 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 
 **Respuesta** `200`: `{ id, result, action, confidence, question?, reason?, latencyMs }`, con `result` ∈ `ok | invalid | unresolved | clarify | none` y `action` = `{ tool, args }` solo si `ok`. **No ejecuta nada**: aplicar al confirmar es el paso 3 (decide Oscar). Errores del modelo: `504 COMMAND_BAR_MODEL_TIMEOUT`, `502 COMMAND_BAR_MODEL_ERROR` (con `id` del registro).
 
-**Registro (modo sombra)**: tabla `command_bar_proposals` — `created_at`, `actor` (sesión, `readActor`), `member_id`, `request_id` (`X-Prism-Request-Id`), `space_id`, `phrase`, `model`, `raw_output`, `latency_ms`, `result` (+ `model_error`), `reason`, `confidence`, `proposed` (JSON), y `verdict` / `verdict_by` / `verdict_at` que marca `…/verdict` (su autor o un admin).
+**Registro (modo sombra)**: tabla `command_bar_proposals` — `created_at`, `actor` (sesión, `readActor`), `member_id`, `request_id` (`X-Prism-Request-Id`), `space_id`, `phrase`, `model`, `raw_output`, `latency_ms`, `result` (+ `model_error`), `reason`, `confidence`, `proposed` (JSON), y `verdict` / `verdict_by` / `verdict_at` que marca `…/verdict` (su autor o un admin; solo si hubo sugerencia, `result: ok`; si no, `409 NO_SUGGESTION`).
 
 **Permisos**: `member` y `admin` (quien edita tareas). Ni lectores, ni tokens de agente, ni tokens de ejecución, ni tokens de solo lectura.
 

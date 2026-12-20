@@ -104,6 +104,8 @@ async function handleVerdict(req, res, store, id) {
   if (!entry) return sendError(res, 404, 'NOT_FOUND', 'There is no such interpretation.');
   const own = !entry.memberId || entry.memberId === memberIdOf(req) || req.user?.role === 'admin';
   if (!own) return sendError(res, 403, 'FORBIDDEN', 'Only whoever asked, or an admin, says what became of it.');
+  // Only a suggestion can be accepted, edited or rejected: not a question, nothing, or an error.
+  if (entry.result !== 'ok') return sendError(res, 409, 'NO_SUGGESTION', `This interpretation suggested nothing (${entry.result}).`);
   const body = await readBody(req, res);
   if (!body) return;
   if (!COMMAND_BAR_VERDICTS.includes(body.verdict)) {

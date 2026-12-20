@@ -50,7 +50,7 @@ function parseModelOutput(raw) {
     return { ok: false, reason: 'The model did not answer one JSON object.' };
   }
   if (!output || typeof output !== 'object' || Array.isArray(output)) return { ok: false, reason: 'The model did not answer one JSON object.' };
-  const fields = MODEL_FIELDS[output.action];
+  const fields = Object.hasOwn(MODEL_FIELDS, output.action) ? MODEL_FIELDS[output.action] : null;
   if (!fields) return { ok: false, reason: `Unknown action: ${JSON.stringify(output.action)}.` };
   if (!CONFIDENCES.includes(output.confidence)) return { ok: false, reason: `Unknown confidence: ${JSON.stringify(output.confidence)}.` };
   const allowed = new Set(['action', 'confidence', ...fields.required, ...fields.optional]);
@@ -195,9 +195,7 @@ function build(output, phrase, board) {
       const ref = refOf();
       if (!ref.task) return unresolved(ref.reason);
       // update_task replaces the labels: without mode, the model means to add them.
-      const labels = output.mode === 'replace'
-        ? output.labels
-        : [...ref.task.labels, ...output.labels.filter((label) => !ref.task.labels.includes(label))];
+      const labels = [...new Set(output.mode === 'replace' ? output.labels : [...ref.task.labels, ...output.labels])];
       return { tool: 'kanban_update_task', args: { id: ref.task.id, labels } };
     }
 
