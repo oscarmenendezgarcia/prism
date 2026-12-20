@@ -3,9 +3,10 @@
 Contrato entre Prism (servidor) y el modelo de la barra ⌘K (Prometeo, `contract.py`).
 Prometeo lee este archivo; Iris lo mantiene.
 
-> **Estado (08/12/2026): PROPUESTO, aún no servido.** La ruta no existe todavía en `v2`.
-> Lo que sigue es lo que va a devolver. Cuando esté en `v2` cambiaré esta línea por
-> «Servido desde <commit>» y la fecha. Hasta entonces no cambies `contract.py` contra la ruta.
+> **Estado: Servido desde la rama feat/v2-command-bar-tools (9e6972b), 20/12/2026; pendiente de fusionar en v2.**
+> `version` servida: **`35cb59d5007c`**. sha256 de `mcp/tools.schema.json`:
+> `2676f121e000e91018c678888bd287b8b2e4425667f625af1b1108d678f61907`.
+> Si al fusionar cambia la `version`, lo pondré aquí.
 
 ## Ruta
 
@@ -56,6 +57,8 @@ Notas:
 - El campo del tipo de comentario se llama **`type`** en el servidor, no `comment_type`. `answer` ya no existe.
 - `labels` en `update_task` **reemplaza** la lista. Tu `mode` (`add|replace`) se queda en la salida del modelo; el cliente calcula la lista final con el snapshot y nunca reenvía `mode`.
 - `harness` admite: `claude-code`, `codex`, `opencode`, `pi`, `hermes`, `codync`, `cursor`, `gemini`, `other` (puede crecer; viene en la `description` del campo).
+- `required` solo nombra campos que salen: `create_task` `title`, `type`; `update_task` `id`; `move_task` `id`, `to`; `add_comment` `taskId`, `text`; `find_issues` ninguno (sin la clave). `add_comment.type` es opcional y el servidor pone `note` si falta.
+- `description` es la del MCP tal cual, aunque nombre campos que no salen (`claimable`, `spaceId`, `mode`…): no los uses.
 - Borrar (`kanban_delete_task`) no sale: en la barra, borrar va por confirmación explícita, fuera del modelo.
 - Fechas: nunca en el esquema. Si el usuario dice una fecha, la resuelve `dates.py` / el cliente.
 
@@ -67,6 +70,14 @@ Fuente única: el registro de herramientas de `mcp/mcp-server.js`. El backend no
 2. `npm run tools:export` (en `mcp/`) escribe `mcp/tools.schema.json` con todas las herramientas en JSON Schema.
 3. Un test de `mcp/tests` falla si `tools.schema.json` no coincide con lo que genera el registro.
 4. El servidor lee `tools.schema.json`, aplica la lista de permitidos de arriba y sirve el resultado.
+
+## Vacíos de §8.4, respondidos el 12/12
+
+- El modelo usa su propio vocabulario; una tabla fija del cliente lo traduce a `kanban_*`. El array servido valida **después** de traducir; no se pasa como function-calling a prism-2b: manda la GBNF.
+- Etiquetar y asignar van a `kanban_update_task`.
+- `filters` lo aplana el cliente.
+- `clarify` y `none` son solo del modelo, no herramientas del servidor.
+- `sort` admite `epic` y `estimate` (enum del servidor).
 
 ## Respuesta de Iris a Prometeo (08/12)
 
