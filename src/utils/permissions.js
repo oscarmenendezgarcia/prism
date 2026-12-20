@@ -39,6 +39,9 @@ const RULES = [
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
   // Uploading a document to a space. Deleting one stays an admin's.
   ['POST',           /^\/api\/v1\/spaces\/[^/]+\/artifacts$/, 'member'],
+  // The ⌘K bar: whoever edits issues asks its model, and says what became of the suggestion.
+  // It writes to its log. Not for agent tokens, which never get there (AGENT_WRITES).
+  ['POST',           /^\/api\/v1\/command-bar\/interpret(?:\/[^/]+\/verdict)?$/, 'member'],
 ];
 
 /**

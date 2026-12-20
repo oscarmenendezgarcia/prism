@@ -20,6 +20,7 @@ const { handleGetHarnesses }             = require('../handlers/harnesses');
 const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { agentInstructions }             = require('../utils/agentInstructions');
 const { commandBarTools }                = require('../services/commandBarTools');
+const { handleInterpret, handleVerdict } = require('../handlers/commandBar');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
@@ -69,6 +70,8 @@ const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
 const WORKER_HARNESSES_ROUTE = /^\/api\/v1\/worker-harnesses$/;
 const COMMAND_BAR_TOOLS_ROUTE = /^\/api\/v1\/command-bar\/tools$/;
+const COMMAND_BAR_INTERPRET_ROUTE = /^\/api\/v1\/command-bar\/interpret$/;
+const COMMAND_BAR_VERDICT_ROUTE = /^\/api\/v1\/command-bar\/interpret\/([^/]+)\/verdict$/;
 
 // ---------------------------------------------------------------------------
 // Router factory
@@ -431,6 +434,18 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // What the ⌘K bar's model may call, in OpenAI's tools format: docs/command-bar-contract.md.
     if (COMMAND_BAR_TOOLS_ROUTE.test(urlPath)) {
       if (method === 'GET') return sendJSON(res, 200, commandBarTools());
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
+    // What the bar's model makes of a phrase, as a suggestion only: src/handlers/commandBar.js.
+    if (COMMAND_BAR_INTERPRET_ROUTE.test(urlPath)) {
+      if (method === 'POST') return handleInterpret(req, res, store, spaceManager);
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
+    const commandBarVerdictMatch = COMMAND_BAR_VERDICT_ROUTE.exec(urlPath);
+    if (commandBarVerdictMatch) {
+      if (method === 'POST') return handleVerdict(req, res, store, commandBarVerdictMatch[1]);
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
 
