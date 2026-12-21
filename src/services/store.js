@@ -510,6 +510,7 @@ function addAgentSchema(db) {
       last_progress_at   TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_task_claims_expires ON task_claims(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_task_claims_token ON task_claims(token_id);
   `);
   // Claims made before these columns: whether the claim assigned the issue, and its last note.
   addColumns('task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
@@ -2366,7 +2367,7 @@ function createStore(dataDir) {
     blockClaim: claims.block,
     submitClaim: claims.submit,
     releaseClaim: claims.release,
-    renewClaim: claims.renewClaim,
+    renewClaims: claims.renewClaims,
     expireClaims: claims.expireClaims,
     // People
     accounts,

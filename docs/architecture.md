@@ -60,7 +60,7 @@ spaces; the harness is what the member declared. The contract is in
 [`agent-contract.md`](agent-contract.md).
 
 - **Claims** (`src/services/claims.js`): claim → progress → block → submit, or release. A claim
-  is a 30 minute lease that any call of the agent on the issue renews. Nothing runs on a timer:
+  is a 30 minute lease that any call of the agent renews, for every issue it holds. Nothing runs on a timer:
   an expired claim is removed the next time someone looks, the issue goes back to To do, and
   the history says `expired`. A blocked claim does not expire. Moving the issue to done or to do
   ends it.

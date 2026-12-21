@@ -604,6 +604,27 @@ describe('the lease', () => {
     assert.ok(await keptBy(async (agent, task) => (await agent.call('GET', `/api/v1/issues/${task.key}`)).status));
   });
 
+  test('any call of the agent keeps every issue it holds, even one not about them', async () => {
+    assert.ok(await keptBy(async (agent) => (await agent.call('GET', '/api/v1/spaces')).status));
+
+    const one = await t.issue('Held while busy, one');
+    const two = await t.issue('Held while busy, two');
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    const late = await t.issue('Let go before');
+    assert.equal((await agent.call('POST', t.url(late, '/claim'), { body: {} })).status, 200);
+    await sleep(LEASE_MS * 1.5);
+    for (const task of [one, two]) assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
+    for (let i = 0; i < 5; i += 1) {
+      await sleep(LEASE_MS / 2.5);
+      assert.equal((await agent.call('GET', `/api/v1/spaces/${t.space.id}/issues?harness=gemini`)).status, 200);
+    }
+    for (const task of [one, two]) {
+      assert.equal((await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json.worker?.harness, 'codex', task.title);
+    }
+    const lost = (await t.api('GET', t.url(late), { cookie: t.bea.cookie })).json;
+    assert.equal(lost.worker, null, 'a claim that had already expired is not brought back');
+  });
+
   test('commenting and editing a comment keep it', async () => {
     let comment = null;
     assert.ok(await keptBy(async (agent, task) => {

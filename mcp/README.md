@@ -49,8 +49,8 @@ Nineteen, in four groups. Working an issue is the second and third:
 - **Spaces** — `kanban_list_spaces`, `kanban_create_space`, `kanban_rename_space`,
   `kanban_delete_space`
 
-A claim is a 30-minute lease that every call on the issue renews; a blocked claim does not
-expire. Questions and answers happen in the harness, not in Prism: `kanban_block_task` only says
+A claim is a 30-minute lease that any call of the same token renews, whatever it is about, for
+every issue it holds; a blocked claim does not expire. Questions and answers happen in the harness, not in Prism: `kanban_block_task` only says
 that the agent waits for a person, and why.
 
 ## Running it from a checkout

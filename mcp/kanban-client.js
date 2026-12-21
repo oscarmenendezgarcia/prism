@@ -204,8 +204,7 @@ export async function findIssues({ spaceId, ...query } = {}) {
  * When spaceId is provided the issue is read from that space.
  * When omitted, all spaces are iterated in order and the first match is
  * read. The response always includes a `spaceId` field so callers know
- * which space the task belongs to. The issue itself is always read at the end,
- * because that keeps the claim of the agent that holds it alive while it polls.
+ * which space the task belongs to.
  *
  * @param {string} id      - Task UUID.
  * @param {string} [spaceId] - Optional space ID.
