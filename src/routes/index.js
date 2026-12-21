@@ -21,6 +21,7 @@ const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
+const { handleArtifacts }                = require('../handlers/artifacts');
 const {
   handleStartTaskRun,
   handleListTaskRuns,
@@ -52,6 +53,7 @@ const ISSUE_KEY_IN_PATH     = /^\/api\/v1(?:\/spaces\/([^/]+))?\/tasks\/([A-Za-z
 const ISSUE_ROUTE           = /^\/api\/v1\/issues\/([^/]+)$/;
 const SPACE_STATUSES_ROUTE  = /^\/api\/v1\/spaces\/([^/]+)\/statuses$/;
 const SAVED_FILTERS_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)\/filters(?:\/([^/]+))?$/;
+const ARTIFACTS_ROUTE       = /^\/api\/v1\/spaces\/([^/]+)\/artifacts(?:\/([^/]+)(?:\/([^/]+))?)?$/;
 const SPACE_BOARD_ROUTE     = /^\/api\/v1\/spaces\/([^/]+)\/board$/;
 const SPACE_ISSUES_ROUTE    = /^\/api\/v1\/spaces\/([^/]+)\/issues(\/labels)?$/;
 const SPACES_LIST_ROUTE     = /^\/api\/v1\/spaces$/;
@@ -238,6 +240,13 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
         `Method '${method}' is not allowed on this route`);
     }
 
+
+    const artifactsMatch = ARTIFACTS_ROUTE.exec(urlPath);
+    if (artifactsMatch) {
+      const spaceResult = spaceManager.getSpace(artifactsMatch[1]);
+      if (!spaceResult.ok) return sendError(res, 404, 'SPACE_NOT_FOUND', spaceResult.message);
+      return handleArtifacts(req, res, store, artifactsMatch[1], artifactsMatch[2], artifactsMatch[3]);
+    }
 
     const spaceBoardMatch = SPACE_BOARD_ROUTE.exec(urlPath);
     if (spaceBoardMatch) {

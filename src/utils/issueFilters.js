@@ -116,7 +116,7 @@ function isFiltering(filters = {}) {
 }
 
 /** The tables the conditions below read: t is the issue, p its parent and g the parent of that. */
-const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id';
+const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
 
 /** The epic an issue is in: an epic is in itself, and sub-tasks in that of their parent. */
 const EPIC_OF = `CASE WHEN t.type = 'epic' THEN t.id WHEN p.type = 'epic' THEN p.id

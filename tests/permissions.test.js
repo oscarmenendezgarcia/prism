@@ -105,6 +105,8 @@ describe('every route, with every role', () => {
     ['GET', '/api/v1/assignees/unlinked', 'admin'], ['POST', '/api/v1/users/u/claim-assignee', 'admin'],
     ['GET', '/api/v1/invites', 'admin'], ['POST', '/api/v1/invites', 'admin'], ['DELETE', '/api/v1/invites/i', 'admin'],
     ['GET', `/api/v1/spaces/x/issues`, 'viewer'], ['GET', `/api/v1/spaces/x/issues/labels`, 'viewer'], ['PATCH', '/api/v1/spaces/x/tasks/bulk', 'member'],
+    ['GET', `${S}/artifacts`, 'viewer'], ['POST', `${S}/artifacts`, 'member'], ['GET', `${S}/artifacts/a`, 'viewer'],
+    ['GET', `${S}/artifacts/a/content`, 'viewer'], ['GET', `${S}/artifacts/a/text`, 'viewer'], ['DELETE', `${S}/artifacts/a`, 'admin'],
     // Not a route. A write nobody opened stays closed.
     ['POST', '/api/v1/something-new', 'admin'], ['PUT', `${T}/something-new`, 'admin'],
   ];
@@ -679,5 +681,34 @@ describe('saved filters', () => {
     const { createStore } = require('../src/services/store');
     const check = createStore(t.dataDir);
     assert.deepEqual(check.listSavedFilters(space.id, t.admin.id), []);
+  });
+});
+
+describe('artifacts, with real accounts', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(() => t.close());
+  const url = (rest = '') => `/api/v1/spaces/${t.space.id}/artifacts${rest}`;
+
+  test('a member uploads, signed with their real name; a viewer reads but cannot upload; only an admin deletes', async () => {
+    const up = await t.api('POST', url('?name=plan.md'), { cookie: t.member.cookie, body: '# Plan', headers: { 'X-Prism-Actor': 'Ana López' } });
+    assert.equal(up.status, 201);
+    assert.equal(up.json.artifact.createdBy, 'Bea');
+    const id = up.json.artifact.id;
+    assert.equal((await t.api('POST', url('?name=otro.md'), { cookie: t.viewer.cookie, body: '# Otro' })).status, 403);
+    assert.equal((await t.api('GET', url(`/${id}/content`), { cookie: t.viewer.cookie })).status, 200);
+    assert.equal((await t.api('GET', url(`/${id}/content`))).status, 401);
+    assert.equal((await t.api('DELETE', url(`/${id}`), { cookie: t.member.cookie })).status, 403);
+    assert.equal((await t.api('DELETE', url(`/${id}`), { cookie: t.admin.cookie })).status, 200);
+  });
+
+  test('the token of a run reads the artifacts of its space, and uploads none', () => {
+    const run = { spaceId: 's', taskId: 't', taskKey: 'K-1' };
+    assert.equal(runMayRequest(run, 'GET', '/api/v1/spaces/s/artifacts'), true);
+    assert.equal(runMayRequest(run, 'GET', '/api/v1/spaces/s/artifacts/a/text'), true);
+    assert.equal(runMayRequest(run, 'GET', '/api/v1/spaces/s/artifacts/a/other'), false);
+    assert.equal(runMayRequest(run, 'GET', '/api/v1/spaces/o/artifacts/a/content'), false);
+    assert.equal(runMayRequest(run, 'POST', '/api/v1/spaces/s/artifacts'), false);
+    assert.equal(runMayRequest(run, 'DELETE', '/api/v1/spaces/s/artifacts/a'), false);
   });
 });

@@ -355,6 +355,15 @@ function createApp(spaceId, store) {
     if (Array.isArray(body.dependsOn)) body.dependsOn = body.dependsOn.map(toId);
   }
 
+  /** What is wrong with the artifact a task says it came from: it must be one of this space. */
+  function sourceProblem(value, { nullable }) {
+    if (value === null && nullable) return null;
+    if (typeof value !== 'string' || !store.artifacts.get(spaceId, value)) {
+      return `sourceArtifactId must be the id of an artifact of this space${nullable ? ', or null' : ''}`;
+    }
+    return null;
+  }
+
   function validateCreatePayload(body) {
     const errors = [];
 
@@ -382,6 +391,10 @@ function createApp(spaceId, store) {
     }
 
     errors.push(...validateIssueFields(body));
+    if (body.sourceArtifactId !== undefined) {
+      const problem = sourceProblem(body.sourceArtifactId, { nullable: false });
+      if (problem) errors.push(problem);
+    }
 
     if (errors.length > 0) {
       return { valid: false, errors, data: null };
@@ -402,6 +415,7 @@ function createApp(spaceId, store) {
         parentId:    body.parentId ?? undefined,
         dueDate:     body.dueDate ?? undefined,
         estimate:    body.estimate ?? undefined,
+        sourceArtifactId: body.sourceArtifactId ?? undefined,
       },
     };
   }
@@ -760,6 +774,7 @@ function createApp(spaceId, store) {
       ...(data.estimate    !== undefined && { estimate:    data.estimate }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.assigned    !== undefined && { assigned:    data.assigned }),
+      ...(data.sourceArtifactId !== undefined && { sourceArtifactId: data.sourceArtifactId }),
       ...(body.agentsAllowed === false && { agentsAllowed: false }),
       ...(attachmentResult.data.length > 0 && { attachments: attachmentResult.data }),
       ...(dependsOnResult.data && dependsOnResult.data.length > 0
@@ -996,7 +1011,7 @@ function createApp(spaceId, store) {
     }
 
     resolveIssueRefs(body);
-    const UPDATABLE_FIELDS = ['title', 'type', 'description', 'assigned', 'priority', 'labels', 'parentId', 'dueDate', 'estimate', 'dependsOn', 'agentsAllowed'];
+    const UPDATABLE_FIELDS = ['title', 'type', 'description', 'assigned', 'priority', 'labels', 'parentId', 'dueDate', 'estimate', 'dependsOn', 'agentsAllowed', 'sourceArtifactId'];
     const provided         = UPDATABLE_FIELDS.filter((f) => f in body);
 
     if (provided.length === 0) {
@@ -1028,6 +1043,11 @@ function createApp(spaceId, store) {
     }
 
     errors.push(...validateIssueFields(body));
+
+    if ('sourceArtifactId' in body) {
+      const problem = sourceProblem(body.sourceArtifactId, { nullable: true });
+      if (problem) errors.push(problem);
+    }
 
     let dependsOnUpdateResult;
     if ('dependsOn' in body) {
@@ -1111,6 +1131,7 @@ function createApp(spaceId, store) {
       if ('dueDate' in body) patch.dueDate = body.dueDate ?? undefined;
       if ('estimate' in body) patch.estimate = body.estimate ?? undefined;
       if ('agentsAllowed' in body) patch.agentsAllowed = body.agentsAllowed;
+      if ('sourceArtifactId' in body) patch.sourceArtifactId = body.sourceArtifactId;
 
       const written = store.updateTaskWithDependencies(spaceId, taskId, { patch, depIds, actor: readActor(req), actorMeta: readWorker(req) });
       if (written.error) return sendDependencyError(res, taskId, written);

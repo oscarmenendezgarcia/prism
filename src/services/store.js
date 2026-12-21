@@ -20,6 +20,7 @@ const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
+const { addArtifactSchema, createArtifacts } = require('./artifacts');
 const { agentFromOldName } = require('../utils/agents');
 const { currentActor } = require('../utils/requestActor');
 
@@ -269,8 +270,10 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.harness AS c_harness, tc.label AS c_label, tc.model AS c_model, tc.branch AS c_branch, tc.client AS c_client,
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
   tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
-  tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at`;
-const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id';
+  tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
+  sa.name AS source_name, sa.mime AS source_mime`;
+// The artifact a task came from goes with it too, for the card to say so.
+const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
 function workerOf(row) {
@@ -322,6 +325,10 @@ function rowToTask(row) {
   task.worker = workerOf(row);
   task.lastWorker = fromJson(row.last_worker) ?? null;
   task.prUrl = row.pr_url ?? null;
+  task.sourceArtifactId = row.source_artifact_id ?? null;
+  if (row.source_artifact_id && row.source_name != null) {
+    task.source = { id: row.source_artifact_id, name: row.source_name, mime: row.source_mime };
+  }
   return task;
 }
 
@@ -740,6 +747,7 @@ function createStore(dataDir) {
   db.exec(API_TOKENS_SQL);
   addAccountColumns(db);
   addAgentSchema(db);
+  addArtifactSchema(db);
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) {
     db.transaction(() => {
       nameAgentsByTheirId(db);
@@ -1390,6 +1398,9 @@ function createStore(dataDir) {
       ));
       if (createdBy) task.createdBy = createdBy;
       recordHistory(task.id, actor, 'created', null, null, actorMeta);
+      if (task.sourceArtifactId) {
+        artifacts.setSource(spaceId, { id: task.id, sourceArtifactId: null }, task.sourceArtifactId, { actor, actorMeta });
+      }
       // BUG-001 (QOL-1): expose what the database decided on the caller's task object
       // so POST /tasks 201 responses can see it without re-fetching.
       task.rank     = effectiveRank;
@@ -1441,6 +1452,10 @@ function createStore(dataDir) {
         const before = historyValue(spaceId, field, existing[field]);
         const after  = historyValue(spaceId, field, merged[field]);
         if (before !== after) recordHistory(taskId, actor, field, before, after, actorMeta);
+      }
+      if ('sourceArtifactId' in patch && (patch.sourceArtifactId ?? null) !== existing.sourceArtifactId) {
+        artifacts.setSource(spaceId, existing, patch.sourceArtifactId ?? null, { actor, actorMeta });
+        return getTask(spaceId, taskId);
       }
 
       return merged;
@@ -2297,6 +2312,7 @@ function createStore(dataDir) {
     db.close();
   }
 
+  const artifacts = createArtifacts({ db, getTask, recordHistory });
   const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory });
 
   return {
@@ -2362,6 +2378,7 @@ function createStore(dataDir) {
     findActiveRunByTaskId,
     deleteRun: deleteRun,
     // Who works on what
+    artifacts,
     claimTask: claims.claim,
     reportProgress: claims.progress,
     blockClaim: claims.block,
