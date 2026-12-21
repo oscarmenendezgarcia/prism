@@ -146,6 +146,8 @@ function notify(method, params) {
 // MCP handshake helpers
 // ---------------------------------------------------------------------------
 
+let initializeResponse;
+
 async function initialize() {
   const resp = await rpc('initialize', {
     protocolVersion: MCP_PROTOCOL_VERSION,
@@ -172,7 +174,7 @@ before(async () => {
   // Small delay to let the Kanban server fully bind before the MCP server connects.
   await new Promise((r) => setTimeout(r, 200));
   await spawnMcpServer();
-  await initialize();
+  initializeResponse = await initialize();
 });
 
 after(() => {
@@ -192,6 +194,12 @@ after(() => {
 // ---------------------------------------------------------------------------
 
 describe('MCP handshake', () => {
+  it('says the version of the Prism package it ships with', () => {
+    const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8'));
+    assert.equal(initializeResponse.result.serverInfo.name, 'prism');
+    assert.equal(initializeResponse.result.serverInfo.version, version);
+  });
+
   it('tools/list includes all core CRUD tools and kanban_search_tasks', async () => {
     const resp = await rpc('tools/list', {}, 100);
     assert.ok(resp.result, 'tools/list should return a result');
