@@ -106,13 +106,13 @@ export function ArtifactPage(): React.ReactElement | null {
 
   if (!page) return null;
 
-  const { closeArtifact, openIssueFromArtifact, openArtifact, openCreateFromArtifact } = useAppStore.getState();
+  const { closeArtifact, openDetailPanel, openArtifact, openCreateFromArtifact } = useAppStore.getState();
   const shown = artifact && artifact.id === page.id ? artifact : null;
   const cameFrom = cameFromOf(page.origin);
 
   const openIssue = (card: ArtifactCard) => {
     setSheetOpen(false);
-    openIssueFromArtifact({ id: card.id, key: card.key ?? undefined, title: card.title, statusId: card.statusId, category: card.category, type: 'chore', createdAt: '', updatedAt: '' });
+    openDetailPanel({ id: card.id, key: card.key ?? undefined, title: card.title, statusId: card.statusId, category: card.category, type: 'chore', createdAt: '', updatedAt: '' });
   };
   const newIssue = () => {
     if (!shown) return;

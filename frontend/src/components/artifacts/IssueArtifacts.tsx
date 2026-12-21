@@ -8,12 +8,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
-import { ArtifactIconTile, ProgressBar, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactIconTile, ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { useAppStore } from '@/stores/useAppStore';
 import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
-export const SECTION_LABEL = 'text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]';
 // At least 28px tall: these are the only way to unlink a source and to replace it.
 const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2 rounded-xs text-[11px] text-text-tertiary hover:text-text-primary hover:bg-surface-variant/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait transition-colors duration-fast';
 const CARD = 'rounded-xl border border-border bg-surface-elevated/40 overflow-hidden';
@@ -171,7 +170,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
                 <button
                   type="button"
                   onClick={() => onOpen(source.id)}
-                  className="ml-auto text-xs font-medium text-primary hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
+                  className="ml-auto inline-flex items-center min-h-7 px-1 text-xs font-medium text-primary hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
                 >
                   See the other {others}
                 </button>

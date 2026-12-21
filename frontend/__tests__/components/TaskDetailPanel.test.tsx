@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -49,6 +49,24 @@ vi.mock('../../src/api/client', () => ({
   getBackendRun:     vi.fn(),
   deleteRun:         vi.fn(),
 }));
+
+// ---------------------------------------------------------------------------
+// Width
+// ---------------------------------------------------------------------------
+
+/** The panel renders one tree or the other by width, and jsdom is narrow unless a test says otherwise. */
+function stubWidth(wide: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: wide, media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+afterEach(() => stubWidth(false));
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1153,19 +1171,29 @@ describe('TaskDetailPanel — agents', () => {
     expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
   });
 
-  it('should_say_on_the_content_tab_that_an_agent_has_it_and_lead_to_details', async () => {
+  it('on a phone the agent that has the issue shows in the one column, with why it is waiting', () => {
     const worker = {
       harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
       branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
     };
     useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
     render(<TaskDetailPanel />);
-    const summary = screen.getByTestId('detail-worker-summary');
-    expect(summary).toHaveTextContent('Waiting for you: Which database? · just now');
-    expect(summary.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
-    expect(summary).toHaveAccessibleName(expect.stringContaining('Codex · Pam'));
-    fireEvent.click(summary);
-    const tab = screen.getByRole('tab', { name: 'Details', selected: true });
-    await waitFor(() => expect(tab).toHaveFocus());
+    // No shortcut to another tab: on a phone the agent is in the Details block, where the reader already is.
+    const panel = within(screen.getByTestId('detail-details')).getByTestId('worker-panel');
+    expect(within(panel).getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
+    expect(within(panel).getByTestId('worker-state')).toHaveTextContent('Waiting for you: Which database?');
+    expect(panel).toHaveTextContent('Codex · Pam');
+  });
+
+  it('on a desktop the agent sits in the column on the right', () => {
+    stubWidth(true);
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.getByTestId('worker-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-details')).not.toBeInTheDocument();
   });
 });

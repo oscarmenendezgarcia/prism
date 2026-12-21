@@ -30,7 +30,10 @@ describe('the foot of a card', () => {
     render(<TaskCard task={ISSUE} column="done" />);
     const from = screen.getByTestId('card-source');
     expect(from.tagName).toBe('BUTTON');
-    expect(from.textContent).toMatch(/^From.*Prism · Artifacts por tarea\.html$/);
+    // The kind is already said by the icon; the name shows without its extension, and the whole
+    // name stays where a hover can read it.
+    expect(from.textContent).toMatch(/^From.*Prism · Artifacts por tarea$/);
+    expect(from.textContent).not.toContain('.html');
     expect(from).toHaveAttribute('title', `From ${PLAN.name}`);
     fireEvent.click(from);
     expect(useAppStore.getState().artifactPage).toEqual({ id: PLAN.id, origin: { kind: 'board', taskId: ISSUE.id } });

@@ -44,6 +44,7 @@ beforeEach(() => {
     activeSpaceId: 'space-1', spaces: [SPACE],
   } as never);
   useAuthStore.setState({ status: null } as never);
+  stubWidth(false);
   vi.clearAllMocks();
   vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(DETAILS[id]));
   vi.mocked(api.listArtifacts).mockImplementation((_space: string, taskId?: string) =>
@@ -55,13 +56,40 @@ const source = () => screen.getByTestId('issue-source');
 const results = () => screen.getByTestId('issue-results');
 const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
+/** The panel renders one tree or the other by width, and jsdom is narrow unless a test says otherwise. */
+const stubWidth = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: wide, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }),
+});
+
 describe('the detail of an issue from a document', () => {
-  it('keeps the usual layout: no document pane, Content and Details tabs on a phone', () => {
+  it('on a phone it is one column, in the order of the design: source, details, description, results', () => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
+    // The document is not shown inside the issue any more: it has its own page.
     expect(screen.queryByTestId('artifact-frame')).not.toBeInTheDocument();
-    const tabs = screen.getByRole('tablist', { name: 'Issue sections' });
-    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Content', 'Details']);
+    // And nothing waits behind a tab — the whole issue is in the column.
+    expect(screen.queryByRole('tablist', { name: 'Issue sections' })).not.toBeInTheDocument();
+    const description = screen.getByText('Description');
+    const details = screen.getByTestId('detail-details');
+    expect(follows(source(), details)).toBe(true);
+    expect(follows(details, description)).toBe(true);
+    expect(follows(description, results())).toBe(true);
+  });
+
+  it('on a desktop the fields move to the column on the right and the left keeps the writing', () => {
+    stubWidth(true);
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    expect(screen.queryByTestId('detail-details')).not.toBeInTheDocument();
+    expect(follows(source(), screen.getByText('Description'))).toBe(true);
+    expect(follows(screen.getByText('Description'), results())).toBe(true);
+    // The fields are there, just in the other column: status, assignee, priority, dates.
+    expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
   });
 
   it('says where it came from above its description, and where it stands among that document\'s issues', async () => {

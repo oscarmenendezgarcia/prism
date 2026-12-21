@@ -185,7 +185,7 @@ interface AppState {
   /** It could not be fetched. It stays not loaded, and the next poll tries again. */
   detailFailed: boolean;
 
-  /** Open the detail panel for the given task, and get it in full. */
+  /** Open the detail panel for the given task, and get it in full. Over the page of an artifact, in its place. */
   openDetailPanel: (task: Task) => void;
 
   /** Bring the issue open in the panel up to date. If it no longer exists, close the panel. */
@@ -204,8 +204,6 @@ interface AppState {
   openArtifact: (id: string, origin: ArtifactOrigin) => void;
   /** Back to where the page was opened from. */
   closeArtifact: () => void;
-  /** Open an issue from the page of an artifact; closing it comes back to the page. */
-  openIssueFromArtifact: (task: Task) => void;
 
   /**
    * Update a task's editable fields via the PUT endpoint.
@@ -347,7 +345,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // An epic of the old space would hide every card in the new one.
     boardEtag = null;
     set({
-      artifactPage: null, detailFromArtifact: null,
+      artifactPage: null, detailFromArtifact: null, createSource: null,
       activeSpaceId: id, filters: {}, columnLimits: {}, includedIds: [],
       tasks: emptyBoard(), columnTotals: {}, columnBounds: {}, epics: [], boardScope: `${id}|`, boardVersion: null,
     });
@@ -792,6 +790,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   detailFailed: false,
 
   openDetailPanel: (task: Task) => {
+    // From the page of an artifact, by its list, a search or a conflict: the issue takes the page's
+    // place, one layer at a time, and closing it goes back to the page.
+    const page = get().artifactPage;
+    if (page) set({ artifactPage: null, detailFromArtifact: page });
     // Already open: what it has is at least as complete as what this brings, which may be a card.
     if (get().detailTask?.id === task.id) {
       void get().refreshDetail();
@@ -823,12 +825,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (page?.origin.kind === 'issue') get().openDetailPanel(page.origin.task);
   },
 
-  openIssueFromArtifact: (task) => {
-    const page = get().artifactPage;
-    set({ artifactPage: null });
-    get().openDetailPanel(task);
-    set({ detailFromArtifact: page });
-  },
 
   refreshDetail: async () => {
     const { activeSpaceId, detailTask, detailLoaded } = get();

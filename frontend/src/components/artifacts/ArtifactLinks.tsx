@@ -5,13 +5,12 @@
  */
 
 import React from 'react';
-import { ArtifactIconTile, ProgressBar, ProgressLegend, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactIconTile, ProgressBar, ProgressLegend, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { assigneeLabel } from '@/utils/agents';
 import { artifactTypeLabel, countByStatus, groupByStatus, statusOf } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactDetail } from '@/types';
 
 const LABEL = 'text-xs font-medium text-text-secondary';
-const GROUP_LABEL = 'text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]';
 
 interface ArtifactLinksProps {
   artifact: ArtifactDetail;
@@ -108,7 +107,7 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
           </div>
           {groupByStatus(cards.tasks, statuses).map(({ status, items }) => (
             <section key={status.id} aria-label={`${status.name}, ${items.length}`} data-testid="artifact-issue-group">
-              <h3 className={`${GROUP_LABEL} px-2 mb-1`} aria-hidden="true">
+              <h3 className={`${SECTION_LABEL} px-2 mb-1`} aria-hidden="true">
                 {status.name} <span className="ml-1 text-text-secondary">{items.length}</span>
               </h3>
               <ul className="flex flex-col">

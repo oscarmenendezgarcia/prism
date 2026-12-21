@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
-import { ArtifactIconTile, ProgressBar, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
@@ -55,7 +55,7 @@ export function LinkSummary({ artifact }: { artifact: ArtifactListItem }) {
 function AddedBy({ name }: { name: string }) {
   return (
     <span className="flex items-center gap-1.5 min-w-0">
-      <span className={`w-4 h-4 rounded-full bg-gradient-to-br ${getGradient(name)} flex items-center justify-center text-[7px] font-bold text-white flex-shrink-0`} aria-hidden="true">
+      <span className={`w-4 h-4 rounded-full bg-gradient-to-br ${getGradient(name)} flex items-center justify-center text-[7px] font-bold text-on-primary flex-shrink-0`} aria-hidden="true">
         {getInitials(name)}
       </span>
       <span className="text-xs text-text-secondary truncate">{name}</span>
@@ -181,7 +181,7 @@ export function ArtifactsView() {
             <div className="hidden md:block rounded-xl border border-border bg-surface overflow-hidden">
               <table className="w-full table-fixed text-left">
                 <thead>
-                  <tr className="border-b border-border text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
+                  <tr className={`border-b border-border ${SECTION_LABEL}`}>
                     <th scope="col" className="px-4 py-3 font-semibold">File</th>
                     <th scope="col" className="w-[34%] px-4 py-3 font-semibold">Linked issues</th>
                     <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Added by</th>

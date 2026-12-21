@@ -22,6 +22,15 @@ export function viewOf(name: string): ArtifactView | null {
   return (ext && VIEWS[ext]) || null;
 }
 
+/**
+ * A name to show where room is short: without the extension of a kind Prism knows, which the icon
+ * and the kind beside it already say. «Prism · Artifacts por tarea.html» → «Prism · Artifacts por tarea».
+ */
+export function artifactDisplayName(name: string): string {
+  const match = /^(.+)\.([A-Za-z0-9]+)$/.exec(name);
+  return match && Object.hasOwn(VIEWS, match[2].toLowerCase()) && match[1].trim() ? match[1] : name;
+}
+
 export function artifactIcon(name: string): string {
   switch (viewOf(name)) {
     case 'html': return 'web';

@@ -1,6 +1,8 @@
 /**
  * Keeps the keyboard inside a layer — the detail of an issue, the page of an artifact, a sheet —
  * while it is open: Tab past the last control goes back to the first, and Shift+Tab the other way.
+ * From the layer itself, or from anywhere outside it, Tab goes to its first control and Shift+Tab
+ * to its last; but not from a layer above it — a modal, a menu — which keeps its own keyboard.
  */
 
 import { useEffect, type RefObject } from 'react';
@@ -29,12 +31,16 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
+      const focused = document.activeElement;
+      if (focused && !containerRef.current.contains(focused) && focused.closest('[aria-modal="true"], [role="menu"]')) return;
+      const outside = !focused || focused === containerRef.current || !containerRef.current.contains(focused);
+
       if (e.shiftKey) {
-        if (document.activeElement === first) {
+        if (outside || focused === first) {
           e.preventDefault();
           last.focus();
         }
-      } else if (document.activeElement === last) {
+      } else if (outside || focused === last) {
         e.preventDefault();
         first.focus();
       }

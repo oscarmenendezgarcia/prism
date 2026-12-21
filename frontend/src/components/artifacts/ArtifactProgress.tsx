@@ -11,6 +11,9 @@ import type { ArtifactStatusCount, Status, StatusCategory } from '@/types';
 
 const NO_STATUSES: Status[] = [];
 
+/** The small capitals over a section: Source, Results, a group of issues, the head of a table. */
+export const SECTION_LABEL = 'text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]';
+
 /** A bar holds a segment per issue up to this many; past it, each segment stands for several. */
 const MAX_SEGMENTS = 24;
 
@@ -89,7 +92,7 @@ export function ProgressLegend({ counts }: { counts: ArtifactStatusCount[] }) {
 /** The square with the icon of a document, as rows and cards show it. */
 export function ArtifactIconTile({ name, className = 'w-8 h-8' }: { name: string; className?: string }) {
   return (
-    <span className={`${className} rounded-lg bg-surface-variant border border-border/40 flex items-center justify-center flex-shrink-0`} aria-hidden="true">
+    <span className={`${className} rounded-sm bg-surface-variant border border-border/40 flex items-center justify-center flex-shrink-0`} aria-hidden="true">
       <span className="material-symbols-outlined text-[16px] leading-none text-text-secondary">{artifactIcon(name)}</span>
     </span>
   );
