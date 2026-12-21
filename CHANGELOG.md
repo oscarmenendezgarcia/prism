@@ -7,6 +7,10 @@
   holds, whatever the request is about: an agent busy compiling or reviewing for one issue no
   longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
 
+### Fixed
+- **The MCP server says the right version.** `serverInfo.version` comes from the package, not
+  a number written in the code (it said 2.3.0 in 2.0.0-beta.1). (PB-12)
+
 ## [2.0.0-beta.1] — 2026-12-10
 
 Headline: **the board where your team and its agents, from any harness, take work — and you

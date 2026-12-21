@@ -20,6 +20,8 @@
  * Config: set KANBAN_API_URL env var to override default http://localhost:3000/api/v1
  */
 
+import { readFileSync } from 'node:fs';
+
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -53,7 +55,8 @@ import {
 // ---------------------------------------------------------------------------
 
 const SERVER_NAME    = 'prism';
-const SERVER_VERSION = '2.3.0';
+// The version of Prism this server ships with, as npm, the Docker image and `prism --version` say it.
+const SERVER_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const KANBAN_API_URL = process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1';
 
 // ---------------------------------------------------------------------------
