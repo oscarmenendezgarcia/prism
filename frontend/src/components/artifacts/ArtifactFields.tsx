@@ -59,6 +59,7 @@ export function ArtifactFields({ spaceId, task, canEdit, viewingId, onView, onUn
   const [tick, setTick] = useState(0);
   const sourceInput = useRef<HTMLInputElement>(null);
   const resultInput = useRef<HTMLInputElement>(null);
+  const sourceHeading = useRef<HTMLHeadingElement>(null);
 
   // The card changed under us: forget what was listed for the previous one, and drop whatever
   // of its answers is still on its way, so a slow reply cannot overwrite the new card's list.
@@ -114,7 +115,11 @@ export function ArtifactFields({ spaceId, task, canEdit, viewingId, onView, onUn
     try {
       await api.updateTask(spaceId, task.id, { sourceArtifactId: artifactId });
       if (artifactId) showToast(`Linked ${name ?? 'the document'}.`, 'success');
-      else onUnlink();
+      else {
+        onUnlink();
+        // The button that was pressed is gone with the source: keep the keyboard in the dialog.
+        sourceHeading.current?.focus();
+      }
       onChanged();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not change the source.', 'error');
@@ -144,7 +149,7 @@ export function ArtifactFields({ spaceId, task, canEdit, viewingId, onView, onUn
       {/* Source */}
       <section className="flex flex-col gap-2" aria-labelledby="artifact-source-label">
         <div className="flex items-center justify-between gap-2 min-h-7">
-          <h3 id="artifact-source-label" className={SECTION_LABEL}>Source</h3>
+          <h3 id="artifact-source-label" ref={sourceHeading} tabIndex={-1} className={`${SECTION_LABEL} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs`}>Source</h3>
           {canEdit && source && (
             <button
               type="button"
