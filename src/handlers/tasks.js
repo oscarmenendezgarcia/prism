@@ -803,6 +803,9 @@ function createApp(spaceId, store) {
 
       sendJSON(res, 201, stripAttachmentContent(task));
     } catch (err) {
+      // The artifact a task comes from was checked before; if it stopped being one of this
+      // space in between, that is a bad request, not a failure of the server.
+      if (err?.code === 'ARTIFACT_NOT_FOUND') return sendError(res, 400, 'VALIDATION_ERROR', err.message);
       console.error('POST tasks error:', err);
       sendError(res, 500, 'INTERNAL_ERROR', 'Failed to persist task');
     }

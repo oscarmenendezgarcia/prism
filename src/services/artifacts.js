@@ -14,6 +14,9 @@ const crypto = require('crypto');
 const MAX_BYTES = 5 * 1024 * 1024;
 const NAME_MAX_LEN = 200;
 const DEFAULT_SPACE_QUOTA_MB = 200;
+const DEFAULT_SPACE_COUNT = 2000;
+/** How many a list returns at most: the newest, which is what anyone is looking for. */
+const LIST_LIMIT = 1000;
 
 /**
  * What may be uploaded, by the end of its name: the type it is served as, and how the viewer
@@ -44,17 +47,27 @@ function typeOfName(name) {
   return (ext && TYPES[ext]) || null;
 }
 
-/** A name to show and to download as: no folders, no control characters. */
+/** A name to show and to download as: no folders, no control characters, no bidi overrides
+ *  (a name is shown next to its own extension, and U+202E would let it pretend otherwise). */
 function cleanName(name) {
   if (typeof name !== 'string') return '';
   const base = name.split(/[\\/]/).pop() ?? '';
   // eslint-disable-next-line no-control-regex
-  return base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(-NAME_MAX_LEN);
+  return base.replace(/[\u0000-\u001f\u007f\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(-NAME_MAX_LEN);
 }
 
 function spaceQuotaBytes() {
   const mb = Number(process.env.PRISM_ARTIFACTS_SPACE_MB);
   return (Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_SPACE_QUOTA_MB) * 1024 * 1024;
+}
+
+/**
+ * How many artifacts a space may hold. The byte quota alone is not a bound: a thousand
+ * one-byte documents weigh nothing and make every list of the space enormous.
+ */
+function spaceCountLimit() {
+  const n = Number(process.env.PRISM_ARTIFACTS_SPACE_COUNT);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SPACE_COUNT;
 }
 
 const ARTIFACTS_SQL = `
@@ -109,10 +122,12 @@ function createArtifacts({ db, getTask, recordHistory }) {
     get: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND id = ?`),
     bySha: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND sha256 = ?`),
     sameName: db.prepare(`SELECT id, created_at FROM artifacts WHERE space_id = ? AND name = ? AND id != ? ORDER BY created_at DESC`),
-    list: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? ORDER BY created_at DESC, rowid DESC`),
-    listOfTask: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND task_id = ? ORDER BY created_at DESC, rowid DESC`),
+    list: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`),
+    listOfTask: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`),
     bytes: db.prepare('SELECT bytes FROM artifacts WHERE space_id = ? AND id = ?'),
     used: db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM artifacts WHERE space_id = ?'),
+    count: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ?'),
+    countOfTask: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ? AND task_id = ?'),
     setResultOf: db.prepare('UPDATE artifacts SET task_id = ? WHERE id = ? AND task_id IS NULL'),
     setSource: db.prepare('UPDATE tasks SET source_artifact_id = ?, updated_at = ? WHERE space_id = ? AND id = ?'),
     cardsFrom: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
@@ -120,6 +135,10 @@ function createArtifacts({ db, getTask, recordHistory }) {
     countCardsFrom: db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE space_id = ? AND source_artifact_id = ?'),
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
+
+  // One document's words, kept between the pages of reading it. An artifact is immutable, so
+  // they never go stale; one at a time, because each is at most a few megabytes.
+  let remembered = null;
 
   const get = (spaceId, id) => rowToArtifact(stmts.get.get(spaceId, id));
 
@@ -153,9 +172,15 @@ function createArtifacts({ db, getTask, recordHistory }) {
       const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
       let row = stmts.bySha.get(spaceId, sha256);
       const created = !row;
+      // The same bytes are the same artifact, and one artifact is the result of one task: when
+      // another card already produced them, saying so beats pretending this upload made them ours.
+      let alreadyResultOf = null;
       if (created) {
         if (stmts.used.get(spaceId).used + bytes.length > spaceQuotaBytes()) {
           return fail('QUOTA_EXCEEDED', 'This space has no room for more artifacts. Delete the ones nothing uses.');
+        }
+        if (stmts.count.get(spaceId).n >= spaceCountLimit()) {
+          return fail('QUOTA_EXCEEDED', `A space holds ${spaceCountLimit()} artifacts at most. Delete the ones nothing uses.`);
         }
         const id = crypto.randomUUID();
         stmts.insert.run({
@@ -164,25 +189,57 @@ function createArtifacts({ db, getTask, recordHistory }) {
         });
         row = stmts.get.get(spaceId, id);
         if (as === 'result') recordHistory(task.id, createdBy, 'artifact', null, clean, actorMeta);
-      } else if (as === 'result' && row.task_id == null) {
-        stmts.setResultOf.run(task.id, row.id);
-        row = stmts.get.get(spaceId, row.id);
-        recordHistory(task.id, createdBy, 'artifact', null, row.name, actorMeta);
+      } else if (as === 'result') {
+        if (row.task_id == null) {
+          stmts.setResultOf.run(task.id, row.id);
+          row = stmts.get.get(spaceId, row.id);
+          recordHistory(task.id, createdBy, 'artifact', null, row.name, actorMeta);
+        } else if (row.task_id !== task.id) {
+          alreadyResultOf = { id: row.task_id };
+        }
       }
       if (as === 'source' && task.sourceArtifactId !== row.id) {
         setSource(spaceId, task, row.id, { actor: createdBy, actorMeta });
       }
       const sameName = created ? stmts.sameName.all(spaceId, clean, row.id).map((r) => ({ id: r.id, createdAt: r.created_at })) : [];
-      return { artifact: rowToArtifact(row), created, sameName };
+      return { artifact: rowToArtifact(row), created, sameName, ...(alreadyResultOf && { alreadyResultOf }) };
     })();
   }
 
-  /** Say which artifact a task comes from, or none, and keep it in its history. Within a transaction. */
+  /**
+   * Say which artifact a task comes from, or none, and keep it in its history. Within a transaction.
+   * The caller checked the artifact belongs to the space; it is checked again here, so that the
+   * rule lives with the write and not only in whichever handler happens to call it.
+   *
+   * @returns {{ error: object }|null} null when the link was made.
+   */
   function setSource(spaceId, task, artifactId, { actor, actorMeta } = {}) {
-    const before = task.sourceArtifactId ? stmts.get.get(spaceId, task.sourceArtifactId)?.name ?? null : null;
     const after = artifactId ? stmts.get.get(spaceId, artifactId)?.name ?? null : null;
+    if (artifactId && after === null) {
+      return fail('ARTIFACT_NOT_FOUND', `Artifact '${artifactId}' is not one of this space.`);
+    }
+    const before = task.sourceArtifactId ? stmts.get.get(spaceId, task.sourceArtifactId)?.name ?? null : null;
     stmts.setSource.run(artifactId ?? null, new Date().toISOString(), spaceId, task.id);
     recordHistory(task.id, actor, 'sourceArtifactId', before, after, actorMeta);
+    return null;
+  }
+
+  /**
+   * The words of a document, as an agent or the viewer wants them. Remembered for the one last
+   * asked for: reading a 5 MB HTML goes page by page, ~155 requests, and an artifact never
+   * changes, so the same conversion would run 155 times on the request path.
+   *
+   * @param {object} artifact - Its metadata, from get(): spaceId, id, sha256, view.
+   * @param {{ raw?: boolean }} [opts] - raw: its bytes as they are, tags included.
+   */
+  function documentText(artifact, { raw = false } = {}) {
+    const wantRaw = raw || artifact.view !== 'html';
+    if (!wantRaw && remembered?.sha256 === artifact.sha256) return remembered.text;
+    const text = wantRaw
+      ? (stmts.bytes.get(artifact.spaceId, artifact.id)?.bytes?.toString('utf8') ?? '')
+      : htmlToText(stmts.bytes.get(artifact.spaceId, artifact.id)?.bytes?.toString('utf8') ?? '');
+    if (!wantRaw) remembered = { sha256: artifact.sha256, text };
+    return text;
   }
 
   /** The tasks that came from an artifact, with how many are done. */
@@ -210,9 +267,11 @@ function createArtifacts({ db, getTask, recordHistory }) {
     add,
     get,
     setSource,
+    documentText,
     cardsFrom,
     remove,
-    list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId) : stmts.list.all(spaceId)).map(rowToArtifact),
+    list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),
+    count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.count.get(spaceId)).n,
     bytes: (spaceId, id) => stmts.bytes.get(spaceId, id)?.bytes ?? null,
     usage: (spaceId) => ({ used: stmts.used.get(spaceId).used, quota: spaceQuotaBytes() }),
   };
@@ -229,10 +288,10 @@ function htmlToText(html) {
   return String(html)
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/<(script|style|template|noscript|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
-    .replace(/<(br|hr)\b[^>]*>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '\n- ')
-    .replace(/<\/?(p|div|section|article|header|footer|main|aside|nav|h[1-6]|ul|ol|table|tr|blockquote|pre|figure|figcaption|details|summary)\b[^>]*>/gi, '\n')
-    .replace(/<\/(td|th)\s*>/gi, '\t')
+    .replace(/<(br|hr)\b[^>]*(?:>|$)/gi, '\n')
+    .replace(/<li\b[^>]*(?:>|$)/gi, '\n- ')
+    .replace(/<\/?(p|div|section|article|header|footer|main|aside|nav|h[1-6]|ul|ol|table|tr|blockquote|pre|figure|figcaption|details|summary)\b[^>]*(?:>|$)/gi, '\n')
+    .replace(/<\/(td|th)\s*(?:>|$)/gi, '\t')
     .replace(/<[^>]*(?:>|$)/g, '')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code) => {
       if (code[0] === '#') {
@@ -247,4 +306,4 @@ function htmlToText(html) {
     .trim();
 }
 
-module.exports = { MAX_BYTES, TYPES, addArtifactSchema, cleanName, createArtifacts, htmlToText, typeOfName };
+module.exports = { MAX_BYTES, LIST_LIMIT, TYPES, EXTENSIONS, addArtifactSchema, cleanName, createArtifacts, htmlToText, typeOfName };

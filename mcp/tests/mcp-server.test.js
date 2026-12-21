@@ -694,3 +694,27 @@ describe('error handling', () => {
     mcpProc2.kill('SIGTERM');
   });
 });
+
+// ---------------------------------------------------------------------------
+// The two lists of what an artifact may be — the server's TYPES and this
+// server's ARTIFACT_EXTENSIONS — are one contract kept in two places: when
+// they drift, a `path` upload passes here and is refused there (or the
+// reverse). mcp-server.js cannot be imported (it connects a transport on
+// load), so the list is read from its text.
+// ---------------------------------------------------------------------------
+
+describe('the kinds of file an artifact may be', () => {
+  it('are the same on both sides', async () => {
+    const source = readFileSync(MCP_SERVER_PATH, 'utf8');
+    const listed = /const ARTIFACT_EXTENSIONS = \[([^\]]*)\]/.exec(source);
+    assert.ok(listed, 'ARTIFACT_EXTENSIONS not found in mcp-server.js');
+    const here = listed[1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
+
+    const { createRequire } = await import('node:module');
+    const require2 = createRequire(import.meta.url);
+    const { TYPES } = require2(join(PROJECT_ROOT, 'src', 'services', 'artifacts.js'));
+    const there = Object.keys(TYPES);
+
+    assert.deepEqual(here.slice().sort(), there.slice().sort(), 'the two lists of artifact types differ');
+  });
+});

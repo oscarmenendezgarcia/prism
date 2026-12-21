@@ -13,6 +13,7 @@ const http = require('http');
 const { startTestServer } = require('./helpers/server');
 const { BYTES_HEADERS } = require('../src/handlers/artifacts');
 const { htmlToText, cleanName } = require('../src/services/artifacts');
+const { createStore } = require('../src/services/store');
 
 function call(port, method, url, { body, raw, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -111,6 +112,27 @@ describe('artifacts of a space', () => {
     }
   });
 
+  test('a space has a number of artifacts, not only a weight: a thousand one-byte files are not free', async () => {
+    const before = process.env.PRISM_ARTIFACTS_SPACE_COUNT;
+    process.env.PRISM_ARTIFACTS_SPACE_COUNT = '3';
+    try {
+      const res = await upload('cuenta.txt', 'x');
+      assert.equal(res.status, 507);
+      assert.match(res.json.error.message, /3 artifacts at most/);
+    } finally {
+      if (before === undefined) delete process.env.PRISM_ARTIFACTS_SPACE_COUNT;
+      else process.env.PRISM_ARTIFACTS_SPACE_COUNT = before;
+    }
+  });
+
+  test('the list is the newest first, and says when it left older ones out', async () => {
+    const res = await api('GET', A);
+    assert.equal(res.status, 200);
+    assert.equal(typeof res.json.truncated, 'boolean');
+    const dates = res.json.artifacts.map((a) => a.createdAt);
+    assert.deepEqual(dates, dates.slice().sort().reverse());
+  });
+
   test('its bytes come with every header that keeps them from acting as Prism', async () => {
     const { json } = await upload('hostil.html', `${HTML}<!-- hostil -->`);
     for (const [part, query] of [['content', ''], ['content', '?download=1']]) {
@@ -125,8 +147,12 @@ describe('artifacts of a space', () => {
       assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
       assert.equal(res.buffer.toString('utf8'), `${HTML}<!-- hostil -->`);
     }
-    const inline = await api('GET', `${A}/${json.artifact.id}/content`);
+    // In place only for the two things that show it: a frame of Prism, or an image. A client
+    // that says nothing gets a download — the safe answer does not depend on the other headers.
+    const inline = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'iframe' } });
     assert.match(inline.headers['content-disposition'], /^inline; filename="hostil.html"/);
+    const silent = await api('GET', `${A}/${json.artifact.id}/content`);
+    assert.match(silent.headers['content-disposition'], /^attachment;/);
     const download = await api('GET', `${A}/${json.artifact.id}/content?download=1`);
     assert.match(download.headers['content-disposition'], /^attachment;/);
   });
@@ -160,10 +186,15 @@ describe('artifacts of a space', () => {
     assert.equal(htmlToText('<style>x</style><script>alert(1)</script><!-- c --><p>a&#33;&#x41;</p>'), 'a!A');
     assert.equal(htmlToText('<p>a</p><script>never closed'), 'a');
     assert.equal(htmlToText('<p>a</p><!-- never closed'), 'a');
+    // The patterns that end at a '>' end at the end of the text too, without changing what comes out.
+    assert.equal(htmlToText('<ul><li>uno<li>dos</ul>'), '- uno\n- dos');
+    assert.equal(htmlToText('<p>a<br>b'), 'a\nb');
   });
 
   test('htmlToText takes linear time on what never closes, so a document cannot freeze the server', () => {
-    for (const unit of ['<', '<!--', '<script>', '<a ']) {
+    // Every pattern that ends in something mandatory must also end at $: one that does not
+    // rescans from each position, and a 5 MB upload of it would freeze the whole server.
+    for (const unit of ['<', '<!--', '<script>', '<a ', '<br', '<hr', '<li', '<p', '</td ']) {
       const started = Date.now();
       htmlToText(unit.repeat(Math.floor((5 * 1024 * 1024) / unit.length)));
       assert.ok(Date.now() - started < 2000, `${JSON.stringify(unit)} repeated took ${Date.now() - started} ms`);
@@ -184,7 +215,7 @@ describe('artifacts of a space', () => {
     const task = await newTask({ sourceArtifactId: artifact.id });
     assert.equal(task.sourceArtifactId, artifact.id);
     const got = (await api('GET', `/api/v1/spaces/default/tasks/${task.id}`)).json;
-    assert.deepEqual(got.source, { id: artifact.id, name: 'origen.md', mime: 'text/markdown' });
+    assert.deepEqual(got.source, { id: artifact.id, name: 'origen.md', mime: 'text/markdown', size: Buffer.byteLength('# Origen') });
 
     const later = await newTask();
     const put = await api('PUT', `/api/v1/spaces/default/tasks/${later.id}`, { body: { sourceArtifactId: artifact.id } });
@@ -255,5 +286,66 @@ describe('artifacts of a space', () => {
     assert.ok(res.json.artifacts.length > 0);
     assert.ok(res.json.artifacts.every((a) => !('bytes' in a)));
     assert.ok(res.json.used > 0 && res.json.quota > res.json.used);
+  });
+
+  test('bytes that are already another task\'s result stay that task\'s, and the upload says so', async () => {
+    const bytes = '# Informe de otro';
+    const owner = await newTask();
+    const first = await upload('de-otro.md', bytes, `&taskId=${owner.id}&as=result`);
+    assert.equal(first.json.artifact.resultOf, owner.id);
+
+    const mine = await newTask();
+    const again = await upload('de-otro.md', bytes, `&taskId=${mine.id}&as=result`);
+    assert.equal(again.status, 200);
+    assert.equal(again.json.created, false);
+    assert.equal(again.json.artifact.id, first.json.artifact.id);
+    assert.deepEqual(again.json.alreadyResultOf, { id: owner.id });
+    // Nothing was claimed for this card: not its list, not its history.
+    assert.deepEqual((await api('GET', `${A}?taskId=${mine.id}`)).json.artifacts, []);
+    const history = (await api('GET', `/api/v1/spaces/default/tasks/${mine.id}/history`)).json;
+    assert.ok(!(history.history ?? history).some((h) => h.field === 'artifact'));
+    assert.equal((await api('GET', `/api/v1/spaces/default/tasks/${owner.id}`)).json.prUrl, null);
+
+    // The same bytes on the same card again are simply already its result.
+    const same = await upload('de-otro.md', bytes, `&taskId=${owner.id}&as=result`);
+    assert.equal(same.json.alreadyResultOf, undefined);
+  });
+
+  test('a page of text never cuts a character in two', async () => {
+    const { json: { artifact } } = await upload('pares.md', 'a😀b😀c'.repeat(4));
+    let text = '';
+    let offset = 0;
+    for (let pages = 0; pages < 20; pages += 1) {
+      const page = (await api('GET', `${A}/${artifact.id}/text?offset=${offset}&limit=5`)).json;
+      // A lone surrogate is half a character: encodeURIComponent says so, and refuses nothing else.
+      assert.doesNotThrow(() => encodeURIComponent(page.text), `a page holds half a character: ${JSON.stringify(page.text)}`);
+      text += page.text;
+      if (page.nextOffset == null) break;
+      assert.ok(page.nextOffset > offset);
+      offset = page.nextOffset;
+    }
+    assert.equal(text, 'a😀b😀c'.repeat(4));
+    // Asked from inside a character, it starts at the next whole one rather than breaking.
+    const mid = (await api('GET', `${A}/${artifact.id}/text?offset=2&limit=5`)).json;
+    assert.doesNotThrow(() => encodeURIComponent(mid.text));
+  });
+});
+
+describe('the source of a task, checked where it is written', () => {
+  test('the store itself refuses an artifact of another space', () => {
+    const store = createStore(':memory:');
+    const space = (id) => ({ id, name: id, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
+    store.upsertSpace(space('a'));
+    store.upsertSpace(space('b'));
+    const elsewhere = store.artifacts.add({ spaceId: 'b', name: 'fuera.md', bytes: Buffer.from('# fuera'), createdBy: 'me' }).artifact;
+    store.insertTask({ id: 't1', title: 'Una', type: 'feature', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }, 'a', 'todo');
+
+    const written = store.updateTaskWithDependencies('a', 't1', { patch: { sourceArtifactId: elsewhere.id }, actor: 'me' });
+    assert.equal(written.code, 'ARTIFACT_NOT_FOUND');
+    assert.equal(store.getTask('a', 't1').sourceArtifactId, null);
+
+    // Its own space's artifact, of course, is fine.
+    const here = store.artifacts.add({ spaceId: 'a', name: 'aqui.md', bytes: Buffer.from('# aqui'), createdBy: 'me' }).artifact;
+    assert.equal(store.updateTaskWithDependencies('a', 't1', { patch: { sourceArtifactId: here.id }, actor: 'me' }).task.sourceArtifactId, here.id);
   });
 });

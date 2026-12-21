@@ -12,7 +12,7 @@
 'use strict';
 
 const { sendJSON, sendError, readActor, readWorker } = require('../utils/http');
-const { MAX_BYTES, htmlToText, typeOfName } = require('../services/artifacts');
+const { MAX_BYTES, typeOfName } = require('../services/artifacts');
 
 /**
  * What every response with the bytes of an artifact carries. In a sandbox without the origin
@@ -41,6 +41,12 @@ const BYTES_HEADERS = Object.freeze({
 
 /** Shown where they are, rather than downloaded. */
 const INLINE_VIEWS = new Set(['html', 'markdown', 'text', 'image']);
+/**
+ * Who is asking to see it in place: a frame of Prism's own, or an <img>. Anything else — a page
+ * of its own, and a client that says nothing at all — gets a download: the safe answer is the
+ * one that does not depend on the other headers holding.
+ */
+const INLINE_DESTS = new Set(['iframe', 'image']);
 
 const TEXT_PAGE_DEFAULT = 32 * 1024;
 const TEXT_PAGE_MAX = 128 * 1024;
@@ -56,7 +62,7 @@ const TEXT_PAGE_MAX = 128 * 1024;
 function bytesHeaders(artifact, { download = false, dest } = {}) {
   const textual = /^text\/|^application\/json$|^image\/svg\+xml$/.test(artifact.mime);
   const asPage = dest === 'document' || dest === 'frame' || dest === 'embed' || dest === 'object';
-  const inline = !download && !asPage && INLINE_VIEWS.has(artifact.view);
+  const inline = !download && !asPage && INLINE_VIEWS.has(artifact.view) && INLINE_DESTS.has(dest);
   const ascii = artifact.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return {
     ...BYTES_HEADERS,
@@ -106,6 +112,9 @@ const STATUS_OF = {
 };
 const sendFailure = (res, { code, message }) => sendError(res, STATUS_OF[code] ?? 400, code, message);
 
+const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
+
 /** A task of the space by its id or its key, such as WEB-142. */
 function taskIdOf(store, spaceId, ref) {
   if (!ref) return null;
@@ -130,7 +139,9 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
   if (!id) {
     if (method === 'GET') {
       const taskId = taskIdOf(store, spaceId, query.get('taskId'));
-      return sendJSON(res, 200, { artifacts: artifacts.list(spaceId, { taskId }), ...artifacts.usage(spaceId) });
+      const listed = artifacts.list(spaceId, { taskId });
+      // The newest LIST_LIMIT; `truncated` says there are older ones the list left out.
+      return sendJSON(res, 200, { artifacts: listed, truncated: artifacts.count(spaceId, { taskId }) > listed.length, ...artifacts.usage(spaceId) });
     }
     if (method === 'POST') return handleUpload(req, res, store, spaceId, query);
     return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
@@ -150,15 +161,19 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     if (!['html', 'markdown', 'text'].includes(artifact.view) && artifact.mime !== 'image/svg+xml') {
       return sendError(res, 415, 'NOT_TEXT', 'This artifact is not a text document. Open it in Prism.');
     }
-    const raw = artifacts.bytes(spaceId, id).toString('utf8');
-    const text = artifact.view === 'html' && query.get('raw') !== '1' ? htmlToText(raw) : raw;
+    const raw = query.get('raw') === '1';
+    const text = artifacts.documentText(artifact, { raw });
     const offset = Math.max(0, Number.parseInt(query.get('offset') ?? '0', 10) || 0);
     const limit = Math.min(TEXT_PAGE_MAX, Math.max(1, Number.parseInt(query.get('limit') ?? `${TEXT_PAGE_DEFAULT}`, 10) || TEXT_PAGE_DEFAULT));
-    const page = text.slice(offset, offset + limit);
-    const end = offset + page.length;
+    // A page never cuts a pair of surrogates: an agent pasting pages back together would get
+    // half a character at the end of one and its other half at the start of the next.
+    const from = isLowSurrogate(text.charCodeAt(offset)) ? offset + 1 : offset;
+    let page = text.slice(from, from + limit);
+    if (isHighSurrogate(page.charCodeAt(page.length - 1))) page = page.slice(0, -1);
+    const end = from + page.length;
     return sendJSON(res, 200, {
       id: artifact.id, name: artifact.name, mime: artifact.mime, text: page,
-      offset, nextOffset: end < text.length ? end : null, total: text.length,
+      offset: from, nextOffset: end < text.length ? end : null, total: text.length,
     });
   }
 

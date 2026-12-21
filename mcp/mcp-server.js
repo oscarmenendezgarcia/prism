@@ -690,10 +690,14 @@ function readUploadable(path) {
     if (stat.dev !== checked.dev || stat.ino !== checked.ino) return refuse('The file changed while it was being read.');
     if (stat.nlink > 1) return refuse('A file with other names (a hard link) is not uploaded.');
     if (stat.size > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
-    const bytes = Buffer.alloc(ARTIFACT_MAX_BYTES + 1);
+    // Room for the file and one byte more, not a standing 5 MB: the size is already known.
+    const bytes = Buffer.allocUnsafeSlow(Math.min(stat.size + 1, ARTIFACT_MAX_BYTES + 1));
     let length = 0;
     for (let n; length < bytes.length && (n = readSync(fd, bytes, length, bytes.length - length, null)) > 0;) length += n;
     if (length > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
+    // Grown while it was being read: what came out would be the start of a longer file, which
+    // is not the document anyone meant. Better to say so than to keep half of it.
+    if (fstatSync(fd).size !== length) return { error: true, code: 'VALIDATION_ERROR', message: 'The file changed while it was being read.' };
     return { bytes: bytes.subarray(0, length) };
   } finally {
     closeSync(fd);
@@ -704,7 +708,7 @@ server.tool(
   'kanban_add_artifact',
   'Upload a document to a space as an artifact: a plan, a design, a report. Give `content` (text) or `path` (a file inside your working directory; hidden files such as .env are refused). ' +
   'Kinds: .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp, .pdf; 5 MB at most. Artifacts never change: the same bytes again are the same artifact, and a new upload with the name of another one is a new artifact (the answer lists them in `sameName`). ' +
-  'With taskId and as="source", the issue comes from it; with as="result", it is what the issue produced. To make issues that come from it, create them with its id as sourceArtifactId.',
+  'With taskId and as="source", the issue comes from it; with as="result", it is what the issue produced. To make issues that come from it, create them with its id as sourceArtifactId. One artifact is the result of one issue: if those bytes are already the result of another, the answer says whose in `alreadyResultOf`.',
   {
     spaceId: z.string().optional().describe('Space id. Defaults to the default space.'),
     name:    z.string().optional().describe('Its name, with the extension, such as plan.html. Defaults to the name of the file at `path`.'),
@@ -748,12 +752,15 @@ server.tool(
     const meta = await getArtifact({ spaceId, id });
     const cards = meta.error ? null : meta.cards;
     // Only what Prism made goes outside the tags: names and titles were written by someone.
+    // The key of an issue carries the key of its space, and a status id is a string someone
+    // typed as well — neither is allowed to reach the prompt with markup in it.
+    const said = (value) => (value == null ? value : String(value).replace(/["<>\n\r]/g, ' '));
     const header = {
       id: page.id, mime: page.mime, offset: page.offset, nextOffset: page.nextOffset, total: page.total,
-      ...(cards && { issuesFromIt: cards.tasks.map((t) => ({ id: t.id, key: t.key, statusId: t.statusId })) }),
+      ...(cards && { issuesFromIt: cards.tasks.map((t) => ({ id: t.id, key: said(t.key), statusId: said(t.statusId) })) }),
     };
     const written = { name: page.name, ...(cards && { titlesOfIssuesFromIt: Object.fromEntries(cards.tasks.map((t) => [t.key ?? t.id, t.title])) }) };
-    log('INFO', `kanban_read_artifact ${id} offset=${page.offset}`);
+    log('INFO', `kanban_read_artifact ${String(id).replace(/\s+/g, ' ').slice(0, 80)} offset=${page.offset}`);
     return {
       content: [{
         type: 'text',

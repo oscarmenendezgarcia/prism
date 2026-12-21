@@ -271,7 +271,7 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
   tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
-  sa.name AS source_name, sa.mime AS source_mime`;
+  sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size`;
 // The artifact a task came from goes with it too, for the card to say so.
 const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
 
@@ -327,7 +327,7 @@ function rowToTask(row) {
   task.prUrl = row.pr_url ?? null;
   task.sourceArtifactId = row.source_artifact_id ?? null;
   if (row.source_artifact_id && row.source_name != null) {
-    task.source = { id: row.source_artifact_id, name: row.source_name, mime: row.source_mime };
+    task.source = { id: row.source_artifact_id, name: row.source_name, mime: row.source_mime, size: row.source_size };
   }
   return task;
 }
@@ -1399,7 +1399,8 @@ function createStore(dataDir) {
       if (createdBy) task.createdBy = createdBy;
       recordHistory(task.id, actor, 'created', null, null, actorMeta);
       if (task.sourceArtifactId) {
-        artifacts.setSource(spaceId, { id: task.id, sourceArtifactId: null }, task.sourceArtifactId, { actor, actorMeta });
+        const linked = artifacts.setSource(spaceId, { id: task.id, sourceArtifactId: null }, task.sourceArtifactId, { actor, actorMeta });
+        if (linked?.error) throw new TaskWriteError(linked.error.code, linked.error.message);
       }
       // BUG-001 (QOL-1): expose what the database decided on the caller's task object
       // so POST /tasks 201 responses can see it without re-fetching.
@@ -1454,7 +1455,8 @@ function createStore(dataDir) {
         if (before !== after) recordHistory(taskId, actor, field, before, after, actorMeta);
       }
       if ('sourceArtifactId' in patch && (patch.sourceArtifactId ?? null) !== existing.sourceArtifactId) {
-        artifacts.setSource(spaceId, existing, patch.sourceArtifactId ?? null, { actor, actorMeta });
+        const linked = artifacts.setSource(spaceId, existing, patch.sourceArtifactId ?? null, { actor, actorMeta });
+        if (linked?.error) throw new TaskWriteError(linked.error.code, linked.error.message);
         return getTask(spaceId, taskId);
       }
 
