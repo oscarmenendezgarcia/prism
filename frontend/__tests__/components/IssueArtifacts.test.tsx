@@ -1,0 +1,190 @@
+/**
+ * In the detail of an issue, which keeps its usual layout: the document it came from above its
+ * description, with how the other issues of that document are going, and what it produced below.
+ * Each opens the page of its artifact; either can be uploaded or linked from here.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
+import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
+import * as api from '../../src/api/client';
+import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME } from '../helpers/artifacts';
+import type { Task } from '../../src/types';
+
+vi.mock('../../src/api/client', () => ({
+  getUsers:           vi.fn().mockResolvedValue([]),
+  getBoard:           vi.fn().mockResolvedValue(null),
+  getTaskForPanel:    vi.fn().mockResolvedValue(null),
+  getChildren:        vi.fn().mockResolvedValue({ tasks: [], done: 0, total: 0 }),
+  getTasksByIds:      vi.fn().mockResolvedValue({ tasks: [], total: 0 }),
+  getTaskHistory:     vi.fn().mockResolvedValue({ history: [] }),
+  updateTask:         vi.fn().mockResolvedValue({}),
+  moveTask:           vi.fn(),
+  deleteTask:         vi.fn(),
+  listArtifacts:      vi.fn(),
+  getArtifact:        vi.fn(),
+  uploadArtifact:     vi.fn(),
+  getArtifactText:    vi.fn().mockResolvedValue({ text: '# Plan', truncated: false }),
+  TEXT_RENDER_LIMIT:  256 * 1024,
+  artifactContentUrl: vi.fn((spaceId: string, id: string, opts?: { download?: boolean }) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content${opts?.download ? '?download=1' : ''}`),
+}));
+
+/** An issue with no document, which produced nothing. */
+const BARE: Task = { ...ISSUE, id: 'task-9', key: 'ART-9', title: 'Sin origen', sourceArtifactId: null, source: undefined, resultCount: undefined };
+
+const signIn = (role: 'viewer' | 'member') =>
+  useAuthStore.setState({ status: { needsSetup: false, user: { id: 'me', name: 'Ana', email: 'a@example.com', role, active: true } }, failed: false } as never);
+
+beforeEach(() => {
+  useAppStore.setState(useAppStore.getInitialState());
+  useAppStore.setState({
+    detailLoaded: true, epics: [], mutatingTaskIds: new Set<string>(), tasks: { done: [ISSUE] },
+    activeSpaceId: 'space-1', spaces: [SPACE],
+  } as never);
+  useAuthStore.setState({ status: null } as never);
+  vi.clearAllMocks();
+  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(DETAILS[id]));
+  vi.mocked(api.listArtifacts).mockImplementation((_space: string, taskId?: string) =>
+    Promise.resolve({ artifacts: taskId === ISSUE.id ? [REPORT] : taskId ? [] : [PLAN, REPORT, WIREFRAME], used: 0, quota: 1 }));
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+
+const source = () => screen.getByTestId('issue-source');
+const results = () => screen.getByTestId('issue-results');
+const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe('the detail of an issue from a document', () => {
+  it('keeps the usual layout: no document pane, Content and Details tabs on a phone', () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    expect(screen.queryByTestId('artifact-frame')).not.toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Issue sections' });
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Content', 'Details']);
+  });
+
+  it('says where it came from above its description, and where it stands among that document\'s issues', async () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    const description = screen.getByText('Description');
+    expect(follows(source(), description)).toBe(true);
+    expect(follows(description, results())).toBe(true);
+
+    const card = within(source()).getByTestId('artifact-card');
+    expect(card).toHaveTextContent(PLAN.name);
+    expect(await within(card).findByText(/HTML · 77 KB · published by Iris/)).toBeInTheDocument();
+    const progress = await within(source()).findByTestId('issue-source-progress');
+    expect(progress).toHaveTextContent('Issue 1 of 4 from this document · 1 of 4 done');
+    expect(within(progress).getByTestId('progress-bar').children).toHaveLength(4);
+    expect(within(progress).getByRole('button', { name: 'See the other 3' })).toBeInTheDocument();
+  });
+
+  it('opens the page of its source in place of the issue, from the card or from «See the other»', async () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    const { unmount } = render(<TaskDetailPanel />);
+    fireEvent.click(within(source()).getByTestId('artifact-card'));
+    expect(useAppStore.getState().artifactPage).toMatchObject({ id: PLAN.id, origin: { kind: 'issue', task: { id: ISSUE.id } } });
+    expect(useAppStore.getState().detailTask).toBeNull();
+    unmount();
+
+    useAppStore.setState({ artifactPage: null, detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.click(await within(source()).findByRole('button', { name: 'See the other 3' }));
+    expect(useAppStore.getState().artifactPage?.id).toBe(PLAN.id);
+  });
+
+  it('lists what it produced below its description, each opening its page', async () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    const result = await within(results()).findByRole('button', { name: /informe\.md/ });
+    expect(result).toHaveTextContent('Markdown · 1.2 KB · published by Fable');
+    fireEvent.click(result);
+    expect(useAppStore.getState().artifactPage).toMatchObject({ id: REPORT.id, origin: { kind: 'issue' } });
+  });
+
+  it('unlinks the source, and the keyboard stays in the dialog', async () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.click(screen.getByRole('button', { name: `Unlink ${PLAN.name}` }));
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith('space-1', ISSUE.id, { sourceArtifactId: null }));
+    expect(document.activeElement).toHaveTextContent('Source');
+  });
+
+  it('a viewer sees where it came from and what it made, and can add or unlink nothing', async () => {
+    signIn('viewer');
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    expect(within(source()).getByTestId('artifact-card')).toBeInTheDocument();
+    expect(await within(results()).findByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /unlink/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add result/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('the detail of an issue with no document', () => {
+  it('offers to link or upload its source, and says what results are', async () => {
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    expect(source()).toHaveTextContent('No source document');
+    expect(within(source()).getByRole('button', { name: /upload/i })).toBeInTheDocument();
+    expect(within(source()).getByLabelText(/link an artifact of this space/i)).toBeInTheDocument();
+    expect(await within(results()).findByText(/nothing produced yet/i)).toBeInTheDocument();
+    expect(within(results()).getByRole('button', { name: /add result/i })).toBeInTheDocument();
+  });
+
+  it('uploading a source links it', async () => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: { ...WIREFRAME, id: 'art-3', name: 'plan.md' }, created: true, sameName: [] });
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    const file = new File(['# Plan'], 'plan.md', { type: 'text/markdown' });
+    fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [file] } });
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { taskId: BARE.id, as: 'source' }));
+    await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
+  });
+
+  it('a file over 5 MB is not uploaded', () => {
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.html')] } });
+    expect(api.uploadArtifact).not.toHaveBeenCalled();
+    expect(useAppStore.getState().toast?.message ?? '').toMatch(/5 MB/);
+  });
+
+  it('linking one of the space says so', async () => {
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    const select = screen.getByLabelText(/link an artifact of this space/i);
+    // The space's documents are only listed when someone reaches for them.
+    fireEvent.focus(select);
+    await waitFor(() => expect(screen.getByRole('option', { name: WIREFRAME.name })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: WIREFRAME.id } });
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith('space-1', BARE.id, { sourceArtifactId: WIREFRAME.id }));
+    expect(useAppStore.getState().toast?.message ?? '').toMatch(/linked board-wireframe\.png/i);
+  });
+});
+
+describe('what an upload of a result really did', () => {
+  it('says so when those bytes are already another issue\'s result', async () => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({
+      artifact: { ...REPORT, resultOf: 'other-task' }, created: false, sameName: [], alreadyResultOf: { id: 'other-task' },
+    });
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', expect.any(File), { taskId: BARE.id, as: 'result' }));
+    await waitFor(() => expect(useAppStore.getState().toast?.type).toBe('error'));
+    expect(useAppStore.getState().toast?.message ?? '').toMatch(/already the result of another issue/i);
+  });
+
+  it('warns, without alarming, when the name was already taken', async () => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: REPORT, created: true, sameName: [{ id: 'art-9', createdAt: '' }] });
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
+    await waitFor(() => expect(useAppStore.getState().toast?.type).toBe('success'));
+    const message = useAppStore.getState().toast?.message ?? '';
+    expect(message).toMatch(/kept as a new artifact/i);
+    expect(message.length).toBeLessThan(90);
+  });
+});
