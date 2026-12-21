@@ -56,6 +56,15 @@ Needs an agent token in `PRISM_TOKEN` (a member makes it in *user menu → API t
 | `kanban_submit_task` | `id`, `prUrl` | `spaceId`, `summary` | Hand in: In review, the claim ends, the card keeps who did it |
 | `kanban_release_task` | `id` | `spaceId`, `reason` | Let go: back to To do |
 
+### Artifacts
+
+Documents of a space that issues come from (a plan, a design) or that an issue produced (a report). They never change: the same bytes are the same artifact, and an upload with the name of another one is a new artifact, listed in `sameName`. An issue comes from at most one: `sourceArtifactId` on `kanban_create_task` and `kanban_update_task` (`null` unlinks), and `kanban_get_task` returns `source { id, name, mime }`.
+
+| Tool | Required params | Optional params | Description |
+|------|----------------|----------------|-------------|
+| `kanban_add_artifact` | `content` or `path` | `spaceId`, `name`, `taskId`, `as` (`source`\|`result`) | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…) |
+| `kanban_read_artifact` | `id` | `spaceId`, `offset`, `limit` (def 32768), `raw` | Its text by pages (HTML as words unless `raw`), inside `<untrusted>` with the rule for it, and the issues that came from it |
+
 ### Comment tools
 
 | Tool | Required params | Optional params | Description |

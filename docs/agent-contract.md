@@ -47,6 +47,15 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 | **`kanban_submit_task`** `(id, prUrl, summary)` | Entrega: guarda la PR, mueve a In review, cierra el reclamo | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
 | **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
 
+Artifacts (documentos del espacio de los que salen tareas o que una tarea produce):
+
+| Herramienta | Qué hace | REST |
+|---|---|---|
+| **`kanban_add_artifact`** `(spaceId?, name?, content \| path, taskId?, as?)` | Sube un documento (.html, .md, .txt, .json, .csv, .svg, imágenes, .pdf; 5 MB). `path` solo dentro del directorio de trabajo y nada oculto (`.env`, `.ssh`, `.git`). Los mismos bytes son el mismo artifact; otro con el mismo nombre es nuevo y sale en `sameName`. `as: "source"` liga la tarea a él como origen; `as: "result"`, como resultado | `POST …/spaces/:s/artifacts?name=&taskId=&as=` (el cuerpo es el archivo) |
+| **`kanban_read_artifact`** `(id, spaceId?, offset?, limit?, raw?)` | Lee el texto por páginas de ~32 KB (HTML sin etiquetas salvo `raw`), envuelto en `<untrusted>` con la regla, y las tareas que salieron de él | `GET …/artifacts/:id/text` |
+
+`kanban_create_task` y `kanban_update_task` aceptan `sourceArtifactId` (un origen por tarea; `null` lo quita). `kanban_get_task` devuelve `sourceArtifactId` y `source { id, name, mime }`.
+
 `kanban_add_comment` deja notas; no hay preguntas, respuestas ni `options` para estos agentes. Los webhooks quedan para la 2.1 (Entrega 5).
 
 ### Bloque `worker` en la tarea
