@@ -10,6 +10,9 @@ import { create } from 'zustand';
 import * as api from '@/api/client';
 import { updateSpace as apiUpdateSpace } from '@/api/client';
 import type {
+  ArtifactOrigin,
+  ArtifactPageState,
+  ArtifactRef,
   IssueFilters,
   ListSort,
   ViewName,
@@ -133,7 +136,11 @@ interface AppState {
 
   // Create task modal
   createModalOpen: boolean;
+  /** The artifact the new issue comes from, when it is made from one. */
+  createSource: ArtifactRef | null;
   openCreateModal: () => void;
+  /** The create modal, for an issue that comes from this artifact. */
+  openCreateFromArtifact: (source: ArtifactRef) => void;
   closeCreateModal: () => void;
 
   // Attachment modal
@@ -184,8 +191,21 @@ interface AppState {
   /** Bring the issue open in the panel up to date. If it no longer exists, close the panel. */
   refreshDetail: () => Promise<void>;
 
-  /** Close the detail panel and clear detailTask. */
+  /** Close the detail panel and clear detailTask. Opened from an artifact's page, back to that page. */
   closeDetailPanel: () => void;
+
+  // ── The page of an artifact ───────────────────────────────────────────────
+
+  /** The artifact whose page is open, and where it was opened from. */
+  artifactPage: ArtifactPageState | null;
+  /** The page of an artifact the detail panel was opened from: closing the panel goes back to it. */
+  detailFromArtifact: ArtifactPageState | null;
+  /** Open the page of an artifact, in place of the detail panel if that is where it was opened. */
+  openArtifact: (id: string, origin: ArtifactOrigin) => void;
+  /** Back to where the page was opened from. */
+  closeArtifact: () => void;
+  /** Open an issue from the page of an artifact; closing it comes back to the page. */
+  openIssueFromArtifact: (task: Task) => void;
 
   /**
    * Update a task's editable fields via the PUT endpoint.
@@ -327,6 +347,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // An epic of the old space would hide every card in the new one.
     boardEtag = null;
     set({
+      artifactPage: null, detailFromArtifact: null,
       activeSpaceId: id, filters: {}, columnLimits: {}, includedIds: [],
       tasks: emptyBoard(), columnTotals: {}, columnBounds: {}, epics: [], boardScope: `${id}|`, boardVersion: null,
     });
@@ -713,8 +734,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── Create task modal ────────────────────────────────────────────────────
 
   createModalOpen: false,
-  openCreateModal: () => set({ createModalOpen: true }),
-  closeCreateModal: () => set({ createModalOpen: false }),
+  createSource: null,
+  openCreateModal: () => set({ createModalOpen: true, createSource: null }),
+  openCreateFromArtifact: (source) => set({ createModalOpen: true, createSource: source }),
+  closeCreateModal: () => set({ createModalOpen: false, createSource: null }),
 
   // ── Attachment modal ─────────────────────────────────────────────────────
 
@@ -781,7 +804,30 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   closeDetailPanel: () => {
     detailEtag = null;
-    set({ detailTask: null, detailLoaded: false, detailFailed: false });
+    const back = get().detailFromArtifact;
+    set({ detailTask: null, detailLoaded: false, detailFailed: false, detailFromArtifact: null, ...(back && { artifactPage: back }) });
+  },
+
+  artifactPage: null,
+  detailFromArtifact: null,
+
+  openArtifact: (id, origin) => {
+    // The page takes the place of the panel: one layer at a time, and Escape always leaves the top one.
+    set({ artifactPage: { id, origin }, detailFromArtifact: null });
+    if (get().detailTask) get().closeDetailPanel();
+  },
+
+  closeArtifact: () => {
+    const page = get().artifactPage;
+    set({ artifactPage: null });
+    if (page?.origin.kind === 'issue') get().openDetailPanel(page.origin.task);
+  },
+
+  openIssueFromArtifact: (task) => {
+    const page = get().artifactPage;
+    set({ artifactPage: null });
+    get().openDetailPanel(task);
+    set({ detailFromArtifact: page });
   },
 
   refreshDetail: async () => {

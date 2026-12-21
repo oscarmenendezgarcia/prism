@@ -6,7 +6,8 @@
 
 import { appendFilters } from '@/utils/issueFilters';
 import type {
-  Artifact,
+  ArtifactDetail,
+  ArtifactListItem,
   ArtifactUpload,
   BulkChanges,
   IssueFilters,
@@ -509,9 +510,16 @@ export const validateDirectory = (dirPath: string): Promise<ValidationResult> =>
 // Artifacts: documents of a space that tasks come from or produce
 // ---------------------------------------------------------------------------
 
-/** Newest first. With taskId, the results of that task. */
-export const listArtifacts = (spaceId: string, taskId?: string): Promise<{ artifacts: Artifact[]; used: number; quota: number }> =>
+/** Newest first, each with how it is linked. With taskId, the results of that task. */
+export const listArtifacts = (
+  spaceId: string,
+  taskId?: string,
+): Promise<{ artifacts: ArtifactListItem[]; used: number; quota: number; truncated?: boolean }> =>
   apiFetch(`/spaces/${spaceId}/artifacts${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
+
+/** An artifact, the issues that came from it and the issue that produced it. */
+export const getArtifact = (spaceId: string, id: string): Promise<ArtifactDetail> =>
+  apiFetch(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`);
 
 /** Upload a file, optionally as the source or the result of a task. */
 export const uploadArtifact = (

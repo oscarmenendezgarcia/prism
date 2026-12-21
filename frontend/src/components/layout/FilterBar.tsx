@@ -18,6 +18,7 @@ import { SavedFilters } from './SavedFilters';
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
   { id: 'list', label: 'List', icon: 'table_rows' },
+  { id: 'artifacts', label: 'Artifacts', icon: 'folder_open' },
 ];
 
 const NO_STATUSES: Status[] = [];
@@ -81,11 +82,14 @@ export function FilterBar() {
             }`}
           >
             <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">{icon}</span>
-            {label}
+            {/* Three views and the filters do not fit a phone's width with words: the icons say it there. */}
+            <span className="sr-only min-[480px]:not-sr-only">{label}</span>
           </button>
         ))}
       </div>
 
+      {/* The library has no issues to filter: it has its own chips. */}
+      {view !== 'artifacts' && <>
       <span className="w-px h-5 bg-border flex-shrink-0" aria-hidden="true" />
 
       <div className="relative flex-shrink-0">
@@ -162,6 +166,7 @@ export function FilterBar() {
           {total.toLocaleString('en-US')}<span className="hidden min-[400px]:inline"> {total === 1 ? 'issue' : 'issues'}</span>
         </span>
       )}
+      </>}
     </div>
   );
 }

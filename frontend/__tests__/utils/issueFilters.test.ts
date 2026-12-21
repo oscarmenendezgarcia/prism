@@ -68,6 +68,12 @@ describe('the address of the page', () => {
   it('a filter needs its space to mean the same in another browser', () => {
     expect(writeLocation('', { ...base, filters: { q: 'x' } })).toContain('space=s1');
   });
+
+  it('the artifacts of a space have an address of their own', () => {
+    const query = writeLocation('', { ...base, view: 'artifacts' });
+    expect(query).toBe('?space=s1&view=artifacts');
+    expect(readLocation(query)).toMatchObject({ space: 's1', view: 'artifacts' });
+  });
 });
 
 describe('agent filters', () => {

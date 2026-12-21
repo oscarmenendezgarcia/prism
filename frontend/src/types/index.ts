@@ -180,6 +180,8 @@ export interface Task {
   /** The artifact of the space it came from, if any. */
   sourceArtifactId?: string | null;
   source?: ArtifactRef;
+  /** How many artifacts it produced, when any. */
+  resultCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -206,6 +208,61 @@ export interface Artifact extends ArtifactRef {
   createdAt: string;
   /** The task that produced it, if one did. */
   resultOf: string | null;
+}
+
+/** An issue as an artifact tells of it. */
+export interface ArtifactIssue {
+  id: string;
+  /** Such as WEB-142. */
+  key: string | null;
+  title: string;
+  category: StatusCategory;
+  statusId: string;
+}
+
+/** An issue that came from an artifact, on the artifact's page. */
+export interface ArtifactCard extends ArtifactIssue {
+  assigned: string | null;
+  /** What it produced. */
+  results: Array<{ id: string; name: string }>;
+}
+
+/** How many of the issues that came from an artifact are in each status. */
+export interface ArtifactStatusCount {
+  statusId: string;
+  category: StatusCategory;
+  n: number;
+}
+
+/** An artifact of the library: what it is, and how it is linked. */
+export interface ArtifactListItem extends Artifact {
+  /** The issues that came from it. */
+  cards: { done: number; total: number; statuses: ArtifactStatusCount[] };
+  /** The issue that produced it. */
+  producer: ArtifactIssue | null;
+}
+
+/** An artifact on its own page. */
+export interface ArtifactDetail extends Artifact {
+  /** The issues that came from it, by number. */
+  cards: { tasks: ArtifactCard[]; done: number; total: number };
+  /** The issue that produced it, and the artifact that issue came from. */
+  producer: (ArtifactCard & { source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;
+}
+
+/**
+ * Where the page of an artifact was opened from, which is where its back button goes: the
+ * library, a card of the board (marked on the page), or the detail of an issue (opened again).
+ */
+export type ArtifactOrigin =
+  | { kind: 'artifacts' }
+  | { kind: 'board'; taskId: string }
+  | { kind: 'issue'; task: Task };
+
+/** The page of an artifact on screen. */
+export interface ArtifactPageState {
+  id: string;
+  origin: ArtifactOrigin;
 }
 
 export interface ArtifactUpload {
@@ -248,7 +305,7 @@ export interface BoardResponse {
 }
 
 /** Board or list. */
-export type ViewName = 'board' | 'list';
+export type ViewName = 'board' | 'list' | 'artifacts';
 
 /** What a list or a board shows. Values of a field are any of them, and fields apply together. */
 export interface IssueFilters {
@@ -341,6 +398,8 @@ export interface CreateTaskPayload {
   estimate?: number;
   /** Optional dependency task IDs. Server validates existence + no cycles. */
   dependsOn?: string[];
+  /** The artifact of the space it comes from. */
+  sourceArtifactId?: string;
 }
 
 /**
