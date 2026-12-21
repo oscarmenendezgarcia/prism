@@ -50,7 +50,6 @@ const FS_VALIDATE_ROUTE     = /^\/api\/v1\/fs\/validate$/;
 // With a space, or the legacy form for the default space.
 const ISSUE_KEY_IN_PATH     = /^\/api\/v1(?:\/spaces\/([^/]+))?\/tasks\/([A-Za-z][A-Za-z0-9]{1,9}-\d+)(?=\/|$)/;
 const ISSUE_ROUTE           = /^\/api\/v1\/issues\/([^/]+)$/;
-const TASK_IN_PATH          = /^\/api\/v1(?:\/spaces\/[^/]+)?\/tasks\/([^/]+)/;
 const SPACE_STATUSES_ROUTE  = /^\/api\/v1\/spaces\/([^/]+)\/statuses$/;
 const SAVED_FILTERS_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)\/filters(?:\/([^/]+))?$/;
 const SPACE_BOARD_ROUTE     = /^\/api\/v1\/spaces\/([^/]+)\/board$/;
@@ -106,12 +105,9 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
 
     const issueMatch = ISSUE_ROUTE.exec(urlPath);
 
-    // Whatever an agent does with an issue it holds renews its claim: reading it, commenting
-    // on it, any write. While it is blocked the claim is kept anyway.
-    if (req.user?.agent) {
-      const taskId = TASK_IN_PATH.exec(urlPath)?.[1] ?? (issueMatch && store.getTaskByKey(issueMatch[1])?.task.id);
-      if (taskId) store.renewClaim(taskId, req.user.agent.tokenId);
-    }
+    // Any request of an agent renews every claim it holds, whatever it is about: an agent
+    // that is alive is still working. While a claim is blocked it is kept anyway.
+    if (req.user?.agent) store.renewClaims(req.user.agent.tokenId);
 
     // GET /api/v1/issues/:key, for what only knows the key. Old keys keep working.
     if (issueMatch) {

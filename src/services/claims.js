@@ -2,11 +2,11 @@
  * Prism — who is working on an issue: the claim an external agent holds, as a lease.
  *
  * One claim per issue, working or blocked. Any request of the agent that holds it renews it,
- * and one that went quiet for the lease is nobody's: it is removed the next time someone
- * looks, the issue is to do again, and the history says so. Nothing runs on a timer. A
- * blocked claim does not expire: the agent waits for a person, who answers it in the agent's
- * own harness and may take hours; a person can still release it. Its next progress note
- * puts it back to work. Someone else moving the issue to done or to do ends the claim too.
+ * whatever the request is about, and one that went quiet for the lease is nobody's: it is
+ * removed the next time someone looks, the issue is to do again, and the history says so.
+ * Nothing runs on a timer. A blocked claim does not expire: the agent waits for a person, who
+ * answers it in the agent's own harness and may take hours; a person can still release it.
+ * Its next progress note puts it back to work. Someone else moving the issue to done or to do ends the claim too.
  *
  * Every call answers `{ task }` or `{ error: { code, message, worker? } }`.
  */
@@ -54,7 +54,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned)
       VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned)`),
     drop:     db.prepare('DELETE FROM task_claims WHERE task_id = ?'),
-    renew:    db.prepare("UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE task_id = ? AND token_id = ? AND (expires_at > ? OR state = 'blocked')"),
+    renew:    db.prepare("UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE token_id = ? AND (expires_at > ? OR state = 'blocked')"),
     details:  db.prepare('UPDATE task_claims SET model = COALESCE(?, model), branch = COALESCE(?, branch), last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     setState: db.prepare('UPDATE task_claims SET state = ?, block_reason = ?, last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     progressed: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, last_progress_text = ?, last_progress_at = ?,
@@ -141,10 +141,14 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, 'moved', actorMeta);
   }
 
-  /** Any request of the agent that holds an issue keeps it. */
-  function renewClaim(taskId, tokenId) {
+  /**
+   * Any request of an agent keeps every issue it holds: an agent busy compiling or reviewing
+   * for one issue is still alive for the others. One that already expired stays expired.
+   * Answers how many claims it renewed.
+   */
+  function renewClaims(tokenId) {
     const { now, expiresAt } = times();
-    return stmts.renew.run(now, expiresAt, taskId, tokenId, now).changes > 0;
+    return stmts.renew.run(now, expiresAt, tokenId, now).changes;
   }
 
   /** The claim of the worker, or what to answer if there is none for it. */
@@ -297,7 +301,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     })();
   }
 
-  return { claim, progress, block, submit, release, renewClaim, expireClaims, endClaimOnMove };
+  return { claim, progress, block, submit, release, renewClaims, expireClaims, endClaimOnMove };
 }
 
 module.exports = { createClaims, leaseMs, pullRequestOf };

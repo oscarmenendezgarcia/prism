@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **A claim lives while its agent does.** Any request of an agent token renews every claim it
+  holds, whatever the request is about: an agent busy compiling or reviewing for one issue no
+  longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
+
 ## [2.0.0-beta.1] — 2026-12-10
 
 Headline: **the board where your team and its agents, from any harness, take work — and you
