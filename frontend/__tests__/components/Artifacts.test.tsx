@@ -24,7 +24,8 @@ vi.mock('../../src/api/client', () => ({
   deleteTask:         vi.fn(),
   listArtifacts:      vi.fn(),
   uploadArtifact:     vi.fn(),
-  getArtifactText:    vi.fn().mockResolvedValue('# Plan'),
+  getArtifactText:    vi.fn().mockResolvedValue({ text: '# Plan', truncated: false }),
+  TEXT_RENDER_LIMIT:  256 * 1024,
   artifactContentUrl: vi.fn((spaceId: string, id: string, opts?: { download?: boolean }) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content${opts?.download ? '?download=1' : ''}`),
 }));
 
@@ -156,5 +157,71 @@ describe('the detail, document first', () => {
     expect(await screen.findByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /unlink/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('artifact-result-input')).not.toBeInTheDocument();
+  });
+});
+
+describe('the document pane, read with a keyboard', () => {
+  it('keeps the frame out of the tab order, and offers reading it as a step', async () => {
+    useAppStore.setState({ detailTask: FROM_DOC } as never);
+    render(<TaskDetailPanel />);
+    const frame = screen.getByTestId('artifact-frame');
+    expect(frame).toHaveAttribute('tabindex', '-1');
+    // The document is the main pane; swallowing the Tab key would strand the keyboard in it.
+    fireEvent.click(screen.getByRole('button', { name: 'Read the document' }));
+    await waitFor(() => expect(document.activeElement).toBe(frame));
+  });
+
+  it('shows the first part of a long document and offers the rest as a download', async () => {
+    vi.mocked(api.getArtifactText).mockResolvedValue({ text: 'x'.repeat(1000), truncated: true });
+    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [{ ...RESULT, name: 'datos.csv', mime: 'text/csv', view: 'text', size: 5 * 1024 * 1024 }], used: 0, quota: 1 });
+    useAppStore.setState({ detailTask: FROM_DOC } as never);
+    render(<TaskDetailPanel />);
+    const row = await screen.findByRole('button', { name: /datos\.csv/ });
+    fireEvent.click(row);
+    const pane = screen.getByTestId('artifact-pane');
+    expect(await within(pane).findByText(/the first 256 kb of 5 mb/i)).toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: /download all of datos\.csv/i })).toHaveAttribute(
+      'href', '/api/v1/spaces/space-1/artifacts/art-2/content?download=1',
+    );
+  });
+});
+
+describe('what an upload really did', () => {
+  it('says so when those bytes are already another issue\'s result', async () => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({
+      artifact: { ...RESULT, resultOf: 'other-task' }, created: false, sameName: [], alreadyResultOf: { id: 'other-task' },
+    });
+    useAppStore.setState({ detailTask: TASK } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalled());
+    expect(useAppStore.getState().toast?.type).toBe('error');
+    expect(useAppStore.getState().toast?.message ?? '').toMatch(/already the result of another issue/i);
+  });
+
+  it('warns, without alarming, when the name was already taken', async () => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: RESULT, created: true, sameName: [{ id: 'art-9', createdAt: '' }] });
+    useAppStore.setState({ detailTask: TASK } as never);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalled());
+    const message = useAppStore.getState().toast?.message ?? '';
+    expect(useAppStore.getState().toast?.type).toBe('success');
+    expect(message).toMatch(/kept as a new artifact/i);
+    expect(message.length).toBeLessThan(90);
+  });
+
+  it('linking one of the space says so and opens it', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [RESULT], used: 0, quota: 1 });
+    useAppStore.setState({ detailTask: TASK } as never);
+    render(<TaskDetailPanel />);
+    const select = screen.getByLabelText(/link an artifact of this space/i);
+    // The space's documents are only listed when someone reaches for them.
+    fireEvent.focus(select);
+    await waitFor(() => expect(screen.getByRole('option', { name: 'informe.md' })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: RESULT.id } });
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith('space-1', 'task-1', { sourceArtifactId: RESULT.id }));
+    expect(useAppStore.getState().toast?.message ?? '').toMatch(/linked informe\.md/i);
+    expect(screen.getByTestId('artifact-pane')).toHaveAccessibleName('Source: informe.md');
   });
 });

@@ -110,7 +110,7 @@ function useFocusTrap(containerRef: React.RefObject<HTMLElement | null>, active:
 
       const focusable = Array.from(
         containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      );
+      ).filter((el) => el.getClientRects().length > 0);   // hidden inputs and other tabs are not stops
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -188,7 +188,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
   // 'document' is a tab of its own only on a phone: wider, the document is always in view.
   const [mobileTab, setMobileTab]               = useState<'document' | 'content' | 'details'>('content');
   // A result opened from the details, in place of the source.
-  const [viewing, setViewing]                   = useState<{ artifact: ArtifactRef; role: ArtifactRole } | null>(null);
+  const [viewing, setViewing]                   = useState<{ artifact: ArtifactRef; role: ArtifactRole; taskId: string } | null>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
   const [isCopied, setIsCopied]                 = useState(false);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
@@ -575,13 +575,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
   // «Document first»: with a document to show, it takes the main pane and the issue goes beside it.
   const source = issue.source ?? null;
-  const shownViewing = viewing && (viewing.role === 'result' || viewing.artifact.id === source?.id) ? viewing : null;
+  const shownViewing = viewing && viewing.taskId === issue.id ? viewing : null;
   const shown = shownViewing ?? (source ? { artifact: source, role: 'source' as const } : null);
   const docFirst = shown !== null;
   const tabs = docFirst ? (['document', 'content', 'details'] as const) : (['content', 'details'] as const);
   const tab = !docFirst && mobileTab === 'document' ? 'content' : mobileTab;
   const viewArtifact = (artifact: ArtifactRef, role: ArtifactRole) => {
-    setViewing({ artifact, role });
+    setViewing({ artifact, role, taskId: issue.id });
     setMobileTab('document');
   };
   const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
@@ -733,8 +733,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
               />
             )}
 
-            {/* With a document, the issue is beside it, as Content and Details tabs. */}
-            <div className={docFirst ? `min-w-0 flex-col md:flex-none md:w-[400px] lg:w-[440px] md:border-l border-border/40 ${tab === 'document' ? 'hidden md:flex' : 'flex flex-1'}` : 'contents'}>
+            {/* With a document, the issue is beside it, as Content and Details tabs. Narrower
+                until lg: at 768px a 400px sidebar would leave the document less room than the
+                card it came from had. */}
+            <div className={docFirst ? `min-w-0 flex-col md:flex-none md:w-[340px] lg:w-[440px] md:border-l border-border/40 ${tab === 'document' ? 'hidden md:flex' : 'flex flex-1'}` : 'contents'}>
             {docFirst && (
               <div role="tablist" aria-label="Issue sections" className="hidden md:flex gap-4 px-6 border-b border-border/40 flex-shrink-0">
                 {(['content', 'details'] as const).map((name) => {
@@ -1078,11 +1080,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </fieldset>
 
               <ArtifactFields
+                key={issue.id}
                 spaceId={activeSpaceId}
                 task={issue}
                 canEdit={canEdit && detailLoaded}
                 viewingId={shown?.artifact.id ?? null}
                 onView={viewArtifact}
+                onUnlink={() => setViewing((v) => (v?.role === 'source' && v.taskId === issue.id ? null : v))}
                 onChanged={refreshIssue}
               />
 

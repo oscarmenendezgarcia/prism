@@ -532,9 +532,36 @@ export const uploadArtifact = (
 export const artifactContentUrl = (spaceId: string, id: string, { download = false } = {}): string =>
   `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content${download ? '?download=1' : ''}`;
 
-/** The text of a Markdown or plain-text artifact, to show it with Prism's own renderer. */
-export const getArtifactText = async (spaceId: string, id: string, signal?: AbortSignal): Promise<string> => {
-  const res = await fetch(artifactContentUrl(spaceId, id), { signal });
-  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
-  return res.text();
+/**
+ * What the viewer reads of a text document. A 5 MB CSV rendered whole freezes the tab for
+ * seconds, and nobody can tell that from a hang: the rest is offered as a download instead.
+ */
+export const TEXT_RENDER_LIMIT = 256 * 1024;
+const TEXT_PAGE = 128 * 1024;
+
+/**
+ * The first characters of a Markdown or plain-text artifact, read by pages from the route made
+ * for it: a large document costs what it shows, not what it weighs.
+ */
+export const getArtifactText = async (
+  spaceId: string,
+  id: string,
+  signal?: AbortSignal,
+  limit = TEXT_RENDER_LIMIT,
+): Promise<{ text: string; truncated: boolean }> => {
+  let text = '';
+  let offset = 0;
+  for (;;) {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(Math.min(TEXT_PAGE, limit - text.length)) });
+    const res = await fetch(
+      `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/text?${query}`,
+      { signal },
+    );
+    if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+    const page = await res.json() as { text: string; nextOffset: number | null };
+    text += page.text;
+    if (page.nextOffset == null) return { text, truncated: false };
+    if (text.length >= limit) return { text, truncated: true };
+    offset = page.nextOffset;
+  }
 };

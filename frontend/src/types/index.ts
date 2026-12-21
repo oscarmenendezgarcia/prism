@@ -189,6 +189,8 @@ export interface ArtifactRef {
   id: string;
   name: string;
   mime: string;
+  /** Its weight, when the board was told: it says how much there is to read. */
+  size?: number;
 }
 
 /** How the viewer shows an artifact, from the end of its name. */
@@ -212,6 +214,8 @@ export interface ArtifactUpload {
   created: boolean;
   /** Other artifacts with the same name. */
   sameName: Array<{ id: string; createdAt: string }>;
+  /** Asked as the result of a task, and another task's result it already is. */
+  alreadyResultOf?: { id: string };
 }
 
 /** Board response — tasks grouped by status. */
