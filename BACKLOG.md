@@ -136,6 +136,13 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
   - 3. Aplicar acciones al confirmar · M — **decide Oscar** cuándo pasar de sombra a aplicar.
     - Terminado: vista previa del plan, confirmar aplica con `actor_kind = command_bar` y `request_id`, borrar siempre confirma, deshacer; tests y reviewer.
 
+- **Artifacts por tarea** [autónomo la base; **decide Oscar** fusionar y desplegar en la beta] · L — *En PR #245 (backend + MCP, `feat/v2-artifacts-store`) y PR #246 (interfaz, `feat/v2-artifacts-ui`, va encima) contra `v2`, 21/12; pendientes de fusionar. Diseño y troceo en `docs/artifacts-design` (artifact 61015d4f; fuente `/tmp/iris-artifacts/`). Oscar decidió la 1 (base ya, sí) y la 8 («Documento primero»); las demás siguen abajo tal cual.*
+  - Qué hace ya: documentos del espacio inmutables (BLOB, 5 MB, 200 MB y 2000 por espacio), `tasks.source_artifact_id` (un origen por tarjeta) y `artifacts.task_id` (resultado); rutas de subir/listar/ver/servir/leer por páginas con CSP `sandbox` sin origen y sin red; permisos en `permissions.js` (subir miembro/agente, leer viewer, borrar admin); historial en la tarjeta; MCP `kanban_add_artifact` y `kanban_read_artifact` con el contenido dentro de `untrusted()`.
+  - Interfaz: franja discreta en la tarjeta de dónde viene; al abrirla, el documento manda y la incidencia va al lado en *Content*/*Details* (en el móvil, pestaña *Document* y es la que se abre); en Details, *Source* (subir, ligar, sustituir, desligar) y *Results*.
+  - Estado: backend 186/186, MCP 31/31, frontend 1230/1230, `tsc` y build limpios. Probado en el navegador con el documento real de artifacts como origen de una tarjeta (capturas en `/tmp/iris-shots2/`, medidas con Playwright: sin desborde en 375/768/1440, ningún objetivo < 24 px, documento 339/392/964 px, sonda dentro del iframe sin cookies ni `fetch`).
+  - Revisores (tres, ángulos separados): seguridad encontró un ReDoS cuadrático en `htmlToText` (124 s para 600 KB → 2 ms), la ausencia de tope de artifacts por espacio, `inline` por defecto sin `Sec-Fetch-Dest`, claves de espacio/estado fuera de `untrusted()`, caracteres bidi en el nombre y `alreadyResultOf` silencioso; corrección, el resultado perdido al repetir bytes y la lista de resultados rancia al cambiar de tarjeta; interfaz, cuatro P1 de teclado (el iframe se comía el Tab, los botones se desactivaban bajo el teclado y el foco caía al `body`, objetivos de 20 px, 5 MB pintados enteros). **Todos corregidos.**
+  - Quedan, anotadas sin decidir: si el token de run del ejecutor debe poder subir resultados (hoy no puede, y la herramienta se anuncia); un `TabList` compartido para las pestañas del panel (el patrón actual no anuncia qué panel se muestra); si algún cliente no-navegador necesita `/content` en `inline`.
+
 ## Después del contrato y del chip A (chip A elegido; aprobado por Oscar vía Zeus, 08/12)
 
 - **Barra de comandos ⌘K en lenguaje natural** [autónomo; J: entra en la 2.0 solo si está lista antes de la beta] · L
@@ -196,6 +203,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 21/12: artifacts por tarea — base e interfaz en PR #245 y #246 contra `v2` (ramas `feat/v2-artifacts-store`, `feat/v2-artifacts-ui`). Oscar: «si al 1, y documento primero». Tres revisores, corregidos sus P0/P1. Sin fusionar: espera OK de Oscar para merge y para la beta.
 - 10/12: OK de Oscar para la beta. #240 (versión + install.sh @1) fusionada en `v2` (4e82136). `npm publish` bloqueado sin sesión de npm en la Spark; tag retenido hasta entonces. `latest` sigue en 1.7.1.
 - 08/12: Dédalo crea su backlog y comprueba tests y build en verde. Iris lo une aquí; única fuente.
 - 08/12: Oscar (vía Zeus): sin migración; la v2 arranca limpia.
