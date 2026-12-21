@@ -6,6 +6,9 @@
 
 import { appendFilters } from '@/utils/issueFilters';
 import type {
+  ArtifactDetail,
+  ArtifactListItem,
+  ArtifactUpload,
   BulkChanges,
   IssueFilters,
   IssuesPage,
@@ -502,3 +505,71 @@ export const validateDirectory = (dirPath: string): Promise<ValidationResult> =>
     method: 'POST',
     body: JSON.stringify({ path: dirPath }),
   });
+
+// ---------------------------------------------------------------------------
+// Artifacts: documents of a space that tasks come from or produce
+// ---------------------------------------------------------------------------
+
+/** Newest first, each with how it is linked. With taskId, the results of that task. */
+export const listArtifacts = (
+  spaceId: string,
+  taskId?: string,
+): Promise<{ artifacts: ArtifactListItem[]; used: number; quota: number; truncated?: boolean }> =>
+  apiFetch(`/spaces/${spaceId}/artifacts${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
+
+/** An artifact, the issues that came from it and the issue that produced it. */
+export const getArtifact = (spaceId: string, id: string): Promise<ArtifactDetail> =>
+  apiFetch(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`);
+
+/** Upload a file, optionally as the source or the result of a task. */
+export const uploadArtifact = (
+  spaceId: string,
+  file: File,
+  link?: { taskId: string; as: 'source' | 'result' },
+): Promise<ArtifactUpload> => {
+  const query = new URLSearchParams({ name: file.name });
+  if (link) { query.set('taskId', link.taskId); query.set('as', link.as); }
+  return apiFetch<ArtifactUpload>(`/spaces/${spaceId}/artifacts?${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+};
+
+/** Where the bytes of an artifact are: only ever shown in a sandboxed frame, an image or a download. */
+export const artifactContentUrl = (spaceId: string, id: string, { download = false } = {}): string =>
+  `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content${download ? '?download=1' : ''}`;
+
+/**
+ * What the viewer reads of a text document. A 5 MB CSV rendered whole freezes the tab for
+ * seconds, and nobody can tell that from a hang: the rest is offered as a download instead.
+ */
+export const TEXT_RENDER_LIMIT = 256 * 1024;
+const TEXT_PAGE = 128 * 1024;
+
+/**
+ * The first characters of a Markdown or plain-text artifact, read by pages from the route made
+ * for it: a large document costs what it shows, not what it weighs.
+ */
+export const getArtifactText = async (
+  spaceId: string,
+  id: string,
+  signal?: AbortSignal,
+  limit = TEXT_RENDER_LIMIT,
+): Promise<{ text: string; truncated: boolean }> => {
+  let text = '';
+  let offset = 0;
+  for (;;) {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(Math.min(TEXT_PAGE, limit - text.length)) });
+    const res = await fetch(
+      `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/text?${query}`,
+      { signal },
+    );
+    if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+    const page = await res.json() as { text: string; nextOffset: number | null };
+    text += page.text;
+    if (page.nextOffset == null) return { text, truncated: false };
+    if (text.length >= limit) return { text, truncated: true };
+    offset = page.nextOffset;
+  }
+};

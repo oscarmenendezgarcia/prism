@@ -72,7 +72,7 @@ export function readLocation(search: string): { space?: string; view: ViewName; 
   const dir = params.get('dir');
   return {
     space: params.get('space') ?? undefined,
-    view: params.get('view') === 'list' ? 'list' : 'board',
+    view: params.get('view') === 'list' || params.get('view') === 'artifacts' ? params.get('view') as ViewName : 'board',
     filters: cleanFilters(filters),
     sort: field && SORT_FIELDS.includes(field) ? { field, dir: dir === 'asc' ? 'asc' : 'desc' } : DEFAULT_SORT,
   };
@@ -86,8 +86,8 @@ export function writeLocation(
   const params = new URLSearchParams(search);
   for (const name of [...LIST_FIELDS, ...FLAG_FIELDS, 'due', 'today', 'q', 'view', 'space', 'sort', 'dir']) params.delete(name);
   const filtering = hasFilters(filters);
-  if (view === 'list' || filtering) params.set('space', space);
-  if (view === 'list') params.set('view', 'list');
+  if (view !== 'board' || filtering) params.set('space', space);
+  if (view !== 'board') params.set('view', view);
   appendFilters(params, filters);
   params.delete('today');
   if (view === 'list' && (sort.field !== DEFAULT_SORT.field || sort.dir !== DEFAULT_SORT.dir)) {

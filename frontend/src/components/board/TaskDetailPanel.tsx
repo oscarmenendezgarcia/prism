@@ -29,8 +29,11 @@ import { IssueHistory } from '@/components/board/IssueHistory';
 import { isOverdue, parentIssueOf, PRIORITIES, TYPES } from '@/utils/issues';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
-import { WorkerLineCompact } from '@/components/board/WorkerLine';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { IssueResults, IssueSource } from '@/components/artifacts/IssueArtifacts';
+import { SECTION_LABEL } from '@/components/artifacts/ArtifactProgress';
+import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
@@ -45,6 +48,8 @@ import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/typ
 
 const SIDE_FIELD = 'grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2 py-1';
 const SIDE_LABEL = 'text-xs text-text-secondary';
+/** On a phone: the label above its value, two to a row. */
+const NARROW_FIELD = 'flex flex-col gap-0.5 min-w-0';
 
 // A value until pointed at: the column is read far more often than edited.
 const DETAIL_FIELD_BASE =
@@ -81,56 +86,6 @@ async function copyToClipboard(text: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Focus trap hook
-// ---------------------------------------------------------------------------
-
-/**
- * Traps keyboard focus within a container element while the panel is open.
- * Cycles through focusable elements on Tab / Shift+Tab.
- */
-function useFocusTrap(containerRef: React.RefObject<HTMLElement | null>, active: boolean) {
-  useEffect(() => {
-    if (!active || !containerRef.current) return;
-
-    const FOCUSABLE = [
-      'a[href]',
-      'button:not([disabled])',
-      'input:not([disabled])',
-      'select:not([disabled])',
-      'textarea:not([disabled])',
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(', ');
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || !containerRef.current) return;
-
-      const focusable = Array.from(
-        containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      );
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (e.shiftKey) {
-        if (document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else {
-        if (document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [active, containerRef]);
-}
 
 // ---------------------------------------------------------------------------
 // Component
@@ -182,9 +137,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDueDate, setLocalDueDate]         = useState('');
   const [activityTab, setActivityTab]           = useState<'comments' | 'history'>('comments');
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
-  /** Mobile tab — shown only when viewport is <768px (two-column doesn't fit). */
-  const [mobileTab, setMobileTab]               = useState<'content' | 'details'>('content');
-  const detailsTabRef = useRef<HTMLButtonElement>(null);
+  /** With room for a column beside the main one, the fields go there; on a phone, all is one column. */
+  const wide = useMediaQuery(WIDE_LAYOUT);
   const [isCopied, setIsCopied]                 = useState(false);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
@@ -245,7 +199,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (!el) return;
     el.style.height = '0';
     el.style.height = `${el.scrollHeight}px`;
-  }, [localTitle, detailTask?.id, isOpen, mobileTab]);
+  }, [localTitle, detailTask?.id, isOpen, wide]);
 
   // Auto-grow description textarea — runs on every content change and on
   // initial mount (when localDescription is set from detailTask).
@@ -255,7 +209,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     el.style.height = '0';
     el.style.height = `${el.scrollHeight}px`;
     // Closing unmounts the fields, and a hidden tab measures nothing: measure again on coming back.
-  }, [localDescription, detailTask?.id, isOpen, mobileTab, editingDescription]);
+  }, [localDescription, detailTask?.id, isOpen, wide, editingDescription]);
 
   // Starting an edit from the rendered view puts the caret at the end of the text.
   useEffect(() => {
@@ -273,8 +227,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const prevDetailTask = useRef(detailTask);
   useEffect(() => {
     if (prevDetailTask.current !== null && detailTask === null) {
-      // Panel just closed — return focus to trigger.
-      if (triggerRef.current instanceof HTMLElement) {
+      // Panel just closed — return focus to trigger, unless the page of an artifact took its place.
+      if (triggerRef.current instanceof HTMLElement && !useAppStore.getState().artifactPage) {
         triggerRef.current.focus();
       }
     }
@@ -562,6 +516,18 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
 
+  const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
+  // The page of an artifact takes the place of the panel, and its back button brings this issue back.
+  const openArtifactPage = (artifactId: string) => {
+    const active = document.activeElement;
+    if (active === titleInputRef.current || active === descTextareaRef.current) (active as HTMLElement).blur();
+    else {
+      handleTitleBlur();
+      handleSaveDescription();
+    }
+    useAppStore.getState().openArtifact(artifactId, { kind: 'issue', task: issue });
+  };
+
   // An empty description stays a textarea, so its placeholder invites writing one.
   const showDescriptionEditor = editingDescription || !localDescription.trim();
   const descriptionEditable = canEdit && descriptionReady;
@@ -598,6 +564,245 @@ export function TaskDetailPanel(): React.ReactElement | null {
     e.currentTarget.blur();
     requestAnimationFrame(() => (descViewRef.current ?? panelRef.current)?.focus());
   };
+
+
+  // ── The fields, in the column beside on a wide screen, in the one column on a phone ──
+  const fieldClass = wide ? SIDE_FIELD : NARROW_FIELD;
+  const workerPanel = (
+              <WorkerPanel
+                task={detailTask}
+                spaceId={activeSpaceId}
+                canEdit={canEdit && detailLoaded}
+                onChanged={() => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); }}
+              />
+  );
+  const keyFields = (
+    <>
+              {/* Status */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
+                <select
+                  id="detail-status"
+                  value={issue.statusId ?? ''}
+                  onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
+                  className={DETAIL_FIELD_CLASS}
+                >
+                  {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+
+              {/* Priority */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
+                <select
+                  id="detail-priority"
+                  value={issue.priority ?? 'medium'}
+                  onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
+                  className={DETAIL_FIELD_CLASS}
+                >
+                  {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+              </div>
+
+              {/* Type */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
+                <select
+                  id="detail-type"
+                  value={issue.type}
+                  onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
+                  className={DETAIL_FIELD_CLASS}
+                >
+                  {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </div>
+
+              {/* Assignee */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-assigned" className={SIDE_LABEL}>Assignee</label>
+                <AssigneeSelect
+                  id="detail-assigned"
+                  value={localAssigned}
+                  onChange={handleAssignedChange}
+                  className={DETAIL_FIELD_CLASS}
+                />
+              </div>
+    </>
+  );
+  const moreFields = (
+    <>
+              {/* Whether agents may take it */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
+                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
+                  <input
+                    id="detail-agents-allowed"
+                    type="checkbox"
+                    data-testid="agents-allowed"
+                    checked={detailTask.agentsAllowed !== false}
+                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
+                    className="accent-primary"
+                  />
+                  Allow agents
+                </label>
+              </div>
+
+              {/* Epic, or the issue this is a sub-task of */}
+              {!isEpic && parentIssue !== undefined && (parentIssue ? (
+                <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
+                  <span className={SIDE_LABEL}>Sub-task of</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
+                      data-testid="parent-link"
+                      className="flex-1 min-w-0 text-left text-sm text-text-primary truncate hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary rounded-sm"
+                    >
+                      <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
+                      {parentIssue.title}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Make it an issue of its own"
+                      title="Make it an issue of its own"
+                      onClick={() => saveIssue({ parentId: null })}
+                      className="flex-shrink-0 text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                    >
+                      <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={fieldClass}>
+                  <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
+                  <select
+                    id="detail-epic"
+                    value={issue.parentId ?? ''}
+                    onChange={(e) => saveIssue({ parentId: e.target.value || null })}
+                    className={DETAIL_FIELD_CLASS}
+                  >
+                    <option value="">None</option>
+                    {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
+                  </select>
+                </div>
+              ))}
+
+              {/* Labels */}
+              <div className={`${fieldClass} ${wide ? 'items-start' : 'col-span-2'}`}>
+                <label htmlFor="detail-labels" className={`${SIDE_LABEL} ${wide ? 'pt-2' : ''}`}>Labels</label>
+                <LabelsInput
+                  id="detail-labels"
+                  labels={issue.labels ?? []}
+                  inputClassName={DETAIL_INPUT_CLASS}
+                  chipsClassName="pl-3 pt-1.5"
+                  onChange={(labels) => saveIssue({ labels })}
+                />
+              </div>
+
+              {/* Due date */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
+                  Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
+                </label>
+                <input
+                  id="detail-due"
+                  type="date"
+                  value={localDueDate}
+                  onChange={(e) => setLocalDueDate(e.target.value)}
+                  onBlur={handleDueDateBlur}
+                  className={`${DETAIL_FIELD_BASE} pl-3 ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'}`}
+                  title={isOverdue(issue) ? 'Overdue' : undefined}
+                />
+              </div>
+
+              {/* Estimate */}
+              {!isEpic && (
+                <div className={fieldClass}>
+                  <label htmlFor="detail-estimate" className={SIDE_LABEL} title="In points">Estimate</label>
+                  <input
+                    id="detail-estimate"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={localEstimate}
+                    onChange={(e) => setLocalEstimate(e.target.value)}
+                    onBlur={handleEstimateBlur}
+                    className={DETAIL_INPUT_CLASS}
+                    placeholder="None"
+                  />
+                </div>
+              )}
+    </>
+  );
+  const dependsOnField = (
+    <>
+              {/* Depends on — QOL-3.
+                  Always rendered: the field has its own "No dependencies" empty state.
+                  When the issue is done it is read-only — a finished issue is not
+                  waiting on anyone, but the record of what it waited for is worth reading. */}
+              <div className="mt-2 pt-3 border-t border-border/30">
+                <DependsOnSection
+                  spaceId={activeSpaceId}
+                  taskId={detailTask.id}
+                  dependsOn={localDependsOn}
+                  disabled={column === 'done' || !detailLoaded}
+                  loading={!detailLoaded}
+                  onUpdated={(newDeps) => {
+                    setLocalDependsOn(newDeps);
+                    // Refresh board so isBlocked is recalculated for all tasks
+                    useAppStore.getState().loadBoard();
+                  }}
+                />
+              </div>
+    </>
+  );
+  const attachmentsList = (
+    <>
+              {/* Attachments */}
+              {detailTask.attachments && detailTask.attachments.length > 0 && (
+                <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-border/30" data-testid="attachments-section">
+                  <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">Attachments</span>
+                  <div className="flex flex-col gap-1.5" aria-label="Task attachments">
+                    {detailTask.attachments.map((att, index) => (
+                      <React.Fragment key={index}>
+                        {att.type === 'link' ? (
+                          <a
+                            href={att.content}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="attachment-row"
+                            aria-label={`Open link ${att.name} in new tab`}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary transition-ui duration-fast ease-default group"
+                          >
+                            <span className="material-symbols-outlined text-[15px] leading-none text-primary flex-shrink-0" aria-hidden="true">link</span>
+                            <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
+                            <span className="material-symbols-outlined text-[13px] leading-none text-text-disabled group-hover:text-text-secondary flex-shrink-0" aria-hidden="true">open_in_new</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid="attachment-row"
+                            onClick={() => handleAttachmentClick(index, att.name)}
+                            disabled={loadingAttachmentIndex === index}
+                            aria-label={`Open attachment ${att.name}`}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
+                          >
+                            <span className={`material-symbols-outlined text-[15px] leading-none flex-shrink-0 ${loadingAttachmentIndex === index ? 'animate-spin text-text-disabled' : att.name.toLowerCase().endsWith('.md') ? 'text-primary' : 'text-text-secondary'}`} aria-hidden="true">
+                              {loadingAttachmentIndex === index ? 'progress_activity' : att.name.toLowerCase().endsWith('.md') ? 'description' : att.type === 'file' ? 'folder' : 'attach_file'}
+                            </span>
+                            <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
+                            <span className="material-symbols-outlined text-[13px] leading-none text-text-disabled group-hover:text-text-secondary flex-shrink-0" aria-hidden="true">
+                              {loadingAttachmentIndex === index ? '' : 'download'}
+                            </span>
+                          </button>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              )}
+    </>
+  );
 
   // ── Shared sub-elements ──────────────────────────────────────────────────
 
@@ -674,46 +879,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
             {closeButton}
           </div>
 
-          {/* ── Mobile tab bar — visible only below md breakpoint ────── */}
-          <div role="tablist" aria-label="Issue sections" className="md:hidden flex border-b border-border/40 flex-shrink-0">
-            {(['content', 'details'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                ref={tab === 'details' ? detailsTabRef : undefined}
-                role="tab"
-                aria-selected={mobileTab === tab}
-                onClick={() => setMobileTab(tab)}
-                className={`flex-1 py-2.5 text-xs font-medium capitalize transition-ui duration-fast ease-default focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
-                  mobileTab === tab
-                    ? 'text-text-primary border-b-2 border-primary -mb-px bg-primary/[0.04]'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated/30'
-                }`}
-              >
-                {tab === 'content' ? 'Content' : 'Details'}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Two-column body (desktop) / single-panel (mobile) ────── */}
+          {/* ── Two columns with room for them; one on a phone ────── */}
           <div className="flex min-h-0 flex-1 overflow-hidden rounded-b-modal">
 
             {/* ── LEFT: title · description · comments ──────────────── */}
-            <div className={`min-w-0 overflow-y-auto px-4 md:px-14 pt-5 md:pt-7 pb-8 flex flex-col gap-6 md:flex-1 ${mobileTab === 'content' ? 'flex-1' : 'hidden md:flex'}`}>
-              {/* Mobile: the agent sits in the Details tab, so say up here that one has the issue */}
-              {(issue.worker || issue.lastWorker) && (
-                <button
-                  type="button"
-                  data-testid="detail-worker-summary"
-                  onClick={() => { setMobileTab('details'); requestAnimationFrame(() => detailsTabRef.current?.focus()); }}
-                  className="md:hidden -mt-2 -mb-5 py-2 self-start flex items-center gap-1 max-w-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                >
-                  <WorkerLineCompact task={issue} />
-                  <span className="material-symbols-outlined text-base leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>
-                  <span className="sr-only">, open Details</span>
-                </button>
-              )}
-
+            <div className={`min-w-0 flex-1 overflow-y-auto ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
               <textarea
@@ -739,6 +909,40 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </p>
               )}
               </div>
+
+              {/* Where it came from, above what it says */}
+              <IssueSource
+                key={`source-${issue.id}`}
+                spaceId={activeSpaceId}
+                task={issue}
+                canEdit={canEdit && detailLoaded}
+                onChanged={refreshIssue}
+                onOpen={openArtifactPage}
+              />
+
+              {/* On a phone the fields come here, the four most used first, as a grid. */}
+              {!wide && (
+                <section className="flex flex-col gap-3" aria-labelledby="detail-details-label" data-testid="detail-details">
+                  <h3 id="detail-details-label" className={SECTION_LABEL}>Details</h3>
+                  {workerPanel}
+                  <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3">
+                    {keyFields}
+                  </fieldset>
+                  <details className="group">
+                    <summary className="inline-flex items-center gap-1 min-h-8 [@media(pointer:coarse)]:min-h-11 rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+                      <span className="material-symbols-outlined text-[16px] leading-none transition-transform duration-fast group-open:rotate-90" aria-hidden="true">chevron_right</span>
+                      More details
+                    </summary>
+                    <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+                      {moreFields}
+                    </fieldset>
+                    <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0">
+                      {dependsOnField}
+                    </fieldset>
+                    {attachmentsList}
+                  </details>
+                </section>
+              )}
 
               {/* Description */}
               <div className="flex flex-col gap-1.5">
@@ -792,6 +996,16 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 )}
               </div>
 
+              {/* What it produced */}
+              <IssueResults
+                key={`results-${issue.id}`}
+                spaceId={activeSpaceId}
+                task={issue}
+                canEdit={canEdit && detailLoaded}
+                onChanged={refreshIssue}
+                onOpen={openArtifactPage}
+              />
+
               <ChildIssues key={issue.id} task={issue} spaceId={activeSpaceId} readOnly={!detailLoaded} />
 
               {/* Comments and history */}
@@ -833,234 +1047,18 @@ export function TaskDetailPanel(): React.ReactElement | null {
             </div>
 
             {/* ── RIGHT: metadata sidebar ────────────────────────────── */}
-            <div className={`flex-shrink-0 border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col md:w-[300px] md:border-l ${mobileTab === 'details' ? 'flex-1' : 'hidden md:flex'}`}>
-
-              <WorkerPanel
-                task={detailTask}
-                spaceId={activeSpaceId}
-                canEdit={canEdit && detailLoaded}
-                onChanged={() => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); }}
-              />
-
-              {/* A viewer sees every field and can change none, but can open the attachments below. */}
-              <fieldset disabled={!canEdit || !detailLoaded} className="contents">
-              {/* Status */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
-                <select
-                  id="detail-status"
-                  value={issue.statusId ?? ''}
-                  onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
-                  className={DETAIL_FIELD_CLASS}
-                >
-                  {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+            {wide && (
+              <div className="w-[300px] flex-shrink-0 border-l border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col">
+                {workerPanel}
+                {/* A viewer sees every field and can change none, but can open the attachments below. */}
+                <fieldset disabled={!canEdit || !detailLoaded} className="contents">
+                  {keyFields}
+                  {moreFields}
+                  {dependsOnField}
+                </fieldset>
+                {attachmentsList}
               </div>
-
-              {/* Priority */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
-                <select
-                  id="detail-priority"
-                  value={issue.priority ?? 'medium'}
-                  onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
-                  className={DETAIL_FIELD_CLASS}
-                >
-                  {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-                </select>
-              </div>
-
-              {/* Type */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
-                <select
-                  id="detail-type"
-                  value={issue.type}
-                  onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={DETAIL_FIELD_CLASS}
-                >
-                  {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
-              </div>
-
-              {/* Assignee */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-assigned" className={SIDE_LABEL}>Assignee</label>
-                <AssigneeSelect
-                  id="detail-assigned"
-                  value={localAssigned}
-                  onChange={handleAssignedChange}
-                  className={DETAIL_FIELD_CLASS}
-                />
-              </div>
-
-              {/* Whether agents may take it */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
-                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
-                  <input
-                    id="detail-agents-allowed"
-                    type="checkbox"
-                    data-testid="agents-allowed"
-                    checked={detailTask.agentsAllowed !== false}
-                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
-                    className="accent-primary"
-                  />
-                  Allow agents
-                </label>
-              </div>
-
-              {/* Epic, or the issue this is a sub-task of */}
-              {!isEpic && parentIssue !== undefined && (parentIssue ? (
-                <div className={SIDE_FIELD}>
-                  <span className={SIDE_LABEL}>Sub-task of</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
-                      data-testid="parent-link"
-                      className="flex-1 min-w-0 text-left text-sm text-text-primary truncate hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary rounded-sm"
-                    >
-                      <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
-                      {parentIssue.title}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Make it an issue of its own"
-                      title="Make it an issue of its own"
-                      onClick={() => saveIssue({ parentId: null })}
-                      className="flex-shrink-0 text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
-                    >
-                      <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className={SIDE_FIELD}>
-                  <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
-                  <select
-                    id="detail-epic"
-                    value={issue.parentId ?? ''}
-                    onChange={(e) => saveIssue({ parentId: e.target.value || null })}
-                    className={DETAIL_FIELD_CLASS}
-                  >
-                    <option value="">None</option>
-                    {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
-                  </select>
-                </div>
-              ))}
-
-              {/* Labels */}
-              <div className={`${SIDE_FIELD} items-start`}>
-                <label htmlFor="detail-labels" className={`${SIDE_LABEL} pt-2`}>Labels</label>
-                <LabelsInput
-                  id="detail-labels"
-                  labels={issue.labels ?? []}
-                  inputClassName={DETAIL_INPUT_CLASS}
-                  chipsClassName="pl-3 pt-1.5"
-                  onChange={(labels) => saveIssue({ labels })}
-                />
-              </div>
-
-              {/* Due date */}
-              <div className={SIDE_FIELD}>
-                <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
-                  Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
-                </label>
-                <input
-                  id="detail-due"
-                  type="date"
-                  value={localDueDate}
-                  onChange={(e) => setLocalDueDate(e.target.value)}
-                  onBlur={handleDueDateBlur}
-                  className={`${DETAIL_FIELD_BASE} pl-3 ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'}`}
-                  title={isOverdue(issue) ? 'Overdue' : undefined}
-                />
-              </div>
-
-              {/* Estimate */}
-              {!isEpic && (
-                <div className={SIDE_FIELD}>
-                  <label htmlFor="detail-estimate" className={SIDE_LABEL} title="In points">Estimate</label>
-                  <input
-                    id="detail-estimate"
-                    type="number"
-                    min={0}
-                    step="any"
-                    value={localEstimate}
-                    onChange={(e) => setLocalEstimate(e.target.value)}
-                    onBlur={handleEstimateBlur}
-                    className={DETAIL_INPUT_CLASS}
-                    placeholder="None"
-                  />
-                </div>
-              )}
-
-              {/* Depends on — QOL-3.
-                  Always rendered: the field has its own "No dependencies" empty state.
-                  When the issue is done it is read-only — a finished issue is not
-                  waiting on anyone, but the record of what it waited for is worth reading. */}
-              <div className="mt-2 pt-3 border-t border-border/30">
-                <DependsOnSection
-                  spaceId={activeSpaceId}
-                  taskId={detailTask.id}
-                  dependsOn={localDependsOn}
-                  disabled={column === 'done' || !detailLoaded}
-                  loading={!detailLoaded}
-                  onUpdated={(newDeps) => {
-                    setLocalDependsOn(newDeps);
-                    // Refresh board so isBlocked is recalculated for all tasks
-                    useAppStore.getState().loadBoard();
-                  }}
-                />
-              </div>
-              </fieldset>
-
-              {/* Attachments */}
-              {detailTask.attachments && detailTask.attachments.length > 0 && (
-                <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-border/30" data-testid="attachments-section">
-                  <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">Attachments</span>
-                  <div className="flex flex-col gap-1.5" aria-label="Task attachments">
-                    {detailTask.attachments.map((att, index) => (
-                      <React.Fragment key={index}>
-                        {att.type === 'link' ? (
-                          <a
-                            href={att.content}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            data-testid="attachment-row"
-                            aria-label={`Open link ${att.name} in new tab`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary transition-ui duration-fast ease-default group"
-                          >
-                            <span className="material-symbols-outlined text-[15px] leading-none text-primary flex-shrink-0" aria-hidden="true">link</span>
-                            <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
-                            <span className="material-symbols-outlined text-[13px] leading-none text-text-disabled group-hover:text-text-secondary flex-shrink-0" aria-hidden="true">open_in_new</span>
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            data-testid="attachment-row"
-                            onClick={() => handleAttachmentClick(index, att.name)}
-                            disabled={loadingAttachmentIndex === index}
-                            aria-label={`Open attachment ${att.name}`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
-                          >
-                            <span className={`material-symbols-outlined text-[15px] leading-none flex-shrink-0 ${loadingAttachmentIndex === index ? 'animate-spin text-text-disabled' : att.name.toLowerCase().endsWith('.md') ? 'text-primary' : 'text-text-secondary'}`} aria-hidden="true">
-                              {loadingAttachmentIndex === index ? 'progress_activity' : att.name.toLowerCase().endsWith('.md') ? 'description' : att.type === 'file' ? 'folder' : 'attach_file'}
-                            </span>
-                            <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
-                            <span className="material-symbols-outlined text-[13px] leading-none text-text-disabled group-hover:text-text-secondary flex-shrink-0" aria-hidden="true">
-                              {loadingAttachmentIndex === index ? '' : 'download'}
-                            </span>
-                          </button>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            </div>
+            )}
           </div>
           </div>
           {/* /inner content card */}

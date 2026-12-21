@@ -26,6 +26,11 @@ import { HarnessIcon } from '@/components/runs/HarnessIcon';
 import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import { WorkerLine } from '@/components/board/WorkerLine';
+import { artifactDisplayName, artifactIcon } from '@/utils/artifacts';
+import * as api from '@/api/client';
+
+// 24px in a dense row with a mouse, 44px under a finger.
+const FOOTER_LINK = 'inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 rounded-xs text-[11px] text-text-secondary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -102,6 +107,26 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
     task.lastWorker && task.assigned === task.lastWorker.member.name && task.category !== 'todo',
   );
   const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
+  const openArtifact = useAppStore((s) => s.openArtifact);
+  const resultCount = task.resultCount ?? 0;
+  // A card knows how many results it has, not which. One opens its page; several, the issue,
+  // whose Results lists them all.
+  const openResults = async () => {
+    if (resultCount > 1) {
+      openDetailPanel(task);
+      return;
+    }
+    const spaceId = activeSpaceId;
+    try {
+      const { artifacts } = await api.listArtifacts(spaceId, task.id);
+      // The space changed while it was asked for: that result is not of what is on screen.
+      if (useAppStore.getState().activeSpaceId !== spaceId) return;
+      if (artifacts[0]) openArtifact(artifacts[0].id, { kind: 'board', taskId: task.id });
+      else useAppStore.getState().showToast('That result is no longer there.', 'error');
+    } catch (err) {
+      useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not open the result.', 'error');
+    }
+  };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -325,6 +350,37 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           )}
 
         </div>
+
+        {/* ── Where it came from and what it produced: each opens the page of that document ── */}
+        {(task.source || resultCount > 0) && (
+          <div className="flex items-center gap-3 mt-2.5 pt-2 border-t border-border/60 min-w-0" data-testid="card-artifacts">
+            {task.source && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); openArtifact(task.source!.id, { kind: 'board', taskId: task.id }); }}
+                title={`From ${task.source.name}`}
+                data-testid="card-source"
+                className={`${FOOTER_LINK} min-w-0`}
+              >
+                {/* Secondary, not tertiary: a done card is dimmed, and this must still read. */}
+                <span className="flex-shrink-0">From</span>
+                <span className="material-symbols-outlined text-[13px] leading-none flex-shrink-0" aria-hidden="true">{artifactIcon(task.source.name)}</span>
+                <span className="truncate">{artifactDisplayName(task.source.name)}</span>
+              </button>
+            )}
+            {resultCount > 0 && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); void openResults(); }}
+                data-testid="card-results"
+                className={`${FOOTER_LINK} ml-auto flex-shrink-0`}
+              >
+                <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">description</span>
+                {resultCount} {resultCount === 1 ? 'result' : 'results'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* With touch there is no hover: the actions and the agent share a row at the end of the card. */}
         <div className="[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:flex-wrap [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:gap-2 [@media(pointer:coarse)]:mt-2">

@@ -1,9 +1,9 @@
 /**
  * Prism — routes of the artifacts of a space.
  *
- *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first; with taskId, the results of that task
+ *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first, each with how it is linked; with taskId, the results of that task
  *   POST   /spaces/:s/artifacts?name=&taskId=&as=source|result   upload: the body is the file
- *   GET    /spaces/:s/artifacts/:id          what it is, and the tasks that came from it
+ *   GET    /spaces/:s/artifacts/:id          what it is, the tasks that came from it, and the task that produced it
  *   GET    /spaces/:s/artifacts/:id/content  its bytes, served so that nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it
@@ -140,8 +140,12 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     if (method === 'GET') {
       const taskId = taskIdOf(store, spaceId, query.get('taskId'));
       const listed = artifacts.list(spaceId, { taskId });
-      // The newest LIST_LIMIT; `truncated` says there are older ones the list left out.
-      return sendJSON(res, 200, { artifacts: listed, truncated: artifacts.count(spaceId, { taskId }) > listed.length, ...artifacts.usage(spaceId) });
+      // The newest LIST_LIMIT, each with how it is linked; `truncated` says there are older ones the list left out.
+      return sendJSON(res, 200, {
+        artifacts: artifacts.withLinks(spaceId, listed),
+        truncated: artifacts.count(spaceId, { taskId }) > listed.length,
+        ...artifacts.usage(spaceId),
+      });
     }
     if (method === 'POST') return handleUpload(req, res, store, spaceId, query);
     return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
@@ -179,7 +183,9 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (part) return sendError(res, 404, 'NOT_FOUND', `Route '${method} ${req.url.split('?')[0]}' not found`);
 
-  if (method === 'GET') return sendJSON(res, 200, { ...artifact, cards: artifacts.cardsFrom(spaceId, id) });
+  if (method === 'GET') {
+    return sendJSON(res, 200, { ...artifact, cards: artifacts.cardsFrom(spaceId, id), producer: artifacts.producerOf(spaceId, artifact) });
+  }
   if (method === 'DELETE') {
     const result = artifacts.remove(spaceId, id);
     if (result.error) return sendFailure(res, result.error);

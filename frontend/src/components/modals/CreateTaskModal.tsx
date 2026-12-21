@@ -10,6 +10,7 @@ import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { useAppStore } from '@/stores/useAppStore';
 import { PRIORITIES, TYPES } from '@/utils/issues';
+import { artifactIcon } from '@/utils/artifacts';
 import type { CreateTaskPayload, Priority, TaskType } from '@/types';
 
 const TITLE_MAX = 200;
@@ -25,6 +26,7 @@ export function CreateTaskModal() {
   const closeModal = useAppStore((s) => s.closeCreateModal);
   const createTask = useAppStore((s) => s.createTask);
   const epics = useAppStore((s) => s.epics);
+  const source = useAppStore((s) => s.createSource);
 
   const [title, setTitle] = useState('');
   const [type, setType] = useState<TaskType | ''>('');
@@ -98,6 +100,7 @@ export function CreateTaskModal() {
     if (epicId && type !== 'epic') payload.parentId = epicId;
     if (labels.length > 0) payload.labels = labels;
     if (dueDate) payload.dueDate = dueDate;
+    if (source) payload.sourceArtifactId = source.id;
 
     setSubmitting(true);
     try {
@@ -120,6 +123,14 @@ export function CreateTaskModal() {
         </ModalHeader>
 
         <ModalBody className="flex flex-col gap-4">
+          {source && (
+            <p className="flex items-center gap-1.5 min-w-0 text-xs text-text-secondary" data-testid="create-source">
+              <span className="flex-shrink-0">From</span>
+              <span className="material-symbols-outlined text-[14px] leading-none flex-shrink-0" aria-hidden="true">{artifactIcon(source.name)}</span>
+              <span className="truncate text-text-primary">{source.name}</span>
+            </p>
+          )}
+
           {/* Title */}
           <div>
             <label htmlFor="input-title" className={labelClass}>

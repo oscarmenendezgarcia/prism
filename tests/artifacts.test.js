@@ -311,6 +311,95 @@ describe('artifacts of a space', () => {
     assert.equal(same.json.alreadyResultOf, undefined);
   });
 
+  describe('how an artifact is linked, as the library and its page show it', () => {
+    let S;
+    let L;
+    const inSpace = (method, path, opts) => api(method, `${S}${path}`, opts);
+    const put = (name, bytes, query = '') => inSpace('POST', `/artifacts?name=${encodeURIComponent(name)}${query}`, { raw: Buffer.from(bytes) });
+    const make = async (extra = {}) => (await inSpace('POST', '/tasks', { body: { title: 'Tarea', type: 'feature', ...extra } })).json;
+    const move = (task, to) => inSpace('PUT', `/tasks/${task.id}/move`, { body: { to } });
+
+    before(async () => {
+      const space = (await api('POST', '/api/v1/spaces', { body: { name: 'Biblioteca', key: 'LIB' } })).json;
+      S = `/api/v1/spaces/${space.id}`;
+      L = `${S}/artifacts`;
+    });
+
+    test('the list says, for each, how its tasks go, which task made it, or nothing', async () => {
+      const plan = (await put('plan.html', '<h1>Plan</h1>')).json.artifact;
+      const a = await make({ title: 'Uno', sourceArtifactId: plan.id });
+      const b = await make({ title: 'Dos', sourceArtifactId: plan.id });
+      const c = await make({ title: 'Tres', sourceArtifactId: plan.id });
+      await move(a, 'done');
+      await move(b, 'in-review');
+      const report = (await put('informe.md', '# Informe', `&taskId=${a.id}&as=result`)).json.artifact;
+      const loose = (await put('suelto.png', 'png')).json.artifact;
+
+      const listed = (await api('GET', L)).json.artifacts;
+      const byId = Object.fromEntries(listed.map((x) => [x.id, x]));
+      assert.equal(byId[plan.id].cards.total, 3);
+      assert.equal(byId[plan.id].cards.done, 1);
+      const counts = Object.fromEntries(byId[plan.id].cards.statuses.map((s) => [s.statusId, [s.category, s.n]]));
+      assert.deepEqual(counts, { done: ['done', 1], 'in-review': ['in-progress', 1], todo: ['todo', 1] });
+      assert.equal(byId[plan.id].producer, null);
+
+      assert.deepEqual(byId[report.id].producer, { id: a.id, key: a.key, title: 'Uno', category: 'done', statusId: 'done' });
+      assert.equal(byId[report.id].cards.total, 0);
+
+      assert.equal(byId[loose.id].producer, null);
+      assert.deepEqual(byId[loose.id].cards, { done: 0, total: 0, statuses: [] });
+      assert.ok(c.key, 'the space numbers its issues');
+    });
+
+    test('the page of a source lists its tasks by number, with who has them and what they made', async () => {
+      const brief = (await put('brief.md', '# Brief')).json.artifact;
+      const first = await make({ title: 'Primera', sourceArtifactId: brief.id, assigned: 'Fable' });
+      const second = await make({ title: 'Segunda', sourceArtifactId: brief.id });
+      await put('hecho.md', '# Hecho', `&taskId=${first.id}&as=result`);
+
+      const detail = (await api('GET', `${L}/${brief.id}`)).json;
+      assert.deepEqual(detail.cards.tasks.map((t) => t.key), [first.key, second.key]);
+      assert.equal(detail.cards.tasks[0].assigned, 'Fable');
+      assert.equal(detail.cards.tasks[1].assigned, null);
+      assert.deepEqual(detail.cards.tasks[0].results.map((r) => r.name), ['hecho.md']);
+      assert.deepEqual(detail.cards.tasks[1].results, []);
+      assert.equal(detail.producer, null);
+    });
+
+    test('the page of a result says which task made it, and where that task came from', async () => {
+      const origin = (await put('origen.html', '<h1>Origen</h1>')).json.artifact;
+      const maker = await make({ title: 'Hacedora', sourceArtifactId: origin.id, assigned: 'Iris' });
+      await make({ title: 'Hermana', sourceArtifactId: origin.id });
+      await move(maker, 'done');
+      const made = (await put('resultado.md', '# Resultado', `&taskId=${maker.id}&as=result`)).json.artifact;
+
+      const detail = (await api('GET', `${L}/${made.id}`)).json;
+      assert.equal(detail.producer.id, maker.id);
+      assert.equal(detail.producer.key, maker.key);
+      assert.equal(detail.producer.assigned, 'Iris');
+      assert.equal(detail.producer.category, 'done');
+      assert.deepEqual(detail.producer.results.map((r) => r.name), ['resultado.md']);
+      assert.deepEqual(detail.producer.source, { id: origin.id, name: 'origen.html', mime: 'text/html', size: origin.size, done: 1, total: 2 });
+
+      // A task without a source made it: the page says so with no source.
+      const alone = await make({ title: 'Sola' });
+      const lone = (await put('solo.md', '# Solo', `&taskId=${alone.id}&as=result`)).json.artifact;
+      assert.equal((await api('GET', `${L}/${lone.id}`)).json.producer.source, null);
+    });
+
+    test('a card says how many results it produced', async () => {
+      const busy = await make({ title: 'Productiva' });
+      await put('r1.md', '# r1', `&taskId=${busy.id}&as=result`);
+      await put('r2.md', '# r2', `&taskId=${busy.id}&as=result`);
+      const idle = await make({ title: 'Ociosa' });
+      const board = (await inSpace('GET', '/board')).json;
+      const cards = Object.values(board.columns).flatMap((c) => c.tasks);
+      assert.equal(cards.find((t) => t.id === busy.id).resultCount, 2);
+      assert.equal(cards.find((t) => t.id === idle.id).resultCount, undefined);
+      assert.equal((await inSpace('GET', `/tasks/${busy.id}`)).json.resultCount, 2);
+    });
+  });
+
   test('a page of text never cuts a character in two', async () => {
     const { json: { artifact } } = await upload('pares.md', 'a😀b😀c'.repeat(4));
     let text = '';

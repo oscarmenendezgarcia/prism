@@ -16,6 +16,8 @@ import { FilterBar } from '@/components/layout/FilterBar';
 import { IssueList } from '@/components/list/IssueList';
 import { Board } from '@/components/board/Board';
 import { TaskDetailPanel } from '@/components/board/TaskDetailPanel';
+import { ArtifactsView } from '@/components/artifacts/ArtifactsView';
+import { ArtifactPage } from '@/components/artifacts/ArtifactPage';
 import { CreateTaskModal } from '@/components/modals/CreateTaskModal';
 import { AttachmentModal } from '@/components/modals/AttachmentModal';
 import { MarkdownModal } from '@/components/modals/MarkdownModal';
@@ -155,7 +157,7 @@ function AppContent() {
         </div>
         <FilterBar />
         <div className="flex-1 overflow-hidden relative">
-          {view === 'list' ? <IssueList /> : <Board />}
+          {view === 'list' ? <IssueList /> : view === 'artifacts' ? <ArtifactsView /> : <Board />}
         </div>
       </div>
 
@@ -163,6 +165,8 @@ function AppContent() {
           Rendered at App root so it overlays the full viewport without being
           inside any scrollable column container. ADR-1 (task-detail-edit) §3.4. */}
       <TaskDetailPanel />
+      {/* The page of an artifact: over the board, the list or the library, in place of the detail. */}
+      <ArtifactPage />
 
       <CreateTaskModal />
       <AttachmentModal />

@@ -129,14 +129,14 @@ Documents of a space. They never change; the bytes live in the database (5 MB ea
 
 | Method | Path | Who | Notes |
 |--------|------|-----|-------|
-| GET | `/spaces/:spaceId/artifacts[?taskId=]` | viewer | The newest 1000, without bytes, with `used`, `quota` and `truncated` (there are older ones the list left out). With `taskId`, the results of that task |
+| GET | `/spaces/:spaceId/artifacts[?taskId=]` | viewer | The newest 1000, without bytes, with `used`, `quota` and `truncated` (there are older ones the list left out). Each says how it is linked: `cards { done, total, statuses: [{ statusId, category, n }] }` for the tasks that came from it, `producer { id, key, title, category, statusId }` or null for the task that made it. With `taskId`, the results of that task |
 | POST | `/spaces/:spaceId/artifacts?name=&taskId=&as=source\|result` | member, agent token | The body is the file. `201` new, `200` the same bytes were already there. `sameName` lists others with that name; `alreadyResultOf` says whose result those bytes already are, when another task produced them. `413`, `415`, `507 QUOTA_EXCEEDED` |
-| GET | `/spaces/:spaceId/artifacts/:id` | viewer | Its metadata and `cards { tasks, done, total }`: the tasks that came from it |
+| GET | `/spaces/:spaceId/artifacts/:id` | viewer | Its metadata; `cards { tasks, done, total }`, the tasks that came from it by number, each with `assigned` and the `results` it produced; and `producer`, the task that made it (with its `results` and its `source { id, name, mime, size, done, total }`), or null |
 | GET | `/spaces/:spaceId/artifacts/:id/content[?download=1]` | viewer | The bytes, with `Content-Security-Policy: sandbox allow-scripts; default-src 'none'…` (no Prism origin, no fetching; it can still navigate itself), `nosniff`, `no-referrer`, `no-store`, `frame-ancestors 'self'`. Inline only for a frame or an image (`Sec-Fetch-Dest: iframe` / `image`); everything else — a page of its own, PDFs, `download=1`, and a client that sends no `Sec-Fetch-Dest` — is an attachment |
 | GET | `/spaces/:spaceId/artifacts/:id/text?offset=&limit=&raw=1` | viewer | Text by pages for agents; HTML as its words unless `raw=1`. `415 NOT_TEXT` for images and PDFs |
 | DELETE | `/spaces/:spaceId/artifacts/:id` | admin | `409 ARTIFACT_IN_USE` while a task comes from it |
 
-A task has `sourceArtifactId` (settable on create and update; `null` unlinks) and, when set, `source { id, name, mime, size }`. Linking, unlinking and results go to its history (`sourceArtifactId`, `artifact`).
+A task has `sourceArtifactId` (settable on create and update; `null` unlinks) and, when set, `source { id, name, mime, size }`; `resultCount` when it produced any. Linking, unlinking and results go to its history (`sourceArtifactId`, `artifact`).
 
 ## Agent executor (off by default in 2.0)
 

@@ -271,8 +271,9 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
   tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
-  sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size`;
-// The artifact a task came from goes with it too, for the card to say so.
+  sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size,
+  (SELECT COUNT(*) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count`;
+// The artifact a task came from goes with it too, and how many it produced, for the card to say so.
 const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
@@ -329,6 +330,7 @@ function rowToTask(row) {
   if (row.source_artifact_id && row.source_name != null) {
     task.source = { id: row.source_artifact_id, name: row.source_name, mime: row.source_mime, size: row.source_size };
   }
+  if (row.result_count > 0) task.resultCount = row.result_count;
   return task;
 }
 
