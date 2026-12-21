@@ -107,6 +107,19 @@ function rowToArtifact(row) {
   };
 }
 
+/** A task as an artifact tells of it: which, where it is, and who has it when that was asked. */
+function taskOfRow(row) {
+  let assigned;
+  if ('assigned' in row) {
+    try { assigned = row.assigned == null ? null : JSON.parse(row.assigned); } catch { assigned = null; }
+  }
+  return {
+    id: row.id, key: row.space_key && row.number != null ? `${row.space_key}-${row.number}` : null,
+    title: row.title, category: row.category, statusId: row.status_id ?? row.category,
+    ...(assigned !== undefined && { assigned: typeof assigned === 'string' && assigned ? assigned : null }),
+  };
+}
+
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
 
 /**
@@ -130,8 +143,21 @@ function createArtifacts({ db, getTask, recordHistory }) {
     countOfTask: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ? AND task_id = ?'),
     setResultOf: db.prepare('UPDATE artifacts SET task_id = ? WHERE id = ? AND task_id IS NULL'),
     setSource: db.prepare('UPDATE tasks SET source_artifact_id = ?, updated_at = ? WHERE space_id = ? AND id = ?'),
-    cardsFrom: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
+    cardsFrom: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, s.key AS space_key
       FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ? AND t.source_artifact_id = ? ORDER BY t.number`),
+    // What the tasks that came from an artifact produced, in one query for all of them.
+    resultsOfCardsFrom: db.prepare(`SELECT a.id, a.name, a.task_id FROM artifacts a JOIN tasks t ON t.id = a.task_id
+      WHERE t.space_id = ? AND t.source_artifact_id = ? ORDER BY a.created_at, a.rowid`),
+    task: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, t.source_artifact_id, s.key AS space_key
+      FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ? AND t.id = ?`),
+    resultsOfTask: db.prepare('SELECT id, name FROM artifacts WHERE space_id = ? AND task_id = ? ORDER BY created_at, rowid'),
+    doneOfCardsFrom: db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(t.column = 'done'), 0) AS done
+      FROM tasks t WHERE t.space_id = ? AND t.source_artifact_id = ?`),
+    // For a list of the space: how the tasks of each source are going, and which task made each result.
+    statusesOfSources: db.prepare(`SELECT t.source_artifact_id AS artifact_id, t.status_id, t.column AS category, COUNT(*) AS n
+      FROM tasks t WHERE t.space_id = ? AND t.source_artifact_id IS NOT NULL GROUP BY t.source_artifact_id, t.status_id, t.column`),
+    producers: db.prepare(`SELECT a.id AS artifact_id, t.id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
+      FROM artifacts a JOIN tasks t ON t.id = a.task_id JOIN spaces s ON s.id = t.space_id WHERE a.space_id = ?`),
     countCardsFrom: db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE space_id = ? AND source_artifact_id = ?'),
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
@@ -242,13 +268,63 @@ function createArtifacts({ db, getTask, recordHistory }) {
     return text;
   }
 
-  /** The tasks that came from an artifact, with how many are done. */
+  /**
+   * The tasks that came from an artifact, by number, with how many are done: who has each, and
+   * the names of what each produced.
+   */
   function cardsFrom(spaceId, id) {
+    const results = new Map();
+    for (const row of stmts.resultsOfCardsFrom.all(spaceId, id)) {
+      if (!results.has(row.task_id)) results.set(row.task_id, []);
+      results.get(row.task_id).push({ id: row.id, name: row.name });
+    }
     const tasks = stmts.cardsFrom.all(spaceId, id).map((row) => ({
-      id: row.id, key: row.space_key && row.number != null ? `${row.space_key}-${row.number}` : null,
-      title: row.title, category: row.category, statusId: row.status_id,
+      ...taskOfRow(row), results: results.get(row.id) ?? [],
     }));
     return { tasks, done: tasks.filter((t) => t.category === 'done').length, total: tasks.length };
+  }
+
+  /**
+   * The task that produced an artifact, if one did, with what else it produced and the
+   * artifact it came from, with how its tasks are going.
+   */
+  function producerOf(spaceId, artifact) {
+    if (!artifact.resultOf) return null;
+    const row = stmts.task.get(spaceId, artifact.resultOf);
+    if (!row) return null;
+    const source = row.source_artifact_id ? stmts.get.get(spaceId, row.source_artifact_id) : null;
+    const progress = source ? stmts.doneOfCardsFrom.get(spaceId, source.id) : null;
+    return {
+      ...taskOfRow(row),
+      results: stmts.resultsOfTask.all(spaceId, row.id).map((r) => ({ id: r.id, name: r.name })),
+      source: source ? { id: source.id, name: source.name, mime: source.mime, size: source.size, done: progress.done, total: progress.total } : null,
+    };
+  }
+
+  /**
+   * Every artifact of a list with how it is linked, in two queries whatever its length: for a
+   * source, how many of its tasks are in each status; for a result, the task that made it.
+   */
+  function withLinks(spaceId, list) {
+    const statuses = new Map();
+    for (const row of stmts.statusesOfSources.all(spaceId)) {
+      if (!statuses.has(row.artifact_id)) statuses.set(row.artifact_id, []);
+      statuses.get(row.artifact_id).push({ statusId: row.status_id ?? row.category, category: row.category, n: row.n });
+    }
+    const producers = new Map(stmts.producers.all(spaceId).map((row) => [row.artifact_id, row]));
+    return list.map((artifact) => {
+      const counts = statuses.get(artifact.id) ?? [];
+      const producer = producers.get(artifact.id);
+      return {
+        ...artifact,
+        cards: {
+          done: counts.filter((c) => c.category === 'done').reduce((sum, c) => sum + c.n, 0),
+          total: counts.reduce((sum, c) => sum + c.n, 0),
+          statuses: counts,
+        },
+        producer: producer ? taskOfRow(producer) : null,
+      };
+    });
   }
 
   /** Delete an artifact that nothing comes from. Results go with it. */
@@ -269,6 +345,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     setSource,
     documentText,
     cardsFrom,
+    producerOf,
+    withLinks,
     remove,
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),
     count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.count.get(spaceId)).n,
