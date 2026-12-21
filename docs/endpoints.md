@@ -123,6 +123,21 @@ no dangling reference survives. An agent cannot claim a blocked issue: 409 `NOT_
 }
 ```
 
+## Artifacts
+
+Documents of a space. They never change; the bytes live in the database (5 MB each, 200 MB per space by default, `PRISM_ARTIFACTS_SPACE_MB` changes it, and 2000 documents per space, `PRISM_ARTIFACTS_SPACE_COUNT` changes that). The kind comes from the name: .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp, .pdf.
+
+| Method | Path | Who | Notes |
+|--------|------|-----|-------|
+| GET | `/spaces/:spaceId/artifacts[?taskId=]` | viewer | The newest 1000, without bytes, with `used`, `quota` and `truncated` (there are older ones the list left out). With `taskId`, the results of that task |
+| POST | `/spaces/:spaceId/artifacts?name=&taskId=&as=source\|result` | member, agent token | The body is the file. `201` new, `200` the same bytes were already there. `sameName` lists others with that name; `alreadyResultOf` says whose result those bytes already are, when another task produced them. `413`, `415`, `507 QUOTA_EXCEEDED` |
+| GET | `/spaces/:spaceId/artifacts/:id` | viewer | Its metadata and `cards { tasks, done, total }`: the tasks that came from it |
+| GET | `/spaces/:spaceId/artifacts/:id/content[?download=1]` | viewer | The bytes, with `Content-Security-Policy: sandbox allow-scripts; default-src 'none'…` (no Prism origin, no fetching; it can still navigate itself), `nosniff`, `no-referrer`, `no-store`, `frame-ancestors 'self'`. Inline only for a frame or an image (`Sec-Fetch-Dest: iframe` / `image`); everything else — a page of its own, PDFs, `download=1`, and a client that sends no `Sec-Fetch-Dest` — is an attachment |
+| GET | `/spaces/:spaceId/artifacts/:id/text?offset=&limit=&raw=1` | viewer | Text by pages for agents; HTML as its words unless `raw=1`. `415 NOT_TEXT` for images and PDFs |
+| DELETE | `/spaces/:spaceId/artifacts/:id` | admin | `409 ARTIFACT_IN_USE` while a task comes from it |
+
+A task has `sourceArtifactId` (settable on create and update; `null` unlinks) and, when set, `source { id, name, mime, size }`. Linking, unlinking and results go to its history (`sourceArtifactId`, `artifact`).
+
 ## Agent executor (off by default in 2.0)
 
 Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`. When it is off, these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).

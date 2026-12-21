@@ -37,6 +37,8 @@ const RULES = [
   ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|submit)$`), 'member'],
   ['DELETE',         new RegExp(`^${ISSUE}/claim$`), 'member'],
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
+  // Uploading a document to a space. Deleting one stays an admin's.
+  ['POST',           /^\/api\/v1\/spaces\/[^/]+\/artifacts$/, 'member'],
 ];
 
 /**
@@ -56,6 +58,7 @@ function runMayRequest(run, method, urlPath) {
   const own = [run.taskId, run.taskKey].filter(Boolean).some((ref) => path === `${space}/tasks/${ref}` || path.startsWith(`${space}/tasks/${ref}/`));
 
   if (method === 'GET') {
+    if (path.startsWith(`${space}/artifacts`)) return /^\/artifacts(?:\/[^/]+(?:\/(?:content|text))?)?$/.test(path.slice(space.length));
     return path === '/api/v1/spaces' || path === space || path === `${space}/board` || path === `${space}/issues` || path === `${space}/issues/labels` || path === `${space}/filters` || path === `${space}/tasks` || path.startsWith(`${space}/tasks/`);
   }
   if (!own) return false;
@@ -71,6 +74,7 @@ const AGENT_READS = [
   /^\/api\/v1\/spaces$/,
   new RegExp(`^${AGENT_SPACE}(?:/(?:board|issues|issues/labels|filters))?$`),
   new RegExp(`^${AGENT_SPACE}/tasks(?:/.*)?$`),
+  new RegExp(`^${AGENT_SPACE}/artifacts(?:/[^/]+(?:/(?:content|text))?)?$`),
   /^\/api\/v1\/issues\/[^/]+$/,
   /^\/api\/v1\/(?:worker-harnesses|auth\/status)$/,
 ];
@@ -82,6 +86,7 @@ const AGENT_WRITES = [
   ['PATCH',     new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments/[^/]+$`)],
   ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|submit)$`)],
   ['DELETE',    new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/claim$`)],
+  ['POST',      new RegExp(`^${AGENT_SPACE}/artifacts$`)],
 ];
 
 /**

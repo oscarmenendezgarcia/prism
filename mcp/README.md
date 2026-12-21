@@ -38,7 +38,7 @@ shows it on the card («Codex · Pam»). Nothing about who is acting comes from 
 
 ## The tools
 
-Nineteen, in four groups. Working an issue is the second and third:
+Twenty-one, in five groups. Working an issue is the second and third:
 
 - **Reading the board** — `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
   `kanban_search_tasks`, `kanban_get_task`
@@ -48,6 +48,9 @@ Nineteen, in four groups. Working an issue is the second and third:
   `kanban_delete_task`, `kanban_clear_board`, `kanban_add_comment`
 - **Spaces** — `kanban_list_spaces`, `kanban_create_space`, `kanban_rename_space`,
   `kanban_delete_space`
+- **Artifacts** — `kanban_add_artifact` (a document of the space, from `content` or a file in
+  the working directory, optionally the source or result of an issue) and `kanban_read_artifact`
+  (its text by pages, marked as untrusted). Issues say where they came from with `sourceArtifactId`.
 
 A claim is a 30-minute lease that any call of the same token renews, whatever it is about, for
 every issue it holds; a blocked claim does not expire. Questions and answers happen in the harness, not in Prism: `kanban_block_task` only says

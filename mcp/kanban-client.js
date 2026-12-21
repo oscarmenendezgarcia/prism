@@ -59,11 +59,12 @@ function parseBaseUrl(url) {
  * @param {object|null} body - Request body (serialized as JSON) or null.
  * @returns {Promise<object>} Parsed response body on success; error object on failure.
  */
-function request(method, path, body = null) {
+function request(method, path, body = null, { raw } = {}) {
   return new Promise((resolve) => {
     const { hostname, port, basePath } = parseBaseUrl(BASE_URL);
     const fullPath = basePath + path;
-    const payload  = body !== null ? JSON.stringify(body) : null;
+    // raw: bytes sent as they are, such as a file uploaded as an artifact.
+    const payload  = raw ?? (body !== null ? JSON.stringify(body) : null);
 
     const options = {
       hostname,
@@ -71,7 +72,7 @@ function request(method, path, body = null) {
       path:    fullPath,
       method,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Type': raw ? 'application/octet-stream' : 'application/json; charset=utf-8',
         ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
         'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
         ...(clientName && { 'X-Prism-Client': clientName }),
@@ -440,3 +441,41 @@ export async function searchTasks({ q, limit }) {
 // Activity feed — ADR-1 (Activity Feed) §T-008
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// Artifacts: documents of a space, such as a design that tasks come from
+// ---------------------------------------------------------------------------
+
+const artifactsPath = (spaceId) => `/spaces/${encodeURIComponent(spaceId ?? 'default')}/artifacts`;
+
+/**
+ * Upload a document as an artifact of a space, optionally as the source or the result of a task.
+ *
+ * @param {{ spaceId?: string, name: string, bytes: Buffer, taskId?: string, as?: 'source'|'result' }} input
+ * @returns {Promise<object>} { artifact, created, sameName } or an error.
+ */
+export function addArtifact({ spaceId, name, bytes, taskId, as }) {
+  const query = new URLSearchParams({ name });
+  if (taskId) query.set('taskId', taskId);
+  if (as) query.set('as', as);
+  return request('POST', `${artifactsPath(spaceId)}?${query}`, null, { raw: bytes });
+}
+
+/** What an artifact is, and the tasks that came from it. */
+export function getArtifact({ spaceId, id }) {
+  return request('GET', `${artifactsPath(spaceId)}/${encodeURIComponent(id)}`);
+}
+
+/** A page of the words of an artifact: { name, mime, text, offset, nextOffset, total }. */
+export function readArtifactText({ spaceId, id, offset, limit, raw }) {
+  const query = new URLSearchParams();
+  if (offset !== undefined) query.set('offset', String(offset));
+  if (limit !== undefined) query.set('limit', String(limit));
+  if (raw) query.set('raw', '1');
+  return request('GET', `${artifactsPath(spaceId)}/${encodeURIComponent(id)}/text${query.size ? `?${query}` : ''}`);
+}
+
+/** The artifacts of a space, newest first; with taskId, the results of that task. */
+export function listArtifacts({ spaceId, taskId }) {
+  return request('GET', `${artifactsPath(spaceId)}${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
+}

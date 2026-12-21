@@ -37,6 +37,18 @@ describe('agentMayRequest', () => {
     for (const [method, path] of allowed) assert.equal(agentMayRequest(user, method, path), true, `${method} ${path}`);
   });
 
+  test('reads the artifacts of its spaces and uploads them, but never deletes one', () => {
+    const user = agent('member', ['web']);
+    for (const path of [`${S}/artifacts`, `${S}/artifacts/a1`, `${S}/artifacts/a1/content`, `${S}/artifacts/a1/text`]) {
+      assert.equal(agentMayRequest(user, 'GET', path), true, `GET ${path}`);
+    }
+    assert.equal(agentMayRequest(user, 'POST', `${S}/artifacts`), true);
+    assert.equal(agentMayRequest(user, 'DELETE', `${S}/artifacts/a1`), false);
+    assert.equal(agentMayRequest(user, 'GET', '/api/v1/spaces/ops/artifacts/a1/content'), false);
+    assert.equal(agentMayRequest(user, 'POST', '/api/v1/spaces/ops/artifacts'), false);
+    assert.equal(agentMayRequest(agent('viewer'), 'POST', `${S}/artifacts`), false);
+  });
+
   test('the legacy routes are the default space', () => {
     assert.equal(agentMayRequest(agent(), 'POST', '/api/v1/tasks/abc/claim'), true);
     assert.equal(agentMayRequest(agent('member', ['web']), 'POST', '/api/v1/tasks/abc/claim'), false);
