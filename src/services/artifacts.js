@@ -221,17 +221,19 @@ function createArtifacts({ db, getTask, recordHistory }) {
 /**
  * The words of an HTML document, for an agent to read: no scripts, styles or tags, a line
  * per block. Not a renderer, and it need not be one: what comes out goes in as text.
+ * Every pattern also ends at the end of the text, so that an unclosed tag or comment is
+ * matched once instead of scanned again from each place: linear, whatever the input.
  */
 function htmlToText(html) {
   const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', hellip: '…', laquo: '«', raquo: '»' };
   return String(html)
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|template|noscript|svg)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+    .replace(/<(script|style|template|noscript|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
     .replace(/<(br|hr)\b[^>]*>/gi, '\n')
     .replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<\/?(p|div|section|article|header|footer|main|aside|nav|h[1-6]|ul|ol|table|tr|blockquote|pre|figure|figcaption|details|summary)\b[^>]*>/gi, '\n')
     .replace(/<\/(td|th)\s*>/gi, '\t')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<[^>]*(?:>|$)/g, '')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code) => {
       if (code[0] === '#') {
         const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);

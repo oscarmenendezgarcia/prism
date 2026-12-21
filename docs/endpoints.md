@@ -132,7 +132,7 @@ Documents of a space. They never change; the bytes live in the database (5 MB ea
 | GET | `/spaces/:spaceId/artifacts[?taskId=]` | viewer | Newest first, without bytes, with `used` and `quota`. With `taskId`, the results of that task |
 | POST | `/spaces/:spaceId/artifacts?name=&taskId=&as=source\|result` | member, agent token | The body is the file. `201` new, `200` the same bytes were already there. `sameName` lists others with that name. `413`, `415`, `507 QUOTA_EXCEEDED` |
 | GET | `/spaces/:spaceId/artifacts/:id` | viewer | Its metadata and `cards { tasks, done, total }`: the tasks that came from it |
-| GET | `/spaces/:spaceId/artifacts/:id/content[?download=1]` | viewer | The bytes, with `Content-Security-Policy: sandbox allow-scripts; default-src 'none'…` (no network, no Prism origin), `nosniff`, `no-referrer`, `no-store`, `frame-ancestors 'self'`. PDFs and `download=1` are attachments |
+| GET | `/spaces/:spaceId/artifacts/:id/content[?download=1]` | viewer | The bytes, with `Content-Security-Policy: sandbox allow-scripts; default-src 'none'…` (no Prism origin, no fetching; it can still navigate itself), `nosniff`, `no-referrer`, `no-store`, `frame-ancestors 'self'`. Inline only in a frame, an image or a fetch: opened as a page (`Sec-Fetch-Dest: document`), PDFs and `download=1` are attachments |
 | GET | `/spaces/:spaceId/artifacts/:id/text?offset=&limit=&raw=1` | viewer | Text by pages for agents; HTML as its words unless `raw=1`. `415 NOT_TEXT` for images and PDFs |
 | DELETE | `/spaces/:spaceId/artifacts/:id` | admin | `409 ARTIFACT_IN_USE` while a task comes from it |
 

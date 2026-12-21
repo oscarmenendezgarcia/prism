@@ -16,7 +16,8 @@ const { MAX_BYTES, htmlToText, typeOfName } = require('../services/artifacts');
 
 /**
  * What every response with the bytes of an artifact carries. In a sandbox without the origin
- * of Prism, scripts in it run but cannot reach Prism, its cookies or the network.
+ * of Prism, scripts in it run but cannot reach Prism or its cookies, nor fetch anything. CSP
+ * cannot stop a document from navigating itself away, though: see bytesHeaders.
  */
 const BYTES_HEADERS = Object.freeze({
   'Content-Security-Policy': [
@@ -44,10 +45,18 @@ const INLINE_VIEWS = new Set(['html', 'markdown', 'text', 'image']);
 const TEXT_PAGE_DEFAULT = 32 * 1024;
 const TEXT_PAGE_MAX = 128 * 1024;
 
-/** The headers of the bytes of an artifact, as a download or not. */
-function bytesHeaders(artifact, { download = false } = {}) {
+/**
+ * The headers of the bytes of an artifact, as a download or not. Opened as a page of its own
+ * (a link, the address bar), it is always a download: shown at Prism's address, a hostile
+ * document could pass for Prism and send what someone types away by navigating.
+ *
+ * @param {object} artifact
+ * @param {{ download?: boolean, dest?: string }} [opts] - dest: the Sec-Fetch-Dest of the request.
+ */
+function bytesHeaders(artifact, { download = false, dest } = {}) {
   const textual = /^text\/|^application\/json$|^image\/svg\+xml$/.test(artifact.mime);
-  const inline = !download && INLINE_VIEWS.has(artifact.view);
+  const asPage = dest === 'document' || dest === 'frame' || dest === 'embed' || dest === 'object';
+  const inline = !download && !asPage && INLINE_VIEWS.has(artifact.view);
   const ascii = artifact.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return {
     ...BYTES_HEADERS,
@@ -132,14 +141,14 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (part === 'content') {
     if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
-    res.writeHead(200, bytesHeaders(artifact, { download: query.get('download') === '1' }));
+    res.writeHead(200, bytesHeaders(artifact, { download: query.get('download') === '1', dest: req.headers['sec-fetch-dest'] }));
     return res.end(method === 'HEAD' ? undefined : artifacts.bytes(spaceId, id));
   }
 
   if (part === 'text') {
     if (method !== 'GET') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     if (!['html', 'markdown', 'text'].includes(artifact.view) && artifact.mime !== 'image/svg+xml') {
-      return sendError(res, 415, 'NOT_TEXT', `'${artifact.name}' is not a text document. Open it in Prism.`);
+      return sendError(res, 415, 'NOT_TEXT', 'This artifact is not a text document. Open it in Prism.');
     }
     const raw = artifacts.bytes(spaceId, id).toString('utf8');
     const text = artifact.view === 'html' && query.get('raw') !== '1' ? htmlToText(raw) : raw;

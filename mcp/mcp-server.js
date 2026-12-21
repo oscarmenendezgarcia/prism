@@ -20,7 +20,8 @@
  * Config: set KANBAN_API_URL env var to override default http://localhost:3000/api/v1
  */
 
-import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { basename, relative, resolve, sep } from 'node:path';
 
@@ -668,6 +669,10 @@ function readUploadable(path) {
   } catch {
     return refuse(`'${path}' is not a file in the working directory.`);
   }
+  // Started in a home folder or at the root, the working directory would be everything.
+  if (root === sep || root === realpathSync(homedir())) {
+    return refuse('Prism uploads files only from a project folder, and this MCP server runs from your home folder or the root. Pass the content instead.');
+  }
   const inside = relative(root, real);
   if (!inside || inside.startsWith('..') || inside.startsWith(sep) || resolve(root, inside) !== real) {
     return refuse('Only files inside the working directory can be uploaded.');
@@ -676,12 +681,20 @@ function readUploadable(path) {
   const ext = /\.([A-Za-z0-9]+)$/.exec(real)?.[1]?.toLowerCase();
   if (!ext || !ARTIFACT_EXTENSIONS.includes(ext)) return refuse(`Only these kinds of file: ${ARTIFACT_EXTENSIONS.map((e) => `.${e}`).join(', ')}.`);
   // Without blocking, as the server reads attachments: a named pipe must not freeze this.
-  const fd = openSync(real, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
+  const fd = openSync(real, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | (fsConstants.O_NOFOLLOW ?? 0));
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) return refuse('Only regular files can be uploaded.');
+    // What was opened is what was checked, and no other name of a file elsewhere (a hard link).
+    const checked = statSync(real);
+    if (stat.dev !== checked.dev || stat.ino !== checked.ino) return refuse('The file changed while it was being read.');
+    if (stat.nlink > 1) return refuse('A file with other names (a hard link) is not uploaded.');
     if (stat.size > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
-    return { bytes: readFileSync(fd) };
+    const bytes = Buffer.alloc(ARTIFACT_MAX_BYTES + 1);
+    let length = 0;
+    for (let n; length < bytes.length && (n = readSync(fd, bytes, length, bytes.length - length, null)) > 0;) length += n;
+    if (length > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
+    return { bytes: bytes.subarray(0, length) };
   } finally {
     closeSync(fd);
   }
@@ -734,15 +747,17 @@ server.tool(
     if (page.error) return errorResponse(page.code, page.message);
     const meta = await getArtifact({ spaceId, id });
     const cards = meta.error ? null : meta.cards;
+    // Only what Prism made goes outside the tags: names and titles were written by someone.
     const header = {
-      id: page.id, name: page.name, mime: page.mime, offset: page.offset, nextOffset: page.nextOffset, total: page.total,
-      ...(cards && { issuesFromIt: cards.tasks.map((t) => ({ id: t.id, key: t.key, title: t.title, statusId: t.statusId })) }),
+      id: page.id, mime: page.mime, offset: page.offset, nextOffset: page.nextOffset, total: page.total,
+      ...(cards && { issuesFromIt: cards.tasks.map((t) => ({ id: t.id, key: t.key, statusId: t.statusId })) }),
     };
+    const written = { name: page.name, ...(cards && { titlesOfIssuesFromIt: Object.fromEntries(cards.tasks.map((t) => [t.key ?? t.id, t.title])) }) };
     log('INFO', `kanban_read_artifact ${id} offset=${page.offset}`);
     return {
       content: [{
         type: 'text',
-        text: `${JSON.stringify(header, null, 2)}\n\n${UNTRUSTED_RULES}\n\n${untrusted(`artifact, ${page.name.replace(/["<>\n]/g, ' ')}`, page.text)}`,
+        text: `${JSON.stringify(header, null, 2)}\n\n${UNTRUSTED_RULES}\n\n${untrusted('artifact name and titles', JSON.stringify(written, null, 2))}\n\n${untrusted('artifact', page.text)}`,
       }],
     };
   }

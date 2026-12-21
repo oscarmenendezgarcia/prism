@@ -158,6 +158,25 @@ describe('artifacts of a space', () => {
 
   test('htmlToText drops scripts, styles and comments', () => {
     assert.equal(htmlToText('<style>x</style><script>alert(1)</script><!-- c --><p>a&#33;&#x41;</p>'), 'a!A');
+    assert.equal(htmlToText('<p>a</p><script>never closed'), 'a');
+    assert.equal(htmlToText('<p>a</p><!-- never closed'), 'a');
+  });
+
+  test('htmlToText takes linear time on what never closes, so a document cannot freeze the server', () => {
+    for (const unit of ['<', '<!--', '<script>', '<a ']) {
+      const started = Date.now();
+      htmlToText(unit.repeat(Math.floor((5 * 1024 * 1024) / unit.length)));
+      assert.ok(Date.now() - started < 2000, `${JSON.stringify(unit)} repeated took ${Date.now() - started} ms`);
+    }
+  });
+
+  test('opened as a page of its own, an artifact is a download: it never shows at Prism\'s address', async () => {
+    const { json } = await upload('pagina.html', '<p>phish</p>');
+    const page = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'document' } });
+    assert.match(page.headers['content-disposition'], /^attachment;/);
+    const framed = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'iframe' } });
+    assert.match(framed.headers['content-disposition'], /^inline;/);
+    assert.equal(framed.headers['content-security-policy'], BYTES_HEADERS['Content-Security-Policy']);
   });
 
   test('a task comes from an artifact: on creating it or later, with the history saying so', async () => {
