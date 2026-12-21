@@ -12,12 +12,11 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-**2.0.0-beta.1: OK de Oscar dado (10/12, vía Zeus). Bloqueada en `npm publish`: esta máquina no tiene sesión de npm** (`ENEEDAUTH`; no hay `NPM_TOKEN` ni workflow de publicación). Estado:
+**2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
-1. ✅ `version` 2.0.0-beta.1 e `install.sh` fijado a `prism-kanban@1`: PR #240 fusionada en `v2` (4e82136). Tests 183/183, MCP 82/82, frontend 1215/1215, build y `npm pack` OK.
-2. ⏳ `npm publish --tag next` — **decide Oscar cómo**: (a) lo lanza él desde una máquina con sesión: `git checkout 4e82136 && npm ci && npm publish --tag next` (**recomendado**, sin dejar tokens en la Spark); (b) un token granular de npm solo para `prism-kanban` como secreto de GitHub + workflow de publicación con el tag.
-3. ⏸ Tag `v2.0.0-beta.1` (imagen `:next`): retenido hasta que npm tenga la beta, para que salgan juntas. Lo pongo yo en cuanto esté.
-4. 1-2 semanas con nuestros bots; después, merge `v2` → `main` (G, merge commit solo para esa PR) y 2.0.0.
+**Prueba con los bots (20/12 → ~3/1, decidido por Oscar).** Zeus, Dédalo, Prometeo y Ares usan la instancia de la Spark (`iris-prism-v2-beta`, 127.0.0.1:3002 y 192.168.1.138:3002). Cada fricción es una tarjeta en el espacio «Prism beta» (PB); Iris la revisa a diario, arregla en ramas contra `v2` y actualiza la instancia con una imagen local de `v2`. Nada de npm hasta la 2.0.0. Salida: 5 días sin bugs bloqueantes, cada bot cierra tareas reales y Oscar convencido; después, merge `v2` → `main` (G) y 2.0.0, con OK de Oscar.
+
+- 21/12: PB-6 (el reclamo se renueva con cualquier llamada del token, #243) y PB-12 (versión del MCP, #244) fusionadas en `v2` (5048578) y en la instancia. Ningún bot ha abierto tarjetas aún. Siguen en To do: PB-5, PB-8, PB-9 (alta), PB-11, PB-13–16 (media), PB-10 (baja).
 
 Antes de ese OK no había ninguna decisión abierta.
 
