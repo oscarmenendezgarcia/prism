@@ -177,8 +177,41 @@ export interface Task {
   descriptionTruncated?: boolean;
   /** In the detail panel: the issue it hangs from. */
   parent?: { id: string; key?: string; title: string; type: TaskType };
+  /** The artifact of the space it came from, if any. */
+  sourceArtifactId?: string | null;
+  source?: ArtifactRef;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a task says about the artifact it came from. */
+export interface ArtifactRef {
+  id: string;
+  name: string;
+  mime: string;
+}
+
+/** How the viewer shows an artifact, from the end of its name. */
+export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'download';
+
+/** A document of a space. It never changes. */
+export interface Artifact extends ArtifactRef {
+  spaceId: string;
+  size: number;
+  sha256: string;
+  view: ArtifactView;
+  createdBy: string;
+  createdAt: string;
+  /** The task that produced it, if one did. */
+  resultOf: string | null;
+}
+
+export interface ArtifactUpload {
+  artifact: Artifact;
+  /** False when the same bytes were already there. */
+  created: boolean;
+  /** Other artifacts with the same name. */
+  sameName: Array<{ id: string; createdAt: string }>;
 }
 
 /** Board response — tasks grouped by status. */
@@ -330,6 +363,8 @@ export interface UpdateTaskPayload {
   parentId?: string | null;
   dueDate?: string | null;
   estimate?: number | null;
+  /** The artifact it came from; null unlinks it. */
+  sourceArtifactId?: string | null;
   /**
    * Dependency task IDs. [] clears all deps; omit to leave unchanged.
    * Server validates existence (422) and no cycles (409).

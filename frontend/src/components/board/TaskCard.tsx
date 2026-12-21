@@ -26,6 +26,7 @@ import { HarnessIcon } from '@/components/runs/HarnessIcon';
 import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import { WorkerLine } from '@/components/board/WorkerLine';
+import { artifactIcon } from '@/utils/artifacts';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -188,6 +189,18 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         >
           <span className="material-symbols-outlined text-sm leading-none select-none">drag_indicator</span>
         </div>
+
+        {/* ── Where it came from: a band across the top, quieter than anything below it ── */}
+        {task.source && (
+          <div
+            className="-mt-3 -mr-3 -ml-4 mb-2 pl-4 pr-3 py-1 flex items-center gap-1.5 border-b border-border/60 bg-surface-variant/40 text-[11px] text-text-secondary"
+            title={`From ${task.source.name}`}
+            data-testid="source-strip"
+          >
+            <span className="material-symbols-outlined text-[13px] leading-none flex-shrink-0" aria-hidden="true">{artifactIcon(task.source.name)}</span>
+            <span className="truncate"><span className="sr-only">From </span>{task.source.name}</span>
+          </div>
+        )}
 
         {/* ── Priority, key and type ── */}
         <div className="flex items-center gap-1.5">

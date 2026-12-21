@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.spyOn(api, 'updateTask').mockImplementation(async (_s, _t, { base: _b, ...patch }) => ({ ...TASK, ...patch } as Task));
   vi.spyOn(api, 'getTaskForPanel').mockResolvedValue(null);
   vi.spyOn(api, 'getUsers').mockResolvedValue([]);
+  vi.spyOn(api, 'listArtifacts').mockResolvedValue({ artifacts: [], used: 0, quota: 1 });
   // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });

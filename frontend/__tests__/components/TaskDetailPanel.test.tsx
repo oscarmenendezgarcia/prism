@@ -18,6 +18,10 @@ import type { Task } from '../../src/types';
 // ---------------------------------------------------------------------------
 
 vi.mock('../../src/api/client', () => ({
+  listArtifacts:      vi.fn().mockResolvedValue({ artifacts: [], used: 0, quota: 1 }),
+  uploadArtifact:     vi.fn(),
+  getArtifactText:    vi.fn().mockResolvedValue(''),
+  artifactContentUrl: vi.fn((spaceId: string, id: string) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content`),
   getUsers:          vi.fn().mockResolvedValue([]),
   getSpaces:         vi.fn(),
   getTasks:          vi.fn(),

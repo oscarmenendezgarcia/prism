@@ -31,11 +31,13 @@ import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { WorkerLineCompact } from '@/components/board/WorkerLine';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
+import { ArtifactFields, type ArtifactRole } from '@/components/artifacts/ArtifactFields';
+import { ArtifactPane } from '@/components/artifacts/ArtifactPane';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import * as api from '@/api/client';
-import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
+import type { ArtifactRef, Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 
 // ---------------------------------------------------------------------------
 // Shared input style for the details column's editable fields
@@ -183,7 +185,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [activityTab, setActivityTab]           = useState<'comments' | 'history'>('comments');
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
   /** Mobile tab — shown only when viewport is <768px (two-column doesn't fit). */
-  const [mobileTab, setMobileTab]               = useState<'content' | 'details'>('content');
+  // 'document' is a tab of its own only on a phone: wider, the document is always in view.
+  const [mobileTab, setMobileTab]               = useState<'document' | 'content' | 'details'>('content');
+  // A result opened from the details, in place of the source.
+  const [viewing, setViewing]                   = useState<{ artifact: ArtifactRef; role: ArtifactRole } | null>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
   const [isCopied, setIsCopied]                 = useState(false);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
@@ -237,6 +242,12 @@ export function TaskDetailPanel(): React.ReactElement | null {
     });
   }, [detailTask?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only re-sync when a different task is opened, not on every field update.
+
+  // Another issue opens on its document, if it has one.
+  useEffect(() => {
+    setViewing(null);
+    setMobileTab(detailTask?.sourceArtifactId ? 'document' : 'content');
+  }, [detailTask?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-grow title textarea. Setting height='0' first forces browsers to
   // recalculate scrollHeight correctly even with overflow-y:hidden.
@@ -562,6 +573,19 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
 
+  // «Document first»: with a document to show, it takes the main pane and the issue goes beside it.
+  const source = issue.source ?? null;
+  const shownViewing = viewing && (viewing.role === 'result' || viewing.artifact.id === source?.id) ? viewing : null;
+  const shown = shownViewing ?? (source ? { artifact: source, role: 'source' as const } : null);
+  const docFirst = shown !== null;
+  const tabs = docFirst ? (['document', 'content', 'details'] as const) : (['content', 'details'] as const);
+  const tab = !docFirst && mobileTab === 'document' ? 'content' : mobileTab;
+  const viewArtifact = (artifact: ArtifactRef, role: ArtifactRole) => {
+    setViewing({ artifact, role });
+    setMobileTab('document');
+  };
+  const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
+
   // An empty description stays a textarea, so its placeholder invites writing one.
   const showDescriptionEditor = editingDescription || !localDescription.trim();
   const descriptionEditable = canEdit && descriptionReady;
@@ -625,7 +649,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
       {/* Centering wrapper */}
       <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 pointer-events-none">
         {/* ── Outer bezel shell — gradient ring creates the machined-hardware frame ── */}
-        <div ref={shellRef} className="pointer-events-auto w-full max-w-[1200px] h-[min(90vh,840px)] flex flex-col p-[2px] rounded-[18px] bg-gradient-to-b from-black/[0.07] to-transparent dark:from-white/[0.10] dark:to-white/[0.03] shadow-[0_56px_140px_rgba(0,0,0,0.22)] dark:shadow-[0_56px_140px_rgba(0,0,0,0.55)] animate-scale-in">
+        <div ref={shellRef} className={`pointer-events-auto w-full ${docFirst ? 'max-w-[1480px] h-[min(92vh,980px)]' : 'max-w-[1200px] h-[min(90vh,840px)]'} flex flex-col p-[2px] rounded-[18px] bg-gradient-to-b from-black/[0.07] to-transparent dark:from-white/[0.10] dark:to-white/[0.03] shadow-[0_56px_140px_rgba(0,0,0,0.22)] dark:shadow-[0_56px_140px_rgba(0,0,0,0.55)] animate-scale-in`}>
           {/* ── Inner content card ─────────────────────────────────────────────────── */}
           <div
             ref={panelRef}
@@ -676,21 +700,21 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
           {/* ── Mobile tab bar — visible only below md breakpoint ────── */}
           <div role="tablist" aria-label="Issue sections" className="md:hidden flex border-b border-border/40 flex-shrink-0">
-            {(['content', 'details'] as const).map((tab) => (
+            {tabs.map((name) => (
               <button
-                key={tab}
+                key={name}
                 type="button"
-                ref={tab === 'details' ? detailsTabRef : undefined}
+                ref={name === 'details' ? detailsTabRef : undefined}
                 role="tab"
-                aria-selected={mobileTab === tab}
-                onClick={() => setMobileTab(tab)}
+                aria-selected={tab === name}
+                onClick={() => setMobileTab(name)}
                 className={`flex-1 py-2.5 text-xs font-medium capitalize transition-ui duration-fast ease-default focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
-                  mobileTab === tab
+                  tab === name
                     ? 'text-text-primary border-b-2 border-primary -mb-px bg-primary/[0.04]'
                     : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated/30'
                 }`}
               >
-                {tab === 'content' ? 'Content' : 'Details'}
+                {name === 'document' ? 'Document' : name === 'content' ? 'Content' : 'Details'}
               </button>
             ))}
           </div>
@@ -698,8 +722,43 @@ export function TaskDetailPanel(): React.ReactElement | null {
           {/* ── Two-column body (desktop) / single-panel (mobile) ────── */}
           <div className="flex min-h-0 flex-1 overflow-hidden rounded-b-modal">
 
+            {shown && (
+              <ArtifactPane
+                spaceId={activeSpaceId}
+                artifact={shown.artifact}
+                role={shown.role}
+                className={`${tab === 'document' ? 'flex flex-1' : 'hidden'} md:flex md:flex-1`}
+                onClose={shownViewing ? () => setViewing(null) : undefined}
+                closeLabel={source ? 'Back to the source' : 'Close document'}
+              />
+            )}
+
+            {/* With a document, the issue is beside it, as Content and Details tabs. */}
+            <div className={docFirst ? `min-w-0 flex-col md:flex-none md:w-[400px] lg:w-[440px] md:border-l border-border/40 ${tab === 'document' ? 'hidden md:flex' : 'flex flex-1'}` : 'contents'}>
+            {docFirst && (
+              <div role="tablist" aria-label="Issue sections" className="hidden md:flex gap-4 px-6 border-b border-border/40 flex-shrink-0">
+                {(['content', 'details'] as const).map((name) => {
+                  const selected = name === 'details' ? tab === 'details' : tab !== 'details';
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setMobileTab(name)}
+                      className={`py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected ? 'border-primary text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}
+                    >
+                      {name === 'content' ? 'Content' : 'Details'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* ── LEFT: title · description · comments ──────────────── */}
-            <div className={`min-w-0 overflow-y-auto px-4 md:px-14 pt-5 md:pt-7 pb-8 flex flex-col gap-6 md:flex-1 ${mobileTab === 'content' ? 'flex-1' : 'hidden md:flex'}`}>
+            <div className={docFirst
+              ? `min-w-0 min-h-0 overflow-y-auto px-4 md:px-6 pt-5 pb-8 flex-col gap-6 ${tab === 'details' ? 'hidden' : 'flex flex-1'}`
+              : `min-w-0 overflow-y-auto px-4 md:px-14 pt-5 md:pt-7 pb-8 flex flex-col gap-6 md:flex-1 ${tab === 'content' ? 'flex-1' : 'hidden md:flex'}`}>
               {/* Mobile: the agent sits in the Details tab, so say up here that one has the issue */}
               {(issue.worker || issue.lastWorker) && (
                 <button
@@ -730,7 +789,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 }}
                 aria-label="Issue title"
                 readOnly={!canEdit || !detailLoaded}
-                className="w-full bg-transparent border-b border-transparent hover:border-border/40 focus:border-primary/50 text-[26px] font-semibold text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-snug pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
+                className={`w-full bg-transparent border-b border-transparent hover:border-border/40 focus:border-primary/50 ${docFirst ? 'text-[20px]' : 'text-[26px]'} font-semibold text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-snug pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default`}
                 placeholder="Issue title"
               />
               {detailFailed && (
@@ -833,7 +892,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
             </div>
 
             {/* ── RIGHT: metadata sidebar ────────────────────────────── */}
-            <div className={`flex-shrink-0 border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col md:w-[300px] md:border-l ${mobileTab === 'details' ? 'flex-1' : 'hidden md:flex'}`}>
+            <div className={docFirst
+              ? `min-h-0 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex-col ${tab === 'details' ? 'flex flex-1' : 'hidden'}`
+              : `flex-shrink-0 border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col md:w-[300px] md:border-l ${tab === 'details' ? 'flex-1' : 'hidden md:flex'}`}>
 
               <WorkerPanel
                 task={detailTask}
@@ -1016,6 +1077,15 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </div>
               </fieldset>
 
+              <ArtifactFields
+                spaceId={activeSpaceId}
+                task={issue}
+                canEdit={canEdit && detailLoaded}
+                viewingId={shown?.artifact.id ?? null}
+                onView={viewArtifact}
+                onChanged={refreshIssue}
+              />
+
               {/* Attachments */}
               {detailTask.attachments && detailTask.attachments.length > 0 && (
                 <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-border/30" data-testid="attachments-section">
@@ -1060,6 +1130,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               )}
 
+            </div>
             </div>
           </div>
           </div>

@@ -6,6 +6,8 @@
 
 import { appendFilters } from '@/utils/issueFilters';
 import type {
+  Artifact,
+  ArtifactUpload,
   BulkChanges,
   IssueFilters,
   IssuesPage,
@@ -502,3 +504,37 @@ export const validateDirectory = (dirPath: string): Promise<ValidationResult> =>
     method: 'POST',
     body: JSON.stringify({ path: dirPath }),
   });
+
+// ---------------------------------------------------------------------------
+// Artifacts: documents of a space that tasks come from or produce
+// ---------------------------------------------------------------------------
+
+/** Newest first. With taskId, the results of that task. */
+export const listArtifacts = (spaceId: string, taskId?: string): Promise<{ artifacts: Artifact[]; used: number; quota: number }> =>
+  apiFetch(`/spaces/${spaceId}/artifacts${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
+
+/** Upload a file, optionally as the source or the result of a task. */
+export const uploadArtifact = (
+  spaceId: string,
+  file: File,
+  link?: { taskId: string; as: 'source' | 'result' },
+): Promise<ArtifactUpload> => {
+  const query = new URLSearchParams({ name: file.name });
+  if (link) { query.set('taskId', link.taskId); query.set('as', link.as); }
+  return apiFetch<ArtifactUpload>(`/spaces/${spaceId}/artifacts?${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+};
+
+/** Where the bytes of an artifact are: only ever shown in a sandboxed frame, an image or a download. */
+export const artifactContentUrl = (spaceId: string, id: string, { download = false } = {}): string =>
+  `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content${download ? '?download=1' : ''}`;
+
+/** The text of a Markdown or plain-text artifact, to show it with Prism's own renderer. */
+export const getArtifactText = async (spaceId: string, id: string, signal?: AbortSignal): Promise<string> => {
+  const res = await fetch(artifactContentUrl(spaceId, id), { signal });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+  return res.text();
+};

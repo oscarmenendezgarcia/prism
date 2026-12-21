@@ -64,6 +64,8 @@ function HistoryLine({ entry }: { entry: HistoryEntry }) {
   if (CLAIM_EVENTS.includes(field)) return <ClaimLine entry={entry} />;
   if (field === 'created') return <>created it</>;
   if (field === 'description') return <>changed the description</>;
+  if (field === 'sourceArtifactId') return <>{newValue ? <>linked it to its source <b className="font-medium text-text-primary">{newValue}</b></> : <>unlinked its source <span className="line-through text-text-disabled">{oldValue}</span></>}</>;
+  if (field === 'artifact') return <>added the result <b className="font-medium text-text-primary">{newValue}</b></>;
   if (field === 'assigned') return <>{newValue ? <>assigned it to <b className="font-medium text-text-primary">{assigneeLabel(newValue)}</b></> : 'unassigned it'}</>;
 
   const before = readable(field, oldValue);
