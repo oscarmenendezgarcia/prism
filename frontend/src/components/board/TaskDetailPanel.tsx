@@ -732,7 +732,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   value={localDueDate}
                   onChange={(e) => setLocalDueDate(e.target.value)}
                   onBlur={handleDueDateBlur}
-                  className={`${DETAIL_FIELD_BASE} pl-3 ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'}`}
+                  className={`${DETAIL_FIELD_BASE} ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'}`}
                   title={isOverdue(issue) ? 'Overdue' : undefined}
                 />
               </div>
