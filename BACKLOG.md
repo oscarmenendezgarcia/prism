@@ -30,12 +30,11 @@ Antes de ese OK no había ninguna decisión abierta.
 
   Artifact «Prism · Lavado de cara» (6109ca45-733f-4f8a-8f30-2a9f7cae668a). Referencia copiada en el workspace del bot (`facelift-ref/`).
 
-- **Aire en «Papel»: en PR #250, sin fusionar (22/12).** Oscar vio la beta «muy junta» y aprobó los tres ajustes del artifact «Prism · Aire en Papel» (897a9d56) con un «hazlos».
+- **Aire en «Papel»: fusionado (#250 → fc58101) y en beta (`v2-fc58101`), 22/12.** Oscar vio la beta «muy junta» y aprobó los tres ajustes del artifact «Prism · Aire en Papel» (897a9d56) con un «hazlos».
   - **Ritmo:** de la barra a las columnas, 36 px.
   - **Tarjeta:** relleno 18×20 y 14 px entre tarjetas, 12 en el móvil.
   - **Margen:** `clamp(32px, 4vw, 72px)` y 32 px entre columnas. Lo comparten también la Lista y la Biblioteca.
   - Rama `feat/v2-papel-aire`, con tokens de espaciado nuevos en `@theme`. Las medidas son iguales al «después» del artifact.
-  - Falta el OK de Oscar para fusionar y subir a la beta.
   - Siguen por decidir: actualizar el prototipo B, la fila de botones fija de la tarjeta en el móvil y el contraste del terciario en oscuro.
 
 ### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
@@ -221,6 +220,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 ---
 
 ## Registro
+
+- 22/12 (12:05): **OK de Oscar («si») — aire en «Papel».** #250 fusionada con squash en `v2` → fc58101 (CI verde en c28a88e, CLEAN, sin rebase). Beta con imagen local `v2-fc58101` (mismo bind, puertos, restart y env); rollback con `v2-f1a4ce6` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-fc58101-20261222-120102/` (integrity ok). Verificado: 200 en los dos bind, arranque sin errores ni reinicios, datos iguales (38 tarjetas, 5 tokens, 1 artifact, 6 usuarios, 5 espacios, 36 comentarios), MCP con `kanban_add_artifact`/`kanban_read_artifact`. Medido en el DOM del espacio «Prism beta»: margen 60 px a 1512 y 20 px a 390, 14/12 px entre tarjetas, relleno 18×20, claro por defecto, sin errores de consola. Capturas en `/home/oscar/prism-captures/v2-fc58101/`. Sesión temporal borrada.
 
 - 22/12 (11:05): **OK de Oscar — lavado de cara.** #249 («B · Papel») fusionada con squash en `v2` → f1a4ce6 (CI verde en ed9ab93, CLEAN, sin rebase). Beta con imagen local `v2-f1a4ce6` (mismo bind, puertos, restart y env); rollback con `v2-1ba0b17` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-f1a4ce6-20261222-110454/`. Verificado: 200 en los dos bind, arranque sin errores, datos iguales (38 tarjetas, 5 tokens, 1 artifact), MCP con `kanban_add_artifact`/`kanban_read_artifact`, capturas a 1440 y 390 del espacio «Prism beta»: piel Papel en claro por defecto, sin errores de consola. Sesión temporal borrada.
 
