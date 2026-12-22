@@ -27,7 +27,7 @@ import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isOverdue, parentIssueOf, PRIORITIES, priorityOf, statusDotClass, TYPES } from '@/utils/issues';
-import { BADGE_CLASSES } from '@/components/shared/Badge';
+import { BADGE_CLASSES, BADGE_TEXT } from '@/components/shared/Badge';
 import { Select } from '@/components/shared/Select';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
@@ -63,8 +63,9 @@ const DETAIL_FIELD_BASE =
   'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
-// A select of the column: as wide as its value, so that its chevron follows the text.
-const DETAIL_SELECT = 'w-auto! max-w-full [field-sizing:content]';
+// A select of the column: as wide as its value, so that its chevron follows the text. Where the
+// browser cannot size a select to its value, it stays as wide as the column.
+const DETAIL_SELECT = 'max-w-full [field-sizing:content] supports-[field-sizing:content]:w-auto!';
 const DETAIL_INPUT_CLASS = DETAIL_FIELD_CLASS;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
@@ -594,7 +595,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
                 <div className={FIELD_VALUE}>
                   {statusNow && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(statusNow, statuses)}`} aria-hidden="true" />}
-                  <Select inset={0}
+                  <Select
+                    inset={0}
                     id="detail-status"
                     value={issue.statusId ?? ''}
                     onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
@@ -610,7 +612,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
                 <div className={FIELD_VALUE}>
                   <span className="material-symbols-outlined text-lg leading-none flex-shrink-0 text-text-primary" aria-hidden="true">{priorityOf(issue.priority).icon}</span>
-                  <Select inset={0}
+                  <Select
+                    inset={0}
                     id="detail-priority"
                     value={issue.priority ?? 'medium'}
                     onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
@@ -626,7 +629,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
                 {/* The type is its pill, as on the card. */}
                 <div className={FIELD_VALUE}>
-                <Select inset={2} icon="xs" iconClassName={BADGE_CLASSES[issue.type].split(' ').find((c) => c.startsWith('text-'))}
+                <Select
+                  inset={2}
+                  icon="xs"
+                  iconClassName={BADGE_TEXT[issue.type]}
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
@@ -684,7 +690,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
               ) : (
                 <div className={fieldClass}>
                   <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
-                  <Select inset={0} wrapperClassName="self-start"
+                  <Select
+                    inset={0}
+                    wrapperClassName="self-start"
                     id="detail-epic"
                     value={issue.parentId ?? ''}
                     onChange={(e) => saveIssue({ parentId: e.target.value || null })}

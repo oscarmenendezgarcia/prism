@@ -131,7 +131,9 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
         {canEdit && source && (
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="issue-source-replace">Replace the source with another artifact of this space</label>
-            <Select inset={2} icon="xs"
+            <Select
+              inset={2}
+              icon="xs"
               id="issue-source-replace"
               value=""
               onFocus={load}
@@ -188,7 +190,9 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <label className="sr-only" htmlFor="issue-source-link">Link an artifact of this space</label>
-            <Select inset={3} icon="xs"
+            <Select
+              inset={3}
+              icon="xs"
               id="issue-source-link"
               value=""
               onFocus={load}

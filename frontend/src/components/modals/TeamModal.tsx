@@ -142,7 +142,8 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
                     {!user.active ? ' · Deactivated' : user.lastSeenAt ? ` · Seen ${formatRelativeTime(user.lastSeenAt)}` : ''}
                   </p>
                 </div>
-                <Select inset={2}
+                <Select
+                  inset={2}
                   value={user.role}
                   disabled={!user.active || user.id === me?.id}
                   title={user.id === me?.id ? 'Another admin can change your role.' : undefined}
@@ -188,7 +189,8 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
               {unlinked.map((name) => (
                 <li key={name} className="flex items-center gap-2">
                   <span className="flex-1 min-w-0 text-sm text-text-primary truncate">{name}</span>
-                  <Select inset={2}
+                  <Select
+                    inset={2}
                     value=""
                     aria-label={`Who ${name} is`}
                     className={FIELD}

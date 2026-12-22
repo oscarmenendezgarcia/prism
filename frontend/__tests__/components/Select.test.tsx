@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Select } from '../../src/components/shared/Select';
+import { Select, PADDING_X } from '../../src/components/shared/Select';
 
 function renderSelect(props: Partial<React.ComponentProps<typeof Select>> = {}) {
   return render(
@@ -31,6 +31,12 @@ describe('Select', () => {
     const select = screen.getByRole('combobox', { name: 'Role' });
     expect(select.className).not.toMatch(/(^|\s)(sm:)?p[xlr]-(3|4|1)(\s|$)/);
     expect(select).toHaveClass('h-8', 'rounded-full', 'text-sm', 'pl-2', 'pr-[23px]');
+  });
+
+  it('drops every form of horizontal padding a caller may write, and nothing else', () => {
+    const drop = (c: string) => c.replace(PADDING_X, ' ').split(/\s+/).filter(Boolean);
+    expect(drop('px-3 pl-2 pr-1 ps-2 pe-4 -px-1 px-[7px] sm:px-3 hover:pl-1 [@media(pointer:coarse)]:px-3 data-[open]:pr-2 !px-2 px-2! sm:!pe-1')).toEqual([]);
+    expect(drop('py-2 pt-1 pb-3 p-2 h-8 rounded-full text-sm space-x-2 sm:py-1 opacity-50')).toEqual(['py-2', 'pt-1', 'pb-3', 'p-2', 'h-8', 'rounded-full', 'text-sm', 'space-x-2', 'sm:py-1', 'opacity-50']);
   });
 
   it('sizes the chevron for small text, and puts it as far from the edge as the text', () => {

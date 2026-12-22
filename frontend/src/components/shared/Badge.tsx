@@ -26,6 +26,16 @@ export const BADGE_CLASSES: Record<BadgeType, string> = {
   done:        'bg-badge-done-bg text-badge-done-text',
 };
 
+/** Only the text colour of each badge: for what is drawn over one, like a select's chevron. */
+export const BADGE_TEXT: Record<BadgeType, string> = {
+  feature:     'text-badge-feature-text',
+  bug:         'text-badge-bug-text',
+  'tech-debt': 'text-badge-tech-debt-text',
+  chore:       'text-badge-chore-text',
+  epic:        'text-white',
+  done:        'text-badge-done-text',
+};
+
 /** Human-readable label shown inside the badge. */
 const badgeLabel: Record<BadgeType, string> = {
   feature:     'Feature',

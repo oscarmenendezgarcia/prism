@@ -210,7 +210,9 @@ export function CreateTaskModal() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="input-priority" className={labelClass}>Priority</label>
-              <Select inset={3} wrapperClassName="w-full"
+              <Select
+                inset={3}
+                wrapperClassName="w-full"
                 id="input-priority"
                 className={baseInputClass}
                 value={priority}
@@ -221,7 +223,9 @@ export function CreateTaskModal() {
             </div>
             <div>
               <label htmlFor="input-epic" className={labelClass}>Epic</label>
-              <Select inset={3} wrapperClassName="w-full"
+              <Select
+                inset={3}
+                wrapperClassName="w-full"
                 id="input-epic"
                 className={baseInputClass}
                 value={type === 'epic' ? '' : epicId}

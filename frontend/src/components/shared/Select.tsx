@@ -28,8 +28,9 @@ const END: Record<SelectInset, Record<SelectIcon, string>> = {
 const RIGHT: Record<SelectInset, string> = { 0: 'right-0', 2: 'right-2', 3: 'right-3' };
 const SIZE: Record<SelectIcon, string> = { xs: 'text-[15px]', sm: 'text-[18px]' };
 
-/** The select owns its horizontal padding: drop the caller's, with any variant before it. */
-const PADDING_X = /(^|\s)(?:[\w-]+:)*-?p[xlr]-\S+/g;
+/** The select owns its horizontal padding: drop the caller's (px, pl, pr, ps, pe), with any
+ *  variant before it (sm:, hover:, [@media…]:, data-[…]:) and either form of !important. */
+export const PADDING_X = /(^|\s)!?(?:(?:\[[^\]\s]*\]|[\w-]+(?:-\[[^\]\s]*\])?):)*!?-?p[xlrse]-\S+/g;
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   inset: SelectInset;
@@ -56,7 +57,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       <span
         aria-hidden="true"
         data-select-chevron=""
-        className={`material-symbols-outlined pointer-events-none absolute inset-y-0 ${RIGHT[inset]} -mr-[0.18em] flex items-center leading-none select-none ${SIZE[icon]} peer-disabled:opacity-40 ${iconClassName}`}
+        className={`material-symbols-outlined pointer-events-none absolute inset-y-0 ${RIGHT[inset]} -mr-[0.18em] flex items-center leading-none select-none ${SIZE[icon]} peer-disabled:opacity-40 peer-aria-disabled:opacity-40 ${iconClassName}`}
       >
         expand_more
       </span>

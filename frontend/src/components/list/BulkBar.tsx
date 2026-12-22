@@ -98,7 +98,9 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
       ) : (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2">
           <span role="status" data-testid="bulk-count" className="text-xs font-medium text-text-primary whitespace-nowrap">{n} selected</span>
-          <Select inset={2} icon="xs"
+          <Select
+            inset={2}
+            icon="xs"
             value=""
             disabled={busy}
             aria-label="Change status"
@@ -125,7 +127,9 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
               onChange={(assigned) => ask({ assigned }, assigned ? `assign to ${assigneeLabel(assigned)}` : 'unassign')}
             />
           </span>
-          <Select inset={2} icon="xs"
+          <Select
+            inset={2}
+            icon="xs"
             value=""
             disabled={busy}
             aria-label="Change priority"

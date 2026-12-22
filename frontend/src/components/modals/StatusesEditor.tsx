@@ -80,7 +80,8 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
             onChange={(e) => update(row.rowKey, { name: e.target.value })}
             className={`${fieldClass} flex-1 min-w-0`}
           />
-          <Select inset={2}
+          <Select
+            inset={2}
             value={row.category}
             aria-label={`Category of ${row.name || 'this status'}`}
             onChange={(e) => update(row.rowKey, { category: e.target.value as StatusCategory })}
@@ -112,7 +113,8 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
           <span className="flex-1">
             «{status.name}» is being removed. Move its {own(counts, status.id)} issue{counts[status.id] === 1 ? '' : 's'} to
           </span>
-          <Select inset={2}
+          <Select
+            inset={2}
             value={moves[status.id] ?? ''}
             onChange={(e) => onMoveChange(status.id, e.target.value)}
             aria-label={`Where the issues of ${status.name} go`}
