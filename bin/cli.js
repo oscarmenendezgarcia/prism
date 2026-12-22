@@ -7,7 +7,8 @@
  * Subcommands:
  *   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
  *   prism stop    [--data-dir <path>] [--force]
- *   prism init    [--data-dir <path>] [--force] [--no-start] [--token <agent token>] [--url <server url>]
+ *   prism init    [--data-dir <path>] [--force] [--no-start]
+ *   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>] [...]
  *   prism update  [--no-update-check]
  *   prism doctor  [--data-dir <path>] [--json]
  *   prism reset-password <email> [--data-dir <path>]
@@ -33,7 +34,8 @@ prism — local-first issue tracker with agents as assignees
 Usage:
   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
   prism stop    [--data-dir <path>] [--force]
-  prism init    [--data-dir <path>] [--force] [--no-start] [--token <agent token>] [--url <server url>]
+  prism init    [--data-dir <path>] [--force] [--no-start]
+  prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>]
   prism update
   prism doctor  [--data-dir <path>] [--json]
   prism reset-password <email> [--data-dir <path>]
@@ -47,13 +49,24 @@ Options shared across subcommands:
   --no-update-check     Skip the startup version check (env: PRISM_NO_UPDATE_CHECK)
 
 prism init:
-  Creates the data directory, starts the server and registers the Prism MCP
-  server for Claude Code in ~/.claude.json. The agent needs an agent token:
-  make one in Prism (user menu → API tokens → agent token), then run
-  prism init --token <agent token> again.
+  Creates the data directory and starts the server.
   --no-start            Set everything up without starting the server
-  --token <token>       Agent token the MCP server uses (env: PRISM_TOKEN)
+
+prism init --harness <h> --token-file <path>:
+  Connects ONE agent: writes the Prism MCP server where its harness reads it for
+  that agent alone, with the path of its token file (never the token). Make the
+  agent token in Prism (user menu → API tokens → agent token) and save it to a
+  file only you can read: (umask 077; cat > ~/.config/prism/<agent>.token)
+  --harness claude      --scope local (default: this project, in ~/.claude.json),
+                        project (./.mcp.json) or user (every session of this user)
+  --harness hermes      --profile <p> (~/.hermes/profiles/<p>/config.yaml) or
+                        HERMES_HOME; never the shared ~/.hermes/config.yaml
+  --harness pi          ./.pi/mcp.json, or --global: $PI_CODING_AGENT_DIR/mcp.json
+  --harness codex       --codex-home <dir> or CODEX_HOME (its config.toml), or
+                        --scope project (./.codex/config.toml)
   --url <server url>    Prism server the MCP server calls (default http://localhost:3000)
+  --name <name>         Server name (default prism)
+  --no-verify           Do not ask the harness to list the server afterwards
 
 prism start options:
   --port <n>            Port to listen on (default 3000, env: PORT)
@@ -126,6 +139,34 @@ function parseArgv(argv) {
       flags.token = arg.slice('--token='.length);
     } else if (arg === '--token') {
       flags.token = args[++i];
+    } else if (arg.startsWith('--harness=')) {
+      flags.harness = arg.slice('--harness='.length);
+    } else if (arg === '--harness') {
+      flags.harness = args[++i];
+    } else if (arg.startsWith('--token-file=')) {
+      flags.tokenFile = arg.slice('--token-file='.length);
+    } else if (arg === '--token-file') {
+      flags.tokenFile = args[++i];
+    } else if (arg.startsWith('--scope=')) {
+      flags.scope = arg.slice('--scope='.length);
+    } else if (arg === '--scope') {
+      flags.scope = args[++i];
+    } else if (arg.startsWith('--profile=')) {
+      flags.profile = arg.slice('--profile='.length);
+    } else if (arg === '--profile') {
+      flags.profile = args[++i];
+    } else if (arg.startsWith('--codex-home=')) {
+      flags.codexHome = arg.slice('--codex-home='.length);
+    } else if (arg === '--codex-home') {
+      flags.codexHome = args[++i];
+    } else if (arg.startsWith('--name=')) {
+      flags.name = arg.slice('--name='.length);
+    } else if (arg === '--name') {
+      flags.name = args[++i];
+    } else if (arg === '--global') {
+      flags.global = true;
+    } else if (arg === '--no-verify') {
+      flags.noVerify = true;
     } else if (arg.startsWith('--url=')) {
       flags.url = arg.slice('--url='.length);
     } else if (arg === '--url') {

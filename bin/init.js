@@ -8,9 +8,11 @@
  *   1. ensureDataDir   — create <dataDir> tree + write default settings.json
  *   2. startServer     — spawn server.js detached + write <dataDir>/prism.pid (skipped with --no-start)
  *   3. waitForServer   — poll /api/v1/auth/status until 200 (6 s budget)
- *   4. registerMcp     — merge mcpServers.prism into ~/.claude.json (user scope, atomic),
- *                        with the agent token (--token / PRISM_TOKEN) and server URL (--url)
- *   5. verifyClaude    — run `claude mcp list` as advisory check
+ *   4. a hint: each agent is connected on its own, with `prism init --harness <h> --token-file <f>`
+ *
+ * With --harness or --token-file it only connects one agent (bin/connect.js): the Prism MCP server
+ * where that agent's harness reads it for that agent alone, with the path of its token file.
+ * It never writes a token into a configuration (PB-15), so --token is refused.
  *
  * Exit codes:
  *   0 — success (some steps may have printed warnings)
@@ -21,10 +23,11 @@
 const path          = require('path');
 const fs            = require('fs');
 const os            = require('os');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 
 const { resolveDataDir } = require(path.join(__dirname, '..', 'src', 'utils', 'dataDir.js'));
 const { readSetupCode, setupUrl } = require(path.join(__dirname, '..', 'src', 'utils', 'setupCode.js'));
+const connect = require(path.join(__dirname, 'connect.js'));
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -33,7 +36,6 @@ const { readSetupCode, setupUrl } = require(path.join(__dirname, '..', 'src', 'u
 const DEFAULT_PORT            = Number(process.env.PORT || 3000);
 const SERVER_BOOT_BUDGET_MS   = 6000;
 const SERVER_POLL_INTERVAL_MS = 200;
-const MCP_KEY                 = 'prism';
 
 // Absolute path to the package root (works wherever npm installs the pkg)
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
@@ -161,179 +163,6 @@ async function waitForServer(port, timeoutMs = SERVER_BOOT_BUDGET_MS) {
 }
 
 // ---------------------------------------------------------------------------
-// T-203: registerMcp
-// ---------------------------------------------------------------------------
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/**
- * The API base the MCP server calls (KANBAN_API_URL) for a Prism server URL:
- * "http://host:3000" and "http://host:3000/api/v1/" both give
- * "http://host:3000/api/v1". Throws on anything but an http(s) URL.
- * @param {string} serverUrl
- * @returns {string}
- */
-function mcpApiUrl(serverUrl) {
-  const url = new URL(serverUrl);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`not an http(s) URL: ${serverUrl}`);
-  }
-  const base = (url.origin + url.pathname).replace(/\/+$/, '');
-  return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
-}
-
-/**
- * Reads a JSON config file whose root is an object and whose `mcpServers`,
- * if present, is an object. Returns `{}` when the file is absent or empty.
- * Throws when it holds malformed JSON or another shape.
- * @param {string} filePath
- * @returns {{ data: object, existed: boolean }}
- */
-function readMcpConfigIfPresent(filePath) {
-  if (!fs.existsSync(filePath)) return { data: {}, existed: false };
-  const raw  = fs.readFileSync(filePath, 'utf8').trim();
-  const data = raw.length > 0 ? JSON.parse(raw) : {};
-  if (!isPlainObject(data) || (data.mcpServers !== undefined && !isPlainObject(data.mcpServers))) {
-    throw new Error('unexpected shape');
-  }
-  return { data, existed: true };
-}
-
-/**
- * Removes `mcpServers.prism` from `~/.claude/settings.json`, where earlier
- * versions of `prism init` wrote it (Claude Code never read it there).
- * Leaves every other key intact, dropping `mcpServers` only if it ends up
- * empty; does nothing when the file is absent, malformed, or has no such entry.
- *
- * @param {string} homedir
- * @returns {boolean} true when the legacy entry was removed
- */
-function removeLegacyMcpEntry(homedir) {
-  const legacyPath = path.join(homedir, '.claude', 'settings.json');
-  let legacy;
-  try {
-    legacy = readMcpConfigIfPresent(legacyPath);
-  } catch {
-    return false;
-  }
-  const servers = legacy.data.mcpServers;
-  if (!servers || !Object.prototype.hasOwnProperty.call(servers, MCP_KEY)) return false;
-
-  delete servers[MCP_KEY];
-  if (Object.keys(servers).length === 0) delete legacy.data.mcpServers;
-  atomicWriteJson(legacyPath, legacy.data, fs.statSync(legacyPath).mode & 0o777);
-  return true;
-}
-
-/**
- * Merges `mcpServers.prism` into `~/.claude.json` (Claude Code's user-scope
- * MCP servers, the same place `claude mcp add --scope user` writes) atomically.
- * Preserves all existing top-level keys and sibling `mcpServers.*` entries.
- * The entry's `env` keeps what it already had; a given token or API URL is
- * written over it as PRISM_TOKEN / KANBAN_API_URL, so running init again
- * without them never drops a saved token.
- * Skips (without writing) when the file exists but is malformed JSON, its
- * root is not an object, or its `mcpServers` is not an object.
- * Then removes the legacy entry from `~/.claude/settings.json`, if any; a
- * failure there is logged and never undoes or fails the registration.
- *
- * @param {string} packageRoot  - absolute path to the installed package
- * @param {string} homedir      - user home directory (injectable for tests)
- * @param {{ token?: string, apiUrl?: string }} [connection]
- * @returns {{ action: 'created' | 'updated' | 'unchanged' | 'skipped', hasToken?: boolean }}
- */
-function registerMcp(packageRoot, homedir, connection = {}) {
-  const claudeJsonPath = path.join(homedir, '.claude.json');
-  const mcpServerPath  = path.resolve(packageRoot, 'mcp', 'mcp-server.js');
-
-  let config, fileExisted;
-  try {
-    ({ data: config, existed: fileExisted } = readMcpConfigIfPresent(claudeJsonPath));
-  } catch {
-    // Malformed — abort this step to avoid overwriting user data
-    console.error(
-      `[init] mcp        : ERROR — ${claudeJsonPath} is not valid JSON with an object root and object mcpServers.\n` +
-      `                    Fix the file manually, then re-run prism init.`
-    );
-    return { action: 'skipped' };
-  }
-
-  const existing = config.mcpServers && config.mcpServers[MCP_KEY];
-  const newEntry = { command: 'node', args: [mcpServerPath] };
-  const env = Object.assign(
-    {},
-    existing && isPlainObject(existing.env) ? existing.env : {},
-    connection.apiUrl ? { KANBAN_API_URL: connection.apiUrl } : {},
-    connection.token  ? { PRISM_TOKEN: connection.token }     : {},
-  );
-  if (Object.keys(env).length > 0) newEntry.env = env;
-  const hasToken = Boolean(env.PRISM_TOKEN);
-
-  let action;
-  if (
-    existing &&
-    existing.command === newEntry.command &&
-    Array.isArray(existing.args) &&
-    existing.args[0] === mcpServerPath &&
-    JSON.stringify(existing.env || {}) === JSON.stringify(env)
-  ) {
-    action = 'unchanged';
-  } else {
-    // Merge: preserve all top-level keys + all other mcpServers entries
-    config.mcpServers = Object.assign({}, config.mcpServers || {}, {
-      [MCP_KEY]: newEntry,
-    });
-    // ~/.claude.json holds account data, and from now an agent token that lives
-    // for months: never leave it readable by the rest of the machine, whatever
-    // mode the file arrived with (Claude Code creates it at 0644).
-    const incoming = fileExisted ? (fs.statSync(claudeJsonPath).mode & 0o777) : 0o600;
-    const mode = hasToken ? (incoming & 0o600) : incoming;
-    atomicWriteJson(claudeJsonPath, config, mode);
-    action = fileExisted ? 'updated' : 'created';
-  }
-
-  try {
-    removeLegacyMcpEntry(homedir);
-  } catch (err) {
-    console.error(`[init] mcp legacy : could not remove the old entry from ~/.claude/settings.json — ${err.message}`);
-  }
-  return { action, hasToken };
-}
-
-// ---------------------------------------------------------------------------
-// T-205: verifyClaude
-// ---------------------------------------------------------------------------
-
-/**
- * Runs `claude mcp list` as an advisory check.
- * Never throws — ENOENT and non-zero exits are surfaced as warnings.
- *
- * @returns {{ available: boolean, output?: string, warning?: string }}
- */
-function verifyClaude() {
-  try {
-    const result = spawnSync('claude', ['mcp', 'list'], { encoding: 'utf8' });
-
-    if (result.error) {
-      if (result.error.code === 'ENOENT') {
-        return { available: false, warning: 'claude CLI not found' };
-      }
-      return { available: false, warning: result.error.message };
-    }
-
-    if (result.status !== 0) {
-      return { available: true, warning: (result.stderr || '').trim() };
-    }
-
-    return { available: true, output: (result.stdout || '').trim() };
-  } catch {
-    return { available: false, warning: 'claude CLI not found' };
-  }
-}
-
-// ---------------------------------------------------------------------------
 // T-201 (step 1): ensureDataDir — extended from T-005
 // ---------------------------------------------------------------------------
 
@@ -390,35 +219,30 @@ function ensureDataDir(flags = {}) {
  * @param {boolean} [flags.silent]     - suppress output
  * @param {number}  [flags.port]       - HTTP port (default PORT env / 3000)
  * @param {boolean} [flags.noStart]    - skip starting the server
- * @param {string}  [flags.token]      - agent token for the MCP server (fallback: env PRISM_TOKEN)
- * @param {string}  [flags.url]        - Prism server URL the MCP server calls
+ * @param {string}  [flags.harness]    - connect one agent of this harness instead (bin/connect.js)
+ * @param {string}  [flags.tokenFile]  - that agent's token file
+ * @param {string}  [flags.token]      - refused: a token never goes into a configuration
  * @param {string}  [flags.homedir]    - injectable home dir (for tests)
  * @param {string}  [flags.packageRoot] - injectable package root (for tests)
  */
 async function run(flags = {}) {
   const log     = flags.silent ? () => {} : (msg) => console.log(msg);
   const port    = flags.port    ? Number(flags.port)  : DEFAULT_PORT;
-  const homedir = flags.homedir || os.homedir();
-  const pkgRoot = flags.packageRoot || PACKAGE_ROOT;
+
+  if (flags.token) {
+    console.error('[init] Error: --token is no longer taken: it wrote the token into ~/.claude.json, shared by every Claude Code session of this user (PB-15).');
+    console.error('[init]        Save the agent token to a file only you can read, e.g. (umask 077; cat > ~/.config/prism/<agent>.token),');
+    console.error('[init]        then run: prism init --harness claude|hermes|pi|codex --token-file <that file>');
+    process.exitCode = 2;
+    return;
+  }
+  if (flags.harness || flags.tokenFile) {
+    connect.run({ ...flags, port: flags.port });
+    return;
+  }
+  if (flags.url) log('[init] --url only applies with --harness: ignored.');
 
   const warnings = [];
-
-  const token = flags.token || process.env.PRISM_TOKEN || undefined;
-  let apiUrl;
-  if (flags.url) {
-    try {
-      apiUrl = mcpApiUrl(flags.url);
-    } catch {
-      console.error(`[init] Error: --url must be the server's http(s) URL, e.g. http://localhost:3000 — got '${flags.url}'`);
-      process.exitCode = 2;
-      return;
-    }
-  } else if (port !== 3000) {
-    // The MCP server falls back to :3000. Prism started elsewhere (`PORT=4000 prism
-    // start`, `prism init --port 4000`) has to say so in the entry, or every call
-    // the agent makes lands on a server that is not there.
-    apiUrl = mcpApiUrl(`http://localhost:${port}`);
-  }
 
   // ── Step 1: ensureDataDir (fatal on failure) ────────────────────────────
   let dataDirPath;
@@ -466,46 +290,10 @@ async function run(flags = {}) {
     }
   }
 
-  // ── Step 4: registerMcp ─────────────────────────────────────────────────
-  try {
-    const result = registerMcp(pkgRoot, homedir, { token, apiUrl });
-    const claudeJsonPath = path.join(homedir, '.claude.json');
-    if (result.action === 'skipped') {
-      // The reason was already printed by registerMcp
-      warnings.push(`mcp register: ${claudeJsonPath} left untouched`);
-      log(`[init] mcp        : WARNING — not registered, ${claudeJsonPath} left untouched`);
-    } else {
-      log(`[init] mcp        : ${claudeJsonPath} (${result.action})`);
-      if (apiUrl) log(`[init] mcp url    : ${apiUrl}`);
-      if (result.hasToken) {
-        log(`[init] agent token: ${token ? 'saved' : 'kept'} in ${claudeJsonPath}`);
-      } else {
-        warnings.push('mcp register: no agent token');
-        log('[init] agent token: WARNING — none, so the agent cannot call Prism (every call gets 401).');
-        log('[init]              Make one in Prism: user menu → API tokens → agent token,');
-        log('[init]              then run: prism init --token <agent token>');
-      }
-    }
-  } catch (err) {
-    warnings.push(`mcp register: ${err.message}`);
-    log(`[init] mcp        : WARNING — ${err.message}`);
-  }
-
-  // ── Step 5: verifyClaude ────────────────────────────────────────────────
-  try {
-    const result = verifyClaude();
-    if (!result.available) {
-      log(`[init] claude     : not found — skipping MCP verification`);
-    } else if (result.warning) {
-      warnings.push(`claude mcp list: ${result.warning}`);
-      log(`[init] claude     : WARNING — ${result.warning}`);
-    } else {
-      log(`[init] claude     : MCP entry verified`);
-    }
-  } catch {
-    // verifyClaude guarantees no-throw, but be defensive
-    log(`[init] claude     : not found — skipping MCP verification`);
-  }
+  // ── Step 4: each agent connects on its own ──────────────────────────────
+  log(`[init] agents     : connect each one with its own token file:`);
+  log(`[init]              prism init --harness claude|hermes|pi|codex --token-file <file>${port !== 3000 ? ` --url http://localhost:${port}` : ''}`);
+  log('[init]              (make the token in Prism: user menu → API tokens → agent token)');
 
   // ── Summary ─────────────────────────────────────────────────────────────
   if (warnings.length > 0) {
@@ -522,10 +310,7 @@ module.exports = {
   atomicWriteJson,
   startServer,
   waitForServer,
-  registerMcp,
-  mcpApiUrl,
-  removeLegacyMcpEntry,
-  verifyClaude,
+  mcpApiUrl: connect.mcpApiUrl,
   ensureDataDir,
 };
 

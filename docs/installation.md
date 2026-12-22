@@ -82,27 +82,26 @@ A global npm install lands on one of the last two.
 
 ## `prism init`
 
-Sets Prism up for Claude Code in one step. Safe to run again.
+Sets the server up. Safe to run again.
 
 1. Creates the data directory.
 2. Starts the server in the background (`--no-start` skips it) and prints the first-account
    link.
-3. Registers the MCP server as `mcpServers.prism` in `~/.claude.json` (user scope, where
-   `claude mcp add --scope user` writes), keeping every other key and server. It removes the
-   `prism` entry that earlier versions left in `~/.claude/settings.json`.
-4. Runs `claude mcp list` to check it, if `claude` is installed.
+3. Says how to connect each agent.
 
-The agent needs a token to act for you: make an agent token in *user menu → API tokens*, then
+It writes no MCP configuration. Each agent is connected on its own, with its own agent token in
+a file only you can read, where its harness reads it for that agent alone:
 
 ```bash
-prism init --token <agent token>                       # or PRISM_TOKEN=<agent token> prism init
-prism init --token <agent token> --url http://localhost:4000   # a server not on :3000
+(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from user menu → API tokens
+prism init --harness claude --token-file ~/.config/prism/ares.token            # from the agent's folder
+prism init --harness hermes --profile ares --token-file ~/.config/prism/ares.token
+prism init --harness pi --token-file ~/.config/prism/ares.token --url http://localhost:4000
 ```
 
-The token and the URL go into the entry's `env` as `PRISM_TOKEN` and `KANBAN_API_URL`
-(`~/.claude.json` keeps its permissions, or is created readable only by you). Without a token
-`prism init` still registers the server and says how to add one. Running it again without flags
-keeps what is saved. `--token` stays in your shell history: the `PRISM_TOKEN` form does not.
+The entry gets the path of the file as `PRISM_TOKEN_FILE`, never the token. Every harness, and
+where each one goes: [`harnesses.md`](harnesses.md). `prism init --token` is gone: it wrote the
+token into the user scope of `~/.claude.json`, shared by every Claude Code session of the user.
 
 ---
 
