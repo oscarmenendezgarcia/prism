@@ -662,7 +662,9 @@ function buildPrompt(run) {
  * @returns {NodeJS.ProcessEnv}
  */
 function agentEnv(run, config) {
-  const { PRISM_TOKEN: _ours, ...env } = process.env;
+  // Neither the server's token nor the file it would read it from (PRISM_TOKEN_FILE): a run that
+  // inherited them would act as the server's own account.
+  const { PRISM_TOKEN: _ours, PRISM_TOKEN_FILE: _ourFile, ...env } = process.env;
   if (run.startedBy) {
     env.PRISM_TOKEN = _store.accounts.createRunToken({
       runId: run.runId,

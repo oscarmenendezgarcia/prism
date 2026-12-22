@@ -9,8 +9,13 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 
 - **Entry point:** `mcp/mcp-server.js`
 - **Transport:** stdio — the harness starts and stops the process
-- **`PRISM_TOKEN`:** the token it sends as `Authorization: Bearer`. An agent token (*user menu →
-  API tokens*) to take issues; a personal token works for everything else
+- **`PRISM_TOKEN_FILE`:** the path of a file (mode 600) with the token it sends as
+  `Authorization: Bearer`: an agent token (*user menu → API tokens*) to take issues; a personal
+  token works for everything else. A harness's configuration then holds only the path. Read once at
+  start; a file others can read gets a warning on stderr (without the token). A file that is missing
+  or holds more than a token leaves the server without one: every call is a 401, and the error the
+  agent gets says why
+- **`PRISM_TOKEN`:** the token itself, instead of the file (it wins when both are set)
 - **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
 - **Claude Code:** `prism init --token <agent token>` writes `mcpServers.prism` to
   `~/.claude.json` (user scope) with the token; see [Configuration](#configuration)
@@ -32,8 +37,16 @@ talks to for them at start (`GET /api/v1/agent-instructions`, with what the inst
 | pi 1.5 | The first line only, in its list of servers (codemode or `tool_search` exposure); the rest when the agent calls `describeNamespace()` |
 | Hermes 1.0 | No: it keeps the `initialize` result for its capabilities only |
 
-An agent whose harness does not read them, or that uses the REST API, reads them with
-`GET /api/v1/agent-instructions`: its own instructions say so in one line.
+So that they reach every agent, also those whose harness leaves `instructions` out, the server:
+
+- gives them as a tool, **`kanban_agent_rules`** (no arguments): the same text as
+  `GET /api/v1/agent-instructions`, asked of Prism when called;
+- ends the description of `kanban_find_issues` and `kanban_claim_task`, which every harness that
+  declares tools shows, with «Before your first Prism task in a session, call kanban_agent_rules
+  once and follow it.»;
+- puts the same in the first line of `instructions` (all that pi shows of them).
+
+An agent that uses the REST API reads them with `GET /api/v1/agent-instructions`.
 
 ## Tools
 
@@ -50,6 +63,7 @@ All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in
 | `kanban_move_task` | `id`, `to` | `spaceId` | Move to a status of the space, by id. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | `kanban_delete_task` | `id` | `spaceId` | Delete a task |
 | `kanban_clear_board` | — | `spaceId` | Delete all tasks in a space |
+| `kanban_agent_rules` | — | — | Prism's rules for agents, the same text as `GET /api/v1/agent-instructions`. Call it once before the first task of a session when the harness did not put the `instructions` in the context (Hermes, pi) |
 | `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `claimable`, `waiting`, `harness`, `workingFor`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
 | `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Full-text search (FTS5/BM25) across **all spaces** — title + description. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
 

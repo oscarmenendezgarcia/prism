@@ -30,7 +30,8 @@ Two variables go to the server process:
 
 | Variable | Meaning |
 |---|---|
-| `PRISM_TOKEN` | the agent token. Without it every call is a 401 |
+| `PRISM_TOKEN_FILE` | the path of a file that holds the agent token and nothing else, readable only by its owner (`chmod 600`). The harness configuration then holds the path, never the token. The server reads it once, at start; if others can read it, it says so on stderr (never the token) and goes on |
+| `PRISM_TOKEN` | the agent token itself, instead of the file. When both are set, this one is used. Without either, every call is a 401 |
 | `KANBAN_API_URL` | where Prism is, when it is not `http://localhost:3000/api/v1` |
 
 The harness names itself in the MCP `initialize` call; Prism receives it as `X-Prism-Client` and
@@ -38,9 +39,10 @@ shows it on the card («Codex · Pam»). Nothing about who is acting comes from 
 
 ## The tools
 
-Twenty-one, in five groups. Working an issue is the second and third:
+Twenty-two, in five groups. Working an issue is the second and third:
 
-- **Reading the board** — `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
+- **Reading the board** — `kanban_agent_rules` (the rules for agents, for harnesses that do not put
+  the server's `instructions` in the context, such as Hermes and pi), `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
   `kanban_search_tasks`, `kanban_get_task`
 - **Working an issue** — `kanban_claim_task`, `kanban_report_progress`, `kanban_block_task`,
   `kanban_submit_task`, `kanban_release_task`
@@ -63,7 +65,7 @@ root:
 
 ```bash
 npm install
-PRISM_TOKEN=<agent token> node mcp/mcp-server.js
+PRISM_TOKEN_FILE=~/.config/prism/agent.token node mcp/mcp-server.js
 ```
 
 `mcp/` keeps its own `package.json` for being installed on its own (`cd mcp && npm install`).

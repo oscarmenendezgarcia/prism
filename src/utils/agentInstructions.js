@@ -44,4 +44,21 @@ function agentInstructions(dataDir) {
   return extra ? `${baseInstructions()}\n\n## On this Prism\n\n${extra}\n` : `${baseInstructions()}\n`;
 }
 
-module.exports = { agentInstructions, baseInstructions, INSTANCE_FILE };
+/*
+ * Not every harness puts the MCP server's `instructions` in the agent's context: Hermes leaves them
+ * out, and pi shows only their first line (up to 250 characters). So the MCP server also gives the
+ * rules as a tool, kanban_agent_rules, and says so where each of those agents looks: in the first
+ * line of `instructions`, and in the description of the tools an agent calls to start working
+ * (kanban_find_issues, kanban_claim_task), which every harness that declares tools shows.
+ */
+
+/** The tool that gives the rules, the same text as GET /api/v1/agent-instructions. */
+const RULES_TOOL = 'kanban_agent_rules';
+
+/** Said in the description of the tools an agent calls to start working. */
+const RULES_REMINDER = `Before your first Prism task in a session, call ${RULES_TOOL} once and follow it.`;
+
+/** The first line of the MCP `instructions`, before the rules: all that pi shows of them. */
+const RULES_FIRST_LINE = `Before your first Prism task in a session, call ${RULES_TOOL} once and follow it, unless Prism's rules for agents are already below.`;
+
+module.exports = { agentInstructions, baseInstructions, INSTANCE_FILE, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE };

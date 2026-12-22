@@ -28,7 +28,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, '..', '..');
 const MCP_SERVER_PATH = join(__dirname, '..', 'mcp-server.js');
 const SERVER_JS_PATH = join(PROJECT_ROOT, 'server.js');
-const { baseInstructions } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
+const { baseInstructions, RULES_FIRST_LINE, RULES_REMINDER } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
 // What the test server's installation adds to the rules for agents: proof that the MCP server
 // passes on what the server serves, not only the text it ships with.
 const INSTANCE_RULE = 'Friction with Prism goes to the space Feedback (FB).';
@@ -215,10 +215,35 @@ describe('MCP handshake', () => {
   it('gives the agent the rules Prism serves, with what its installation adds', async () => {
     const { instructions } = initializeResponse.result;
     const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
-    assert.equal(instructions, served.text);
-    assert.ok(instructions.startsWith(baseInstructions()));
+    assert.equal(instructions, `${RULES_FIRST_LINE}\n\n${served.text}`);
+    assert.ok(served.text.startsWith(baseInstructions()));
     assert.ok(instructions.includes(`## On this Prism\n\n${INSTANCE_RULE}`));
     assert.match(instructions, /kanban_claim_task/);
+  });
+
+  it('sends the agents that see only the first line of its instructions to kanban_agent_rules', () => {
+    const [first] = initializeResponse.result.instructions.split('\n', 1);
+    assert.equal(first, RULES_FIRST_LINE);
+    assert.match(first, /call kanban_agent_rules once/);
+    // pi shows the first line of a server's instructions, cut at 250 characters.
+    assert.ok(first.length <= 250, `${first.length} characters`);
+  });
+
+  it('kanban_agent_rules gives the same text as GET /api/v1/agent-instructions', async () => {
+    const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
+    const resp = await callTool('kanban_agent_rules', {}, 101);
+    assert.equal(resp.result.isError, undefined);
+    assert.deepEqual(resp.result.content, [{ type: 'text', text: served.text }]);
+    assert.ok(resp.result.content[0].text.includes(INSTANCE_RULE));
+  });
+
+  it('the tools an agent starts with remind it of the rules, for harnesses that leave the instructions out', async () => {
+    const { tools } = (await rpc('tools/list', {}, 102)).result;
+    const described = Object.fromEntries(tools.map((t) => [t.name, t.description]));
+    assert.equal(RULES_REMINDER, 'Before your first Prism task in a session, call kanban_agent_rules once and follow it.');
+    for (const name of ['kanban_find_issues', 'kanban_claim_task']) assert.ok(described[name].endsWith(RULES_REMINDER), name);
+    assert.match(described.kanban_agent_rules, /GET \/api\/v1\/agent-instructions/);
+    assert.deepEqual(tools.find((t) => t.name === 'kanban_agent_rules').inputSchema.properties ?? {}, {});
   });
 
   it('tools/list includes all core CRUD tools and kanban_search_tasks', async () => {
@@ -655,13 +680,96 @@ describe('a Prism that does not answer', () => {
         params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
       }) + '\n');
       const resp = await answer;
-      assert.equal(resp.result.instructions, `${baseInstructions()}\n`);
+      assert.equal(resp.result.instructions, `${RULES_FIRST_LINE}\n\n${baseInstructions()}\n`);
       assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`);
     } finally {
       proc.kill('SIGTERM');
       silent.closeAllConnections();
       silent.close();
     }
+  });
+});
+
+describe('the agent token from a file (PRISM_TOKEN_FILE)', () => {
+  const FILE_TOKEN = 'prism_fromafile0123456789';
+  let fake;
+  let seen;
+  let dir;
+
+  before(async () => {
+    dir = join(tmpdir(), `prism-token-file-${Date.now()}`);
+    mkdirSync(dir, { recursive: true });
+    // A Prism that serves its rules only with the right token, and says who called.
+    fake = createServer((req, res) => {
+      seen.push({ url: req.url, authorization: req.headers.authorization ?? null });
+      const ok = req.headers.authorization === `Bearer ${FILE_TOKEN}`;
+      res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(ok
+        ? (req.url.endsWith('/agent-instructions') ? { text: 'Rules from the fake Prism.\n' } : [])
+        : { error: { code: 'UNAUTHENTICATED', message: 'Sign in first.' } }));
+    });
+    await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
+  });
+  after(() => {
+    fake.closeAllConnections();
+    fake.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Starts the MCP server with the file and without PRISM_TOKEN; answers `initialize`, then one call. */
+  async function withServer(tokenFile) {
+    seen = [];
+    const env = { ...process.env, KANBAN_API_URL: `http://127.0.0.1:${fake.address().port}/api/v1`, PRISM_TOKEN_FILE: tokenFile };
+    delete env.PRISM_TOKEN;
+    const proc = spawn('node', [MCP_SERVER_PATH], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (d) => { stderr += d; });
+    let buf = '';
+    const waiting = new Map();
+    proc.stdout.on('data', (chunk) => {
+      buf += chunk.toString();
+      for (let nl; (nl = buf.indexOf('\n')) !== -1;) {
+        const msg = JSON.parse(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        waiting.get(msg.id)?.(msg);
+      }
+    });
+    const send = (id, method, params) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no answer to ${method}`)), 6000);
+      waiting.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+    try {
+      const init = await send(1, 'initialize', { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
+      const listed = await send(2, 'tools/call', { name: 'kanban_list_spaces', arguments: {} });
+      return { init, listed, stderr: () => stderr };
+    } finally {
+      proc.kill('SIGTERM');
+    }
+  }
+
+  it('sends the token the file holds, and never prints it', async () => {
+    const file = join(dir, 'agent.token');
+    writeFileSync(file, `${FILE_TOKEN}\n`, { mode: 0o600 });
+    const { init, listed, stderr } = await withServer(file);
+    assert.ok(seen.length >= 2, JSON.stringify(seen));
+    for (const call of seen) assert.equal(call.authorization, `Bearer ${FILE_TOKEN}`, call.url);
+    assert.ok(init.result.instructions.includes('Rules from the fake Prism.'));
+    assert.equal(listed.result.isError, undefined);
+    assert.match(stderr(), /Agent token from PRISM_TOKEN_FILE/);
+    assert.ok(!stderr().includes(FILE_TOKEN));
+  });
+
+  it('without its file, tells the agent why Prism turns it away', async () => {
+    const file = join(dir, 'missing.token');
+    const { listed, stderr } = await withServer(file);
+    assert.ok(seen.length >= 1, JSON.stringify(seen));
+    for (const call of seen) assert.equal(call.authorization, null, call.url);
+    assert.equal(listed.result.isError, true);
+    assert.match(listed.result.content[0].text, /UNAUTHENTICATED/);
+    assert.ok(listed.result.content[0].text.includes(`PRISM_TOKEN_FILE ${file} does not exist.`));
+    assert.match(stderr(), /does not exist/);
   });
 });
 
@@ -728,7 +836,7 @@ describe('error handling', () => {
     const initResp = await getNextMessage2();
     assert.ok(initResp.result);
     // Without a Prism to ask, the rules this package ships with.
-    assert.equal(initResp.result.instructions, `${baseInstructions()}\n`);
+    assert.equal(initResp.result.instructions, `${RULES_FIRST_LINE}\n\n${baseInstructions()}\n`);
 
     mcpProc2.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
 
