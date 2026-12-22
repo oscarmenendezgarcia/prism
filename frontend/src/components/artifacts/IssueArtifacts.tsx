@@ -14,9 +14,10 @@ import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts
 import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
 // At least 28px tall: these are the only way to unlink a source and to replace it.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2 rounded-xs text-[11px] text-text-tertiary hover:text-text-primary hover:bg-surface-variant/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait transition-colors duration-fast';
-const CARD = 'rounded-xl border border-border bg-surface-elevated/40 overflow-hidden';
-const CARD_ROW = 'w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
+const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait transition-colors duration-fast';
+// «B · Papel»: a document is a sheet of paper, as a card on the board.
+const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
+const CARD_ROW = 'w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
 
 /** A document as a card: what it is, and a chevron that says it opens. */
 function ArtifactCardButton({ artifact, onOpen }: { artifact: ArtifactRef & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
@@ -24,8 +25,8 @@ function ArtifactCardButton({ artifact, onOpen }: { artifact: ArtifactRef & Part
     <button type="button" onClick={onOpen} className={CARD_ROW} data-testid="artifact-card">
       <ArtifactIconTile name={artifact.name} />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-text-primary truncate">{artifact.name}</span>
-        <span className="block text-[11px] text-text-tertiary truncate">{publishedLine(artifact)}</span>
+        <span className="block text-[13.5px] font-semibold text-text-primary truncate">{artifact.name}</span>
+        <span className="block text-xs text-text-tertiary truncate">{publishedLine(artifact)}</span>
       </span>
       <span className="material-symbols-outlined text-[18px] leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>
     </button>
@@ -136,7 +137,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-7 max-w-[9rem] px-1.5 rounded-xs text-[11px] bg-transparent border border-transparent text-text-tertiary hover:text-text-primary hover:bg-surface-variant/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold bg-transparent border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Replace…</option>
               {space === null && <option value="" disabled>Loading…</option>}
@@ -161,7 +162,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
         <div className={CARD}>
           <ArtifactCardButton artifact={{ ...source, ...(detail && { createdBy: detail.createdBy, createdAt: detail.createdAt, size: detail.size }) }} onOpen={() => onOpen(source.id)} />
           {cards && cards.total > 0 && (
-            <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap px-3 py-2 border-t border-border/60" data-testid="issue-source-progress">
+            <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap px-3.5 py-2.5 border-t border-border-subtle" data-testid="issue-source-progress">
               <ProgressBar counts={countByStatus(cards.tasks)} />
               <span className="text-xs text-text-secondary">
                 {index >= 0 ? `Issue ${index + 1} of ${cards.total} from this document` : `${cards.total} issues from this document`} · {doneLabel(cards.done, cards.total)}
@@ -170,7 +171,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
                 <button
                   type="button"
                   onClick={() => onOpen(source.id)}
-                  className="ml-auto inline-flex items-center min-h-7 px-1 text-xs font-medium text-primary hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
+                  className="ml-auto inline-flex items-center min-h-7 px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
                 >
                   See the other {others}
                 </button>
@@ -179,7 +180,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
           )}
         </div>
       ) : canEdit ? (
-        <div className="rounded-xl border border-dashed border-border px-4 py-3 flex flex-col gap-2.5">
+        <div className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
           <div>
             <p className="text-sm font-medium text-text-primary">No source document</p>
             <p className="text-xs text-text-secondary max-w-[60ch]">The plan or design this issue comes from. Link one and it shows here, with the other issues that came out of it.</p>
@@ -193,7 +194,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-8 min-w-0 max-w-full px-2 rounded-lg text-xs bg-surface border border-border text-text-secondary hover:border-primary/30 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold bg-surface-variant border border-transparent text-text-primary hover:bg-border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Link one from this space…</option>
               {space === null && <option value="" disabled>Loading…</option>}
@@ -266,7 +267,7 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
       <p role="status" className="sr-only">{status}</p>
       <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
       {results === null ? (
-        <div role="status" className="h-14 rounded-xl bg-surface-variant/30 animate-pulse"><span className="sr-only">Loading results</span></div>
+        <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
       ) : results.length === 0 ? (
         <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a build or a screenshot this issue delivers shows here.</p>
       ) : (

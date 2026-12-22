@@ -47,14 +47,14 @@ import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/typ
 // ---------------------------------------------------------------------------
 
 const SIDE_FIELD = 'grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2 py-1';
-const SIDE_LABEL = 'text-xs text-text-secondary';
+const SIDE_LABEL = 'text-xs text-text-tertiary';
 /** On a phone: the label above its value, two to a row. */
 const NARROW_FIELD = 'flex flex-col gap-0.5 min-w-0';
 
 // A value until pointed at: the column is read far more often than edited.
 const DETAIL_FIELD_BASE =
-  'w-full h-8 px-2 rounded-md bg-transparent border border-transparent text-sm cursor-pointer ' +
-  'placeholder:text-text-secondary hover:bg-surface-variant/60 focus:bg-surface focus:cursor-text focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 ' +
+  'w-full h-8 px-2 rounded-lg bg-transparent border border-transparent text-[13.5px] font-semibold cursor-pointer ' +
+  'placeholder:text-text-secondary hover:bg-surface-variant focus:bg-surface focus:cursor-text focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select insets its text by a few more pixels than an input does: this lines them up.
@@ -740,7 +740,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   Always rendered: the field has its own "No dependencies" empty state.
                   When the issue is done it is read-only — a finished issue is not
                   waiting on anyone, but the record of what it waited for is worth reading. */}
-              <div className="mt-2 pt-3 border-t border-border/30">
+              <div className="mt-3 pt-4 border-t border-border">
                 <DependsOnSection
                   spaceId={activeSpaceId}
                   taskId={detailTask.id}
@@ -760,8 +760,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
     <>
               {/* Attachments */}
               {detailTask.attachments && detailTask.attachments.length > 0 && (
-                <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-border/30" data-testid="attachments-section">
-                  <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">Attachments</span>
+                <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border" data-testid="attachments-section">
+                  <span className={SECTION_LABEL}>Attachments</span>
                   <div className="flex flex-col gap-1.5" aria-label="Task attachments">
                     {detailTask.attachments.map((att, index) => (
                       <React.Fragment key={index}>
@@ -772,7 +772,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             rel="noopener noreferrer"
                             data-testid="attachment-row"
                             aria-label={`Open link ${att.name} in new tab`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary transition-ui duration-fast ease-default group"
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary transition-ui duration-fast ease-default group"
                           >
                             <span className="material-symbols-outlined text-[15px] leading-none text-primary flex-shrink-0" aria-hidden="true">link</span>
                             <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
@@ -785,7 +785,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             onClick={() => handleAttachmentClick(index, att.name)}
                             disabled={loadingAttachmentIndex === index}
                             aria-label={`Open attachment ${att.name}`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface/50 border border-border/35 hover:bg-surface-variant hover:border-primary/30 hover:translate-x-0.5 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
                           >
                             <span className={`material-symbols-outlined text-[15px] leading-none flex-shrink-0 ${loadingAttachmentIndex === index ? 'animate-spin text-text-disabled' : att.name.toLowerCase().endsWith('.md') ? 'text-primary' : 'text-text-secondary'}`} aria-hidden="true">
                               {loadingAttachmentIndex === index ? 'progress_activity' : att.name.toLowerCase().endsWith('.md') ? 'description' : att.type === 'file' ? 'folder' : 'attach_file'}
@@ -810,7 +810,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     <button
       onClick={closePanel}
       aria-label="Close issue detail"
-      className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary active:scale-[0.90] transition-ui duration-fast ease-default flex-shrink-0"
+      className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary active:scale-[0.94] transition-ui duration-fast ease-default flex-shrink-0"
     >
       <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">
         close
@@ -825,12 +825,12 @@ export function TaskDetailPanel(): React.ReactElement | null {
   return (
     <>
       {/* Backdrop */}
-      <div ref={backdropRef} className="fixed inset-0 z-[105] bg-black/30 dark:bg-black/72 animate-backdrop-in" aria-hidden="true" onClick={closePanel} />
+      <div ref={backdropRef} className="fixed inset-0 z-[105] bg-scrim animate-backdrop-in" aria-hidden="true" onClick={closePanel} />
 
       {/* Centering wrapper */}
       <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 pointer-events-none">
-        {/* ── Outer bezel shell — gradient ring creates the machined-hardware frame ── */}
-        <div ref={shellRef} className="pointer-events-auto w-full max-w-[1200px] h-[min(90vh,840px)] flex flex-col p-[2px] rounded-[18px] bg-gradient-to-b from-black/[0.07] to-transparent dark:from-white/[0.10] dark:to-white/[0.03] shadow-[0_56px_140px_rgba(0,0,0,0.22)] dark:shadow-[0_56px_140px_rgba(0,0,0,0.55)] animate-scale-in">
+        {/* ── Outer shell: a sheet of paper with a soft shadow («B · Papel») ── */}
+        <div ref={shellRef} className="pointer-events-auto w-full max-w-[1200px] h-[min(90vh,840px)] flex flex-col rounded-modal shadow-modal animate-scale-in">
           {/* ── Inner content card ─────────────────────────────────────────────────── */}
           <div
             ref={panelRef}
@@ -838,10 +838,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
             aria-modal="true"
             aria-label="Issue detail"
             tabIndex={-1}
-            className="outline-none flex-1 min-h-0 flex flex-col bg-surface rounded-modal overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            className="outline-none flex-1 min-h-0 flex flex-col bg-surface rounded-modal overflow-hidden"
           >
           {/* ── Header ────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-2.5 h-13 px-6 border-b border-border/40 flex-shrink-0 bg-surface-elevated/10">
+          <div className="flex items-center gap-2 h-14 pl-6 pr-3 border-b border-border-subtle flex-shrink-0">
             {issue.key && (
               <>
                 <button
@@ -850,7 +850,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   aria-label={`Copy key ${issue.key}`}
                   title="Copy key"
                   data-testid="detail-key"
-                  className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-text-secondary bg-surface-variant/80 px-2 py-1 rounded-md flex-shrink-0 border border-border/40 hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
                 >
                   {issue.key}
                   <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">{isCopied ? 'check' : 'content_copy'}</span>
@@ -860,9 +860,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onClick={() => handleCopyLink(issue.key!)}
                   aria-label="Copy link to this issue"
                   title="Copy link"
-                  className="w-7 h-7 flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast flex-shrink-0"
+                  className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast flex-shrink-0"
                 >
-                  <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">link</span>
+                  <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">link</span>
                 </button>
               </>
             )}
@@ -871,7 +871,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               <time
                 dateTime={detailTask.createdAt}
                 title={`Created: ${formatTimestamp(detailTask.createdAt)}${detailTask.updatedAt && detailTask.updatedAt !== detailTask.createdAt ? `\nUpdated: ${formatTimestamp(detailTask.updatedAt)}` : ''}`}
-                className="text-[11px] text-text-tertiary cursor-default hidden sm:block"
+                className="text-xs text-text-tertiary cursor-default hidden sm:block mr-1"
               >
                 Created {formatRelativeTime(detailTask.createdAt)}
               </time>
@@ -900,7 +900,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 }}
                 aria-label="Issue title"
                 readOnly={!canEdit || !detailLoaded}
-                className="w-full bg-transparent border-b border-transparent hover:border-border/40 focus:border-primary/50 text-[26px] font-semibold text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-snug pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
+                className="w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[26px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
                 placeholder="Issue title"
               />
               {detailFailed && (
@@ -947,7 +947,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Description */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2 min-h-[1.25rem]">
-                  <label id="detail-description-label" htmlFor="detail-description" className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
+                  <label id="detail-description-label" htmlFor="detail-description" className={SECTION_LABEL}>
                     Description
                   </label>
                   {!showDescriptionEditor && descriptionEditable && (
@@ -956,7 +956,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       onClick={startEditingDescription}
                       aria-label="Edit description"
                       data-testid="edit-description"
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[11px] text-text-tertiary hover:text-text-primary hover:bg-surface-variant/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">edit</span>
                       Edit
@@ -976,7 +976,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
-                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-secondary leading-relaxed placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                     placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
                   />
                 ) : (
@@ -1009,8 +1009,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
               <ChildIssues key={issue.id} task={issue} spaceId={activeSpaceId} readOnly={!detailLoaded} />
 
               {/* Comments and history */}
-              <div className="border-t border-border/30 pt-4">
-                <div role="tablist" aria-label="Issue activity" className="flex gap-4 border-b border-border/40 mb-4">
+              <div className="border-t border-border pt-5">
+                <div role="tablist" aria-label="Issue activity" className="flex gap-1 mb-4">
                   {(['comments', 'history'] as const).map((tab) => (
                     <button
                       key={tab}
@@ -1019,14 +1019,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       aria-selected={activityTab === tab}
                       onClick={() => setActivityTab(tab)}
                       data-testid={`activity-tab-${tab}`}
-                      className={`py-1.5 text-sm capitalize border-b-2 -mb-px transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`h-8 px-3.5 rounded-full text-[13.5px] font-semibold capitalize transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         activityTab === tab
-                          ? 'border-primary text-primary font-semibold'
-                          : 'border-transparent text-text-secondary hover:text-text-primary'
+                          ? 'bg-surface-variant text-text-primary'
+                          : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       {tab}
-                      {tab === 'comments' && comments.length > 0 && <span className="ml-1.5 text-xs font-normal text-text-secondary">{comments.length}</span>}
+                      {tab === 'comments' && comments.length > 0 && <span className="ml-1.5 text-xs font-bold text-text-tertiary">{comments.length}</span>}
                     </button>
                   ))}
                 </div>
@@ -1048,7 +1048,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
             {/* ── RIGHT: metadata sidebar ────────────────────────────── */}
             {wide && (
-              <div className="w-[300px] flex-shrink-0 border-l border-border/40 bg-surface-elevated/25 overflow-y-auto px-4 pt-3 pb-6 flex flex-col">
+              <div className="w-[320px] flex-shrink-0 border-l border-border-subtle bg-background overflow-y-auto px-5 pt-4 pb-6 flex flex-col">
                 {workerPanel}
                 {/* A viewer sees every field and can change none, but can open the attachments below. */}
                 <fieldset disabled={!canEdit || !detailLoaded} className="contents">
