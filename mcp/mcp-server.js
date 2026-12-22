@@ -64,7 +64,7 @@ import { readAgentToken } from './agent-token.js';
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
 // The rules every agent follows with Prism, the same text the server serves.
-const { agentInstructions } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
+const { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -214,7 +214,7 @@ const served = await Promise.race([
   new Promise((resolve) => setTimeout(resolve, INSTRUCTIONS_WAIT_MS, { error: true, code: 'TIMEOUT', message: `no answer in ${INSTRUCTIONS_WAIT_MS / 1000} s` }).unref()),
 ]);
 const servedText = typeof served?.text === 'string' && served.text.trim() ? served.text : null;
-const INSTRUCTIONS = servedText ?? agentInstructions();
+const RULES = servedText ?? agentInstructions();
 if (!servedText) {
   const why = served?.error ? `${served.code}: ${served.message}` : 'an answer without text';
   const hint = served?.code === 'UNAUTHENTICATED' ? ` ${TOKEN.problem ?? 'Check PRISM_TOKEN or PRISM_TOKEN_FILE.'}` : '';
@@ -224,7 +224,27 @@ if (!servedText) {
 const server = new McpServer({
   name:    SERVER_NAME,
   version: SERVER_VERSION,
-}, { instructions: INSTRUCTIONS });
+// Its first line sends the agents whose harness shows no more of it to kanban_agent_rules.
+}, { instructions: `${RULES_FIRST_LINE}\n\n${RULES}` });
+
+// ---------------------------------------------------------------------------
+// Tool: kanban_agent_rules — the rules, for harnesses that leave `instructions` out
+// ---------------------------------------------------------------------------
+
+server.tool(
+  RULES_TOOL,
+  "Prism's rules for agents: how to work with Prism (card first, claim it, report progress, block it with a reason, deliver with the PR, documents). " +
+  'The same text as GET /api/v1/agent-instructions, with what this installation adds. ' +
+  'Call it once before your first Prism task in a session, unless these rules are already in your context, and follow them.',
+  {},
+  async () => {
+    // As Prism serves them now; the ones this server started with if it does not answer.
+    const now = await getAgentInstructions();
+    const text = typeof now?.text === 'string' && now.text.trim() ? now.text : RULES;
+    log('INFO', `${RULES_TOOL} ${text === now?.text ? 'served by Prism' : `from start (${now?.code ?? 'no text'})`}`);
+    return { content: [{ type: 'text', text }] };
+  }
+);
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_list_tasks (updated — optional spaceId)
@@ -275,7 +295,8 @@ server.tool(
 
 server.tool(
   'kanban_find_issues',
-  'Find issues of a space by what they are, and get a page of them in the order asked for. Values of a field are any of them, and fields apply together. An empty assignee or epic means having none. To look for work as an agent: claimable=true. Each issue has `worker` (who is on it now, or null) and `lastWorker` (who delivered it).',
+  'Find issues of a space by what they are, and get a page of them in the order asked for. Values of a field are any of them, and fields apply together. An empty assignee or epic means having none. To look for work as an agent: claimable=true. Each issue has `worker` (who is on it now, or null) and `lastWorker` (who delivered it). ' +
+  RULES_REMINDER,
   {
     status:   z.array(z.string()).optional().describe('Status ids.'),
     assignee: z.array(z.string()).optional().describe('Names of people or agents.'),
@@ -624,7 +645,8 @@ server.tool(
   'Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. ' +
   'The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. ' +
   'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. ' +
-  'Claiming again what you hold just renews it.',
+  'Claiming again what you hold just renews it. ' +
+  RULES_REMINDER,
   {
     id:     workIdSchema,
     spaceId: workSpaceSchema,
@@ -812,7 +834,7 @@ server.tool(
 const transport = new StdioServerTransport();
 
 log('INFO', `Kanban API URL: ${KANBAN_API_URL}`);
-log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_release_task, kanban_add_artifact, kanban_read_artifact');
+log('INFO', 'Tools registered: kanban_agent_rules, kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_release_task, kanban_add_artifact, kanban_read_artifact');
 
 // What harness runs this: it says so when it connects, and goes with the claim as a hint.
 server.server.oninitialized = () => setClientName(server.server.getClientVersion()?.name);

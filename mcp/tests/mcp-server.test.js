@@ -28,7 +28,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, '..', '..');
 const MCP_SERVER_PATH = join(__dirname, '..', 'mcp-server.js');
 const SERVER_JS_PATH = join(PROJECT_ROOT, 'server.js');
-const { baseInstructions } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
+const { baseInstructions, RULES_FIRST_LINE, RULES_REMINDER } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
 // What the test server's installation adds to the rules for agents: proof that the MCP server
 // passes on what the server serves, not only the text it ships with.
 const INSTANCE_RULE = 'Friction with Prism goes to the space Feedback (FB).';
@@ -215,10 +215,35 @@ describe('MCP handshake', () => {
   it('gives the agent the rules Prism serves, with what its installation adds', async () => {
     const { instructions } = initializeResponse.result;
     const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
-    assert.equal(instructions, served.text);
-    assert.ok(instructions.startsWith(baseInstructions()));
+    assert.equal(instructions, `${RULES_FIRST_LINE}\n\n${served.text}`);
+    assert.ok(served.text.startsWith(baseInstructions()));
     assert.ok(instructions.includes(`## On this Prism\n\n${INSTANCE_RULE}`));
     assert.match(instructions, /kanban_claim_task/);
+  });
+
+  it('sends the agents that see only the first line of its instructions to kanban_agent_rules', () => {
+    const [first] = initializeResponse.result.instructions.split('\n', 1);
+    assert.equal(first, RULES_FIRST_LINE);
+    assert.match(first, /call kanban_agent_rules once/);
+    // pi shows the first line of a server's instructions, cut at 250 characters.
+    assert.ok(first.length <= 250, `${first.length} characters`);
+  });
+
+  it('kanban_agent_rules gives the same text as GET /api/v1/agent-instructions', async () => {
+    const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
+    const resp = await callTool('kanban_agent_rules', {}, 101);
+    assert.equal(resp.result.isError, undefined);
+    assert.deepEqual(resp.result.content, [{ type: 'text', text: served.text }]);
+    assert.ok(resp.result.content[0].text.includes(INSTANCE_RULE));
+  });
+
+  it('the tools an agent starts with remind it of the rules, for harnesses that leave the instructions out', async () => {
+    const { tools } = (await rpc('tools/list', {}, 102)).result;
+    const described = Object.fromEntries(tools.map((t) => [t.name, t.description]));
+    assert.equal(RULES_REMINDER, 'Before your first Prism task in a session, call kanban_agent_rules once and follow it.');
+    for (const name of ['kanban_find_issues', 'kanban_claim_task']) assert.ok(described[name].endsWith(RULES_REMINDER), name);
+    assert.match(described.kanban_agent_rules, /GET \/api\/v1\/agent-instructions/);
+    assert.deepEqual(tools.find((t) => t.name === 'kanban_agent_rules').inputSchema.properties ?? {}, {});
   });
 
   it('tools/list includes all core CRUD tools and kanban_search_tasks', async () => {
@@ -655,7 +680,7 @@ describe('a Prism that does not answer', () => {
         params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
       }) + '\n');
       const resp = await answer;
-      assert.equal(resp.result.instructions, `${baseInstructions()}\n`);
+      assert.equal(resp.result.instructions, `${RULES_FIRST_LINE}\n\n${baseInstructions()}\n`);
       assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`);
     } finally {
       proc.kill('SIGTERM');
@@ -810,7 +835,7 @@ describe('error handling', () => {
     const initResp = await getNextMessage2();
     assert.ok(initResp.result);
     // Without a Prism to ask, the rules this package ships with.
-    assert.equal(initResp.result.instructions, `${baseInstructions()}\n`);
+    assert.equal(initResp.result.instructions, `${RULES_FIRST_LINE}\n\n${baseInstructions()}\n`);
 
     mcpProc2.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
 

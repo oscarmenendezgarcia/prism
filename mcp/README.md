@@ -39,9 +39,10 @@ shows it on the card («Codex · Pam»). Nothing about who is acting comes from 
 
 ## The tools
 
-Twenty-one, in five groups. Working an issue is the second and third:
+Twenty-two, in five groups. Working an issue is the second and third:
 
-- **Reading the board** — `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
+- **Reading the board** — `kanban_agent_rules` (the rules for agents, for harnesses that do not put
+  the server's `instructions` in the context, such as Hermes and pi), `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
   `kanban_search_tasks`, `kanban_get_task`
 - **Working an issue** — `kanban_claim_task`, `kanban_report_progress`, `kanban_block_task`,
   `kanban_submit_task`, `kanban_release_task`
