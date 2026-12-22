@@ -1,6 +1,6 @@
 /**
  * Tests for ThemeToggle component.
- * ADR-003 §4A.5: cycles system -> light -> dark -> system, correct icons,
+ * Cycles light -> dark -> system -> light (light is the default, «B · Papel»), correct icons,
  * accessible aria-label, pure UI component.
  */
 
@@ -39,59 +39,51 @@ afterEach(() => {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('ThemeToggle', () => {
-  it('renders a button', () => {
+  it('starts light, the default of «B · Papel»', () => {
     render(<ThemeToggle />);
-    expect(screen.getByRole('button')).toBeInTheDocument();
-  });
-
-  it('shows brightness_auto icon when theme is system (default)', () => {
-    render(<ThemeToggle />);
-    expect(screen.getByText('brightness_auto')).toBeInTheDocument();
-  });
-
-  it('has accessible aria-label for system mode', () => {
-    render(<ThemeToggle />);
-    expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Switch to light mode');
-  });
-
-  it('cycles from system to light on first click', () => {
-    render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('light_mode')).toBeInTheDocument();
     expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Switch to dark mode');
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'button');
   });
 
-  it('cycles from light to dark on second click', () => {
+  it('cycles from light to dark on first click', () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button')); // system -> light
-    fireEvent.click(screen.getByRole('button')); // light -> dark
+    fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('dark_mode')).toBeInTheDocument();
     expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Switch to system mode');
   });
 
-  it('cycles from dark back to system on third click', () => {
+  it('cycles from dark to system on second click', () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button')); // system -> light
     fireEvent.click(screen.getByRole('button')); // light -> dark
     fireEvent.click(screen.getByRole('button')); // dark -> system
     expect(screen.getByText('brightness_auto')).toBeInTheDocument();
     expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Switch to light mode');
   });
 
-  it('persists theme to localStorage on click', () => {
+  it('cycles from system back to light on third click', () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button')); // system -> light
-    expect(localStorage.getItem('prism-theme')).toBe('light');
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('light_mode')).toBeInTheDocument();
+  });
+
+  it('persists theme to localStorage on click, system too', () => {
+    render(<ThemeToggle />);
+    fireEvent.click(screen.getByRole('button')); // light -> dark
+    expect(localStorage.getItem('prism-theme')).toBe('dark');
+    fireEvent.click(screen.getByRole('button')); // dark -> system
+    expect(localStorage.getItem('prism-theme')).toBe('system');
   });
 
   it('applies dark class to html element when cycling to dark', () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button')); // system -> light
-    fireEvent.click(screen.getByRole('button')); // light -> dark
+    fireEvent.click(screen.getByRole('button'));
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
-  it('removes dark class from html element when cycling to light', () => {
+  it('removes dark class from html element when cycling to system with a light OS', () => {
     document.documentElement.classList.add('dark');
     localStorage.setItem('prism-theme', 'dark');
     render(<ThemeToggle />);

@@ -296,10 +296,13 @@ describe('FilterBar', () => {
   });
 
   it('says how many issues that leaves, by view', () => {
-    useAppStore.setState({ view: 'board', columnTotals: { todo: 3, done: 1 } });
+    const statuses = [{ id: 'todo', name: 'To do', category: 'todo' as const }, { id: 'done', name: 'Done', category: 'done' as const }];
+    useAppStore.setState({ view: 'board', columnTotals: { todo: 3, done: 1 }, activeSpaceId: 'sp-progress', spaces: [{ id: 'sp-progress', name: 'S', statuses, createdAt: '', updatedAt: '' }] } as never);
     useListStore.setState({ total: 9 });
     const { rerender } = render(<FilterBar />);
-    expect(screen.getByTestId('filter-total').textContent).toBe('4 issues');
+    // The board says how far along it is: «1 of 4 done», and «1/4» on a phone.
+    expect(screen.getByText('1 of 4 done')).toBeInTheDocument();
+    expect(screen.getByText('1/4')).toBeInTheDocument();
     act(() => useAppStore.setState({ view: 'list' }));
     rerender(<FilterBar />);
     expect(screen.getByTestId('filter-total').textContent).toBe('9 issues');

@@ -25,7 +25,8 @@ function renderHeader() {
 describe('Header', () => {
   it('renders Prism title', () => {
     renderHeader();
-    expect(screen.getByText('Prism')).toBeInTheDocument();
+    // «B · Papel» writes the name in lower case, beside a violet square.
+    expect(screen.getByText('prism')).toBeInTheDocument();
   });
 
   it('renders New issue button', () => {

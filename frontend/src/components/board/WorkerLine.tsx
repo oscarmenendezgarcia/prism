@@ -130,7 +130,7 @@ export function WorkerLineCompact({ task }: { task: Task }) {
     : view ? `${WORKER_STATE_TEXT[view]} · ${seen}` : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`;
   return (
     <span className="flex flex-col items-start gap-1 min-w-0 text-left" data-testid="worker-line-compact">
-      <span data-testid="worker-chip" data-state={view ?? 'authorship'} className="flex items-center gap-[7px] min-w-0 max-w-full">
+      <span data-testid="worker-chip" data-state={view ?? 'authorship'} className="flex items-center gap-[7px] flex-shrink-0 max-w-full">
         {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />}
         <WorkerMark worker={who} />
         <AgentName who={who} quiet={!view} />

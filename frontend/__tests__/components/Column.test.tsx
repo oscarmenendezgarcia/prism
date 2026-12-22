@@ -65,10 +65,10 @@ describe('Column', () => {
   it('shows a dot that says how far along the status is', () => {
     const dot = (container: HTMLElement) => container.querySelector('h2 > span');
     const first = renderColumn(IN_PROGRESS);
-    expect(dot(first.container)).toHaveClass('bg-primary');
+    expect(dot(first.container)).toHaveClass('bg-col-in-progress');
     first.unmount();
     const second = renderColumn(IN_REVIEW);
-    expect(dot(second.container)).toHaveClass('bg-warning');
+    expect(dot(second.container)).toHaveClass('bg-col-review');
   });
 
   it('shows task count in header', () => {

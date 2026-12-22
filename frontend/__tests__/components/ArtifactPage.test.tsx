@@ -60,7 +60,7 @@ describe('the page of a source', () => {
     expect(await screen.findByTestId('artifact-progress')).toHaveTextContent('1 of 4 done');
     const bar = within(column()).getByTestId('progress-bar');
     // Done first, then what is furthest along, then what is to do.
-    expect([...bar.children].map((s) => s.className.match(/bg-[\w-]+/)?.[0])).toEqual(['bg-success', 'bg-warning', 'bg-primary', 'bg-text-disabled']);
+    expect([...bar.children].map((s) => s.className.match(/bg-[\w-]+/)?.[0])).toEqual(['bg-col-done', 'bg-col-review', 'bg-col-in-progress', 'bg-col-todo']);
     expect(within(column()).getByTestId('progress-legend')).toHaveTextContent('1 in review1 in progress1 to do');
   });
 
