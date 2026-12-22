@@ -88,7 +88,8 @@ describe('SpaceTab — active state', () => {
     const tab = screen.getByRole('tab');
     expect(tab.className).toContain('font-extrabold');
     expect(tab.className).toContain('sm:text-[28px]');
-    expect(tab.className).toContain('-order-1');
+    // First by its place in the DOM (SpaceTabs), not by CSS order, which the keyboard does not follow.
+    expect(tab.className).not.toContain('-order-1');
   });
 
   it('active tab has no chip around it', () => {

@@ -97,9 +97,9 @@ export function SpaceTab({
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
         // Focus ring
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        // Active: the title of the page, before the others. Inactive: grey type beside it.
+        // Active: the title of the page (SpaceTabs puts it first). Inactive: grey type beside it.
         active
-          ? '-order-1 text-[24px] sm:text-[28px] font-extrabold tracking-[-0.035em] text-text-primary'
+          ? 'text-[24px] sm:text-[28px] font-extrabold tracking-[-0.035em] text-text-primary'
           : 'text-[15px] font-semibold text-text-tertiary hover:text-text-primary',
         // Drag states
         isDragging ? 'opacity-40' : '',
