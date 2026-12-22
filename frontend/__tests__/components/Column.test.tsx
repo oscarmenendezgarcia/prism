@@ -86,6 +86,15 @@ describe('Column', () => {
     expect(screen.getByText('No issues here')).toBeInTheDocument();
   });
 
+  // From sm on a column is as tall as the longest: the note of an empty one is centred in what the
+  // board shows (100cqh, <main> being a size container) under the name, not in the whole column.
+  it('centres the note of an empty column in what the board shows, not in the column', () => {
+    renderColumn(TODO, []);
+    const note = screen.getByText('No issues here').closest('[role="list"] > div')!;
+    expect(note).toHaveClass('flex-1', 'sm:flex-none', 'sm:h-[calc(100cqh-93.75px)]');
+    expect(note.className).not.toMatch(/sticky/);
+  });
+
   it('picks the EmptyState by the category of the status', () => {
     renderColumn(IN_REVIEW);
     expect(screen.getByText('Nothing here')).toBeInTheDocument();

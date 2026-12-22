@@ -167,7 +167,7 @@ describe('Board — rendering', () => {
     useAppStore.setState({ tasks: TASKS_FIXTURE });
     render(<Board />);
     const main = screen.getByRole('main');
-    expect(main).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'sm:overflow-y-auto', 'sm:scroll-pt-18');
+    expect(main).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'sm:overflow-y-auto', 'sm:scroll-pt-18', 'sm:[container-type:size]');
     const panels = screen.getAllByRole('tabpanel');
     const grid = panels[0].parentElement!;
     // A fixed row would make each list as tall as the board, and each would scroll on its own.
@@ -178,6 +178,9 @@ describe('Board — rendering', () => {
       const list = within(panel).getByRole('list');
       expect(list).toHaveClass('flex-1', 'overflow-y-auto', 'sm:overflow-y-visible');
       expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-0', 'z-10', '-mt-7', 'pt-8', 'bg-background');
+      // Painting contained: Chrome then gives each stuck name a layer of its own, opaque, and its text
+      // keeps its subpixel (squashed with the next column's, gutter and all, it went grey).
+      expect(within(panel).getByTestId('column-header')).toHaveClass('[contain:paint]');
     }
   });
 });
