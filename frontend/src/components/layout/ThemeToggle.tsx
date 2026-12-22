@@ -44,7 +44,7 @@ export function ThemeToggle() {
       type="button"
       onClick={handleClick}
       aria-label={LABEL[theme]}
-      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary press leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      className="inline-flex items-center justify-center w-9 h-9 max-sm:touch-hit rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary press leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span
         className="material-symbols-outlined text-lg leading-none"

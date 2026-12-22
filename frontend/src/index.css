@@ -614,6 +614,24 @@ html.dark {
   }
 }
 
+/* The same, only upwards and downwards: for controls that sit side by side with no gap (the
+   segments of the View switch, a card's row of actions on the board). Each keeps its own width,
+   so that its zone never covers its neighbour; together they fill the row, with no dead space. */
+@utility touch-hit-y {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--spacing-touch));
+    translate: 0 -50%;
+  }
+}
+
 /* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,
    `touch-pad-[21px]`): a transparent border takes it to --spacing-touch, the background stays
    inside it, and a negative margin gives the space back, so the row keeps its height. */
