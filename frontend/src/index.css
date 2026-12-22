@@ -158,6 +158,19 @@
   --shadow-modal:        0 0 0 1px rgba(27, 26, 38, 0.06), 0 24px 80px -16px rgba(27, 26, 38, 0.28);
   --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(27, 26, 38, 0.14);
 
+  /* ── Spacing: what repeats, by name; the rest is the 4px scale (p-4 = 16px) ──
+     «Aire en Papel» (Oscar, 22/12/2026): a card with room inside, and more room
+     between cards than inside them, so that each one reads as one thing. */
+  --spacing-card-x:     1.25rem;   /* 20px: a card's side padding */
+  --spacing-card-y:     1.125rem;  /* 18px: its top and bottom padding */
+  --spacing-card-stack: 0.875rem;  /* 14px between cards; 12px on the phone (below) */
+  /* The page's side margin grows with the screen: 4% of the width, from 32 to 72px; 20px on the
+     phone (below). The header, the spaces, the view bar and the board share it. */
+  --spacing-page:       clamp(2rem, 4vw, 4.5rem);
+  /* Full-width rows (the list) reach 8px past the margin, so their hover shows around the content. */
+  --spacing-page-bleed: calc(var(--spacing-page) - 0.5rem);
+  --spacing-gutter:     2rem;      /* 32px between the board's columns */
+
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
   --radius-xs:    6px;
@@ -328,6 +341,14 @@ html.dark {
   --shadow-lg:           0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.70);
   --shadow-modal:        0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 80px -16px rgba(0, 0, 0, 0.70);
   --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(0, 0, 0, 0.50);
+}
+
+/* The phone: a fixed margin, and cards a little closer, for its height. Unlayered, so that it wins over @theme. */
+@media (width < 40rem) {
+  :root {
+    --spacing-page:       1.25rem;
+    --spacing-card-stack: 0.75rem;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

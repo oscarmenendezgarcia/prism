@@ -23,7 +23,7 @@ export function Header() {
 
   return (
     // «B · Papel»: no border, no glass; the header sits on the page.
-    <header className="flex items-center gap-2.5 h-header px-3.5 sm:px-8 bg-background sticky top-0 z-[100]">
+    <header className="flex items-center gap-2.5 h-header px-page bg-background sticky top-0 z-[100]">
       {/* Brand */}
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className="w-[22px] h-[22px] rounded-[7px] bg-primary" aria-hidden="true" />

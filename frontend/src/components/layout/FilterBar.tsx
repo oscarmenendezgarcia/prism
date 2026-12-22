@@ -90,7 +90,7 @@ export function FilterBar() {
   return (
     <div
       data-testid="filter-bar"
-      className="relative z-20 flex items-center gap-1.5 sm:gap-2 h-11 px-3.5 sm:px-8 flex-shrink-0"
+      className="relative z-20 flex items-center gap-1.5 sm:gap-2 h-11 mt-1.5 sm:mt-2 px-page flex-shrink-0"
     >
       {/* A segmented control: the view on screen is the white one. */}
       <div role="group" aria-label="View" className="flex items-center p-[3px] rounded-full bg-surface-variant flex-shrink-0">

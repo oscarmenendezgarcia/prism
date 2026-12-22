@@ -528,13 +528,13 @@ describe('TaskCard — card wrapper styles', () => {
     ).toContain('relative');
   });
 
-  it('article uses the padding of «B · Papel»', () => {
+  it('article uses the padding tokens of «Aire en Papel»', () => {
     const { container } = render(
       <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
     );
     const className = container.querySelector('[data-testid="task-card"]')?.className;
-    expect(className).toContain('px-4');
-    expect(className).toContain('py-3.5');
+    expect(className).toContain('px-card-x');
+    expect(className).toContain('py-card-y');
   });
 
   it('article has the radius and the shadow of a card', () => {

@@ -272,7 +272,7 @@ export function IssueList() {
 
   return (
     <main role="main" className="relative h-full bg-background">
-      <div ref={scrollerRef} onScroll={onScroll} data-testid="issue-list" className="h-full overflow-auto sm:px-6">
+      <div ref={scrollerRef} onScroll={onScroll} data-testid="issue-list" className="h-full overflow-auto px-page-bleed">
         <table aria-rowcount={count + 1} className="w-full table-fixed border-collapse">
           <caption className="sr-only">Issues</caption>
           <thead className="sticky top-0 z-10 bg-background">

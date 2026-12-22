@@ -69,8 +69,9 @@ export function SpaceTabs() {
       pinnedIds: forcedVisibleIds,
       activeId: activeSpaceId ?? undefined,
       measureKey: pinnedSetKey,
-      // 130 = nav left padding (32) + overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety
-      reservedTrailingPx: 130,
+      // 98 = overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety; the nav's padding (the
+      // page margin) is taken off the width by the hook.
+      reservedTrailingPx: 98,
       gapPx: 22,
     });
 
@@ -179,7 +180,7 @@ export function SpaceTabs() {
     <nav
       ref={containerRef as React.RefCallback<HTMLElement>}
       // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
-      className="flex items-end gap-1.5 h-[52px] sm:pb-1.5 pl-3.5 sm:pl-8 overflow-hidden"
+      className="flex items-end gap-1.5 h-13 sm:h-15 sm:pb-1.5 pl-page overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
