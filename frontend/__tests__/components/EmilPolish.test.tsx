@@ -111,6 +111,57 @@ describe('ContextMenu — keyboard', () => {
   });
 });
 
+describe('ContextMenu inside a dialog', () => {
+  it('Escape closes only the menu, not the dialog under it', () => {
+    const onModalClose = vi.fn();
+    const onMenuClose = vi.fn();
+    render(
+      <Modal open onClose={onModalClose}>
+        <ContextMenu open anchorRect={rect()} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={onMenuClose} />
+      </Modal>,
+    );
+    fireEvent.keyDown(document.activeElement ?? document, { key: 'Escape' });
+    expect(onMenuClose).toHaveBeenCalledTimes(1);
+    expect(onModalClose).not.toHaveBeenCalled();
+  });
+
+  it('gives the focus back to the control under its anchor when the click focused nothing (Safari)', () => {
+    function Harness() {
+      const [anchor, setAnchor] = useState<DOMRect | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setAnchor(anchor ? null : rect())}>Open</button>
+          <ContextMenu open={!!anchor} anchorRect={anchor} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={() => setAnchor(null)} />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => opener;
+    try {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      fireEvent.click(opener);   // no focus, as in Safari
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      document.elementFromPoint = original;
+    }
+  });
+});
+
+describe('Tooltip — resize', () => {
+  it('closes when the window is resized', () => {
+    vi.useFakeTimers();
+    render(<Tooltip label="Resize me"><button type="button">r</button></Tooltip>);
+    fireEvent.pointerEnter(screen.getByRole('button').parentElement!);
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getByText('Resize me')).toBeInTheDocument();
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByText('Resize me')).not.toBeInTheDocument();
+  });
+});
+
 describe('Modal — instant (⌘K)', () => {
   it('has no animation and is gone in the same commit as open turns false', () => {
     const { rerender } = render(<Modal open onClose={() => {}} instant><input aria-label="q" /></Modal>);

@@ -53,21 +53,32 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
     };
   }, [open, onClose]);
 
-  // Close on Escape
+  // Close on Escape: only the menu. On the window, capturing, before any dialog under it (a modal,
+  // the issue's detail) hears it on the document and closes too.
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
     };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
   }, [open, onClose]);
 
   // Focus: into the menu when it opens, back to what opened it when it closes — unless the
   // focus already went somewhere else on purpose (a dialog an item opened, a field clicked).
   useEffect(() => {
     if (!shown) return undefined;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // What opened it: the focused control, or — Safari does not focus a button it clicks — the
+    // control under the middle of the anchor.
+    const focusedNow = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement : null;
+    const underAnchor = anchorRect
+      ? document.elementFromPoint?.(anchorRect.left + anchorRect.width / 2, anchorRect.top + anchorRect.height / 2)
+        ?.closest<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"])')
+      : null;
+    const opener = focusedNow ?? underAnchor ?? null;
     menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
     const menu = menuRef.current;
     return () => {
@@ -75,6 +86,7 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
       const lost = !focused || focused === document.body || Boolean(menu?.contains(focused));
       if (lost && opener?.isConnected) opener.focus();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, with its anchor then
   }, [shown]);
 
   if (!shown) return null;
