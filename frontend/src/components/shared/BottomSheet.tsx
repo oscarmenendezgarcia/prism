@@ -31,14 +31,17 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
   close.current = onClose;
   // Still on screen while it goes down after `open` turned false.
   const [shown, setShown] = useState(open);
-  const drag = useRef<{ id: number; y: number; at: number; dy: number } | null>(null);
+  const drag = useRef<{ id: number; y: number; dy: number; samples: { dy: number; at: number }[] } | null>(null);
+  // In the DOM while open, and while it goes down after: open and its dialog arrive in the same
+  // commit, so the focus trap and the rise find it.
+  const mounted = open || shown;
 
   useFocusTrap(sheet, open);
 
   // Leaving: down by its own height (or a fade), from wherever a finger left it.
   useEffect(() => {
     if (open) {
-      setShown(true);
+      if (!shown) setShown(true);
       return undefined;
     }
     if (!shown) return undefined;
@@ -62,6 +65,9 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
   useEffect(() => {
     if (!open) return undefined;
     opener.current = document.activeElement as HTMLElement | null;
+    // Opened again while it was going down: that exit (which holds its end) is over.
+    for (const el of [sheet.current, backdrop.current]) el?.getAnimations?.().forEach((a) => a.cancel());
+    if (sheet.current) sheet.current.style.transform = '';
     requestAnimationFrame(() => sheet.current?.focus());
     // Rises from below its own height. WAAPI without fill: once up, no transform is left on it.
     if (!prefersReducedMotion()) {
@@ -77,18 +83,23 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
       close.current();
     };
     document.addEventListener('keydown', onKeyDown, true);
+    const el = sheet.current;
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
-      if (opener.current?.isConnected) opener.current.focus();
+      drag.current = null;
+      // Back to what opened it, unless the focus went somewhere else on purpose (a dialog).
+      const focused = document.activeElement;
+      const lost = !focused || focused === document.body || Boolean(el?.contains(focused));
+      if (lost && opener.current?.isConnected) opener.current.focus();
     };
   }, [open]);
 
-  if (!shown) return null;
+  if (!mounted) return null;
 
   // ── Drag the handle down to close ──────────────────────────────────────────
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current || !open) return;   // one finger at a time: a second one is ignored
-    drag.current = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dy: 0 };
+    drag.current = { id: e.pointerId, y: e.clientY, dy: 0, samples: [{ dy: 0, at: e.timeStamp }] };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -97,6 +108,7 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
     const raw = e.clientY - d.y;
     // Up, past where it rests, it gives less and less, as a real thing would.
     d.dy = raw >= 0 ? raw : -Math.sqrt(-raw) * 2;
+    d.samples = [...d.samples.filter((s) => e.timeStamp - s.at < 100), { dy: d.dy, at: e.timeStamp }];
     sheet.current.style.transform = `translateY(${d.dy}px)`;
   };
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -105,7 +117,9 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
     drag.current = null;
     const el = sheet.current;
     if (!el) return;
-    const velocity = d.dy / Math.max(1, e.timeStamp - d.at);
+    // How fast it was going at the end (the last 100ms), not on average: a slow pull and a flick count.
+    const first = d.samples.find((s) => e.timeStamp - s.at < 100) ?? d.samples[d.samples.length - 1];
+    const velocity = (d.dy - first.dy) / Math.max(1, e.timeStamp - first.at);
     if (e.type === 'pointerup' && (d.dy > el.offsetHeight / 4 || (d.dy > 8 && velocity > FLICK_PX_PER_MS))) {
       close.current();   // the exit starts from where the finger left it
       return;
@@ -142,6 +156,7 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
+          onLostPointerCapture={onPointerEnd}
         />
         <div className="min-h-0 overflow-y-auto">{children}</div>
       </div>

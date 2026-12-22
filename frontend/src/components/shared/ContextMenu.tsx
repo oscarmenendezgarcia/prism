@@ -88,7 +88,7 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
     if (all.length === 0) return;
     const at = all.indexOf(document.activeElement as HTMLElement);
     const next = e.key === 'ArrowDown' ? all[(at + 1) % all.length]
-      : e.key === 'ArrowUp' ? all[(at - 1 + all.length) % all.length]
+      : e.key === 'ArrowUp' ? all[at <= 0 ? all.length - 1 : at - 1]
       : e.key === 'Home' ? all[0]
       : e.key === 'End' ? all[all.length - 1]
       : null;

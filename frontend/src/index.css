@@ -564,7 +564,8 @@ html.dark {
 }
 
 /* Anything pressable gives way a little under the finger or the mouse: the interface heard it.
-   Its own transition, so that it can sit beside transition-colors or transition-ui on any control.
+   It is the control's whole transition (colours, shadow, opacity and the scale): use it instead of
+   transition-colors or transition-ui, not beside them, since only one transition-property wins.
    Only while pressed: at rest it has no scale, and so no layer of its own (no grey text). */
 @utility press {
   transition-property: color, background-color, border-color, box-shadow, opacity, scale;

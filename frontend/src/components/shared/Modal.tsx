@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
+import { duration } from '@/utils/motion';
 
 const ModalCloseContext = createContext<(() => void) | null>(null);
-
-/** How long a dialog takes to leave: --duration-exit, the length of animate-modal-out. */
-const EXIT_MS = 120;
 
 interface ModalProps {
   open: boolean;
@@ -14,7 +12,8 @@ interface ModalProps {
   children: React.ReactNode;
   className?: string;
   role?: 'dialog' | 'alertdialog';
-  /** Override enter/exit animation classes on the content box. */
+  /** Override enter/exit animation classes on the content box. One that moves needs its fade
+   *  under reduced motion in index.css, as animate-scale-in has. */
   enterAnimation?: string;
   exitAnimation?: string;
   /**
@@ -44,7 +43,7 @@ export function Modal({
   instant = false,
 }: ModalProps) {
   // As long as the exit animation (--animate-modal-out); nothing to wait for without one.
-  const exitMs = instant ? 0 : EXIT_MS;
+  const exitMs = instant ? 0 : duration('--duration-exit');
   const overlayRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -131,7 +130,8 @@ export function Modal({
   const backdropMotion = instant ? '' : isClosing ? 'animate-backdrop-out' : 'animate-backdrop-in';
   const boxMotion = instant ? '' : isClosing ? exitAnimation : enterAnimation;
 
-  if (!isVisible && !open) return null;
+  // Instant: gone in the same commit as open turns false, not a frame later.
+  if (instant ? !open : !isVisible && !open) return null;
 
   return createPortal(
     <ModalCloseContext.Provider value={handleClose}>

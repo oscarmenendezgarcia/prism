@@ -31,7 +31,7 @@ export function Tooltip({ label, children, className = '' }: TooltipProps) {
   const bubble = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [state, setState] = useState<null | { instant: boolean }>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; below: boolean } | null>(null);
 
   const show = () => {
     clearTimeout(timer.current);
@@ -49,11 +49,17 @@ export function Tooltip({ label, children, className = '' }: TooltipProps) {
     if (!state) return undefined;
     openCount += 1;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
+    // The focus went elsewhere, or the page scrolled under it: it no longer points at its control.
+    const onAway = (e: Event) => { if (e.type === 'scroll' || !anchor.current?.contains(e.target as Node)) hide(); };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onAway);
+    window.addEventListener('scroll', onAway, true);
     return () => {
       openCount -= 1;
       lastClosedAt = performance.now();
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onAway);
+      window.removeEventListener('scroll', onAway, true);
     };
   }, [state]);
 
@@ -66,7 +72,8 @@ export function Tooltip({ label, children, className = '' }: TooltipProps) {
     const b = bubble.current.getBoundingClientRect();
     const left = Math.min(Math.max(8, a.left + a.width / 2 - b.width / 2), window.innerWidth - b.width - 8);
     const above = a.top - b.height - 6;
-    setPlace({ left: Math.round(left), top: Math.round(above >= 8 ? above : a.bottom + 6) });
+    const below = above < 8;
+    setPlace({ left: Math.round(left), top: Math.round(below ? a.bottom + 6 : above), below });
   }, [state, label]);
 
   return (
@@ -87,7 +94,7 @@ export function Tooltip({ label, children, className = '' }: TooltipProps) {
           data-testid="tooltip"
           data-instant={state.instant || undefined}
           style={{ position: 'fixed', left: place?.left ?? -9999, top: place?.top ?? -9999 }} // lint-ok: runtime-computed position from getBoundingClientRect()
-          className={`z-[300] pointer-events-none whitespace-nowrap px-2 py-1 rounded-md bg-text-primary text-background text-xs font-semibold shadow-md origin-bottom ${
+          className={`z-[300] pointer-events-none whitespace-nowrap px-2 py-1 rounded-md bg-text-primary text-background text-xs font-semibold shadow-md ${place?.below ? 'origin-top' : 'origin-bottom'} ${
             state.instant || !place ? '' : 'animate-tooltip-in'
           }`}
         >

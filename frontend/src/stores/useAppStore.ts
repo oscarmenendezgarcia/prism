@@ -35,6 +35,7 @@ import type {
 import { safeStorage } from '@/utils/safeStorage';
 import { boardIndex, keepUnchanged, localToday, mapBoard, own } from '@/utils/issues';
 import { DEFAULT_SORT, cleanFilters, hasFilters } from '@/utils/issueFilters';
+import { duration } from '@/utils/motion';
 
 /** Key used to persist the active space across page reloads. */
 const ACTIVE_SPACE_KEY = 'prism-active-space';
@@ -165,7 +166,7 @@ interface AppState {
 
   // Toast
   toast: ToastState | null;
-  /** T-1: true while the toast leaves (--duration-exit, 120ms) before it is cleared */
+  /** T-1: true while the toast leaves (--duration-exit) before it is cleared */
   toastLeaving: boolean;
   showToast: (message: string, type?: 'success' | 'error' | 'info', action?: { label: string; onClick: () => void }) => void;
 
@@ -272,6 +273,8 @@ interface AppState {
 // ---------------------------------------------------------------------------
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+/** The step after it, while it leaves: a new toast must cancel it too, or it would clear the new one. */
+let toastClearTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Saves of an issue so far, to tell a board read before one from one read after. */
 let savesStarted = 0;
@@ -771,15 +774,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   toastLeaving: false,
   showToast: (message, type = 'success', action?) => {
     if (toastTimer) clearTimeout(toastTimer);
+    if (toastClearTimer) clearTimeout(toastClearTimer);
+    toastClearTimer = null;
     set({ toast: { message, type, action }, toastLeaving: false });
     // Toasts with action buttons stay visible longer (6s) so the user can click.
     const displayMs = action ? 6000 : 2800;
     toastTimer = setTimeout(() => {
       set({ toastLeaving: true });
-      setTimeout(() => {
+      toastTimer = null;
+      toastClearTimer = setTimeout(() => {
         set({ toast: null, toastLeaving: false });
-        toastTimer = null;
-      }, 160);
+        toastClearTimer = null;
+      }, duration('--duration-exit'));
     }, displayMs);
   },
 
