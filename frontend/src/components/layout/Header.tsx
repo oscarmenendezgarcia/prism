@@ -62,7 +62,7 @@ export function Header() {
             Search…
           </span>
           <kbd
-            className="inline-flex items-center px-[7px] py-[3px] font-mono text-[11px] font-medium leading-none
+            className="inline-flex items-center px-[7px] py-[3px] font-mono text-[11px] font-medium leading-normal
               text-text-secondary bg-surface-elevated rounded-full shrink-0"
             aria-hidden="true"
           >

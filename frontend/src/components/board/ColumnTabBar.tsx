@@ -20,7 +20,7 @@ export function ColumnTabBar({ statuses, activeColumn, taskCounts, onSelect }: C
     <div
       role="tablist"
       aria-label="Kanban columns"
-      className="flex overflow-x-auto snap-x snap-mandatory scroll-px-4 gap-0.5 px-4 pt-0.5 pb-2 [scrollbar-width:none]"
+      className="flex overflow-x-auto snap-x snap-mandatory scroll-px-4 gap-0.5 px-4 pt-0.5 pb-2 bg-background [scrollbar-width:none]"
     >
       {statuses.map((status) => {
         const { id: column, name: label } = status;

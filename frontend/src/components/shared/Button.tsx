@@ -27,7 +27,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 // separately so a size override never collides with colour utilities.
 // «B · Papel»: every button is a pill. The only filled one on a screen is the primary.
 const base =
-  'inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap transition-ui duration-fast ease-default disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'inline-flex items-center justify-center rounded-full whitespace-nowrap transition-ui duration-fast ease-default disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const sizeClasses: Record<ButtonSize, string> = {
   md: 'gap-1 h-9 px-4 text-sm',
@@ -38,15 +38,15 @@ const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {
   primary:
     'bg-primary text-on-primary font-bold hover:bg-primary-hover active:bg-primary-active active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   secondary:
-    'bg-surface-variant text-text-primary hover:bg-border disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-surface-variant text-text-primary hover:bg-border disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   ghost:
-    'bg-transparent text-text-primary hover:bg-surface-variant disabled:bg-transparent disabled:text-text-disabled',
+    'font-semibold bg-transparent text-text-primary hover:bg-surface-variant disabled:bg-transparent disabled:text-text-disabled',
   tonal:
-    'bg-primary-container text-on-primary-container hover:bg-primary/[0.20] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-primary-container text-on-primary-container hover:bg-primary/[0.20] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   outlined:
-    'bg-transparent text-text-primary border border-border hover:bg-surface-variant disabled:border-border disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-transparent text-text-primary border border-border hover:bg-surface-variant disabled:border-border disabled:text-text-disabled disabled:opacity-50',
   danger:
-    'bg-error text-surface hover:bg-error-hover active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-error text-surface hover:bg-error-hover active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
 };
 
 // Icon variant is fixed-size (32px) and self-contained — size prop does not apply.
