@@ -122,7 +122,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       data-column={column}
     >
       {/* Column header — wireframe S-01/S-02 */}
-      <div className="hidden sm:flex items-center gap-2 px-1 pt-1 pb-3 min-w-0 flex-shrink-0">
+      <div className="hidden sm:flex items-center gap-2 px-1 pt-1 pb-4 min-w-0 flex-shrink-0">
         <h2 className="flex items-center gap-2 min-w-0 text-[15px] leading-[1.45] font-bold tracking-[-0.01em] text-text-primary">
           {status && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
           <span className="truncate">{label}</span>
@@ -143,7 +143,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
         // background, opaque: a scroller that overflows gets a layer of its own, and on a
         // transparent one Chrome draws the text grey instead of with subpixel. Not while a card
         // is dragged over, so the column's tint shows.
-        className={`flex-1 flex flex-col gap-2.5 overflow-y-auto px-4 pt-1.5 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
+        className={`flex-1 flex flex-col gap-2.5 overflow-y-auto px-4 pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (
