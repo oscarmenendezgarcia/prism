@@ -70,7 +70,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
         {/* Left — headline + CTA */}
         <div className="flex flex-col gap-6 md:pt-1">
           <div className="animate-fade-in-up">
-            <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-widest mb-3">
+            <p className="text-[13px] font-bold text-text-primary mb-3">
               Getting started
             </p>
             <h2

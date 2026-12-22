@@ -101,7 +101,7 @@ describe('statusDotClass', () => {
   ];
 
   it('tells apart the categories, and the first in-progress status from the later ones', () => {
-    expect(statuses.map((s) => statusDotClass(s, statuses))).toEqual(['bg-text-disabled', 'bg-primary', 'bg-warning', 'bg-success']);
+    expect(statuses.map((s) => statusDotClass(s, statuses))).toEqual(['bg-col-todo', 'bg-col-in-progress', 'bg-col-review', 'bg-col-done']);
   });
 });
 

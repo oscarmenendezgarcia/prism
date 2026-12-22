@@ -22,70 +22,53 @@ export function Header() {
   const canEdit = useCanEdit();
 
   return (
-    <header className="flex items-center justify-between h-header px-6 bg-surface-elevated glass-heavy border-b border-border sticky top-0 z-[100]">
+    // «B · Papel»: no border, no glass; the header sits on the page.
+    <header className="flex items-center gap-2.5 h-header px-3.5 sm:px-8 bg-background sticky top-0 z-[100]">
       {/* Brand */}
       <div className="flex items-center gap-2 flex-shrink-0">
-        <div className="w-7 h-7 flex items-center justify-center rounded-lg bg-primary/10">
-          <span className="text-primary text-sm font-bold leading-none select-none">◆</span>
-        </div>
-        <h1 className="text-lg font-semibold text-text-primary tracking-tight">Prism</h1>
+        <span className="w-[22px] h-[22px] rounded-[7px] bg-primary" aria-hidden="true" />
+        <h1 className="text-[21px] font-extrabold leading-none tracking-[-0.03em] text-text-primary">prism</h1>
       </div>
 
-      {/* Divider — separates the brand from the mobile search utility so the icon doesn't read as part of the logo.
-          Matches the actions-strip dividers (h-6, mx-2) for a consistent rhythm. */}
-      <div className="md:hidden w-px h-6 bg-border/60 mx-2 flex-shrink-0" aria-hidden="true" />
-
-      {/* Search — compact icon button on the left, only on mobile (md+ shows the full pill in the centre) */}
-      <button
-        type="button"
-        onClick={openGlobalSearch}
-        aria-label={SEARCH_LABEL}
-        className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg flex-shrink-0
-          text-text-secondary hover:text-text-primary hover:bg-surface-variant
-          active:scale-95 motion-reduce:active:scale-100
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
-          transition-[color,background-color,transform] duration-fast ease-default"
-      >
-        <span className="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">search</span>
-      </button>
-
-      {/* Centre: search pill — flex-1 fills the free space; justify-center keeps
-          the capped pill centred once it hits its max-width on wide screens */}
-      <div className="flex flex-1 min-w-0 items-center justify-center gap-3 px-6 lg:px-8">
-        {/* Search pill — visible on md+, hidden on mobile (the icon button above is its entry point) */}
+      {/* Centre: the search pill on md+; on a phone, an icon at the right */}
+      <div className="flex flex-1 min-w-0 items-center justify-end md:justify-center">
         <button
           type="button"
           onClick={openGlobalSearch}
           aria-label={SEARCH_LABEL}
-          className="hidden md:flex flex-1 min-w-0 max-w-2xl items-center gap-2 px-3 h-9
-            bg-surface border border-border rounded-lg
-            hover:border-primary/40 hover:bg-surface-elevated
+          className="md:hidden w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0
+            text-text-secondary hover:text-text-primary hover:bg-surface-variant
+            active:scale-95 motion-reduce:active:scale-100
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
+            transition-[color,background-color,transform] duration-fast ease-default"
+        >
+          <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">search</span>
+        </button>
+        <button
+          type="button"
+          onClick={openGlobalSearch}
+          aria-label={SEARCH_LABEL}
+          className="hidden md:flex w-full max-w-[380px] items-center gap-2 h-9 pl-3 pr-1.5
+            bg-surface-variant rounded-full
+            hover:bg-border
             active:scale-[0.99] motion-reduce:active:scale-100
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            transition-[background-color,border-color,transform] duration-fast ease-default cursor-pointer group"
+            transition-[background-color,transform] duration-fast ease-default cursor-pointer group"
         >
-          <span
-            className="material-symbols-outlined text-[20px] leading-none text-text-secondary group-hover:text-text-primary shrink-0
-              transition-colors duration-fast ease-default"
-            aria-hidden="true"
-          >
+          <span className="material-symbols-outlined text-lg leading-none text-text-secondary shrink-0" aria-hidden="true">
             search
           </span>
-          <span className="flex-1 text-[13px] text-text-disabled group-hover:text-text-secondary text-left select-none
-            transition-colors duration-fast ease-default">
+          <span className="flex-1 text-[13.5px] text-text-tertiary text-left select-none">
             Search…
           </span>
           <kbd
-            className="inline-flex items-center px-1.5 py-0.5
-              text-[10px] font-mono text-text-disabled
-              border border-border rounded
-              bg-surface-variant shrink-0"
+            className="inline-flex items-center px-[7px] py-[3px] font-mono text-[11px] font-medium leading-normal
+              text-text-secondary bg-surface-elevated rounded-full shrink-0"
             aria-hidden="true"
           >
             {SEARCH_HINT}
           </kbd>
         </button>
-
       </div>
 
       <div className="flex items-center gap-2 flex-shrink-0">
@@ -95,6 +78,7 @@ export function Header() {
             variant="primary"
             onClick={openCreateModal}
             aria-label="Add new issue"
+            className="w-11 px-0! sm:w-auto sm:pl-3! sm:pr-4!"
           >
             <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
               add

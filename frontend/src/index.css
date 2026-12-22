@@ -1,5 +1,5 @@
 /* In a layer: its rule for icons sets 24px, and outside a layer it would beat every text-* utility. */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Roboto+Slab:wght@700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap") layer(fonts);
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap") layer(fonts);
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -10,10 +10,11 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    THEME — CSS-first token declaration (Tailwind v4)
-   Light-mode baseline values. html.dark overrides below with the new
-   Trend-A dark palette (violet accent, near-black surfaces, rich motion).
+   «B · Papel» (decided by Oscar, 22/12/2026): white and airy, colour only where
+   something happens (an agent works, someone waits for you). Light is the
+   default; html.dark below is the same design with other values.
 
-   Naming convention (unchanged):
+   Naming convention:
      --color-* → bg-*, text-*, border-* utilities
      --shadow-* → shadow-* utilities
      --radius-* → rounded-* utilities
@@ -24,87 +25,138 @@
 ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Surfaces (light mode — violet-tinted whites) ───────────────────────── */
-  --color-background:        #F3F3F8;
+  /* «B · Papel» sets one line-height, 1.45, and the text inherits it; the small sizes keep it. */
+  --text-xs--line-height: 1.45;
+  --text-sm--line-height: 1.45;
+  --text-base--line-height: 1.45;
+
+  /* ── Surfaces: paper on a warm off-white ───────────────────────────────── */
+  --color-background:        #FAF9F6;
   --color-surface:           #FFFFFF;
-  --color-surface-variant:   rgba(0, 0, 0, 0.04);
-  --color-surface-elevated:  #EAEAF2;
-  --color-surface-sunken:    #EBEBF0;
+  --color-surface-variant:   #EFEDE7;  /* grey pills: search, segmented control, chips */
+  --color-surface-elevated:  #FFFFFF;  /* the active option of a segmented control, menus */
+  --color-surface-sunken:    #F3F1EC;
 
   /* ── Text ─────────────────────────────────────────────────────────────── */
-  --color-text-primary:    #1A1A2E;
-  --color-text-secondary:  rgba(26, 26, 46, 0.66);
-  --color-text-tertiary:   rgba(26, 26, 46, 0.64);
-  --color-text-disabled:   rgba(26, 26, 46, 0.30);
+  --color-text-primary:    #1B1A26;
+  --color-text-secondary:  #5A5966;
+  --color-text-tertiary:   #686774;
+  --color-text-disabled:   rgba(27, 26, 38, 0.30);
 
   /* ── On-surface ───────────────────────────────────────────────────────── */
-  --color-on-surface:            #1A1A2E;
+  --color-on-surface:            #1B1A26;
   --color-on-primary:            #FFFFFF;
-  --color-on-primary-container:  #3B2E9E;
+  --color-on-primary-container:  #4636C9;  /* links and text on the violet tint */
 
-  /* ── Primary accent — Indigo-Violet ────────────────────────────────────── */
-  --color-primary:           #6C60E0;
-  --color-primary-hover:     #5B50C8;
-  --color-primary-active:    #4A40B0;
-  --color-primary-container: rgba(108, 96, 224, 0.10);
+  /* ── Primary accent — violet, used sparingly ─────────────────────────── */
+  --color-primary:           #5746E0;
+  --color-primary-hover:     #4B3BD0;
+  --color-primary-active:    #3F31B8;
+  --color-primary-container: #ECE9FC;
 
   /* ── Secondary ───────────────────────────────────────────────────────── */
-  --color-secondary:       rgba(26, 26, 46, 0.60);
-  --color-secondary-hover: rgba(26, 26, 46, 0.80);
+  --color-secondary:       rgba(27, 26, 38, 0.60);
+  --color-secondary-hover: rgba(27, 26, 38, 0.80);
 
   /* ── Borders ─────────────────────────────────────────────────────────── */
-  --color-border:          rgba(26, 26, 46, 0.12);
-  --color-border-subtle:   rgba(26, 26, 46, 0.06);
-  --color-border-focus:    #6C60E0;
-  --color-border-disabled: rgba(26, 26, 46, 0.06);
+  --color-border:          rgba(27, 26, 38, 0.10);
+  --color-border-subtle:   rgba(27, 26, 38, 0.06);
+  --color-border-focus:    #5746E0;
+  --color-border-disabled: rgba(27, 26, 38, 0.06);
 
-  /* ── Semantic ────────────────────────────────────────────────────────── */
-  --color-error:             #D93025;
-  --color-error-hover:       #C22820;
-  --color-error-container:   rgba(217, 48, 37, 0.10);
-  --color-success:           #1E8E3E;
-  --color-success-container: rgba(30, 142, 62, 0.10);
-  --color-warning:           #F29900;
-  --color-warning-container: rgba(242, 153, 0, 0.10);
-  --color-warning-on:        #7A4F00;
-  --color-info:              #1A73E8;
-  --color-info-container:    rgba(26, 115, 232, 0.10);
+  /* ── Semantic ────────────────────────────────────────────────────────────
+     success/warning come in four parts: the text, the dot, the line around a
+     card with an agent, and the tint behind a note. */
+  --color-error:             #B42318;
+  --color-error-hover:       #981B12;
+  --color-error-container:   #FCE4E1;
+  --color-urgent:            #C2352B;
+  --color-success:           #17753D;
+  --color-success-dot:       #2FB463;
+  --color-success-line:      #58C286;
+  --color-success-container: #E2F3E4;
+  --color-warning:           #E09A00;
+  --color-warning-line:      #E7B13C;
+  --color-warning-container: #FFF1CC;
+  --color-warning-on:        #7D5200;
+  --color-warning-ink:       #3D2C06;
+  --color-info:              #1A6FD8;
+  --color-info-container:    #E5EEFC;
   --color-info-on:           #174EA6;
 
-  /* ── Glass effects ───────────────────────────────────────────────────── */
-  --color-glass-surface-bg: rgba(255, 255, 255, 0.72);
-  --color-glass-heavy-bg:   rgba(255, 255, 255, 0.85);
+  /* ── Glass effects (menus) ───────────────────────────────────────────── */
+  --color-glass-surface-bg: rgba(255, 255, 255, 0.86);
+  --color-glass-heavy-bg:   rgba(250, 249, 246, 0.88);
 
-  /* ── Column accents ──────────────────────────────────────────────────── */
-  --color-col-todo:             rgba(26, 26, 46, 0.15);
-  --color-col-in-progress:      #6C60E0;
-  --color-col-done:             #1E8E3E;
-  --color-col-in-progress-pill: rgba(108, 96, 224, 0.10);
-  --color-col-done-pill:        rgba(30, 142, 62, 0.10);
+  /* ── Columns: one dot per state, no background ───────────────────────── */
+  --color-col-todo:             #8B7BE8;
+  --color-col-in-progress:      #4C8DF0;
+  --color-col-review:           #E09A00;
+  --color-col-done:             #3BA55D;
+  --color-col-in-progress-pill: #E5EEFC;
+  --color-col-done-pill:        #E2F3E4;
 
-  /* ── Badge text colors ───────────────────────────────────────────────── */
-  --color-badge-epic-bg: #6c60e0;
-  --color-badge-feature-text:   #6C60E0;
-  --color-badge-bug-text:       #D93025;
-  --color-badge-tech-debt-text: #E37400;
-  --color-badge-chore-text:     rgba(26, 26, 46, 0.55);
-  --color-badge-done-text:      #1E8E3E;
+  /* ── Badges: solid tint and its text ─────────────────────────────────── */
+  --color-badge-epic-bg:        #5746E0;
+  --color-badge-feature-bg:     #ECE9FC;
+  --color-badge-feature-text:   #4636C9;
+  --color-badge-bug-bg:         #FCE4E1;
+  --color-badge-bug-text:       #B42318;
+  --color-badge-tech-debt-bg:   #FFF1CC;
+  --color-badge-tech-debt-text: #7D5200;
+  --color-badge-chore-bg:       #ECEAE4;
+  --color-badge-chore-text:     #55534C;
+  --color-badge-done-bg:        #E2F3E4;
+  --color-badge-done-text:      #17753D;
+
+  /* ── Harness marks: a square of its tone with white ink ──────────────── */
+  --color-harness-ink:         #FFFFFF;
+  --color-harness-claude-code: #BC4F25;
+  --color-harness-codex:       #3F4A5C;
+  --color-harness-pi:          #1F6F7A;
+  --color-harness-opencode:    #6448C8;
+  --color-harness-hermes:      #8A5A00;
+  --color-harness-codync:      #237A50;
+  --color-harness-cursor:      #4B5260;
+  --color-harness-gemini:      #2F62C0;
+  --color-harness-other:       #646372;
+
+  /* ── People: a round avatar of one tone with white ink ───────────────── */
+  --color-avatar-1: #B4471F;
+  --color-avatar-2: #A23B72;
+  --color-avatar-3: #5746E0;
+  --color-avatar-4: #2E7D4A;
+  --color-avatar-5: #256F76;
+  --color-avatar-6: #2F62C0;
+  --color-avatar-7: #8A5A00;
+  --color-avatar-8: #5B5A68;
 
   /* ── Agent accent colors ─────────────────────────────────────────────── */
-  --color-agent-architect: #9B5CF6;
-  --color-agent-ux:        #EC4899;
-  --color-agent-dev:       #3B82F6;
-  --color-agent-reviewer:  #F59E0B;
-  --color-agent-qa:        #10B981;
+  --color-agent-architect: #7C4DDB;
+  --color-agent-ux:        #C23A85;
+  --color-agent-dev:       #2F62C0;
+  --color-agent-reviewer:  #8A5A00;
+  --color-agent-qa:        #1F7A57;
 
+  /* ── Browser surfaces ────────────────────────────────────────────────── */
+  --color-selection:  rgba(87, 70, 224, 0.22);
+  --color-scrollbar:  rgba(27, 26, 38, 0.18);
+  --color-scrim:      rgba(27, 26, 38, 0.28);
 
-  /* ── Shadows (light mode) ────────────────────────────────────────────── */
-  --shadow-card:       0 1px 3px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-card-hover: 0 8px 24px rgba(108, 96, 224, 0.12), 0 0 0 1px rgba(108, 96, 224, 0.15);
-  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-lg:         0 12px 32px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-modal:      0 24px 80px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  /* ── Shadows: soft, warm, never violet ───────────────────────────────── */
+  --shadow-card:         0 0 0 1px rgba(27, 26, 38, 0.06), 0 1px 2px rgba(27, 26, 38, 0.05), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  --shadow-card-hover:   0 0 0 1px rgba(27, 26, 38, 0.08), 0 4px 14px -6px rgba(27, 26, 38, 0.25);
+  /* A card an agent holds: a whole line in the colour of its state. */
+  --shadow-card-working: 0 0 0 1.5px var(--color-success-line), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  --shadow-card-waiting: 0 0 0 1.5px var(--color-warning-line), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  /* A done card: no paper, only its edge. */
+  --shadow-card-done:    0 0 0 1px var(--color-border);
+  --shadow-segment:      0 1px 2px rgba(27, 26, 38, 0.10);
+  --shadow-sm:           0 1px 2px rgba(27, 26, 38, 0.06);
+  --shadow-md:           0 0 0 1px rgba(27, 26, 38, 0.06), 0 8px 24px -8px rgba(27, 26, 38, 0.18);
+  --shadow-lg:           0 0 0 1px rgba(27, 26, 38, 0.06), 0 16px 40px -12px rgba(27, 26, 38, 0.22);
+  --shadow-modal:        0 0 0 1px rgba(27, 26, 38, 0.06), 0 24px 80px -16px rgba(27, 26, 38, 0.28);
+  --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(27, 26, 38, 0.14);
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
@@ -112,14 +164,16 @@
   --radius-sm:    8px;
   --radius-md:    12px;
   --radius-lg:    16px;
-  --radius-card:  12px;
-  --radius-modal: 16px;
+  --radius-card:  16px;
+  --radius-note:  10px;
+  --radius-doc:   18px;
+  --radius-modal: 18px;
+  --radius-sheet: 22px;
   --radius-full:  9999px;
 
   /* ── Font families ───────────────────────────────────────────────────── */
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
-  --font-slab: "Roboto Slab", Georgia, serif;
 
   /* ── Motion: three durations and one curve, with no bounce ───────────────
      fast responds to the pointer, base opens things, slow moves them. Closing
@@ -136,8 +190,10 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 
   /* ── Animation tokens ────────────────────────────────────────────────── */
-  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.2, 0, 0, 1) both;
-  --animate-scale-in:    scale-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+  /* `backwards`, not `both`: once in, they leave no transform behind. A transform kept for good
+     keeps the dialog in a layer of its own, where Chrome draws text grey instead of in colour. */
+  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  --animate-scale-in:    scale-in 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
   --animate-modal-out:   modal-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
   --animate-backdrop-in: backdrop-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
   --animate-backdrop-out: backdrop-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
@@ -147,91 +203,131 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   DARK MODE OVERRIDES — Trend A: near-black surfaces, violet accent, rich motion
-   Applied when html.dark class is present on <html>.
+   DARK — «B · Papel» in dark: the same tokens with other values, no rule of its
+   own. Applied when html.dark is present (chosen in the theme button).
 ───────────────────────────────────────────────────────────────────────────── */
 
 html.dark {
   /* Base surfaces */
-  --color-background:        #0A0A0F;
-  --color-surface:           #111118;
-  --color-surface-variant:   rgba(255, 255, 255, 0.05);
-  --color-surface-elevated:  #1A1A24;
-  --color-surface-sunken:    #07070B;
+  --color-background:        #121117;
+  --color-surface:           #1C1B24;
+  --color-surface-variant:   #25242F;
+  --color-surface-elevated:  #34333F;
+  --color-surface-sunken:    #0E0D12;
 
   /* Text */
-  --color-text-primary:    rgba(245, 245, 250, 0.96);
-  --color-text-secondary:  rgba(245, 245, 250, 0.60);
-  --color-text-tertiary:   rgba(245, 245, 250, 0.54);
-  --color-text-disabled:   rgba(245, 245, 250, 0.30);
+  --color-text-primary:    #F3F2F7;
+  --color-text-secondary:  #B5B4C2;
+  --color-text-tertiary:   #9392A1;
+  --color-text-disabled:   rgba(243, 242, 247, 0.30);
 
   /* On-surface */
-  --color-on-surface:            rgba(245, 245, 250, 0.96);
-  --color-on-primary:            #FFFFFF;
-  --color-on-primary-container:  rgba(245, 245, 250, 0.90);
+  --color-on-surface:            #F3F2F7;
+  --color-on-primary:            #121117;
+  --color-on-primary-container:  #B8AEFF;
 
-  /* Primary accent — Indigo-Violet #7C6DFA */
-  --color-primary:           #7C6DFA;
-  --color-primary-hover:     #8B7DFB;
-  --color-primary-active:    #6B5CE7;
-  --color-primary-container: rgba(124, 109, 250, 0.15);
+  /* Primary accent */
+  --color-primary:           #8E80FF;
+  --color-primary-hover:     #9D91FF;
+  --color-primary-active:    #7F70F5;
+  --color-primary-container: rgba(142, 128, 255, 0.18);
 
   /* Secondary */
-  --color-secondary:       rgba(245, 245, 250, 0.60);
-  --color-secondary-hover: rgba(245, 245, 250, 0.80);
+  --color-secondary:       rgba(243, 242, 247, 0.60);
+  --color-secondary-hover: rgba(243, 242, 247, 0.80);
 
   /* Borders */
-  --color-border:          rgba(255, 255, 255, 0.08);
-  --color-border-subtle:   rgba(255, 255, 255, 0.04);
-  --color-border-focus:    #7C6DFA;
-  --color-border-disabled: rgba(255, 255, 255, 0.04);
+  --color-border:          rgba(255, 255, 255, 0.10);
+  --color-border-subtle:   rgba(255, 255, 255, 0.06);
+  --color-border-focus:    #B8AEFF;
+  --color-border-disabled: rgba(255, 255, 255, 0.06);
 
   /* Semantic */
-  --color-error:             #FF5A5F;
-  --color-error-hover:       #E5474C;
-  --color-error-container:   rgba(255, 90, 95, 0.12);
-  --color-success:           #3BD671;
-  --color-success-container: rgba(59, 214, 113, 0.12);
-  --color-warning:           #FFB454;
-  --color-warning-container: rgba(255, 180, 84, 0.12);
-  --color-warning-on:        #FFB454;
-  --color-info:              #55C2FF;
-  --color-info-container:    rgba(85, 194, 255, 0.12);
-  --color-info-on:           #55C2FF;
+  --color-error:             #FF9A8F;
+  --color-error-hover:       #FFB2A9;
+  --color-error-container:   rgba(255, 120, 105, 0.16);
+  --color-urgent:            #C93C32;
+  --color-success:           #74DBA0;
+  --color-success-dot:       #4FCB83;
+  --color-success-line:      #2F9E62;
+  --color-success-container: rgba(79, 203, 131, 0.14);
+  --color-warning:           #F0B03B;
+  --color-warning-line:      #B98522;
+  --color-warning-container: rgba(240, 176, 59, 0.14);
+  --color-warning-on:        #F4C063;
+  --color-warning-ink:       #F7E3B5;
+  --color-info:              #6BA4F7;
+  --color-info-container:    rgba(107, 164, 247, 0.14);
+  --color-info-on:           #9DC2FA;
 
   /* Glass effect backgrounds */
-  --color-glass-surface-bg: rgba(17, 17, 24, 0.82);
-  --color-glass-heavy-bg:   rgba(26, 26, 36, 0.90);
+  --color-glass-surface-bg: rgba(28, 27, 36, 0.90);
+  --color-glass-heavy-bg:   rgba(18, 17, 23, 0.88);
 
-  /* Column accents */
-  --color-col-todo:             rgba(255, 255, 255, 0.10);
-  --color-col-in-progress:      #7C6DFA;
-  --color-col-done:             #3BD671;
-  --color-col-in-progress-pill: rgba(124, 109, 250, 0.12);
-  --color-col-done-pill:        rgba(59, 214, 113, 0.12);
+  /* Columns */
+  --color-col-todo:             #9B8DF5;
+  --color-col-in-progress:      #6BA4F7;
+  --color-col-review:           #F0B03B;
+  --color-col-done:             #4FCB83;
+  --color-col-in-progress-pill: rgba(107, 164, 247, 0.14);
+  --color-col-done-pill:        rgba(79, 203, 131, 0.14);
 
-  /* Badge text colors */
-  --color-badge-feature-text:   #9B8BFF;
-  --color-badge-bug-text:       #FF5A5F;
-  --color-badge-tech-debt-text: #FFB454;
-  --color-badge-chore-text:     rgba(245, 245, 250, 0.50);
-  --color-badge-done-text:      #3BD671;
+  /* Badges */
+  --color-badge-feature-bg:     rgba(142, 128, 255, 0.18);
+  --color-badge-feature-text:   #B8AEFF;
+  --color-badge-bug-bg:         rgba(255, 120, 105, 0.16);
+  --color-badge-bug-text:       #FF9A8F;
+  --color-badge-tech-debt-bg:   rgba(240, 176, 59, 0.14);
+  --color-badge-tech-debt-text: #F4C063;
+  --color-badge-chore-bg:       rgba(255, 255, 255, 0.08);
+  --color-badge-chore-text:     #C0BFCB;
+  --color-badge-done-bg:        rgba(79, 203, 131, 0.14);
+  --color-badge-done-text:      #74DBA0;
 
-  /* Agent accent colors — same in both modes */
+  /* Harness marks */
+  --color-harness-claude-code: #B94E24;
+  --color-harness-codex:       #56637A;
+  --color-harness-pi:          #23808C;
+  --color-harness-opencode:    #7058D0;
+  --color-harness-hermes:      #94650A;
+  --color-harness-codync:      #2A8459;
+  --color-harness-cursor:      #5A6170;
+  --color-harness-gemini:      #3A6CC8;
+  --color-harness-other:       #6E6D7C;
+
+  /* People */
+  --color-avatar-1: #C2522A;
+  --color-avatar-2: #AE4580;
+  --color-avatar-3: #6A5AE8;
+  --color-avatar-4: #348A53;
+  --color-avatar-5: #2A7C84;
+  --color-avatar-6: #3A6CC8;
+  --color-avatar-7: #94650A;
+  --color-avatar-8: #666573;
+
+  /* Agent accent colors */
   --color-agent-architect: #A78BFA;
   --color-agent-ux:        #F472B6;
   --color-agent-dev:       #60A5FA;
   --color-agent-reviewer:  #FBBF24;
   --color-agent-qa:        #34D399;
 
-  /* Shadows — dark mode (violet bloom on hover) */
-  --shadow-card:       0 1px 3px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --shadow-card-hover: 0 8px 24px rgba(124, 109, 250, 0.20), 0 0 0 1px rgba(124, 109, 250, 0.25);
-  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.50);
-  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --shadow-lg:         0 12px 32px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --shadow-modal:      0 24px 80px rgba(0, 0, 0, 0.70), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  /* Browser surfaces */
+  --color-selection:  rgba(142, 128, 255, 0.35);
+  --color-scrollbar:  rgba(255, 255, 255, 0.18);
+  --color-scrim:      rgba(0, 0, 0, 0.55);
 
+  /* Shadows: in the dark a card is its edge; the drop shadow would not show */
+  --shadow-card:         0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.40);
+  --shadow-card-hover:   0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px -6px rgba(0, 0, 0, 0.60);
+  --shadow-card-working: 0 0 0 1.5px var(--color-success-line);
+  --shadow-card-waiting: 0 0 0 1.5px var(--color-warning-line);
+  --shadow-segment:      none;
+  --shadow-sm:           0 1px 2px rgba(0, 0, 0, 0.50);
+  --shadow-md:           0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.60);
+  --shadow-lg:           0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.70);
+  --shadow-modal:        0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 80px -16px rgba(0, 0, 0, 0.70);
+  --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(0, 0, 0, 0.50);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -251,11 +347,11 @@ html.dark {
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-text-primary);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -263,15 +359,20 @@ html.dark {
   /* Native controls (date icon, select lists) follow the theme. */
   html.dark { color-scheme: dark; }
 
-  /* Material Symbols Outlined — use font-variation-settings for filled icons */
+  /* Selection and caret carry the palette too. */
+  ::selection { background-color: var(--color-selection); }
+  input, textarea { caret-color: var(--color-primary); }
+
+  /* The class keeps its old name; the face is Material Symbols Rounded at 500 («B · Papel»).
+     Use font-variation-settings for filled icons. */
   .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-    font-family: 'Material Symbols Outlined';
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    font-family: 'Material Symbols Rounded';
+    font-weight: 400;
     font-style: normal;
     display: inline-block;
     line-height: 1;
     text-transform: none;
-    letter-spacing: normal;
     word-wrap: normal;
     white-space: nowrap;
     direction: ltr;
@@ -304,13 +405,13 @@ html.dark {
   }
 
   *:hover {
-    scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+    scrollbar-color: var(--color-scrollbar) transparent;
   }
   *:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--color-scrollbar);
   }
   *:hover::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.22);
+    background: var(--color-text-tertiary);
   }
 }
 
@@ -326,7 +427,7 @@ html.dark {
 
   /* Filled material icon variant (replaces inline style) */
   .icon-filled {
-    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
   }
 
   /* Tight tracking for body copy */
@@ -364,7 +465,7 @@ html.dark {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @utility h-header {
-  height: 64px;
+  height: 56px;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

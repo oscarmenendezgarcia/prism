@@ -9,12 +9,15 @@ import type { Task } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Modal, ModalBody } from '@/components/shared/Modal';
-import { WorkerChip } from '@/components/shared/WorkerChip';
+import { WorkerLine } from '@/components/board/WorkerLine';
 import { useAppStore } from '@/stores/useAppStore';
 import { formatRelativeTime, formatTimeUntil } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerView } from '@/utils/workers';
+
+// What only the detail says about the agent, under the block the card shares.
+const FACTS = 'grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0 mt-3 pt-3 border-t border-border-subtle';
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -76,20 +79,13 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   if (!worker && lastWorker) {
     const prUrl = task.prUrl ?? lastWorker.pr?.url;
     return (
-      <section aria-label="Delivered by" data-testid="worker-panel" className="mb-3 rounded-lg border border-border bg-surface p-3 flex flex-col gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Delivered by</h3>
-        <WorkerChip worker={lastWorker} className="self-start" />
-        <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0">
+      <section aria-label="Delivered by" data-testid="worker-panel" className="rounded-[14px] bg-surface shadow-card px-3.5 py-3 flex flex-col">
+        <div className="mt-[9px]"><WorkerLine task={task} /></div>
+        <dl className={FACTS}>
           <Fact term="When"><time dateTime={lastWorker.submittedAt} title={formatTimestamp(lastWorker.submittedAt)}>{formatRelativeTime(lastWorker.submittedAt)}</time></Fact>
           {lastWorker.model && <Fact term="Model">{lastWorker.model}</Fact>}
           {lastWorker.branch && <Fact term="Branch"><span className="font-mono">{lastWorker.branch}</span></Fact>}
         </dl>
-        {prUrl && (
-          <a href={prUrl} target="_blank" rel="noopener noreferrer" data-testid="worker-pr" className="inline-flex items-center gap-1 text-xs text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-sm self-start">
-            <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">call_merge</span>
-            {lastWorker.pr?.number ? `Pull request #${lastWorker.pr.number}` : 'Pull request'}
-          </a>
-        )}
       </section>
     );
   }
@@ -98,12 +94,13 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   const view = workerView(live, now);
   const sinceSign = formatRelativeTime(live.lastSeenAt, now);
   return (
-    <section aria-label="Working now" data-testid="worker-panel" className="mb-3 rounded-lg border border-border bg-surface p-3 flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Working now</h3>
-      <WorkerChip worker={live} view={view} className="self-start" />
-      <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0">
+    // «B · Papel»: the agent's block is a card with the line of its state, as on the board.
+    // On top, the same block as the card; under it, what only the detail says.
+    <section aria-label="Working now" data-testid="worker-panel" className={`rounded-[14px] bg-surface px-3.5 py-3 flex flex-col ${view === 'working' ? 'shadow-card-working' : view === 'blocked' ? 'shadow-card-waiting' : 'shadow-card'}`}>
+      <div className="mt-[9px]"><WorkerLine task={task} /></div>
+      <dl className={FACTS}>
         <dt className="text-text-tertiary">State</dt>
-        <dd data-testid="worker-state" className={`m-0 min-w-0 break-words ${WORKER_STATE_TONE[view]}`}>
+        <dd data-testid="worker-state" className={`m-0 min-w-0 break-words ${WORKER_STATE_TONE[view]} ${view === 'blocked' ? 'font-semibold' : ''}`}>
           {view === 'blocked'
             ? `${workerStateLine(live, view)} · ${sinceSign}`
             : `${WORKER_STATE_TEXT[view]}${view === 'stale' ? ` for ${sinceSign.replace(' ago', '')}` : ` · last signal ${sinceSign}`}`}

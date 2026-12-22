@@ -151,20 +151,20 @@ export function ArtifactPage(): React.ReactElement | null {
       className="fixed inset-0 z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
     >
       {/* ── Top bar ── */}
-      <header className="flex items-center gap-2 md:gap-3 h-13 px-2 md:px-4 border-b border-border bg-surface-elevated flex-shrink-0">
+      <header className="flex items-center gap-2 md:gap-3 h-14 px-2 md:px-5 border-b border-border-subtle bg-background flex-shrink-0">
         <button
           type="button"
           onClick={closeArtifact}
           data-testid="artifact-back"
-          className="inline-flex items-center gap-1.5 h-9 md:h-8 px-2 rounded-md text-sm text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast flex-shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast flex-shrink-0"
         >
           <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">arrow_back</span>
-          <span className={page.origin.kind === 'issue' ? 'font-mono text-xs' : ''}><span className="sr-only">Back to </span>{backLabel(page.origin)}</span>
+          <span className={page.origin.kind === 'issue' ? 'tabular-nums' : ''}><span className="sr-only">Back to </span>{backLabel(page.origin)}</span>
         </button>
         <span className="hidden md:block w-px h-5 bg-border flex-shrink-0" aria-hidden="true" />
         {shown && <ArtifactIconTile name={shown.name} className="hidden md:flex w-7 h-7" />}
         <div className="min-w-0 flex-1 flex items-baseline gap-2">
-          <h1 id="artifact-page-title" className="text-sm md:text-base font-semibold text-text-primary truncate">{shown?.name ?? 'Artifact'}</h1>
+          <h1 id="artifact-page-title" className="text-[14.5px] md:text-base font-extrabold tracking-[-0.015em] text-text-primary truncate">{shown?.name ?? 'Artifact'}</h1>
           {shown && <span className="hidden md:block text-xs text-text-tertiary truncate">{publishedLine(shown)}</span>}
         </div>
         {shown?.view === 'html' && (
@@ -197,14 +197,14 @@ export function ArtifactPage(): React.ReactElement | null {
           ) : shown ? (
             <ArtifactViewer spaceId={spaceId} artifact={shown} />
           ) : (
-            <div role="status" className="h-full animate-pulse bg-surface-variant/30"><span className="sr-only">Loading the artifact</span></div>
+            <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading the artifact</span></div>
           )}
         </div>
 
         {shown && (
-          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border bg-surface-elevated/40" aria-label="Linked issues">
+          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Linked issues">
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5">{links}</div>
-            {newIssueButton && <div className="px-4 py-3 border-t border-border flex-shrink-0">{newIssueButton}</div>}
+            {newIssueButton && <div className="px-5 py-3 border-t border-border-subtle flex-shrink-0">{newIssueButton}</div>}
           </aside>
         )}
       </div>
@@ -217,7 +217,7 @@ export function ArtifactPage(): React.ReactElement | null {
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
           data-testid="artifact-links-bar"
-          className="lg:hidden flex items-center gap-3 px-4 py-3 border-t border-border bg-surface-elevated text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          className="lg:hidden flex items-center gap-3 px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
           {shown.cards.total === 0 && shown.producer && <StatusDot statusId={shown.producer.statusId} category={shown.producer.category} />}
           <span className="min-w-0 flex-1">

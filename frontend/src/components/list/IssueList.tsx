@@ -10,7 +10,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { BULK_MAX, useListStore } from '@/stores/useListStore';
 import { agentOf, assigneeLabel } from '@/utils/agents';
-import { getGradient, getInitials } from '@/utils/avatar';
+import { getGradient, getInitial } from '@/utils/avatar';
 import { formatDueDate, isOverdue, priorityOf, statusDotClass, typeOf } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
 import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
@@ -50,8 +50,8 @@ function Assignee({ name }: { name?: string }) {
           <span className="material-symbols-outlined text-xs leading-none text-text-secondary" aria-hidden="true">smart_toy</span>
         </span>
       ) : (
-        <span className={`w-5 h-5 rounded-full bg-gradient-to-br ${getGradient(name)} flex items-center justify-center text-[8px] font-semibold text-white flex-shrink-0`} aria-hidden="true">
-          {getInitials(name)}
+        <span className={`w-5 h-5 rounded-full ${getGradient(name)} flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0`} aria-hidden="true">
+          {getInitial(name)}
         </span>
       )}
       <span className="hidden md:inline truncate text-xs text-text-secondary">{assigneeLabel(name)}</span>
@@ -111,7 +111,7 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
       data-testid="issue-row"
       aria-rowindex={position + 2}
       onClick={() => onOpen(task)}
-      className={`h-11 border-b border-border-subtle cursor-pointer transition-colors duration-fast ${selected ? 'bg-primary/10' : 'hover:bg-surface-variant'}`}
+      className={`h-11 border-b border-border-subtle cursor-pointer transition-colors duration-fast ${selected ? 'bg-primary-container' : 'hover:bg-surface'}`}
     >
       {selectable && (
         <td className="w-10 pl-4" onClick={(e) => e.stopPropagation()}>
@@ -124,18 +124,18 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
           />
         </td>
       )}
-      <td className="hidden sm:table-cell px-2 font-mono text-[11px] text-text-secondary whitespace-nowrap">{task.key}</td>
+      <td className="hidden sm:table-cell px-2 text-xs tabular-nums text-text-tertiary whitespace-nowrap">{task.key}</td>
       <td className="px-2 min-w-0">
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onOpen(task); }}
-          className="block w-full text-left truncate text-sm text-text-primary rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          className="block w-full text-left truncate text-[13.5px] font-semibold text-text-primary rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           {task.title}
         </button>
         <span className={`${hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
           <span className="sm:hidden flex items-center gap-1.5 min-w-0">
-            <span className="font-mono">{task.key}</span>
+            <span className="tabular-nums">{task.key}</span>
             {status && <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
             <span className="truncate">{status?.name}</span>
           </span>
@@ -159,7 +159,7 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
       <td className="hidden lg:table-cell px-2" data-testid="agent-cell"><Agent task={task} /></td>
       <td className="hidden 2xl:table-cell px-2" data-testid="signal-cell"><Signal task={task} /></td>
       <td className="hidden xl:table-cell px-2 text-xs text-text-secondary" title={task.epic?.title}><span className="block truncate">{task.epic?.title}</span></td>
-      <td className="hidden 2xl:table-cell px-2 font-mono text-[11px] text-text-secondary">{task.estimate}</td>
+      <td className="hidden 2xl:table-cell px-2 text-xs tabular-nums text-text-secondary">{task.estimate}</td>
       <td className={`hidden xl:table-cell px-2 text-xs whitespace-nowrap ${overdue ? 'text-error' : 'text-text-secondary'}`}>{task.dueDate && formatDueDate(task.dueDate)}</td>
     </tr>
   );
@@ -271,11 +271,11 @@ export function IssueList() {
   }
 
   return (
-    <main role="main" className="relative h-full bg-surface">
-      <div ref={scrollerRef} onScroll={onScroll} data-testid="issue-list" className="h-full overflow-auto">
+    <main role="main" className="relative h-full bg-background">
+      <div ref={scrollerRef} onScroll={onScroll} data-testid="issue-list" className="h-full overflow-auto sm:px-6">
         <table aria-rowcount={count + 1} className="w-full table-fixed border-collapse">
           <caption className="sr-only">Issues</caption>
-          <thead className="sticky top-0 z-10 bg-surface-elevated">
+          <thead className="sticky top-0 z-10 bg-background">
             <tr aria-rowindex={1} className="h-9 border-b border-border">
               {canEdit && (
                 <th scope="col" className="w-10 pl-4 text-left">
@@ -332,8 +332,8 @@ export function IssueList() {
           <div data-testid="list-empty" className="flex flex-col items-center gap-3 p-12 text-center">
             <p className="text-sm text-text-secondary">{hasFilters(filters) ? 'No issues match these filters.' : 'No issues yet.'}</p>
             {hasFilters(filters)
-              ? <button type="button" onClick={() => setFilters({})} className="text-sm font-medium text-primary hover:underline">Clear filters</button>
-              : canEdit && <button type="button" onClick={openCreateModal} className="text-sm font-medium text-primary hover:underline">New issue</button>}
+              ? <button type="button" onClick={() => setFilters({})} className="text-sm font-semibold text-on-primary-container hover:underline underline-offset-2">Clear filters</button>
+              : canEdit && <button type="button" onClick={openCreateModal} className="text-sm font-semibold text-on-primary-container hover:underline underline-offset-2">New issue</button>}
           </div>
         )}
       </div>

@@ -6,6 +6,7 @@
 
 import React from 'react';
 import type { Column, Status } from '@/types';
+import { statusDotClass } from '@/utils/issues';
 
 interface ColumnTabBarProps {
   statuses: Status[];
@@ -19,9 +20,10 @@ export function ColumnTabBar({ statuses, activeColumn, taskCounts, onSelect }: C
     <div
       role="tablist"
       aria-label="Kanban columns"
-      className="flex overflow-x-auto snap-x snap-mandatory gap-1 px-4 py-2 bg-surface border-b border-border"
+      className="flex overflow-x-auto snap-x snap-mandatory scroll-px-4 gap-0.5 px-4 pt-0.5 pb-2 bg-background [scrollbar-width:none]"
     >
-      {statuses.map(({ id: column, name: label }) => {
+      {statuses.map((status) => {
+        const { id: column, name: label } = status;
         const isActive = column === activeColumn;
         return (
           <button
@@ -31,14 +33,16 @@ export function ColumnTabBar({ statuses, activeColumn, taskCounts, onSelect }: C
             aria-controls={`column-panel-${column}`}
             onClick={() => onSelect(column)}
             className={[
-              'flex-shrink-0 snap-start flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-ui duration-fast ease-default',
+              'flex-shrink-0 snap-start flex items-center gap-1.5 h-[38px] px-2.5 rounded-full text-[13.5px] font-bold whitespace-nowrap transition-ui duration-fast ease-default',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               isActive
-                ? 'bg-primary/15 text-primary font-semibold border-b-2 border-primary'
-                : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
+                ? 'bg-surface-variant text-text-primary'
+                : 'text-text-secondary hover:text-text-primary',
             ].join(' ')}
           >
+            <span className={`w-2 h-2 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />
             {label}
-            <span className={`text-xs tabular-nums px-1.5 py-0.5 rounded-full ${isActive ? 'bg-primary/20 text-primary' : 'bg-surface-variant text-text-secondary'}`}>
+            <span className="text-xs font-bold tabular-nums text-text-tertiary">
               {taskCounts[column]}
             </span>
           </button>

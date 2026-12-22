@@ -285,9 +285,13 @@ export function Board() {
       <main
         ref={mainRef}
         role="main"
-        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden"
+        // The padding is on the scroller, so that it stays after the last column when they overflow.
+        // Opaque, with the page's background: overflowing, it gets a layer of its own, and on a
+        // transparent one Chrome draws the text grey instead of with subpixel.
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden bg-background sm:px-8 sm:pt-2.5"
       >
-        <div className="flex gap-4 w-full sm:w-auto sm:p-6 mx-auto sm:min-w-fit h-full">
+        {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll. */}
+        <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-[22px] w-full h-full">
         {statuses.map(({ id: col }) => (
           <div
             key={col}
@@ -295,7 +299,7 @@ export function Board() {
             role="tabpanel"
             aria-labelledby={col}
             // MB-1: on mobile only show the active column; on sm+ all are shown
-            className={`flex-1 w-full sm:w-72 sm:min-w-64 sm:max-w-96 h-full ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
+            className={`flex-1 w-full min-w-0 h-full ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
           >
             <Column
               column={col}

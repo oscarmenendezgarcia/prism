@@ -68,7 +68,7 @@ function TextArtifact({ spaceId, artifact, markdown }: ArtifactViewerProps & { m
     );
   }
   if (text === null) {
-    return <div role="status" className="h-full animate-pulse bg-surface-variant/30"><span className="sr-only">Loading document</span></div>;
+    return <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading document</span></div>;
   }
   return (
     <div className="h-full overflow-y-auto px-6 md:px-10 py-6">
@@ -110,7 +110,7 @@ function HtmlArtifact({ spaceId, artifact }: ArtifactViewerProps) {
 
   return (
     <div className="relative h-full bg-surface">
-      {!loaded && <div role="status" className="absolute inset-0 animate-pulse bg-surface-variant/30"><span className="sr-only">Loading document</span></div>}
+      {!loaded && <div role="status" className="absolute inset-0 animate-pulse bg-surface-variant/60"><span className="sr-only">Loading document</span></div>}
       <iframe
         ref={frame}
         key={artifact.id}

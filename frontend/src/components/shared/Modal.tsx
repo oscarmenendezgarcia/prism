@@ -118,7 +118,7 @@ export function Modal({
     <ModalCloseContext.Provider value={handleClose}>
       <div
         ref={overlayRef}
-        className={`fixed inset-0 z-[150] flex items-center justify-center bg-black/30 dark:bg-black/60 ${isClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'}`}
+        className={`fixed inset-0 z-[150] flex items-center justify-center bg-scrim ${isClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'}`}
         role={role}
         aria-modal="true"
         aria-labelledby={labelId}
@@ -126,7 +126,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface dark:bg-surface-elevated border border-border dark:border-transparent rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${isClosing ? exitAnimation : enterAnimation} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${isClosing ? exitAnimation : enterAnimation} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}
@@ -141,13 +141,13 @@ export function ModalHeader({ children, onClose }: { children: React.ReactNode; 
   const animatedClose = useContext(ModalCloseContext);
   const handleClose = animatedClose ?? onClose;
   return (
-    <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+    <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle">
       <div className="flex-1">{children}</div>
       {handleClose && (
         <button
           onClick={handleClose}
           aria-label="Close modal"
-          className="ml-3 w-8 h-8 flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary transition-ui duration-fast ease-default"
+          className="ml-3 w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary transition-ui duration-fast ease-default"
         >
           <span className="material-symbols-outlined text-[18px] leading-none select-none">close</span>
         </button>
@@ -183,7 +183,7 @@ export function ModalBody({
 
 export function ModalFooter({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
+    <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border-subtle">
       {children}
     </div>
   );

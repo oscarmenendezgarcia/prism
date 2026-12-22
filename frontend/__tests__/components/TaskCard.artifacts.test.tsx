@@ -30,9 +30,10 @@ describe('the foot of a card', () => {
     render(<TaskCard task={ISSUE} column="done" />);
     const from = screen.getByTestId('card-source');
     expect(from.tagName).toBe('BUTTON');
-    // The kind is already said by the icon; the name shows without its extension, and the whole
-    // name stays where a hover can read it.
-    expect(from.textContent).toMatch(/^From.*Prism · Artifacts por tarea$/);
+    // «B · Papel»: a document icon and the name without its extension; «From» is said to a screen
+    // reader, and the whole name stays where a hover can read it.
+    expect(from.textContent).toMatch(/Prism · Artifacts por tarea$/);
+    expect(from).toHaveAccessibleName('From Prism · Artifacts por tarea');
     expect(from.textContent).not.toContain('.html');
     expect(from).toHaveAttribute('title', `From ${PLAN.name}`);
     fireEvent.click(from);
@@ -43,7 +44,8 @@ describe('the foot of a card', () => {
   it('says how many results it has, and opens the newest', async () => {
     render(<TaskCard task={ISSUE} column="done" />);
     const results = screen.getByTestId('card-results');
-    expect(results).toHaveTextContent('1 result');
+    expect(results).toHaveAccessibleName('1 result');
+    expect(results).toHaveTextContent(/1$/);
     fireEvent.click(results);
     await waitFor(() => expect(useAppStore.getState().artifactPage).toEqual({ id: REPORT.id, origin: { kind: 'board', taskId: ISSUE.id } }));
     expect(api.listArtifacts).toHaveBeenCalledWith('space-1', ISSUE.id);
@@ -52,7 +54,7 @@ describe('the foot of a card', () => {
 
   it('counts results in the plural', () => {
     render(<TaskCard task={{ ...PLAIN, resultCount: 2 }} column="done" />);
-    expect(screen.getByTestId('card-results')).toHaveTextContent('2 results');
+    expect(screen.getByTestId('card-results')).toHaveAccessibleName('2 results');
     expect(screen.queryByTestId('card-source')).not.toBeInTheDocument();
   });
 

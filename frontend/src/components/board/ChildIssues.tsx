@@ -83,7 +83,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
 
   return (
     <div className="flex flex-col gap-1.5" data-testid="child-issues">
-      <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
+      <span className="text-[13px] font-bold text-text-primary">
         {isEpic ? 'Issues in this epic' : 'Sub-tasks'}{total > 0 && ` · ${done} of ${total}${isEpic ? ' done' : ''}`}
       </span>
       {isEpic && total > 0 && (

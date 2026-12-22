@@ -69,9 +69,9 @@ export function SpaceTabs() {
       pinnedIds: forcedVisibleIds,
       activeId: activeSpaceId ?? undefined,
       measureKey: pinnedSetKey,
-      // 122 = nav px-4 padding (32) + overflowBtn "N ⌄" (~44) + divider (~9) + addBtn (~28) + gaps (~7) + 2px safety
-      reservedTrailingPx: 122,
-      gapPx: 2,
+      // 130 = nav left padding (32) + overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety
+      reservedTrailingPx: 130,
+      gapPx: 22,
     });
 
   // ---------------------------------------------------------------------------
@@ -170,12 +170,16 @@ export function SpaceTabs() {
 
   // During the measure pass, render all tabs invisible so the hook can read widths.
   // After measurement, render only the visible set.
-  const tabsToRender: Space[] = measuring ? orderedSpaces : visible;
+  const shown: Space[] = measuring ? orderedSpaces : visible;
+  // The active space is the page's title and comes first: first in the DOM too, so Tab meets it
+  // where the eye does (CSS order would leave the keyboard in the old order).
+  const tabsToRender: Space[] = [...shown.filter((s) => s.id === activeSpaceId), ...shown.filter((s) => s.id !== activeSpaceId)];
 
   return (
     <nav
       ref={containerRef as React.RefCallback<HTMLElement>}
-      className="flex items-center gap-1 border-b border-border bg-surface-elevated px-4 overflow-hidden"
+      // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
+      className="flex items-end gap-1.5 h-[52px] sm:pb-1.5 pl-3.5 sm:pl-8 overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
@@ -187,7 +191,7 @@ export function SpaceTabs() {
           // two anchors (nav left, actions right). min-w-0 lets it still yield
           // width to the shrink-0 buttons in the rare overshoot (force-pin) so the
           // + is never clipped past the nav's overflow-hidden edge.
-          'flex flex-1 items-center min-w-0 gap-1 py-1.5',
+          'flex flex-1 items-baseline min-w-0 gap-[22px]',
           measuring ? 'invisible' : '',
         ].join(' ')}
       >
@@ -222,9 +226,6 @@ export function SpaceTabs() {
         />
       )}
 
-      {/* Divider — separates space navigation (tabs + overflow) from the create action */}
-      <span className="w-px h-5 bg-border mx-1 flex-shrink-0" aria-hidden="true" />
-
       {/* Add space button */}
       {isAdmin && (
         <button
@@ -232,7 +233,7 @@ export function SpaceTabs() {
           aria-label="Create new space"
           title="Create new space"
           onClick={() => openSpaceModal('create')}
-          className="flex items-center justify-center w-7 h-7 rounded-md text-text-secondary hover:bg-surface-variant hover:text-primary active:scale-90 transition-[color,background-color,transform] duration-fast flex-shrink-0"
+          className="flex items-center justify-center w-9 h-9 -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-[color,background-color,transform] duration-fast flex-shrink-0"
         >
           <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
             add

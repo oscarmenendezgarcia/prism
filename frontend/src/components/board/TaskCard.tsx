@@ -20,17 +20,19 @@ import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
 import { formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
 import { plainText } from '@/utils/plainText';
-import { getGradient, getInitials } from '@/utils/avatar';
+import { getGradient, getInitial } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
 import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
-import { WorkerLine } from '@/components/board/WorkerLine';
-import { artifactDisplayName, artifactIcon } from '@/utils/artifacts';
+import { WorkerLine, agentTone } from '@/components/board/WorkerLine';
+import { useNow } from '@/hooks/useNow';
+import { artifactDisplayName } from '@/utils/artifacts';
 import * as api from '@/api/client';
 
 // 24px in a dense row with a mouse, 44px under a finger.
-const FOOTER_LINK = 'inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 rounded-xs text-[11px] text-text-secondary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
+// Under a finger the link reaches 44px with an invisible margin, without making the foot taller.
+const FOOTER_LINK = 'relative inline-flex items-center min-h-6 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-y-2.5 [@media(pointer:coarse)]:after:inset-x-0 rounded-xs text-xs text-text-secondary hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -101,6 +103,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const assignedHarness = harnessNamed(KNOWN_HARNESSES, task.assigned);
   const agent = assignedHarness ? null : agentOf(task.assigned);
   const hasWorker = Boolean(task.worker || task.lastWorker);
+  // The line around the card follows the agent's state, which goes quiet with time alone.
+  const now = useNow(60_000, Boolean(task.worker));
   // Whoever delivered stands for the assignee only while the issue is still theirs: once it went
   // to someone else, or back to do, the assignee shows too.
   const workerReplacesAssignee = Boolean(task.worker) || Boolean(
@@ -166,6 +170,14 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const handleMoveUp   = canMoveUp   ? () => onKeyboardReorder!(task.id, column, 'up')   : undefined;
   const handleMoveDown = canMoveDown ? () => onKeyboardReorder!(task.id, column, 'down') : undefined;
 
+  const tone = agentTone(task, now);
+  // What the foot of the card says of the assignee: a round avatar for a person, nothing for
+  // nobody («Unassigned» is not written). A harness alone gets its own row, as an agent would.
+  const harnessOnly = !workerReplacesAssignee && assignedHarness;
+  const firstLabel = task.labels?.[0];
+  const moreLabels = (task.labels?.length ?? 0) - 1;
+  const hasExtras = Boolean(epicTitle || parentKey || task.dueDate || (task.attachments?.length ?? 0) > 0 || (!isEpic && totalChildren > 0) || (task.isBlocked && !isDone));
+
   return (
     <article
       role="listitem"
@@ -175,22 +187,25 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       data-id={task.id}
       data-column={column}
       data-testid="task-card"
+      data-agent={tone ?? undefined}
       className={[
-        'group relative bg-surface rounded-xl border border-border p-3 pl-4 cursor-pointer overflow-hidden',
+        // «B · Papel»: white paper with a soft shadow. Colour only where something happens:
+        // a whole line, green while an agent works, amber while it waits for you.
+        // Over its neighbours while hovered or focused: its action bar hangs into the gap below.
+        'group relative flex flex-col rounded-card px-4 py-3.5 cursor-pointer min-w-0 hover:z-10 focus-within:z-10',
         'shrink-0',
-        // Animate only what changes (transform/shadow/ring/border) instead of `all`,
-        // and give a subtle tactile press — the card is clickable (opens the panel).
-        'transition-[transform,box-shadow,border-color] duration-fast ease-default',
-        'hover:ring-1 hover:ring-primary/30',
+        isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
+        !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),
+        // Animate only what changes, and give a subtle lift and press — the card opens the panel.
+        'transition-[transform,box-shadow] duration-fast ease-default',
+        'hover:-translate-y-px motion-reduce:hover:translate-y-0',
         'active:scale-[0.99] active:duration-fast',
-        // 2.4.7 Focus Visible — card had no focus indicator before; :focus-visible
-        // so mouse clicks don't show a ring, only real keyboard focus does.
-        'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
-        isDone ? 'opacity-60 grayscale-[25%]' : '',
+        // 2.4.7 Focus Visible — :focus-visible so mouse clicks don't show a ring, only real keyboard focus does.
+        'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isDragging ? 'opacity-40' : '',
-        // A shadow, so that marking the gap moves nothing around it.
-        isDragOverThis && insertBeforeThis  ? 'shadow-[0_-4px_0_-2px_var(--color-primary)]' : '',
-        isDragOverThis && !insertBeforeThis ? 'shadow-[0_4px_0_-2px_var(--color-primary)]' : '',
+        // A line, so that marking the gap moves nothing around it.
+        isDragOverThis && insertBeforeThis  ? 'before:absolute before:inset-x-3 before:-top-[7px] before:h-0.5 before:rounded-full before:bg-primary' : '',
+        isDragOverThis && !insertBeforeThis ? 'after:absolute after:inset-x-3 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-primary' : '',
       ].filter(Boolean).join(' ')}
       aria-grabbed={isDragging}
       onClick={() => openDetailPanel(task)}
@@ -199,80 +214,35 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       onDragEnd={onDragEnd}
       onDragOver={handleDragOver}
     >
-      <div className="relative">
-        {/* Drag handle — visible on hover only, centered in the pl-4 gutter
-            and on the body's own height.
+        {/* Drag handle — visible on hover only, in the left padding of the card.
             ADR-1 (touch-reorder): coarse-pointer affordance removed — the
             HTML5 drag it hints at does not fire on touch, so showing a grab
             handle there is misleading. Touch/keyboard users get the ↑ / ↓
             step controls in CardActionMenu instead. */}
         <div
-          className="absolute -left-4 w-4 top-1/2 -translate-y-1/2 flex justify-center opacity-0 group-hover:opacity-40 transition-opacity duration-fast text-text-secondary cursor-grab active:cursor-grabbing"
+          className="absolute left-0 w-4 top-1/2 -translate-y-1/2 flex justify-center opacity-0 group-hover:opacity-40 transition-opacity duration-fast text-text-secondary cursor-grab active:cursor-grabbing [@media(pointer:coarse)]:hidden"
           aria-hidden="true"
           data-testid="drag-handle"
         >
           <span className="material-symbols-outlined text-sm leading-none select-none">drag_indicator</span>
         </div>
 
-        {/* ── Priority, key and type ── */}
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`material-symbols-outlined text-base leading-none flex-shrink-0 ${priority.className}`}
-            title={`${priority.label} priority`}
-            role="img"
-            aria-label={`${priority.label} priority`}
-            data-testid="priority-icon"
-          >
-            {priority.icon}
-          </span>
-          <span className="font-mono text-[11px] font-semibold text-text-secondary" data-testid="issue-key">{task.key}</span>
-          {task.dueDate && (
-            <span
-              className={`ml-1 text-xs ${overdue ? 'text-error font-semibold' : 'text-text-secondary'}`}
-              title={overdue ? 'Overdue' : 'Due date'}
-              data-testid="due-date"
-            >
-              {formatDueDate(task.dueDate)}
-            </span>
-          )}
-          <span className="ml-auto flex-shrink-0" data-testid="type-badge">
-            <Badge type={task.type} label={type.label} />
-          </span>
-        </div>
-
-        {/* ── Title ── */}
-        <p className="mt-1 text-sm font-semibold text-text-primary leading-snug line-clamp-2">
+        {/* ── Title and one line of description ── */}
+        <p className="text-[14.5px] font-bold leading-[1.3] tracking-[-0.01em] text-text-primary line-clamp-2 [text-wrap:pretty] break-words">
           {task.title}
         </p>
-
-        {/* ── Description ── */}
         {description && (
-          <p className="mt-1 text-xs text-text-secondary leading-relaxed line-clamp-2 break-words" data-testid="desc-preview">
+          <p className="mt-[3px] text-[13px] leading-[1.4] text-text-secondary truncate" data-testid="desc-preview">
             {description}
           </p>
-        )}
-
-        {/* ── Epic, parent, labels ── */}
-        {(epicTitle || parentKey || (task.labels?.length ?? 0) > 0) && (
-          <div className="flex items-center gap-1.5 mt-2 flex-wrap" data-testid="issue-tags">
-            {epicTitle && (
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary truncate max-w-full" data-testid="epic-tag">{epicTitle}</span>
-            )}
-            {parentKey && (
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-surface-variant text-text-secondary" data-testid="parent-tag">↳ {parentKey}</span>
-            )}
-            {task.labels?.map((label) => (
-              <span key={label} className="text-[11px] px-2 py-0.5 rounded-full bg-surface-variant text-text-secondary truncate max-w-full">{label}</span>
-            ))}
-          </div>
         )}
 
         {/* ── Epic progress ── */}
         {isEpic && totalChildren > 0 && (
           <div className="mt-2.5" data-testid="epic-progress">
-            <div className="h-1 rounded-full bg-surface-variant overflow-hidden">
+            <div className="h-1.5 rounded-full bg-surface-variant overflow-hidden">
               <progress
-                className="block w-full h-1 appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+                className="block w-full h-1.5 appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-col-done [&::-moz-progress-bar]:bg-col-done"
                 max={totalChildren}
                 value={doneChildren}
                 aria-label="Issues done"
@@ -282,115 +252,156 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           </div>
         )}
 
-        {hasWorker && <div className="mt-2"><WorkerLine task={task} /></div>}
+        {/* ── The agent: «Codex · Pam», its state and its last note ── */}
+        {hasWorker && <div className="mt-[9px] min-w-0"><WorkerLine task={task} /></div>}
+        {harnessOnly && (
+          <div className="mt-[9px] flex items-center gap-[7px] min-w-0" data-testid="harness-assignee">
+            <span data-testid="harness-avatar"><HarnessMark harness={assignedHarness.id} /></span>
+            <span className="text-[13px] font-semibold text-text-secondary truncate" data-testid="assigned-name">
+              {assigneeLabel(task.assigned!)}
+            </span>
+          </div>
+        )}
 
-        {/* ── Meta row: assigned + sub-tasks + attachments + questions ── */}
-        <div className={`flex items-center gap-2 flex-wrap ${hasWorker ? "mt-1" : "mt-2 min-h-5"}`} data-testid="zone-b">
-          {/* An agent working on it, or that delivered it, takes the place of the assignee line. */}
-          {workerReplacesAssignee ? null : /* Assigned / Unassigned */ task.assigned ? (
-            <>
-              {assignedHarness ? (
-                <span data-testid="harness-avatar"><HarnessMark harness={assignedHarness.id} size="card" /></span>
-              ) : agent ? (
-                <span className="w-4 h-4 rounded-[5px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" aria-hidden="true">
-                  <HarnessIcon cliTool={agent} />
-                </span>
-              ) : (
-                <div
-                  className={`w-4 h-4 rounded-full bg-gradient-to-br ${getGradient(task.assigned)} flex items-center justify-center text-[7px] font-bold text-white flex-shrink-0`}
-                  aria-hidden="true"
-                  data-testid="avatar"
-                >
-                  {getInitials(task.assigned)}
-                </div>
-              )}
-              <span className="text-xs text-text-secondary truncate" data-testid="assigned-name">
-                {assigneeLabel(task.assigned)}
+        {/* ── What only some issues have: epic, parent, due date, attachments, sub-tasks, blocked ── */}
+        {hasExtras && (
+          <div className="flex items-center gap-x-2.5 gap-y-1 mt-2 flex-wrap text-xs text-text-secondary min-w-0" data-testid="issue-tags">
+            {epicTitle && (
+              <span className="inline-flex items-center h-[21px] px-2 rounded-full bg-primary-container text-on-primary-container text-[11.5px] font-semibold truncate max-w-full" data-testid="epic-tag">{epicTitle}</span>
+            )}
+            {parentKey && (
+              <span className="text-text-tertiary tabular-nums" data-testid="parent-tag">↳ {parentKey}</span>
+            )}
+            {task.dueDate && (
+              <span
+                className={`inline-flex items-center gap-0.5 ${overdue ? 'text-error font-semibold' : ''}`}
+                title={overdue ? 'Overdue' : 'Due date'}
+                data-testid="due-date"
+              >
+                <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">event</span>
+                {formatDueDate(task.dueDate)}
               </span>
-            </>
-          ) : (
-            <span className="text-[11px] text-text-tertiary" data-testid="unassigned-label">
-              Unassigned
-            </span>
-          )}
-
-          {/* Attachments */}
-          {task.attachments && task.attachments.length > 0 && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); openAttachmentModal(activeSpaceId, task.id, 0, task.attachments![0].name, task.attachments!); }}
-              aria-label={`${task.attachments.length} attachment${task.attachments.length !== 1 ? 's' : ''}`}
-              title={`${task.attachments.length} attachment${task.attachments.length !== 1 ? 's' : ''}`}
-              data-testid="attachment-pill"
-              className="inline-flex items-center gap-0.5 text-xs text-text-secondary hover:text-primary transition-colors duration-fast focus:outline-hidden focus:ring-2 focus:ring-primary rounded-sm"
-            >
-              <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">attachment</span>
-              {task.attachments.length}
-            </button>
-          )}
-
-          {/* Sub-tasks */}
-          {!isEpic && totalChildren > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-xs text-text-secondary" data-testid="subtask-count" title="Sub-tasks done">
-              <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">checklist</span>
-              {doneChildren}/{totalChildren}
-            </span>
-          )}
-
-          {/* Blocked badge — QOL-3 dependsOn */}
-          {task.isBlocked && !isDone && (
-            <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-error/[0.12] text-error leading-none"
-              data-testid="blocked-badge"
-              aria-label={`Blocked by ${task.blockedByCount} task${task.blockedByCount !== 1 ? 's' : ''}`}
-            >
-              <span className="material-symbols-outlined text-[10px] leading-none" aria-hidden="true">lock</span>
-              blocked by {task.blockedByCount}
-            </span>
-          )}
-
-        </div>
-
-        {/* ── Where it came from and what it produced: each opens the page of that document ── */}
-        {(task.source || resultCount > 0) && (
-          <div className="flex items-center gap-3 mt-2.5 pt-2 border-t border-border/60 min-w-0" data-testid="card-artifacts">
-            {task.source && (
+            )}
+            {task.attachments && task.attachments.length > 0 && (
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); openArtifact(task.source!.id, { kind: 'board', taskId: task.id }); }}
-                title={`From ${task.source.name}`}
-                data-testid="card-source"
-                className={`${FOOTER_LINK} min-w-0`}
+                onClick={(e) => { e.stopPropagation(); openAttachmentModal(activeSpaceId, task.id, 0, task.attachments![0].name, task.attachments!); }}
+                aria-label={`${task.attachments.length} attachment${task.attachments.length !== 1 ? 's' : ''}`}
+                title={`${task.attachments.length} attachment${task.attachments.length !== 1 ? 's' : ''}`}
+                data-testid="attachment-pill"
+                className={`${FOOTER_LINK} gap-0.5`}
               >
-                {/* Secondary, not tertiary: a done card is dimmed, and this must still read. */}
-                <span className="flex-shrink-0">From</span>
-                <span className="material-symbols-outlined text-[13px] leading-none flex-shrink-0" aria-hidden="true">{artifactIcon(task.source.name)}</span>
-                <span className="truncate">{artifactDisplayName(task.source.name)}</span>
+                <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">attachment</span>
+                {task.attachments.length}
               </button>
             )}
-            {resultCount > 0 && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); void openResults(); }}
-                data-testid="card-results"
-                className={`${FOOTER_LINK} ml-auto flex-shrink-0`}
+            {!isEpic && totalChildren > 0 && (
+              <span className="inline-flex items-center gap-0.5" data-testid="subtask-count" title="Sub-tasks done">
+                <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">checklist</span>
+                {doneChildren}/{totalChildren}
+              </span>
+            )}
+            {task.isBlocked && !isDone && (
+              <span
+                className="inline-flex items-center gap-0.5 h-[21px] px-2 rounded-full text-[11.5px] font-bold bg-error-container text-error"
+                data-testid="blocked-badge"
+                aria-label={`Blocked by ${task.blockedByCount} task${task.blockedByCount !== 1 ? 's' : ''}`}
               >
-                <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">description</span>
-                {resultCount} {resultCount === 1 ? 'result' : 'results'}
-              </button>
+                <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">lock</span>
+                blocked by {task.blockedByCount}
+              </span>
             )}
           </div>
         )}
 
-        {/* With touch there is no hover: the actions and the agent share a row at the end of the card. */}
-        <div className="[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:flex-wrap [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:gap-2 [@media(pointer:coarse)]:mt-2">
-        {/* Action menu — absolute top-right, hover/focus-within only */}
+        {/* ── Foot: type, priority, key, label, where it came from, what it produced, who ── */}
+        <div className="flex items-center gap-[7px] mt-2.5 min-h-6 min-w-0" data-testid="zone-b">
+          <span className="flex flex-shrink-0" data-testid="type-badge">
+            <Badge type={task.type} label={type.label} />
+          </span>
+          {/* Medium says nothing: only what differs from it is shown. */}
+          {task.priority === 'urgent' ? (
+            <span className="inline-flex items-center h-[21px] px-2 rounded-full bg-urgent text-white text-[11.5px] font-bold flex-shrink-0" data-testid="priority-icon" role="img" aria-label="Urgent priority" title="Urgent priority">Urgent</span>
+          ) : priority.id !== 'medium' ? (
+            <span
+              className="material-symbols-outlined text-base leading-none -mx-[3px] flex-shrink-0 text-text-secondary"
+              title={`${priority.label} priority`}
+              role="img"
+              aria-label={`${priority.label} priority`}
+              data-testid="priority-icon"
+            >
+              {priority.icon}
+            </span>
+          ) : <span className="sr-only">Medium priority</span>}
+          <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
+          {firstLabel && (
+            <span className="text-xs text-text-tertiary whitespace-nowrap truncate max-w-[8rem] flex-shrink-0" data-testid="card-label" title={task.labels!.join(', ')}>
+              {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
+            </span>
+          )}
+          {(task.source || resultCount > 0) && (
+            <span className="flex items-center gap-[7px] min-w-0" data-testid="card-artifacts">
+              {task.source && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); openArtifact(task.source!.id, { kind: 'board', taskId: task.id }); }}
+                  title={`From ${task.source.name}`}
+                  aria-label={`From ${artifactDisplayName(task.source.name)}`}
+                  data-testid="card-source"
+                  className={`${FOOTER_LINK} gap-[3px] min-w-0`}
+                >
+                  <span className="material-symbols-outlined text-sm leading-none flex-shrink-0 text-text-tertiary" aria-hidden="true">description</span>
+                  <span className="truncate">{artifactDisplayName(task.source.name)}</span>
+                </button>
+              )}
+              {resultCount > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void openResults(); }}
+                  aria-label={`${resultCount} ${resultCount === 1 ? 'result' : 'results'}`}
+                  title={`${resultCount} ${resultCount === 1 ? 'result' : 'results'}`}
+                  data-testid="card-results"
+                  className={`${FOOTER_LINK} gap-0.5 flex-shrink-0`}
+                >
+                  <span className="material-symbols-outlined text-sm leading-none text-text-tertiary" aria-hidden="true">article</span>
+                  {resultCount}
+                </button>
+              )}
+            </span>
+          )}
+          {!workerReplacesAssignee && task.assigned && !assignedHarness && (
+            agent ? (
+              <span className="ml-auto w-6 h-6 rounded-[7px] bg-surface-variant flex items-center justify-center flex-shrink-0" data-testid="agent-avatar" title={assigneeLabel(task.assigned)}>
+                <HarnessIcon cliTool={agent} />
+                <span className="sr-only" data-testid="assigned-name">{assigneeLabel(task.assigned)}</span>
+              </span>
+            ) : (
+              <span
+                className={`ml-auto w-6 h-6 rounded-full ${getGradient(task.assigned)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0`}
+                title={task.assigned}
+                data-testid="avatar"
+              >
+                <span aria-hidden="true">{getInitial(task.assigned)}</span>
+                <span className="sr-only" data-testid="assigned-name">{assigneeLabel(task.assigned)}</span>
+              </span>
+            )
+          )}
+          {!workerReplacesAssignee && !task.assigned && <span className="sr-only">Unassigned</span>}
+        </div>
+
+        {/* With touch there is no hover: the actions are a row of plain icons at the end of the card.
+            With a mouse they float on the card's bottom edge. */}
         {canEdit && <div
           data-testid="hover-overlay"
-          className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:static transition-opacity duration-fast"
+          // With a mouse: on the card's bottom edge, over its 14px padding, the padding and the gap between
+          // cards: never over the title (which opens the card) nor the foot's links. Hidden, it takes
+          // no clicks. The column keeps 24px below its last card, so the bar is never cut. Placed with
+          // a negative offset, not a transform: a transform gives it a layer of its own and Chrome
+          // then draws the text around it grey instead of in colour.
+          className="absolute -bottom-[18px] right-2.5 z-10 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="bg-surface-elevated border border-border rounded-md shadow-sm">
+          <div className="bg-surface-elevated rounded-full shadow-md [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:shadow-none">
             <CardActionMenu
               leftLabel={leftStatus?.name}
               rightLabel={rightStatus?.name}
@@ -405,8 +416,6 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             />
           </div>
         </div>}
-        </div>
-      </div>
     </article>
   );
 });

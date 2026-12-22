@@ -10,6 +10,7 @@ import { Modal, ModalTitle } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
+import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
 
 const NAME_MAX = 80;
 
@@ -193,13 +194,9 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
         aria-haspopup="dialog"
         aria-label={current ? `Saved filters: ${current.name}` : 'Saved filters'}
         data-testid="saved-filters-button"
-        className={`flex items-center gap-1 h-7 px-2 rounded-md border text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
-          current
-            ? 'bg-primary/15 border-primary/40 text-primary'
-            : 'bg-surface border-border text-text-secondary hover:border-primary/30 hover:text-text-primary'
-        }`}
+        className={`${BAR_BUTTON} ${current ? BAR_BUTTON_ON : BAR_BUTTON_IDLE}`}
       >
-        <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">bookmark</span>
+        <span className={`${BAR_ICON} ${current ? '' : 'text-text-secondary'}`} aria-hidden="true">bookmark</span>
         <span className="hidden sm:inline max-w-[9rem] truncate">{current?.name ?? 'Saved'}</span>
       </button>
 
@@ -208,7 +205,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
           role="dialog"
           aria-label="Saved filters"
           data-testid="saved-filters-panel"
-          className="fixed sm:absolute inset-x-2 sm:inset-x-auto top-[9.5rem] sm:top-9 sm:left-0 z-40 sm:w-72 max-h-[calc(100vh-10rem)] sm:max-h-[70vh] overflow-y-auto p-1 rounded-lg border border-border bg-surface-elevated shadow-lg"
+          className="fixed sm:absolute inset-x-2 sm:inset-x-auto top-[9.5rem] sm:top-10 sm:left-0 z-40 sm:w-72 max-h-[calc(100vh-10rem)] sm:max-h-[70vh] overflow-y-auto p-1.5 rounded-2xl bg-surface-elevated shadow-lg"
         >
           {saved.length === 0 && loadState !== 'loading' && (
             <p className="px-2 py-3 text-xs text-text-secondary">

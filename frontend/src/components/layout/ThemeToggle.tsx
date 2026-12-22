@@ -1,6 +1,6 @@
 /**
- * ThemeToggle — cycles through system -> light -> dark -> system.
- * ADR-003 §4A.5: the only new component added by the visual redesign.
+ * ThemeToggle — cycles through light -> dark -> system -> light.
+ * Light is the default («B · Papel»); dark is the same design with other values.
  *
  * Icons (Material Symbols):
  *   system  → brightness_auto
@@ -14,7 +14,7 @@ import React from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import type { ThemePreference } from '@/hooks/useTheme';
 
-const CYCLE: ThemePreference[] = ['system', 'light', 'dark'];
+const CYCLE: ThemePreference[] = ['light', 'dark', 'system'];
 
 const ICON: Record<ThemePreference, string> = {
   system: 'brightness_auto',
@@ -23,9 +23,9 @@ const ICON: Record<ThemePreference, string> = {
 };
 
 const LABEL: Record<ThemePreference, string> = {
-  system: 'Switch to light mode',
   light: 'Switch to dark mode',
   dark: 'Switch to system mode',
+  system: 'Switch to light mode',
 };
 
 export function ThemeToggle() {
@@ -39,13 +39,14 @@ export function ThemeToggle() {
 
   return (
     <button
+      type="button"
       onClick={handleClick}
       aria-label={LABEL[theme]}
       title={LABEL[theme]}
-      className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-text-secondary hover:bg-surface-variant hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary active:scale-95 motion-reduce:active:scale-100 transition-ui duration-fast ease-default leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span
-        className="material-symbols-outlined text-lg leading-none transition-opacity duration-fast"
+        className="material-symbols-outlined text-lg leading-none"
         aria-hidden="true"
       >
         {ICON[theme]}

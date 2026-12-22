@@ -19,7 +19,7 @@ interface WorkerChipProps {
 }
 
 const DOT: Record<WorkerView, string> = {
-  working: 'bg-success motion-safe:animate-run-pulse',
+  working: 'bg-success-dot motion-safe:animate-run-pulse',
   blocked: 'bg-warning',
   stale: 'border-[1.5px] border-text-tertiary',
 };
@@ -32,12 +32,13 @@ export function WorkerMark({ worker, size = 'chip' }: { worker: WorkerIdentity; 
 /** The same monogram for a harness alone, such as an issue assigned to «Codex». */
 export function HarnessMark({ harness, size = 'chip' }: { harness: string; size?: 'card' | 'compact' | 'chip' | 'avatar' }) {
   const tone = HARNESS_TONES[harness as WorkerIdentity['harness']] ?? HARNESS_TONES.other;
-  const box = size === 'avatar' ? 'w-8 h-8 rounded-[9px] text-[13px]'
+  const box = size === 'avatar' ? 'w-6 h-6 rounded-[7px] text-[12px]'
     : size === 'compact' ? 'w-3.5 h-3.5 rounded-[5px] text-[9px]'
     : size === 'card' ? 'w-4 h-4 rounded-[5px] text-[9px]'
     : 'w-[18px] h-[18px] rounded-[5px] text-[10px]';
   return (
-    <span aria-hidden="true" data-testid="worker-mark" className={`flex-shrink-0 grid place-items-center font-bold leading-none select-none ${MARK_INK} ${box} ${tone.className}`}>
+    // Square, where a person is round: who is an agent reads without reading.
+    <span aria-hidden="true" data-testid="worker-mark" className={`flex-shrink-0 grid place-items-center font-extrabold leading-none select-none ${MARK_INK} ${box} ${tone.className}`}>
       {tone.mark}
     </span>
   );
@@ -51,15 +52,16 @@ export function WorkerChip({ worker, view, compact = false, details, className =
       data-testid="worker-chip"
       data-state={view ?? 'authorship'}
       title={workerTitle(worker, [view ? state : 'Delivered', ...(details ?? [])])}
-      className={`inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-surface-variant text-text-primary ${compact ? 'h-5 pr-2 text-[11px]' : 'h-6 pr-2.5 text-xs'} pl-[3px] ${className}`}
+      // «B · Papel»: no pill around it, a row of dot, mark and name.
+      className={`inline-flex items-center gap-1.5 max-w-full text-text-primary ${compact ? 'h-5 text-xs' : 'h-6 text-[13px]'} ${className}`}
     >
+      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />}
       <WorkerMark worker={worker} size={compact ? 'compact' : 'chip'} />
       <span className="truncate" aria-hidden="true">
-        {worker.harnessLabel}
+        <span className="font-bold">{worker.harnessLabel}</span>
         <span className="text-text-tertiary"> · </span>
-        <span className="text-text-secondary">{worker.member.name}</span>
+        <span className="font-semibold text-text-secondary">{worker.member.name}</span>
       </span>
-      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-[7px] h-[7px] rounded-full ${DOT[view]}`} />}
       <span className="sr-only">{[name, state, ...(details ?? [])].join(', ')}</span>
     </span>
   );

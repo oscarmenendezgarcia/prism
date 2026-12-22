@@ -12,21 +12,21 @@ import { useToast, useToastLeaving } from '@/stores/useAppStore';
 const TOAST_CONFIG = {
   success: {
     bgClass:   'bg-success',
-    iconClass: 'text-white',
+    iconClass: 'text-surface',
     icon:      'check_circle',
     role:      'status' as const,
     ariaLive:  'polite' as const,
   },
   error: {
     bgClass:   'bg-error',
-    iconClass: 'text-white',
+    iconClass: 'text-surface',
     icon:      'cancel',
     role:      'alert' as const,
     ariaLive:  'assertive' as const,
   },
   info: {
     bgClass:   'bg-primary',
-    iconClass: 'text-white',
+    iconClass: 'text-surface',
     icon:      'info',
     role:      'status' as const,
     ariaLive:  'polite' as const,
@@ -46,7 +46,7 @@ export function Toast() {
       role={config.role}
       aria-live={config.ariaLive}
       data-leaving={leaving}
-      className={`fixed top-4 left-1/2 z-[200] flex items-center gap-3 px-4 py-3 rounded-lg text-white text-sm font-medium shadow-xl max-w-[400px] ${
+      className={`fixed top-4 left-1/2 z-[200] flex items-center gap-3 px-4 py-3 rounded-2xl text-surface text-sm font-medium shadow-xl max-w-[400px] ${
         config.bgClass
       } ${leaving ? 'animate-toast-out' : 'animate-toast-in'}`}
     >
@@ -60,7 +60,7 @@ export function Toast() {
       {toast.action && (
         <button
           onClick={toast.action.onClick}
-          className="shrink-0 px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 transition-colors text-xs font-semibold"
+          className="shrink-0 px-2.5 py-1 rounded-full bg-surface/20 hover:bg-surface/30 transition-colors text-xs font-semibold"
         >
           {toast.action.label}
         </button>

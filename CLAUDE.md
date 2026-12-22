@@ -23,7 +23,7 @@ Every UI task MUST use the design system defined in `frontend/tailwind.config.js
 
 ### Rules
 
-1. **Tailwind CSS only** — no inline styles. Tokens: `bg-surface`, `bg-surface-elevated`, `text-primary`, `text-text-primary`, `text-text-secondary`, `border-border`. Dark theme is the default.
+1. **Tailwind CSS only** — no inline styles. Tokens: `bg-surface`, `bg-surface-elevated`, `text-primary`, `text-text-primary`, `text-text-secondary`, `border-border`. **Light is the default** («B · Papel», Oscar 22/12); dark is the same design with other values (`html.dark` in `index.css`), chosen in the app (light → dark → system). Every colour is a token, so both themes come from one class.
 
 2. **Reuse shared components:**
    - `<Button variant="primary|secondary|ghost|danger|icon">`
@@ -33,9 +33,11 @@ Every UI task MUST use the design system defined in `frontend/tailwind.config.js
 
 3. **Before adding a new component**, check `frontend/src/components/` for existing ones.
 
-4. **Fonts already loaded** at the top of `frontend/src/index.css`: Inter, JetBrains Mono, Material Symbols Outlined. No duplicate imports. The import stays in a layer: outside one, Google's 24px icon rule beats every `text-*` utility.
+4. **Fonts already loaded** at the top of `frontend/src/index.css`: DM Sans, JetBrains Mono, Material Symbols Rounded (the class is still `material-symbols-outlined`). No duplicate imports. The import stays in a layer: outside one, Google's 24px icon rule beats every `text-*` utility.
 
-5. **No `style={{}}` attributes** — use Tailwind arbitrary values (`bg-[#hex]`, `w-[480px]`) instead.
+5. **No `style={{}}` attributes** — use Tailwind arbitrary values (`w-[480px]`) instead; a colour goes through a token (`bg-col-review`, `bg-harness-codex`, `shadow-card-working`), never a bare hex.
+
+6. **«B · Papel»** (the look since 22/12): white and airy; columns with no box, only a dot of colour; a card is paper with a soft shadow, a green line while an agent works and amber while it waits for you; the active space is the page title. Type is DM Sans. The detail keeps the «A · Biblioteca» structure with this skin.
 
 ---
 

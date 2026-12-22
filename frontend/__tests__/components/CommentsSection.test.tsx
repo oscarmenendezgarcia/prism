@@ -288,7 +288,7 @@ describe('CommentsSection — dates', () => {
   it('should_show_how_long_ago_with_the_exact_date_on_hover', () => {
     const createdAt = new Date(Date.now() - 5 * 60_000).toISOString();
     render(<CommentsSection {...makeProps([{ ...NOTE, createdAt }])} />);
-    const time = screen.getByText('5m ago');
+    const time = screen.getByText('5 min ago');
     expect(time.tagName).toBe('TIME');
     expect(time).toHaveAttribute('title', expect.stringMatching(/\d{4} - \d{2}:\d{2}$/));
   });

@@ -175,7 +175,9 @@ describe('TaskCard — Zone B (assigned)', () => {
 
   it('renders initials avatar when task.assigned is set', () => {
     render(<TaskCard task={TASK_WITH_ALL} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.getByTestId('avatar')).toHaveTextContent('DA');
+    // «B · Papel»: one letter in a round avatar, and the name for a screen reader.
+    expect(screen.getByTestId('avatar')).toHaveTextContent(/^D/);
+    expect(screen.getByTestId('assigned-name')).toBeInTheDocument();
   });
 
   it('does not render assigned row when task.assigned is undefined', () => {
@@ -183,7 +185,9 @@ describe('TaskCard — Zone B (assigned)', () => {
       <TaskCard task={{ ...BASE_TASK, description: 'Some desc' }} column="todo" {...DRAG_HANDLERS} />
     );
     expect(screen.queryByTestId('assigned-name')).not.toBeInTheDocument();
-    expect(screen.getByTestId('unassigned-label')).toHaveTextContent('Unassigned');
+    // Nobody is said by no avatar: «Unassigned» is not seen on the card, only told to a screen reader.
+    expect(screen.queryByTestId('avatar')).not.toBeInTheDocument();
+    expect(screen.getByText('Unassigned')).toHaveClass('sr-only');
   });
 });
 
@@ -247,13 +251,21 @@ describe('TaskCard — issue tags', () => {
   it('shows the key and the priority', () => {
     render(<TaskCard task={issue({ key: 'WEB-142', priority: 'urgent' })} column="todo" />);
     expect(screen.getByTestId('issue-key')).toHaveTextContent('WEB-142');
+    // Urgent is a red pill with the word; high and low, an arrow.
     expect(screen.getByTestId('priority-icon')).toHaveAttribute('aria-label', 'Urgent priority');
-    expect(screen.getByTestId('priority-icon')).toHaveTextContent('keyboard_double_arrow_up');
+    expect(screen.getByTestId('priority-icon')).toHaveTextContent('Urgent');
   });
 
-  it('counts an issue without a priority as medium', () => {
+  it('shows an arrow for a high priority', () => {
+    render(<TaskCard task={issue({ priority: 'high' })} column="todo" />);
+    expect(screen.getByTestId('priority-icon')).toHaveAttribute('aria-label', 'High priority');
+    expect(screen.getByTestId('priority-icon')).toHaveTextContent('keyboard_arrow_up');
+  });
+
+  it('shows nothing for a medium priority, nor for an issue without one, and tells a screen reader', () => {
     render(<TaskCard task={BASE_TASK} column="todo" />);
-    expect(screen.getByTestId('priority-icon')).toHaveAttribute('aria-label', 'Medium priority');
+    expect(screen.queryByTestId('priority-icon')).not.toBeInTheDocument();
+    expect(screen.getByText('Medium priority')).toHaveClass('sr-only');
   });
 
   it('has no tags at all when the issue has none of them', () => {
@@ -288,9 +300,10 @@ describe('TaskCard — issue tags', () => {
 
   it('shows the labels', () => {
     render(<TaskCard task={issue({ labels: ['ui', 'urgent-fix'] })} column="todo" />);
-    const tags = screen.getByTestId('issue-tags');
-    expect(tags).toHaveTextContent('ui');
-    expect(tags).toHaveTextContent('urgent-fix');
+    // The first label in the foot, how many more beside it, and all of them in its title.
+    const label = screen.getByTestId('card-label');
+    expect(label).toHaveTextContent('ui +1');
+    expect(label).toHaveAttribute('title', 'ui, urgent-fix');
   });
 
   it('shows the progress of an epic', () => {
@@ -339,11 +352,11 @@ describe('TaskCard — issue tags', () => {
     expect(screen.getByTestId('assigned-name')).toHaveTextContent('Claude Code');
   });
 
-  it('shows the description as plain text, in two lines at most', () => {
+  it('shows the description as plain text, in one line', () => {
     render(<TaskCard task={{ ...BASE_TASK, description: '## Goal\n\nThe **login** must work' }} column="todo" />);
     const preview = screen.getByTestId('desc-preview');
     expect(preview).toHaveTextContent('Goal · The login must work');
-    expect(preview.className).toContain('line-clamp-2');
+    expect(preview.className).toContain('truncate');
   });
 
   it('shows the description of an epic too', () => {
@@ -482,13 +495,13 @@ describe('TaskCard — move actions (in overlay)', () => {
 // ---------------------------------------------------------------------------
 
 describe('TaskCard — done state', () => {
-  it('applies opacity-60 and grayscale-[25%] when its status is in the done category', () => {
+  it('drops its paper for only its edge when its status is in the done category', () => {
     const { container } = render(
       <TaskCard task={{ ...BASE_TASK, category: 'done' }} column="shipped" {...DRAG_HANDLERS} />
     );
     const article = container.querySelector('[data-testid="task-card"]');
-    expect(article?.className).toContain('opacity-60');
-    expect(article?.className).toContain('grayscale-[25%]');
+    expect(article?.className).toContain('bg-transparent');
+    expect(article?.className).toContain('shadow-card-done');
   });
 
   it('does not apply done styles when its status is in another category', () => {
@@ -496,8 +509,8 @@ describe('TaskCard — done state', () => {
       <TaskCard task={{ ...BASE_TASK, category: 'in-progress' }} column="done" {...DRAG_HANDLERS} />
     );
     const article = container.querySelector('[data-testid="task-card"]');
-    expect(article?.className).not.toContain('opacity-60');
-    expect(article?.className).not.toContain('grayscale-[25%]');
+    expect(article?.className).not.toContain('shadow-card-done');
+    expect(article?.className).toContain('bg-surface');
   });
 });
 
@@ -515,22 +528,22 @@ describe('TaskCard — card wrapper styles', () => {
     ).toContain('relative');
   });
 
-  it('article uses p-3 padding', () => {
+  it('article uses the padding of «B · Papel»', () => {
     const { container } = render(
       <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('p-3');
+    const className = container.querySelector('[data-testid="task-card"]')?.className;
+    expect(className).toContain('px-4');
+    expect(className).toContain('py-3.5');
   });
 
-  it('article has rounded-xl class', () => {
+  it('article has the radius and the shadow of a card', () => {
     const { container } = render(
       <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('rounded-xl');
+    const className = container.querySelector('[data-testid="task-card"]')?.className;
+    expect(className).toContain('rounded-card');
+    expect(className).toContain('shadow-card');
   });
 
   it('drag-handle has no coarse-pointer visibility class (ADR-1 touch-reorder)', () => {

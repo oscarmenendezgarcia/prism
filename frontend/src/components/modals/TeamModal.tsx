@@ -131,7 +131,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
           <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
             {users.map((user) => (
               <li key={user.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 ${user.active ? '' : 'opacity-60'}`} data-testid="team-member">
-                <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${getGradient(user.name)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0`} aria-hidden="true">
+                <div className={`w-8 h-8 rounded-full ${getGradient(user.name)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0`} aria-hidden="true">
                   {getInitials(user.name)}
                 </div>
                 <div className="flex-1 min-w-[160px]">

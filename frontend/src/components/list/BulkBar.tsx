@@ -60,7 +60,7 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
       role="region"
       aria-label={`${n} issues selected`}
       data-testid="bulk-bar"
-      className="absolute bottom-4 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-max z-20 rounded-lg outline-none border border-border bg-surface-elevated shadow-lg"
+      className="absolute bottom-4 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-max z-20 rounded-2xl outline-none bg-surface-elevated shadow-lg"
     >
       {labelsOpen && !pending && (
         <div data-testid="bulk-labels" className="flex flex-col gap-2 p-3 border-b border-border">
@@ -142,7 +142,7 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
             onClick={() => { clearSelection(); onDone(); }}
             aria-label="Clear selection"
             data-testid="bulk-clear"
-            className="flex items-center justify-center w-7 h-7 rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors duration-fast"
+            className="flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors duration-fast"
           >
             <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">close</span>
           </button>

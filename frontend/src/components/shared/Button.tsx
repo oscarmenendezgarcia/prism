@@ -14,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   ref?: React.Ref<HTMLButtonElement>;
   /**
-   * 'md' (default) = px-4 py-2 text-sm — unchanged from before.
+   * 'md' (default) = h-9 pill, text-sm.
    * 'sm' = compact h-8 px-2.5 text-xs for dense/contextual actions (panel
    * headers) that should align with the 32px icon buttons. Ignored by the
    * `icon` variant (already fixed at 32px).
@@ -25,32 +25,33 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 // Shape + behaviour shared by all non-icon variants. Size and colour are layered
 // separately so a size override never collides with colour utilities.
+// «B · Papel»: every button is a pill. The only filled one on a screen is the primary.
 const base =
-  'inline-flex items-center rounded-lg font-medium transition-ui duration-fast ease-default disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center rounded-full whitespace-nowrap transition-ui duration-fast ease-default disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const sizeClasses: Record<ButtonSize, string> = {
-  md: 'gap-2 px-4 py-2 text-sm',
-  sm: 'gap-1.5 px-2.5 h-8 text-xs',
+  md: 'gap-1 h-9 px-4 text-sm',
+  sm: 'gap-1.5 px-3 h-8 text-xs',
 };
 
 const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {
   primary:
-    'bg-primary text-on-primary shadow-[0_2px_8px_-2px] shadow-primary/30 hover:bg-primary-hover hover:shadow-[0_4px_12px_-3px] hover:shadow-primary/40 active:bg-primary-active active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50 disabled:shadow-none',
+    'bg-primary text-on-primary font-bold hover:bg-primary-hover active:bg-primary-active active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   secondary:
-    'bg-surface-variant text-text-secondary border border-border hover:bg-surface disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-surface-variant text-text-primary hover:bg-border disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   ghost:
-    'bg-transparent text-primary hover:bg-primary/[0.10] disabled:bg-transparent disabled:text-slate-400',
+    'font-semibold bg-transparent text-text-primary hover:bg-surface-variant disabled:bg-transparent disabled:text-text-disabled',
   tonal:
-    'bg-primary/[0.12] text-primary hover:bg-primary/[0.20] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-primary-container text-on-primary-container hover:bg-primary/[0.20] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   outlined:
-    'bg-transparent text-primary border border-border hover:bg-primary/[0.08] disabled:border-border disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-transparent text-text-primary border border-border hover:bg-surface-variant disabled:border-border disabled:text-text-disabled disabled:opacity-50',
   danger:
-    'bg-error text-white hover:bg-error-hover active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-error text-surface hover:bg-error-hover active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
 };
 
 // Icon variant is fixed-size (32px) and self-contained — size prop does not apply.
 const iconClasses =
-  'inline-flex items-center justify-center w-8 h-8 rounded-lg text-text-secondary hover:bg-surface-variant hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default text-base leading-none';
+  'inline-flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default text-base leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 
 export function Button({
   variant = 'primary',

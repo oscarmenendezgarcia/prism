@@ -264,8 +264,20 @@ describe('SpaceTabs — pinning', () => {
     } as any);
     render(<SpaceTabs />);
     const ids = screen.getAllByRole('tab').map((t) => t.getAttribute('data-space-id'));
-    // Gamma (rank 0) → Beta (rank 1) → Alpha (non-pinned, original order)
-    expect(ids).toEqual(['c', 'b', 'a']);
+    // The active space (Alpha) is the page's title and comes first; then Gamma (rank 0) → Beta (rank 1).
+    expect(ids).toEqual(['a', 'c', 'b']);
+  });
+
+  it('puts the active space first in the DOM, so Tab meets it where the eye does', () => {
+    useAppStore.setState({
+      spaces: [
+        { id: 'a', name: 'Alpha', createdAt: '', updatedAt: '' },
+        { id: 'b', name: 'Beta', createdAt: '', updatedAt: '' },
+      ],
+      activeSpaceId: 'b',
+    } as any);
+    render(<SpaceTabs />);
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('data-space-id'))).toEqual(['b', 'a']);
   });
 
   it('shows "Pin" for a non-pinned space and calls pinSpace', () => {

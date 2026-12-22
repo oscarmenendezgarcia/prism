@@ -32,7 +32,9 @@ describe('TaskCard with an agent', () => {
   it('should_show_chip_and_state_text_instead_of_the_assignee', () => {
     card({ ...TASK, worker: WORKER });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'working');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 1m ago');
+    // «B · Papel»: the state in words in the row (for a screen reader), how long ago at its end.
+    expect(screen.getByTestId('worker-chip')).toHaveTextContent('Working');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('1 min ago');
     expect(screen.queryByTestId('assigned-name')).toBeNull();
   });
 
@@ -46,12 +48,16 @@ describe('TaskCard with an agent', () => {
     vi.useFakeTimers();
     const minute = 60_000;
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: new Date(Date.now() - STALE_AFTER_MS + minute).toISOString() } });
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 9m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('9 min ago');
     act(() => { vi.advanceTimersByTime(minute); });
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('Working · 10m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('10 min ago');
+    expect(screen.getByTestId('task-card')).toHaveAttribute('data-agent', 'working');
     act(() => { vi.advanceTimersByTime(minute); });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 11m ago');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('11 min ago');
+    // A quiet agent loses the green line: it is no longer known to work.
+    expect(screen.getByTestId('task-card')).not.toHaveAttribute('data-agent');
   });
 
   it('should_show_the_last_progress_of_a_working_agent_in_one_line', () => {
@@ -59,26 +65,30 @@ describe('TaskCard with an agent', () => {
     card({ ...TASK, worker: { ...WORKER, lastProgress: { text, at: ago(1) } } });
     const progress = screen.getByTestId('worker-progress');
     expect(progress).toHaveTextContent(text);
-    expect(progress).toHaveClass('truncate');
+    expect(screen.getByTestId('worker-status')).toHaveClass('line-clamp-1');
     expect(progress).toHaveAttribute('title', text);
-    expect(screen.getByTestId('worker-status')).toHaveTextContent(`${text} · 1m ago`);
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(text);
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('1 min ago');
   });
 
   it('should_not_show_old_progress_once_the_agent_is_quiet', () => {
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26), lastProgress: { text: 'Tests green', at: ago(26) } } });
     expect(screen.queryByTestId('worker-progress')).toBeNull();
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal · 26m ago');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('26 min ago');
   });
 
   it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {
     card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
     const status = screen.getByTestId('worker-status');
-    expect(status).toHaveTextContent('Waiting for you: Client or webhook? · 5m ago');
-    // The time is a span of its own beside the reason, so a long reason never cuts it.
-    expect(screen.getByTestId('worker-waiting-since')).toHaveTextContent('· 5m ago');
-    expect(screen.getByTestId('worker-waiting-since')).toHaveClass('flex-shrink-0');
-    expect(status).toHaveClass('text-warning-on');
+    // The question in an amber box under the row; the time stays at the end of the row, so a long
+    // reason never cuts it.
+    expect(status).toHaveTextContent('Waiting for you: Client or webhook?');
+    expect(status).toHaveClass('bg-warning-container');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('5 min ago');
+    expect(screen.getByTestId('worker-time')).toHaveClass('flex-shrink-0');
+    expect(screen.getByTestId('task-card')).toHaveAttribute('data-agent', 'waiting');
     expect(screen.queryByRole('button', { name: /answer/i })).toBeNull();
     expect(screen.queryByTestId('pending-questions-badge')).toBeNull();
   });
@@ -86,7 +96,8 @@ describe('TaskCard with an agent', () => {
   it('should_say_it_waits_for_you_even_without_a_reason', () => {
     card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you · 2h ago$/);
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you$/);
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('2h ago');
   });
 
   it('should_show_authorship_without_dot_and_the_pr_link_after_submit', () => {

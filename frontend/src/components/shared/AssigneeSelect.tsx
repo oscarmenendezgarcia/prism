@@ -19,11 +19,13 @@ interface AssigneeSelectProps {
   /** Nobody chosen yet, with this in their place, which is not the same as unassigned. */
   placeholder?: string;
   disabled?: boolean;
+  /** The harness that holds the issue for this member: its option reads «Codex · Pam», as in «B · Papel». */
+  heldBy?: string;
 }
 
 const NOT_CHOSEN = '\u0000';
 
-export function AssigneeSelect({ id, value, onChange, className, 'aria-label': ariaLabel, placeholder, disabled }: AssigneeSelectProps) {
+export function AssigneeSelect({ id, value, onChange, className, 'aria-label': ariaLabel, placeholder, disabled, heldBy }: AssigneeSelectProps) {
   const people = useAuthStore((s) => s.people);
   const loadPeople = useAuthStore((s) => s.loadPeople);
   const space = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId));
@@ -55,7 +57,7 @@ export function AssigneeSelect({ id, value, onChange, className, 'aria-label': a
       <option value="">Unassigned</option>
       {elsewhere && <option value={value}>{value} (no account)</option>}
       <optgroup label="People">
-        {active.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+        {active.map((p) => <option key={p.id} value={p.name}>{heldBy && p.name === value ? `${heldBy} · ${p.name}` : p.name}</option>)}
       </optgroup>
       <optgroup label="Any agent from">
         {list.harnesses.map((h) => <option key={h.id} value={h.label}>{h.label}</option>)}
