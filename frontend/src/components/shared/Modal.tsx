@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 
 const ModalCloseContext = createContext<(() => void) | null>(null);
 
+/** How long a dialog takes to leave: --duration-exit, the length of animate-modal-out. */
+const EXIT_MS = 120;
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -14,6 +17,11 @@ interface ModalProps {
   /** Override enter/exit animation classes on the content box. */
   enterAnimation?: string;
   exitAnimation?: string;
+  /**
+   * No animation in or out, and no wait on closing: for what is opened from the keyboard many
+   * times a day (⌘K). Animating it would only make it feel slow.
+   */
+  instant?: boolean;
   /**
    * Tailwind max-width class applied to the content box.
    * Defaults to 'max-w-lg'. Pass '' (empty string) to remove the constraint
@@ -33,7 +41,10 @@ export function Modal({
   enterAnimation = 'animate-scale-in',
   exitAnimation = 'animate-modal-out',
   maxWidth = 'max-w-lg',
+  instant = false,
 }: ModalProps) {
+  // As long as the exit animation (--animate-modal-out); nothing to wait for without one.
+  const exitMs = instant ? 0 : EXIT_MS;
   const overlayRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -48,10 +59,10 @@ export function Modal({
       const timer = setTimeout(() => {
         setIsClosing(false);
         setIsVisible(false);
-      }, 120);
+      }, exitMs);
       return () => clearTimeout(timer);
     }
-  }, [open]);
+  }, [open, exitMs]);
 
   // Prevent background scroll while modal is open.
   useEffect(() => {
@@ -104,13 +115,21 @@ export function Modal({
   }, [open]);
 
   function handleClose() {
+    if (instant) {
+      setIsVisible(false);
+      onClose();
+      return;
+    }
     setIsClosing(true);
     setTimeout(() => {
       setIsClosing(false);
       setIsVisible(false);
       onClose();
-    }, 120);
+    }, exitMs);
   }
+
+  const backdropMotion = instant ? '' : isClosing ? 'animate-backdrop-out' : 'animate-backdrop-in';
+  const boxMotion = instant ? '' : isClosing ? exitAnimation : enterAnimation;
 
   if (!isVisible && !open) return null;
 
@@ -118,7 +137,7 @@ export function Modal({
     <ModalCloseContext.Provider value={handleClose}>
       <div
         ref={overlayRef}
-        className={`fixed inset-0 z-[150] flex items-center justify-center bg-scrim ${isClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'}`}
+        className={`fixed inset-0 z-[150] flex items-center justify-center bg-scrim ${backdropMotion}`}
         role={role}
         aria-modal="true"
         aria-labelledby={labelId}
@@ -126,7 +145,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${isClosing ? exitAnimation : enterAnimation} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

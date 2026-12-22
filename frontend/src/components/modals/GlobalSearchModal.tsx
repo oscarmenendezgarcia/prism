@@ -105,9 +105,8 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     if (open) {
       setQuery('');
       setSelectedIndex(0);
-      // Slight delay to let the Modal animation settle before focusing.
-      const timer = setTimeout(() => inputRef.current?.focus(), 50);
-      return () => clearTimeout(timer);
+      // At once: it opens with no animation, and the first key typed must land in the field.
+      inputRef.current?.focus();
     }
   }, [open, setQuery]);
 
@@ -164,6 +163,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
       onClose={onClose}
       labelId={titleId}
       className="max-w-[560px]"
+      instant
     >
       {/* Search input — no ModalHeader so the input IS the header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
