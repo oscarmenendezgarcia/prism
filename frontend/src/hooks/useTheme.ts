@@ -3,7 +3,7 @@
  * ADR-003: theme infrastructure for the Apple-inspired dual dark/light redesign.
  *
  * Behavior:
- *  - Reads 'prism-theme' from localStorage on mount. Defaults to 'system'.
+ *  - Reads 'prism-theme' from localStorage on mount. Defaults to 'light' («B · Papel» is drawn light).
  *  - 'system' follows prefers-color-scheme and responds to OS changes in real time.
  *  - 'dark' | 'light' are manual overrides that persist across reloads.
  *  - Applies/removes the 'dark' class on document.documentElement synchronously.
@@ -46,7 +46,7 @@ function readStoredTheme(): ThemePreference {
   } catch {
     // localStorage may be unavailable in restricted environments
   }
-  return 'system';
+  return 'light';
 }
 
 export interface UseThemeResult {
@@ -108,11 +108,8 @@ export function useTheme(): UseThemeResult {
 
   const setTheme = useCallback((t: ThemePreference) => {
     try {
-      if (t === 'system') {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        localStorage.setItem(STORAGE_KEY, t);
-      }
+      // 'system' is stored too: with no key the theme is light.
+      localStorage.setItem(STORAGE_KEY, t);
     } catch {
       // Ignore write failures (private browsing, quota exceeded, etc.)
     }
