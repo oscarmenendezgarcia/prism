@@ -224,14 +224,14 @@ export function ArtifactsView() {
             </div>
 
             {/* Phone: a list */}
-            <ul className="md:hidden flex flex-col gap-2" aria-label="Artifacts">
+            <ul className="md:hidden flex flex-col gap-card-stack" aria-label="Artifacts">
               {visible.map((artifact) => (
                 <li key={artifact.id}>
                   <button
                     type="button"
                     onClick={() => open(artifact)}
                     data-testid="artifact-item"
-                    className="w-full flex flex-col gap-2.5 px-4 py-3.5 rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                    className="w-full flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
                       <ArtifactIconTile name={artifact.name} />

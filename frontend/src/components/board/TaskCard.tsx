@@ -192,7 +192,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         // «B · Papel»: white paper with a soft shadow. Colour only where something happens:
         // a whole line, green while an agent works, amber while it waits for you.
         // Over its neighbours while hovered or focused: its action bar hangs into the gap below.
-        'group relative flex flex-col rounded-card px-4 py-3.5 cursor-pointer min-w-0 hover:z-10 focus-within:z-10',
+        'group relative flex flex-col rounded-card px-card-x py-card-y cursor-pointer min-w-0 hover:z-10 focus-within:z-10',
         'shrink-0',
         isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
         !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),
@@ -203,9 +203,9 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         // 2.4.7 Focus Visible — :focus-visible so mouse clicks don't show a ring, only real keyboard focus does.
         'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isDragging ? 'opacity-40' : '',
-        // A line, so that marking the gap moves nothing around it.
-        isDragOverThis && insertBeforeThis  ? 'before:absolute before:inset-x-3 before:-top-[7px] before:h-0.5 before:rounded-full before:bg-primary' : '',
-        isDragOverThis && !insertBeforeThis ? 'after:absolute after:inset-x-3 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-primary' : '',
+        // A line in the middle of the gap, so that marking it moves nothing around it.
+        isDragOverThis && insertBeforeThis  ? 'before:absolute before:inset-x-3 before:-top-[calc(var(--spacing-card-stack)/2+1px)] before:h-0.5 before:rounded-full before:bg-primary' : '',
+        isDragOverThis && !insertBeforeThis ? 'after:absolute after:inset-x-3 after:-bottom-[calc(var(--spacing-card-stack)/2+1px)] after:h-0.5 after:rounded-full after:bg-primary' : '',
       ].filter(Boolean).join(' ')}
       aria-grabbed={isDragging}
       onClick={() => openDetailPanel(task)}
@@ -228,11 +228,11 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         </div>
 
         {/* ── Title and one line of description ── */}
-        <p className="text-[14.5px] font-bold leading-[1.3] tracking-[-0.01em] text-text-primary line-clamp-2 [text-wrap:pretty] break-words">
+        <p className="text-[14.5px] font-bold leading-[1.35] tracking-[-0.01em] text-text-primary line-clamp-2 [text-wrap:pretty] break-words">
           {task.title}
         </p>
         {description && (
-          <p className="mt-[3px] text-[13px] leading-[1.4] text-text-secondary truncate" data-testid="desc-preview">
+          <p className="mt-1.5 text-[13px] leading-[1.4] text-text-secondary truncate" data-testid="desc-preview">
             {description}
           </p>
         )}
@@ -253,9 +253,9 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         )}
 
         {/* ── The agent: «Codex · Pam», its state and its last note ── */}
-        {hasWorker && <div className="mt-[9px] min-w-0"><WorkerLine task={task} /></div>}
+        {hasWorker && <div className="mt-3 min-w-0"><WorkerLine task={task} /></div>}
         {harnessOnly && (
-          <div className="mt-[9px] flex items-center gap-[7px] min-w-0" data-testid="harness-assignee">
+          <div className="mt-3 flex items-center gap-[7px] min-w-0" data-testid="harness-assignee">
             <span data-testid="harness-avatar"><HarnessMark harness={assignedHarness.id} /></span>
             <span className="text-[13px] font-semibold text-text-secondary truncate" data-testid="assigned-name">
               {assigneeLabel(task.assigned!)}
@@ -265,7 +265,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
 
         {/* ── What only some issues have: epic, parent, due date, attachments, sub-tasks, blocked ── */}
         {hasExtras && (
-          <div className="flex items-center gap-x-2.5 gap-y-1 mt-2 flex-wrap text-xs text-text-secondary min-w-0" data-testid="issue-tags">
+          <div className="flex items-center gap-x-2.5 gap-y-1 mt-2.5 flex-wrap text-xs text-text-secondary min-w-0" data-testid="issue-tags">
             {epicTitle && (
               <span className="inline-flex items-center h-[21px] px-2 rounded-full bg-primary-container text-on-primary-container text-[11.5px] font-semibold truncate max-w-full" data-testid="epic-tag">{epicTitle}</span>
             )}
@@ -315,7 +315,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         )}
 
         {/* ── Foot: type, priority, key, label, where it came from, what it produced, who ── */}
-        <div className="flex items-center gap-[7px] mt-2.5 min-h-6 min-w-0" data-testid="zone-b">
+        <div className="flex items-center gap-[7px] mt-3.5 min-h-6 min-w-0" data-testid="zone-b">
           <span className="flex flex-shrink-0" data-testid="type-badge">
             <Badge type={task.type} label={type.label} />
           </span>
@@ -393,7 +393,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             With a mouse they float on the card's bottom edge. */}
         {canEdit && <div
           data-testid="hover-overlay"
-          // With a mouse: on the card's bottom edge, over its 14px padding, the padding and the gap between
+          // With a mouse: on the card's bottom edge, over its 18px padding, the padding and the gap between
           // cards: never over the title (which opens the card) nor the foot's links. Hidden, it takes
           // no clicks. The column keeps 24px below its last card, so the bar is never cut. Placed with
           // a negative offset, not a transform: a transform gives it a layer of its own and Chrome
