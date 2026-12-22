@@ -20,17 +20,15 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 Antes de ese OK no había ninguna decisión abierta.
 
-- **Lavado de cara [decide Oscar] (M, 21/12).** Oscar: «le hace falta un lavado de cara»; referencia suya en claro con columnas pastel («algo así pero más limpio»). Fable propuso 3 pieles sobre esa referencia, sin cambiar pantallas ni flujo; el detalle es Lector (#246). Las direcciones son **A · Pastel suave**, **B · Papel** y **C · Compacta**:
-  - **A · Pastel suave:** la referencia con columnas más suaves y la tarjeta en la que trabaja un agente en negro.
-  - **B · Papel:** columnas sin fondo, con un punto de color; la tarjeta con agente lleva borde verde si trabaja y ámbar si espera.
-  - **C · Compacta:** color solo en la cabecera de columna y agente en una franja al pie.
+- **Lavado de cara: decidido B · Papel (22/12), en PR (sin fusionar).** Oscar (22/12): «B, papel y asegúrate de que se vea igual que el prototipo». B tal cual, sin la cabecera teñida de C. Rama `feat/v2-facelift-paper`, PR contra `v2`.
+  - **Tema:** claro por defecto; el oscuro es B oscuro, en el botón de tema (claro → oscuro → sistema). CLAUDE.md actualizado.
+  - **Tablero, tarjeta, móvil y oscuro:** como el prototipo, comparados con capturas lado a lado.
+  - **Espacio activo:** es el título grande de la página.
+  - **Detalle:** conserva la estructura «A · Biblioteca» (decisión de Oscar del 21/12) con la piel B; no es el «Lector» del prototipo.
+  - **Lo que Fable no dibujó** (List, Biblioteca, página de documento, ajustes, modales): los mismos tokens.
+  - Falta: el OK de Oscar para fusionar y para la beta.
 
-  Fable recomienda B tal cual (3–4 días; A 4–5; C 5–6). **Iris: B con la cabecera de columna teñida de C** (+½ día), para no perder el aire de la referencia. Oscar tiene que decidir tres cosas:
-  1. La dirección.
-  2. Si el tema por defecto pasa a ser **claro**, con el oscuro como alternativa (CLAUDE.md dice hoy oscuro por defecto). B oscuro ya está diseñado.
-  3. En B, si el espacio activo se convierte en el título grande de la página.
-
-  Artifact «Prism · Lavado de cara» (6109ca45-733f-4f8a-8f30-2a9f7cae668a). Fuente en `/tmp/iris-facelift/`: `proto/` tiene el prototipo, `notes.md` con las tablas de tokens y las capturas; `artifact/build.py` genera el artifact. Se aplica después de #246.
+  Artifact «Prism · Lavado de cara» (6109ca45-733f-4f8a-8f30-2a9f7cae668a). Referencia copiada en el workspace del bot (`facelift-ref/`).
 
 ### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
 
