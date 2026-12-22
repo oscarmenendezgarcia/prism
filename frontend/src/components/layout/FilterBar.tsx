@@ -53,13 +53,14 @@ function useTokens(filters: IssueFilters): { field: FieldName; name: string; val
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
 function BoardProgress({ done, total }: { done: number; total: number }) {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  // On a phone it goes to the end of the row; the bar only shows where the row has room for it.
   return (
-    <div data-testid="board-progress" className="flex items-center gap-1.5 sm:gap-2.5 text-[12.5px] sm:text-[13px] font-bold whitespace-nowrap flex-shrink-0">
+    <div data-testid="board-progress" className="ml-auto sm:ml-0 flex items-center gap-1.5 sm:gap-2.5 text-[12.5px] sm:text-[13px] font-bold whitespace-nowrap flex-shrink-0">
       <progress
         max={total || 1}
         value={done}
         aria-label="Issues done"
-        className="hidden min-[360px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
+        className="hidden min-[375px]:block w-5 sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
         <span className="sm:hidden">{done}/{total}</span>
@@ -100,7 +101,7 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 px-2.5 sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 px-2 sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
               view === id ? 'bg-surface-elevated text-text-primary shadow-segment' : 'text-text-secondary hover:text-text-primary'
             }`}
           >
@@ -176,10 +177,9 @@ export function FilterBar() {
         )}
       </div>
 
-      <span className="sm:hidden flex-1" />
       {view === 'list' ? (
         listTotal !== null && (
-          <span data-testid="filter-total" className="text-[13px] font-semibold text-text-secondary whitespace-nowrap flex-shrink-0">
+          <span data-testid="filter-total" className="ml-auto sm:ml-0 text-[13px] font-semibold text-text-secondary whitespace-nowrap flex-shrink-0">
             {listTotal.toLocaleString('en-US')}<span className="hidden min-[400px]:inline"> {listTotal === 1 ? 'issue' : 'issues'}</span>
           </span>
         )
