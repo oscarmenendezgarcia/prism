@@ -286,7 +286,9 @@ export function Board() {
         ref={mainRef}
         role="main"
         // The padding is on the scroller, so that it stays after the last column when they overflow.
-        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:px-8 sm:pt-2.5"
+        // Opaque, with the page's background: overflowing, it gets a layer of its own, and on a
+        // transparent one Chrome draws the text grey instead of with subpixel.
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden bg-background sm:px-8 sm:pt-2.5"
       >
         {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll. */}
         <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-[22px] w-full h-full">
