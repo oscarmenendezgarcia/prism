@@ -20,13 +20,13 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 Antes de ese OK no había ninguna decisión abierta.
 
-- **Lavado de cara: decidido B · Papel (22/12), en PR (sin fusionar).** Oscar (22/12): «B, papel y asegúrate de que se vea igual que el prototipo». B tal cual, sin la cabecera teñida de C. Rama `feat/v2-facelift-paper`, PR contra `v2`.
+- **Lavado de cara: B · Papel, fusionado en `v2` y en la beta (22/12).** Oscar (22/12): «B, papel y asegúrate de que se vea igual que el prototipo». B tal cual, sin la cabecera teñida de C. PR #249 (`feat/v2-facelift-paper`) fusionada con squash en `v2` → f1a4ce6, con OK de Oscar; la beta corre la imagen local `v2-f1a4ce6`.
   - **Tema:** claro por defecto; el oscuro es B oscuro, en el botón de tema (claro → oscuro → sistema). CLAUDE.md actualizado.
   - **Tablero, tarjeta, móvil y oscuro:** como el prototipo, comparados con capturas lado a lado.
   - **Espacio activo:** es el título grande de la página.
   - **Detalle:** conserva la estructura «A · Biblioteca» (decisión de Oscar del 21/12) con la piel B; no es el «Lector» del prototipo.
   - **Lo que Fable no dibujó** (List, Biblioteca, página de documento, ajustes, modales): los mismos tokens.
-  - Falta: el OK de Oscar para fusionar y para la beta.
+  - Pendiente aparte: el contraste del texto terciario en oscuro (4,0:1), por decidir con Oscar.
 
   Artifact «Prism · Lavado de cara» (6109ca45-733f-4f8a-8f30-2a9f7cae668a). Referencia copiada en el workspace del bot (`facelift-ref/`).
 
@@ -213,6 +213,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 ---
 
 ## Registro
+
+- 22/12 (11:05): **OK de Oscar — lavado de cara.** #249 («B · Papel») fusionada con squash en `v2` → f1a4ce6 (CI verde en ed9ab93, CLEAN, sin rebase). Beta con imagen local `v2-f1a4ce6` (mismo bind, puertos, restart y env); rollback con `v2-1ba0b17` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-f1a4ce6-20261222-110454/`. Verificado: 200 en los dos bind, arranque sin errores, datos iguales (38 tarjetas, 5 tokens, 1 artifact), MCP con `kanban_add_artifact`/`kanban_read_artifact`, capturas a 1440 y 390 del espacio «Prism beta»: piel Papel en claro por defecto, sin errores de consola. Sesión temporal borrada.
 
 - 22/12 (00:40): **OK de Oscar — «Lo mergeamos y vemos cómo se usa».** Fusionadas en `v2`: #245 (dd68f22) y #246 (1ba0b17; la rama se rebasó sobre `v2` tras el squash de #245 — 7 commits UI, `git rebase --onto`, CI verde antes de fusionar). Beta desplegada (01:10): contenedor `iris-prism-v2-beta` con imagen local `v2-1ba0b17` (bind `/home/oscar/prism-v2-beta-data`, rollback con `v2-5048578` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-1ba0b17-20261222-010157/`); verificado con documento real + 2 issues + claim de agente de prueba, todo limpiado después (nota `prism-v2/beta-despliegue.md`). Los cuatro ajustables de la comparación visual esperan el uso real de Oscar. #241/#242 (⌘K) siguen abiertas, sin decisión.
 - 21/12 (noche): comparación ojo a ojo de las 8 pantallas de artifacts con el diseño A (artifact 71dee013, verificado: el 61015d4f era el diseño rechazado) con visión real (`vision_analyze`; el motor Hermes ya tiene `model.supports_vision` declarado). **Veredicto: fusionable #245+#246, sin bloqueantes.** Fiel en estructura, etiquetas (*N of M done*, *Result of*, *From*, *n results*), Source/Results en orden, grupos por estado con barra, una columna en la tarjeta móvil y hoja desde abajo. `functional.cjs` ejecutado: 7/7 (Escape devuelve el foco, controles ≥28 px). Cuatro ajustables anotados en el ítem de artifacts. El demo :3123 quedó reconstruido con HEAD `1b34958` (el proceso de las 18:19 no tenía los tres últimos commits y petaba la pestaña). Capturas y pares lado a lado en `workspace/shots/artifacts-compare/`.
