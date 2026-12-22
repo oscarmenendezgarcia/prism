@@ -32,7 +32,7 @@ export function WorkerMark({ worker, size = 'chip' }: { worker: WorkerIdentity; 
 /** The same monogram for a harness alone, such as an issue assigned to «Codex». */
 export function HarnessMark({ harness, size = 'chip' }: { harness: string; size?: 'card' | 'compact' | 'chip' | 'avatar' }) {
   const tone = HARNESS_TONES[harness as WorkerIdentity['harness']] ?? HARNESS_TONES.other;
-  const box = size === 'avatar' ? 'w-8 h-8 rounded-[9px] text-[13px]'
+  const box = size === 'avatar' ? 'w-6 h-6 rounded-[7px] text-[12px]'
     : size === 'compact' ? 'w-3.5 h-3.5 rounded-[5px] text-[9px]'
     : size === 'card' ? 'w-4 h-4 rounded-[5px] text-[9px]'
     : 'w-[18px] h-[18px] rounded-[5px] text-[10px]';

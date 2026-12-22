@@ -26,7 +26,8 @@ import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
-import { isOverdue, parentIssueOf, PRIORITIES, TYPES } from '@/utils/issues';
+import { isOverdue, parentIssueOf, PRIORITIES, priorityOf, statusDotClass, TYPES } from '@/utils/issues';
+import { BADGE_CLASSES } from '@/components/shared/Badge';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
@@ -46,19 +47,21 @@ import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/typ
 // (bg/border/radius/inset) inline since it's a <span>, not an <input>.
 // ---------------------------------------------------------------------------
 
-const SIDE_FIELD = 'grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2 py-1';
+/** «B · Papel»: the label above its value, two to a row, on a phone and beside the document alike. */
+const FIELD = 'flex flex-col gap-[3px] min-w-0';
 const SIDE_LABEL = 'text-xs text-text-tertiary';
-/** On a phone: the label above its value, two to a row. */
-const NARROW_FIELD = 'flex flex-col gap-0.5 min-w-0';
+/** The value and what says it at a glance (a dot, an icon), in one line of 24px. */
+const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 
 // A value until pointed at: the column is read far more often than edited.
+// The text sits where a plain value would; pointed at, a tint spreads around it without moving it.
 const DETAIL_FIELD_BASE =
-  'w-full h-8 px-2 rounded-lg bg-transparent border border-transparent text-[13.5px] font-semibold cursor-pointer ' +
-  'placeholder:text-text-secondary hover:bg-surface-variant focus:bg-surface focus:cursor-text focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 ' +
+  'w-full h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-[13.5px] font-semibold cursor-pointer ' +
+  'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
+  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
-// A select insets its text by a few more pixels than an input does: this lines them up.
-const DETAIL_INPUT_CLASS = `${DETAIL_FIELD_CLASS} pl-3`;
+const DETAIL_INPUT_CLASS = DETAIL_FIELD_CLASS;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
 const DESCRIPTION_CLICK_DELAY_MS = 250;
@@ -567,7 +570,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
 
   // ── The fields, in the column beside on a wide screen, in the one column on a phone ──
-  const fieldClass = wide ? SIDE_FIELD : NARROW_FIELD;
+  const fieldClass = FIELD;
+  const statusNow = statuses.find((st) => st.id === issue.statusId);
   const workerPanel = (
               <WorkerPanel
                 task={detailTask}
@@ -581,72 +585,67 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Status */}
               <div className={fieldClass}>
                 <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
-                <select
-                  id="detail-status"
-                  value={issue.statusId ?? ''}
-                  onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
-                  className={DETAIL_FIELD_CLASS}
-                >
-                  {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <div className={FIELD_VALUE}>
+                  {statusNow && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(statusNow, statuses)}`} aria-hidden="true" />}
+                  <select
+                    id="detail-status"
+                    value={issue.statusId ?? ''}
+                    onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
+                    className={DETAIL_FIELD_CLASS}
+                  >
+                    {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
               </div>
 
               {/* Priority */}
               <div className={fieldClass}>
                 <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
-                <select
-                  id="detail-priority"
-                  value={issue.priority ?? 'medium'}
-                  onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
-                  className={DETAIL_FIELD_CLASS}
-                >
-                  {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-                </select>
+                <div className={FIELD_VALUE}>
+                  <span className="material-symbols-outlined text-lg leading-none flex-shrink-0 text-text-primary" aria-hidden="true">{priorityOf(issue.priority).icon}</span>
+                  <select
+                    id="detail-priority"
+                    value={issue.priority ?? 'medium'}
+                    onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
+                    className={DETAIL_FIELD_CLASS}
+                  >
+                    {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                </div>
               </div>
 
               {/* Type */}
               <div className={fieldClass}>
                 <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
+                {/* The type is its pill, as on the card. */}
+                <div className={FIELD_VALUE}>
                 <select
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={DETAIL_FIELD_CLASS}
+                  className={`h-[21px] w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
+                </div>
               </div>
 
               {/* Assignee */}
               <div className={fieldClass}>
                 <label htmlFor="detail-assigned" className={SIDE_LABEL}>Assignee</label>
-                <AssigneeSelect
-                  id="detail-assigned"
-                  value={localAssigned}
-                  onChange={handleAssignedChange}
-                  className={DETAIL_FIELD_CLASS}
-                />
+                <div className={FIELD_VALUE}>
+                  <AssigneeSelect
+                    id="detail-assigned"
+                    value={localAssigned}
+                    onChange={handleAssignedChange}
+                    className={DETAIL_FIELD_CLASS}
+                  />
+                </div>
               </div>
     </>
   );
   const moreFields = (
     <>
-              {/* Whether agents may take it */}
-              <div className={fieldClass}>
-                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
-                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
-                  <input
-                    id="detail-agents-allowed"
-                    type="checkbox"
-                    data-testid="agents-allowed"
-                    checked={detailTask.agentsAllowed !== false}
-                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
-                    className="accent-primary"
-                  />
-                  Allow agents
-                </label>
-              </div>
-
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
@@ -679,7 +678,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     id="detail-epic"
                     value={issue.parentId ?? ''}
                     onChange={(e) => saveIssue({ parentId: e.target.value || null })}
-                    className={DETAIL_FIELD_CLASS}
+                    className={issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`}
                   >
                     <option value="">None</option>
                     {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
@@ -688,15 +687,32 @@ export function TaskDetailPanel(): React.ReactElement | null {
               ))}
 
               {/* Labels */}
-              <div className={`${fieldClass} ${wide ? 'items-start' : 'col-span-2'}`}>
-                <label htmlFor="detail-labels" className={`${SIDE_LABEL} ${wide ? 'pt-2' : ''}`}>Labels</label>
+              <div className={fieldClass}>
+                <label htmlFor="detail-labels" className={SIDE_LABEL}>Labels</label>
                 <LabelsInput
                   id="detail-labels"
                   labels={issue.labels ?? []}
                   inputClassName={DETAIL_INPUT_CLASS}
-                  chipsClassName="pl-3 pt-1.5"
+                  chipsClassName=""
+                  plain
                   onChange={(labels) => saveIssue({ labels })}
                 />
+              </div>
+
+              {/* Whether agents may take it */}
+              <div className={fieldClass}>
+                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
+                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
+                  <input
+                    id="detail-agents-allowed"
+                    type="checkbox"
+                    data-testid="agents-allowed"
+                    checked={detailTask.agentsAllowed !== false}
+                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
+                    className="accent-primary"
+                  />
+                  Allow agents
+                </label>
               </div>
 
               {/* Due date */}
@@ -900,7 +916,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 }}
                 aria-label="Issue title"
                 readOnly={!canEdit || !detailLoaded}
-                className="w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[26px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
+                className="w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
                 placeholder="Issue title"
               />
               {detailFailed && (
@@ -925,7 +941,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <section className="flex flex-col gap-3" aria-labelledby="detail-details-label" data-testid="detail-details">
                   <h3 id="detail-details-label" className={SECTION_LABEL}>Details</h3>
                   {workerPanel}
-                  <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3.5">
                     {keyFields}
                   </fieldset>
                   <details className="group">
@@ -1048,12 +1064,15 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
             {/* ── RIGHT: metadata sidebar ────────────────────────────── */}
             {wide && (
-              <div className="w-[320px] flex-shrink-0 border-l border-border-subtle bg-background overflow-y-auto px-5 pt-4 pb-6 flex flex-col">
+              // «B · Papel»: the panel of the prototype, 404px (and its border) with 22px of margin.
+              <div className="w-[405px] flex-shrink-0 border-l border-border-subtle bg-background overflow-y-auto px-[22px] pt-5 pb-6 flex flex-col">
                 {workerPanel}
                 {/* A viewer sees every field and can change none, but can open the attachments below. */}
-                <fieldset disabled={!canEdit || !detailLoaded} className="contents">
+                <fieldset disabled={!canEdit || !detailLoaded} className={`min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3.5 ${detailTask.worker || detailTask.lastWorker ? 'mt-5' : ''}`}>
                   {keyFields}
                   {moreFields}
+                </fieldset>
+                <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0">
                   {dependsOnField}
                 </fieldset>
                 {attachmentsList}

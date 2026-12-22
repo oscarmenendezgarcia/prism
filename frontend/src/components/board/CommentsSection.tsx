@@ -63,14 +63,14 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
 
   return (
     <div
-      className={['flex gap-3', isAnswer ? 'ml-5 pl-3 border-l border-border' : ''].filter(Boolean).join(' ')}
+      className={['flex gap-2.5', isAnswer ? 'ml-5 pl-3 border-l border-border' : ''].filter(Boolean).join(' ')}
       data-testid="comment-bubble"
     >
       {/* Avatar: an agent's harness mark, so its name is said once, in the header */}
       {comment.worker ? (
-        <span className="mt-0.5" title={workerTitle(comment.worker)}><WorkerMark worker={comment.worker} size="avatar" /></span>
+        <span className="flex-shrink-0" title={workerTitle(comment.worker)}><WorkerMark worker={comment.worker} size="avatar" /></span>
       ) : (
-        <div className={`w-8 h-8 rounded-full ${getGradient(comment.author)} text-white text-[13px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5 select-none`}>
+        <div className={`w-6 h-6 rounded-full ${getGradient(comment.author)} text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0 select-none`}>
           {comment.author[0].toUpperCase()}
         </div>
       )}
@@ -78,21 +78,21 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
       {/* Content */}
       <div className={[
         // «B · Papel»: a note is text beside its author; only a question has a box, in amber.
-        'flex flex-col gap-1 flex-1 min-w-0',
+        'flex flex-col gap-px flex-1 min-w-0',
         isQuestion && comment.resolved
           ? 'px-3 py-2.5 rounded-note bg-surface-variant opacity-70'
           : isQuestion
           ? 'px-3 py-2.5 rounded-note bg-warning-container'
-          : 'pt-0.5',
+          : '',
       ].join(' ')}>
         {/* Name + timestamp row */}
-        <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-[13px] font-semibold text-text-primary leading-none" data-testid="comment-author">
+        <div className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-[13px] font-bold text-text-primary" data-testid="comment-author">
             {comment.worker
-              ? <>{comment.worker.harnessLabel}<span className="font-normal text-text-tertiary"> · </span><span className="font-normal text-text-secondary">{comment.worker.member.name}</span></>
+              ? <>{comment.worker.harnessLabel} <span className="font-medium text-text-secondary">· {comment.worker.member.name}</span></>
               : comment.author}
           </span>
-          <time dateTime={comment.createdAt} title={formatTimestamp(comment.createdAt)} className="text-[11px] text-text-tertiary leading-none">
+          <time dateTime={comment.createdAt} title={formatTimestamp(comment.createdAt)} className="text-[12px] text-text-tertiary">
             {formatRelativeTime(comment.createdAt, now)}
           </time>
 
@@ -143,8 +143,6 @@ interface AddCommentFormProps {
 }
 
 function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
-  const name = useAuthStore((s) => s.status?.user?.name) ?? 'You';
-  const initial = name[0]?.toUpperCase() ?? 'Y';
   const [text, setText]             = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -168,22 +166,18 @@ function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
   }, [handleSubmit]);
 
   return (
-    <div className="flex flex-col gap-2 pt-4 border-t border-border" data-testid="add-comment-form">
-    <div className="flex gap-3">
-      {/* Avatar */}
-      <div className={`w-7 h-7 rounded-full ${getGradient(name)} text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-1.5`}>
-        {initial}
-      </div>
-      {/* Textarea */}
+    // «B · Papel»: a sheet of 40px with a hairline, and nothing beside it.
+    <div className="flex flex-col gap-2 pt-3" data-testid="add-comment-form">
+    <div className="flex">
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
         disabled={disabled || submitting}
         rows={1}
-        placeholder="Write a comment..."
+        placeholder="Write a comment…"
         aria-label="Write a comment"
-        className="flex-1 min-w-0 bg-surface border border-border rounded-xl px-3.5 py-2.5 text-[13.5px] text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
+        className="flex-1 min-w-0 h-10 bg-surface border-0 shadow-[inset_0_0_0_1px_var(--color-border)] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-5 text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
       />
     </div>
     </div>
@@ -247,7 +241,7 @@ export function CommentsSection({
 
       {/* Thread */}
       {topLevel.length > 0 && (
-        <div className="flex flex-col gap-4" aria-label="Comment thread">
+        <div className="flex flex-col gap-3" aria-label="Comment thread">
           {topLevel.map((comment) => (
             <React.Fragment key={comment.id}>
               <CommentBubble

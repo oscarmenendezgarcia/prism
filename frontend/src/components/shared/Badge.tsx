@@ -17,7 +17,7 @@ interface BadgeProps {
 }
 
 /** «B · Papel»: a solid tint of its own token and the text of that tint, in both themes. */
-const badgeClasses: Record<BadgeType, string> = {
+export const BADGE_CLASSES: Record<BadgeType, string> = {
   feature:     'bg-badge-feature-bg text-badge-feature-text',
   bug:         'bg-badge-bug-bg text-badge-bug-text',
   'tech-debt': 'bg-badge-tech-debt-bg text-badge-tech-debt-text',
@@ -39,7 +39,7 @@ const badgeLabel: Record<BadgeType, string> = {
 export function Badge({ type, label, className = '' }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center h-[21px] px-2 rounded-full text-[11.5px] font-bold whitespace-nowrap flex-shrink-0 ${badgeClasses[type]} ${className}`}
+      className={`inline-flex items-center h-[21px] px-2 rounded-full text-[11.5px] font-bold whitespace-nowrap flex-shrink-0 ${BADGE_CLASSES[type]} ${className}`}
     >
       {label ?? badgeLabel[type]}
     </span>
