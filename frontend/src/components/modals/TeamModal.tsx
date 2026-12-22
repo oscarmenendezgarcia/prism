@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { Modal } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -121,9 +122,9 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
             aria-label="Email to invite"
             className={`${FIELD} flex-1 min-w-[200px] py-1.5`}
           />
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Role of the new person" className={`${FIELD} py-1.5`}>
+          <Select inset={2} value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Role of the new person" className={`${FIELD} py-1.5`}>
             {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select>
+          </Select>
           <Button type="submit" variant="primary" size="sm">Invite</Button>
         </form>
 
@@ -141,7 +142,8 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
                     {!user.active ? ' · Deactivated' : user.lastSeenAt ? ` · Seen ${formatRelativeTime(user.lastSeenAt)}` : ''}
                   </p>
                 </div>
-                <select
+                <Select
+                  inset={2}
                   value={user.role}
                   disabled={!user.active || user.id === me?.id}
                   title={user.id === me?.id ? 'Another admin can change your role.' : undefined}
@@ -150,7 +152,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
                   className={FIELD}
                 >
                   {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                </select>
+                </Select>
                 <div className="flex items-center gap-3 sm:w-44 sm:justify-end">
                   {user.active && <button type="button" className={LINK} onClick={() => { void resetLink(user); }}>Reset link</button>}
                   {user.id !== me?.id && (
@@ -187,7 +189,8 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
               {unlinked.map((name) => (
                 <li key={name} className="flex items-center gap-2">
                   <span className="flex-1 min-w-0 text-sm text-text-primary truncate">{name}</span>
-                  <select
+                  <Select
+                    inset={2}
                     value=""
                     aria-label={`Who ${name} is`}
                     className={FIELD}
@@ -198,7 +201,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
                   >
                     <option value="">Choose…</option>
                     {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                  </select>
+                  </Select>
                 </li>
               ))}
             </ul>

@@ -239,7 +239,8 @@ export function SpaceOverflowMenu({
         <span>{spaces.length}</span>
         <span
           className={[
-            'material-symbols-outlined text-lg leading-none transition-transform duration-fast',
+            // -mr: the glyph leaves about 0.2em empty beside it; the drawn chevron sits as far from the edge as the count.
+            'material-symbols-outlined text-lg leading-none -mr-[0.18em] transition-transform duration-fast',
             open ? 'rotate-180' : '',
           ].join(' ')}
           aria-hidden="true"

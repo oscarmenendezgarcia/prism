@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { Modal } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -87,14 +88,14 @@ export function TokensModal({ onClose }: { onClose: () => void }) {
             className={`${FIELD} flex-1 min-w-[160px]`}
           />
           {!isViewer && (
-            <select value={access} onChange={(e) => setAccess(e.target.value as ApiToken['access'])} aria-label="Access" className={FIELD}>
+            <Select inset={2} value={access} onChange={(e) => setAccess(e.target.value as ApiToken['access'])} aria-label="Access" className={FIELD}>
               <option value="full">Full</option>
               <option value="read">Read only</option>
-            </select>
+            </Select>
           )}
-          <select value={days ?? ''} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)} aria-label="Expires" className={FIELD}>
+          <Select inset={2} value={days ?? ''} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)} aria-label="Expires" className={FIELD}>
             {EXPIRY.map((option) => <option key={option.label} value={option.days ?? ''}>{option.label}</option>)}
-          </select>
+          </Select>
           <Button type="submit" variant="primary" size="sm">New token</Button>
         </form>
 

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { useAppStore } from '@/stores/useAppStore';
 import type { ApiToken, WorkerHarnessId } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
@@ -66,9 +67,9 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
 
       <form className="flex flex-col gap-3 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={harness} onChange={(e) => setHarness(e.target.value as WorkerHarnessId)} aria-label="Harness" data-testid="agent-harness" className={TOKEN_FIELD}>
+          <Select inset={2} value={harness} onChange={(e) => setHarness(e.target.value as WorkerHarnessId)} aria-label="Harness" data-testid="agent-harness" className={TOKEN_FIELD}>
             {harnesses.map((h) => <option key={h.id} value={h.id}>{h.label}</option>)}
-          </select>
+          </Select>
           <input
             maxLength={50}
             value={label}
@@ -77,9 +78,9 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
             aria-label="Agent name"
             className={`${TOKEN_FIELD} flex-1 min-w-[160px]`}
           />
-          <select value={days} onChange={(e) => setDays(Number(e.target.value) as 30 | 90 | 365)} aria-label="Agent token expires" className={TOKEN_FIELD}>
+          <Select inset={2} value={days} onChange={(e) => setDays(Number(e.target.value) as 30 | 90 | 365)} aria-label="Agent token expires" className={TOKEN_FIELD}>
             {DAYS.map((d) => <option key={d.days} value={d.days}>{d.label}</option>)}
-          </select>
+          </Select>
           <Button type="submit" variant="primary" size="sm" data-testid="agent-token-create">New agent token</Button>
         </div>
         <fieldset className="min-w-0">
