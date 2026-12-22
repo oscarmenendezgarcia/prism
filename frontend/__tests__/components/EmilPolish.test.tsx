@@ -127,6 +127,8 @@ describe('ContextMenu inside a dialog', () => {
         <ContextMenu open anchorRect={rect()} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={onMenuClose} />
       </Modal>,
     );
+    // The menu took the focus: this is the case of a menu focused inside a dialog.
+    expect(document.activeElement).toHaveTextContent('Alpha');
     fireEvent.keyDown(document.activeElement ?? document, { key: 'Escape' });
     expect(onMenuClose).toHaveBeenCalledTimes(1);        // the menu was asked to close…
     expect(onModalClose).not.toHaveBeenCalled();          // …and the dialog was not
@@ -172,6 +174,33 @@ describe('ContextMenu inside a dialog', () => {
       expect(document.activeElement).toBe(opener);
     } finally {
       // jsdom has no elementFromPoint at all: put it back as absent, not as undefined.
+      if (original) document.elementFromPoint = original;
+      else delete (document as { elementFromPoint?: typeof document.elementFromPoint }).elementFromPoint;
+    }
+  });
+  it('gives the focus back to the control under its anchor when the browser left it on <html> (Firefox)', () => {
+    function Harness() {
+      const [anchor, setAnchor] = useState<DOMRect | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setAnchor(anchor ? null : rect())}>Open</button>
+          <ContextMenu open={!!anchor} anchorRect={anchor} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={() => setAnchor(null)} />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => opener;
+    document.documentElement.setAttribute('tabindex', '-1');   // jsdom only makes <html> focusable with it
+    try {
+      document.documentElement.focus();
+      fireEvent.click(opener);
+      expect(document.activeElement).not.toBe(document.documentElement);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      document.documentElement.removeAttribute('tabindex');
       if (original) document.elementFromPoint = original;
       else delete (document as { elementFromPoint?: typeof document.elementFromPoint }).elementFromPoint;
     }

@@ -37,9 +37,10 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
   const menuRef = useRef<HTMLDivElement>(null);
   const shown = open && anchorRect !== null;
 
-  // Close on outside click
+  // Close on outside click — with the same condition as the render and Escape, so an "open" menu
+  // with no anchor neither listens for clicks nor swallows the key.
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
@@ -51,7 +52,7 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
       clearTimeout(id);
       document.removeEventListener('click', handler);
     };
-  }, [open, onClose]);
+  }, [shown, onClose]);
 
   // Close on Escape: only the menu. On the window, capturing, before any dialog under it (a modal,
   // the issue's detail) hears it on the document and closes too. A dialog above the menu owns the
@@ -61,6 +62,8 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const target = e.target as Element | null;
+      // A dialog above the menu owns the key. The menu is portalled to body, so it is never a
+      // descendant of one — the second half only stands if that ever changes.
       if (target?.closest?.('[aria-modal="true"]') && !menuRef.current?.contains(target)) return;
       e.stopPropagation();
       onClose();
@@ -87,7 +90,8 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
     const menu = menuRef.current;
     return () => {
       const focused = document.activeElement;
-      const lost = !focused || focused === document.body || Boolean(menu?.contains(focused));
+      const lost = !focused || focused === document.body || focused === document.documentElement
+        || Boolean(menu?.contains(focused));
       if (lost && opener?.isConnected) opener.focus();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, with its anchor then
