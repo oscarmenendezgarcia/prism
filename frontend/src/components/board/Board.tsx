@@ -290,8 +290,9 @@ export function Board() {
         // transparent one Chrome draws the text grey instead of with subpixel.
         className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden bg-background sm:px-page sm:pt-7"
       >
-        {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll. */}
-        <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full">
+        {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll.
+            grid-rows-1: one row as tall as the board, or it grows to the tallest column and no list scrolls. */}
+        <div className="flex sm:grid sm:grid-flow-col sm:grid-rows-1 sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full">
         {statuses.map(({ id: col }) => (
           <div
             key={col}

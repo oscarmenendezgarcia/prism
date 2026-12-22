@@ -6,7 +6,7 @@
 
 import { Profiler } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { Board } from '../../src/components/board/Board';
 import { computeDropRank } from '../../src/components/board/Board';
 import { boardAnswer } from '../helpers/board';
@@ -158,6 +158,22 @@ describe('Board — rendering', () => {
     expect(screen.getByText('Task One')).toBeInTheDocument();
     expect(screen.getByText('Task Two')).toBeInTheDocument();
     expect(screen.getByText('Task Three')).toBeInTheDocument();
+  });
+
+  // jsdom lays nothing out, so this holds the classes the layout needs. With the grid's implicit
+  // row, the row grew to the tallest column: the lists were as tall as their cards, the board
+  // clipped them and nothing could scroll down to the last card.
+  it('a column is as tall as the board and its list scrolls, however many cards it has', () => {
+    useAppStore.setState({ tasks: TASKS_FIXTURE });
+    render(<Board />);
+    const panels = screen.getAllByRole('tabpanel');
+    const grid = panels[0].parentElement!;
+    expect(grid).toHaveClass('sm:grid', 'sm:grid-rows-1', 'h-full');
+    for (const panel of panels) {
+      expect(panel).toHaveClass('h-full');
+      const list = within(panel).getByRole('list');
+      expect(list).toHaveClass('flex-1', 'overflow-y-auto');
+    }
   });
 });
 
