@@ -191,7 +191,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       className={[
         // «B · Papel»: white paper with a soft shadow. Colour only where something happens:
         // a whole line, green while an agent works, amber while it waits for you.
-        'group relative flex flex-col rounded-card px-4 py-3.5 cursor-pointer min-w-0',
+        // Over its neighbours while hovered or focused: its action bar hangs into the gap below.
+        'group relative flex flex-col rounded-card px-4 py-3.5 cursor-pointer min-w-0 hover:z-10 focus-within:z-10',
         'shrink-0',
         isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
         !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),
@@ -392,12 +393,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             With a mouse they float on the card's bottom edge. */}
         {canEdit && <div
           data-testid="hover-overlay"
-          // With a mouse: on the card's bottom edge, half out, over the padding and the gap between
+          // With a mouse: on the card's bottom edge, over its 14px padding, the padding and the gap between
           // cards: never over the title (which opens the card) nor the foot's links. Hidden, it takes
           // no clicks. The column keeps 24px below its last card, so the bar is never cut. Placed with
           // a negative offset, not a transform: a transform gives it a layer of its own and Chrome
           // then draws the text around it grey instead of in colour.
-          className="absolute -bottom-4 right-2.5 z-10 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
+          className="absolute -bottom-[18px] right-2.5 z-10 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="bg-surface-elevated rounded-full shadow-md [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:shadow-none">
