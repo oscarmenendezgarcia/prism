@@ -203,14 +203,15 @@ export function SpaceOverflowMenu({
   // Portal position — anchored below the trigger button
   // ---------------------------------------------------------------------------
   const triggerRect = triggerRef.current?.getBoundingClientRect() ?? null;
+  // keep within viewport (280px + 16px margin)
+  const dropdownLeft = triggerRect ? Math.min(triggerRect.left, window.innerWidth - 296) : 0;
   const dropdownStyle: React.CSSProperties = triggerRect
     ? {
         position: 'fixed',
         top: triggerRect.bottom + 4,
-        left: Math.min(
-          triggerRect.left,
-          window.innerWidth - 296, // keep within viewport (280px + 16px margin)
-        ),
+        left: dropdownLeft,
+        // It grows from the button that opened it, wherever the edge of the screen pushed it.
+        transformOrigin: `${Math.round(triggerRect.left + triggerRect.width / 2 - dropdownLeft)}px top`,
         zIndex: 200,
       }
     : { position: 'fixed', top: 0, left: 0, zIndex: 200 };
@@ -255,7 +256,7 @@ export function SpaceOverflowMenu({
           <div
             ref={dropdownRef}
             style={dropdownStyle}
-            className="w-[280px] max-w-[90vw] bg-surface-elevated rounded-2xl shadow-lg overflow-hidden animate-scale-in origin-top-left"
+            className="w-[280px] max-w-[90vw] bg-surface-elevated rounded-2xl shadow-lg overflow-hidden animate-pop-in"
           >
             {/* Filter input */}
             {showFilter && (
