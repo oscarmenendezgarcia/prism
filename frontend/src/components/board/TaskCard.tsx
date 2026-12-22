@@ -331,7 +331,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             >
               {priority.icon}
             </span>
-          ) : null}
+          ) : <span className="sr-only">Medium priority</span>}
           <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
           {firstLabel && (
             <span className="text-xs text-text-tertiary whitespace-nowrap truncate max-w-[8rem] flex-shrink-0" data-testid="card-label" title={task.labels!.join(', ')}>
@@ -385,14 +385,19 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               </span>
             )
           )}
+          {!workerReplacesAssignee && !task.assigned && <span className="sr-only">Unassigned</span>}
         </div>
 
         {/* With touch there is no hover: the actions are a row of plain icons at the end of the card.
-            With a mouse they float over the foot, which says the least. */}
+            With a mouse they float on the card's bottom edge. */}
         {canEdit && <div
           data-testid="hover-overlay"
-          // With a mouse: over the foot, on hover or focus. Hidden, it takes no clicks: the title stays the card's.
-          className="absolute bottom-2.5 right-2.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
+          // With a mouse: on the card's bottom edge, half out, over the padding and the gap between
+          // cards: never over the title (which opens the card) nor the foot's links. Hidden, it takes
+          // no clicks. The column keeps 24px below its last card, so the bar is never cut. Placed with
+          // a negative offset, not a transform: a transform gives it a layer of its own and Chrome
+          // then draws the text around it grey instead of in colour.
+          className="absolute -bottom-4 right-2.5 z-10 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="bg-surface-elevated rounded-full shadow-md [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:shadow-none">
