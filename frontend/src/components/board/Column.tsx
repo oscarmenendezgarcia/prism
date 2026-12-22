@@ -12,6 +12,7 @@ import { useDragStore } from '@/stores/useDragStore';
 import { TaskCard } from './TaskCard';
 import { EmptyState } from './EmptyState';
 import { own, statusDotClass } from '@/utils/issues';
+import { scrollerOf } from '@/utils/scroller';
 
 interface ColumnProps {
   column: ColumnType;
@@ -47,24 +48,28 @@ export const Column = memo(function Column({ column, status, statuses = [], task
   const [loadingMore, setLoadingMore] = useState(false);
 
   // A done column reveals the cards before those it shows, above them: what is on screen stays
-  // where it is, counted from the bottom. The browser only does that once scrolled down.
+  // where it is. The browser only does that once scrolled down, and on the board, which scrolls
+  // every column at once, it may hold another column still instead. So the first card shown stays
+  // where it was, in whatever scrolls it: the list on the phone, the board from sm on.
   const listRef = useRef<HTMLDivElement>(null);
-  const keepFromBottom = useRef<{ distance: number; tasks: Task[] } | null>(null);
+  const keepInPlace = useRef<{ anchor: Element; top: number; tasks: Task[] } | null>(null);
   useLayoutEffect(() => {
-    const kept = keepFromBottom.current;
-    const list = listRef.current;
-    if (!kept || !list) return;
+    const kept = keepInPlace.current;
+    if (!kept) return;
     if (kept.tasks !== tasks) {
-      list.scrollTop = list.scrollHeight - kept.distance;
-      keepFromBottom.current = null;
+      const scroller = scrollerOf(listRef.current);
+      if (scroller && kept.anchor.isConnected) {
+        scroller.scrollTop += kept.anchor.getBoundingClientRect().top - kept.top;
+      }
+      keepInPlace.current = null;
     } else if (!loadingMore) {
-      keepFromBottom.current = null;
+      keepInPlace.current = null;
     }
   }, [tasks, loadingMore]);
 
   const handleShowMore = async () => {
-    const list = listRef.current;
-    if (fromEnd && list) keepFromBottom.current = { distance: list.scrollHeight - list.scrollTop, tasks };
+    const anchor = fromEnd ? listRef.current?.querySelector('[data-testid="task-card"]') : null;
+    if (anchor) keepInPlace.current = { anchor, top: anchor.getBoundingClientRect().top, tasks };
     setLoadingMore(true);
     try {
       await showMoreCards(column);
@@ -121,8 +126,21 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       onDrop={handleDrop}
       data-column={column}
     >
-      {/* Column header — wireframe S-01/S-02 */}
-      <div className="hidden sm:flex items-center gap-2 px-1 pt-1 pb-4 min-w-0 flex-shrink-0">
+      {/* Column header — wireframe S-01/S-02. From sm on the board scrolls every column at once and
+          the name stays at its top: opaque, with the page's background, so the cards pass under it
+          and its text keeps its subpixel; a drag over the column tints it like the rest of it.
+          It takes in the board's top padding (-mt-7, pt-8), so that no card shows above it once
+          stuck: a shadow or a pseudo-element painting that band instead makes Chrome draw its text
+          grey. 2px wider each side, as the list is, so no card's ring or shadow shows beside it.
+          Above the cards (a hovered or focused card rises only to z-5): any higher and, over a card
+          with a layer of its own, Chrome draws its text grey. Covering the column's
+          top, it draws the column's tint and ring there itself, the ring open at the bottom. */}
+      <div
+        className={`hidden sm:flex sticky top-0 z-10 bg-background items-center gap-2 -mx-0.5 -mt-7 px-1.5 pt-8 pb-3.5 min-w-0 flex-shrink-0 ${
+          isDragOver ? 'before:absolute before:inset-x-0.5 before:top-7 before:bottom-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50 before:ring-2 before:ring-primary/25 before:[clip-path:inset(-2px_-2px_0_-2px)]' : ''
+        }`}
+        data-testid="column-header"
+      >
         <h2 className="flex items-center gap-2 min-w-0 text-[15px] leading-[1.45] font-bold tracking-[-0.01em] text-text-primary">
           {status && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
           <span className="truncate">{label}</span>
@@ -139,11 +157,13 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       <div
         ref={listRef}
         role="list"
-        // 2px of room so that the line around a card an agent holds is not cut. The page's own
-        // background, opaque: a scroller that overflows gets a layer of its own, and on a
-        // transparent one Chrome draws the text grey instead of with subpixel. Not while a card
+        // 2px of room so that the line around a card an agent holds is not cut (the opaque header
+        // leaves them out of its bottom padding). It scrolls on the phone only, where a column is
+        // the whole screen; from sm on the board scrolls instead. The page's own background,
+        // opaque: a scroller that overflows gets a layer of its own, and on
+        // a transparent one Chrome draws the text grey instead of with subpixel. Not while a card
         // is dragged over, so the column's tint shows.
-        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
+        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (
