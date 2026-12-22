@@ -2,8 +2,8 @@
  * SpaceTab — renders a single space tab with:
  *   - Truncated label (max-w-[160px] + CSS truncate)
  *   - Hover tooltip with full name (only rendered when text is actually truncated)
- *   - Active state: filled chip (bg-primary-container) + font-medium
- *   - Inactive state: text-text-secondary, hover reveal of bg-surface-variant + kebab
+ *   - Active state («B · Papel»): the page's title — 28px/800, first in the row
+ *   - Inactive state: 15px grey type, hover darkens it and reveals the kebab
  *   - Kebab affordance: persistent at opacity-70 on active, hover-reveal on inactive
  *   - Accessibility: role="tab", aria-selected, data-space-id, title, focus-visible ring
  *
@@ -91,16 +91,16 @@ export function SpaceTab({
       onDrop={draggable ? (e) => onDrop?.(e, space.id) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
       className={[
-        // Base layout
-        'group relative flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md',
-        'transition-[color,background-color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
+        // Base layout: the spaces are type, with no chip around them
+        'group relative inline-flex items-center gap-1 leading-[1.2] rounded-sm',
+        'transition-[color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
         // Focus ring
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-        // Active vs inactive styling
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        // Active: the title of the page, before the others. Inactive: grey type beside it.
         active
-          ? 'bg-primary-container text-primary font-medium'
-          : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
+          ? '-order-1 text-[24px] sm:text-[28px] font-extrabold tracking-[-0.035em] text-text-primary'
+          : 'text-[15px] font-semibold text-text-tertiary hover:text-text-primary',
         // Drag states
         isDragging ? 'opacity-40' : '',
       ].join(' ')}
@@ -126,7 +126,7 @@ export function SpaceTab({
       {/* Truncated label — aria-label is on the outer button; no duplicate needed here */}
       <span
         ref={labelRef}
-        className="max-w-[160px] truncate"
+        className={active ? 'max-w-[min(26rem,52vw)] truncate' : 'max-w-[160px] truncate'}
       >
         {space.name}
       </span>
@@ -160,9 +160,10 @@ export function SpaceTab({
         title="Space options"
         onClick={handleKebabClick}
         className={[
-          'material-symbols-outlined text-base leading-none text-text-secondary',
-          'hover:text-text-primary transition-opacity duration-fast rounded',
-          active ? 'opacity-70' : 'opacity-0 group-hover:opacity-100',
+          'material-symbols-outlined leading-none text-text-tertiary self-center',
+          'hover:text-text-primary transition-opacity duration-fast rounded-full',
+          // An inactive tab keeps the kebab in the gap after it, so the names stay 22px apart.
+          active ? 'text-[20px]' : 'absolute -right-[19px] text-base opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
         ].join(' ')}
       >
         more_vert

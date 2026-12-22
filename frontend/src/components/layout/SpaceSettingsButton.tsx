@@ -10,17 +10,17 @@ export function SpaceSettingsButton() {
   const isAdmin = useIsAdmin();
   const space = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId));
 
-  if (!space || !isAdmin) return <div className="border-b border-border bg-surface-elevated flex-shrink-0" />;
+  if (!space || !isAdmin) return <div className="pr-3.5 sm:pr-8 flex-shrink-0" />;
 
   return (
-    <div className="flex items-center pr-4 border-b border-border bg-surface-elevated flex-shrink-0">
+    <div className="flex items-end h-[52px] pb-1.5 pl-1.5 pr-3.5 sm:pr-8 flex-shrink-0">
       <button
         type="button"
         onClick={() => openSpaceModal('rename', space)}
         aria-label="Space settings"
         title="Space settings"
         data-testid="space-settings-button"
-        className="flex items-center justify-center w-7 h-7 rounded-md text-text-secondary hover:bg-surface-variant hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors duration-fast"
+        className="flex items-center justify-center w-9 h-9 -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
       >
         <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">settings</span>
       </button>

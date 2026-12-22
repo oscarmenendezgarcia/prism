@@ -228,7 +228,7 @@ export function SpaceOverflowMenu({
         data-overflow-count={spaces.length}
         onClick={() => (open ? closeDropdown() : openDropdown())}
         className={[
-          'flex items-center gap-0.5 pl-3 pr-2 py-1.5 rounded-md text-sm font-medium',
+          'flex items-center gap-px h-9 px-2 rounded-full text-sm font-semibold',
           'flex-shrink-0 transition-[color,background-color,transform] duration-fast active:scale-95 select-none whitespace-nowrap',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
           open
@@ -254,7 +254,7 @@ export function SpaceOverflowMenu({
           <div
             ref={dropdownRef}
             style={dropdownStyle}
-            className="w-[280px] max-w-[90vw] bg-surface-elevated border border-border rounded-md shadow-md overflow-hidden animate-scale-in origin-top-left"
+            className="w-[280px] max-w-[90vw] bg-surface-elevated rounded-2xl shadow-lg overflow-hidden animate-scale-in origin-top-left"
           >
             {/* Filter input */}
             {showFilter && (

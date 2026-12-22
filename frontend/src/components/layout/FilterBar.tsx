@@ -9,11 +9,12 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useListStore } from '@/stores/useListStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { assigneeLabel } from '@/utils/agents';
-import { PRIORITIES, TYPES } from '@/utils/issues';
+import { PRIORITIES, TYPES, own } from '@/utils/issues';
 import { HARNESS_NAMES } from '@/utils/workers';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { FilterPanel, DUE_OPTIONS } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
+import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_WAITING, BAR_ICON } from './barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
@@ -49,12 +50,32 @@ function useTokens(filters: IssueFilters): { field: FieldName; name: string; val
   return tokens;
 }
 
+/** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
+function BoardProgress({ done, total }: { done: number; total: number }) {
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return (
+    <div data-testid="board-progress" className="flex items-center gap-1.5 sm:gap-2.5 text-[12.5px] sm:text-[13px] font-bold whitespace-nowrap flex-shrink-0">
+      <progress
+        max={total || 1}
+        value={done}
+        aria-label="Issues done"
+        className="hidden min-[400px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
+      />
+      <span data-testid="filter-total" title={`${pct}% done`}>
+        <span className="sm:hidden">{done}/{total}</span>
+        <span className="hidden sm:inline">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
+      </span>
+    </div>
+  );
+}
+
 export function FilterBar() {
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
   const filters = useAppStore((s) => s.filters);
   const setFilters = useAppStore((s) => s.setFilters);
   const columnTotals = useAppStore((s) => s.columnTotals);
+  const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const listTotal = useListStore((s) => s.total);
   // One at a time, by mouse or by keyboard: they take the same place on a phone.
   const [open, setOpen] = useState<'filter' | 'saved' | null>(null);
@@ -62,14 +83,16 @@ export function FilterBar() {
 
   const tokens = useTokens(filters);
   const count = filterCount(filters);
-  const total = view === 'list' ? listTotal : Object.values(columnTotals).reduce((sum, n) => sum + n, 0);
+  const boardTotal = Object.values(columnTotals).reduce((sum, n) => sum + n, 0);
+  const boardDone = statuses.filter((s) => s.category === 'done').reduce((sum, s) => sum + (own(columnTotals, s.id) ?? 0), 0);
 
   return (
     <div
       data-testid="filter-bar"
-      className="relative z-20 flex items-center gap-2 h-10 px-4 flex-shrink-0 border-b border-border bg-surface-elevated"
+      className="relative z-20 flex items-center gap-1.5 sm:gap-2 h-11 px-3.5 sm:px-8 flex-shrink-0"
     >
-      <div role="group" aria-label="View" className="flex items-center gap-0.5 flex-shrink-0">
+      {/* A segmented control: the view on screen is the white one. */}
+      <div role="group" aria-label="View" className="flex items-center p-[3px] rounded-full bg-surface-variant flex-shrink-0">
         {VIEWS.map(({ id, label, icon }) => (
           <button
             key={id}
@@ -77,21 +100,19 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`flex items-center gap-1 h-7 px-2 rounded-md text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
-              view === id ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:bg-surface-variant hover:text-text-primary'
+            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 px-2.5 sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+              view === id ? 'bg-surface-elevated text-text-primary shadow-segment' : 'text-text-secondary hover:text-text-primary'
             }`}
           >
             <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">{icon}</span>
-            {/* Three views and the filters do not fit a phone's width with words: the icons say it there. */}
-            <span className="sr-only min-[480px]:not-sr-only">{label}</span>
+            {/* On a phone the views the board leads to keep their word; the library, its icon. */}
+            <span className={id === 'artifacts' ? 'sr-only lg:not-sr-only' : 'sr-only min-[360px]:not-sr-only'}>{label}</span>
           </button>
         ))}
       </div>
 
       {/* The library has no issues to filter: it has its own chips. */}
       {view !== 'artifacts' && <>
-      <span className="w-px h-5 bg-border flex-shrink-0" aria-hidden="true" />
-
       <div className="relative flex-shrink-0">
         <button
           ref={buttonRef}
@@ -99,15 +120,12 @@ export function FilterBar() {
           onClick={() => setOpen((was) => (was === 'filter' ? null : 'filter'))}
           aria-expanded={open === 'filter'}
           aria-haspopup="dialog"
+          aria-label={count > 0 ? `Filter · ${count}` : 'Filter'}
           data-testid="filter-button"
-          className={`flex items-center gap-1 h-7 px-2 rounded-md border text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
-            count > 0
-              ? 'bg-primary/15 border-primary/40 text-primary'
-              : 'bg-surface border-border text-text-secondary hover:border-primary/30 hover:text-text-primary'
-          }`}
+          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} w-auto! px-2.5!` : BAR_BUTTON_IDLE}`}
         >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">filter_list</span>
-          Filter{count > 0 && <span> · {count}</span>}
+          <span className={`${BAR_ICON} ${count > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">filter_list</span>
+          <span className="hidden sm:inline">Filter</span>{count > 0 && <span><span className="hidden sm:inline"> · </span>{count}</span>}
         </button>
         {open === 'filter' && <FilterPanel onClose={() => setOpen(null)} anchorRef={buttonRef} />}
       </div>
@@ -121,12 +139,10 @@ export function FilterBar() {
         aria-label="Waiting for you"
         title="Issues where an agent waits for you"
         data-testid="filter-waiting"
-        className={`flex items-center gap-1 h-7 px-2 rounded-md border text-xs font-medium whitespace-nowrap flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
-          filters.waiting ? 'bg-warning/15 border-warning/40 text-warning-on' : 'bg-surface border-border text-text-secondary hover:border-primary/30 hover:text-text-primary'
-        }`}
+        className={`${BAR_BUTTON} ${filters.waiting ? BAR_BUTTON_WAITING : BAR_BUTTON_IDLE}`}
       >
-        <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">hourglass_top</span>
-        <span className="hidden min-[480px]:inline">Waiting for you</span>
+        <span className={`${BAR_ICON} ${filters.waiting ? '' : 'text-text-secondary'}`} aria-hidden="true">hourglass_top</span>
+        <span className="hidden sm:inline">Waiting for you</span>
       </button>
 
       <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
@@ -134,15 +150,15 @@ export function FilterBar() {
           <span
             key={field}
             data-testid={`filter-token-${field}`}
-            className="flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-surface border border-border text-xs text-text-primary whitespace-nowrap max-w-[16rem]"
+            className="flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-full bg-surface-variant text-xs text-text-primary whitespace-nowrap max-w-[16rem]"
           >
             <span className="text-text-secondary">{name}</span>
-            <span className="truncate">{value}</span>
+            <span className="truncate font-semibold">{value}</span>
             <button
               type="button"
               aria-label={`Remove filter ${name}: ${value}`}
               onClick={() => setFilters({ ...filters, [field]: undefined })}
-              className="flex items-center text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded transition-colors duration-fast"
+              className="flex items-center justify-center w-5 h-5 rounded-full text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
             >
               <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">close</span>
             </button>
@@ -153,7 +169,7 @@ export function FilterBar() {
             type="button"
             onClick={() => setFilters({})}
             data-testid="filter-clear"
-            className="h-6 px-1.5 rounded text-xs text-text-secondary hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 whitespace-nowrap transition-colors duration-fast"
+            className="h-7 px-2 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap transition-colors duration-fast"
           >
             Clear
           </button>
@@ -161,13 +177,16 @@ export function FilterBar() {
       </div>
 
       <span className="sm:hidden flex-1" />
-      {total !== null && (
-        <span data-testid="filter-total" className="text-xs text-text-secondary whitespace-nowrap flex-shrink-0">
-          {total.toLocaleString('en-US')}<span className="hidden min-[400px]:inline"> {total === 1 ? 'issue' : 'issues'}</span>
-        </span>
+      {view === 'list' ? (
+        listTotal !== null && (
+          <span data-testid="filter-total" className="text-[13px] font-semibold text-text-secondary whitespace-nowrap flex-shrink-0">
+            {listTotal.toLocaleString('en-US')}<span className="hidden min-[400px]:inline"> {listTotal === 1 ? 'issue' : 'issues'}</span>
+          </span>
+        )
+      ) : (
+        <BoardProgress done={boardDone} total={boardTotal} />
       )}
       </>}
     </div>
   );
 }
-
