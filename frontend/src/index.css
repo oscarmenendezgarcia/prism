@@ -188,31 +188,44 @@
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
 
-  /* ── Motion: three durations and one curve, with no bounce ───────────────
-     fast responds to the pointer, base opens things, slow moves them. Closing
-     is quicker than opening. Animate only position and opacity. */
-  --duration-fast: 100ms;
-  --duration-base: 160ms;
-  --duration-slow: 220ms;
+  /* ── Motion: a few durations and three curves, with no bounce ────────────
+     fast answers the pointer (a press, a hover), base opens things (a menu, a dialog), slow moves
+     them (a card to its place), sheet is the phone's drawer. Closing is quicker than opening.
+     Animate only transform and opacity. Keyboard actions repeated all day (⌘K) do not animate.
+     JS reads these same variables (utils/motion.ts): one source for both. */
+  --duration-fast:  100ms;
+  --duration-base:  160ms;
+  --duration-slow:  220ms;
+  --duration-exit:  120ms;
+  --duration-sheet: 280ms;
   /* What makes duration-fast and the others exist as classes in Tailwind v4. */
-  --transition-duration-fast: 100ms;
-  --transition-duration-base: 160ms;
-  --transition-duration-slow: 220ms;
-  --ease-default:  cubic-bezier(0.2, 0, 0, 1);
+  --transition-duration-fast:  100ms;
+  --transition-duration-base:  160ms;
+  --transition-duration-slow:  220ms;
+  --transition-duration-exit:  120ms;
+  --transition-duration-sheet: 280ms;
+  /* ease-out for what enters, leaves or answers a press: it moves at once and settles.
+     ease-in-out for what travels on screen. drawer for the sheet (iOS-like). Never ease-in. */
+  --ease-out:      cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out:   cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer:   cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-default:  cubic-bezier(0.23, 1, 0.32, 1);
   --default-transition-duration: 100ms;
-  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* ── Animation tokens ────────────────────────────────────────────────── */
   /* `backwards`, not `both`: once in, they leave no transform behind. A transform kept for good
      keeps the dialog in a layer of its own, where Chrome draws text grey instead of in colour. */
-  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
-  --animate-scale-in:    scale-in 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
-  --animate-modal-out:   modal-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
-  --animate-backdrop-in: backdrop-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
-  --animate-backdrop-out: backdrop-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
-  --animate-toast-in:    toast-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
-  --animate-toast-out:   toast-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-scale-in:    scale-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  /* A menu or a panel: from its trigger (set transform-origin), a little further than a dialog. */
+  --animate-pop-in:      pop-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-modal-out:   modal-out 120ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-backdrop-in: backdrop-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-backdrop-out: backdrop-out 120ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
   --animate-run-pulse:   run-pulse 2s ease-in-out infinite;
+  /* A quicker turn reads as a quicker load. */
+  --animate-spin:        spin 0.75s linear infinite;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -518,19 +531,27 @@ html.dark {
   to   { opacity: 0; }
 }
 
-@keyframes toast-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* Menus and panels: from the control that opened them */
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
 }
-@keyframes toast-out {
-  from { opacity: 1; transform: translateX(-50%) translateY(0); }
-  to   { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+
+/* What reduced motion keeps of the others: the fade, without the travel. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
 }
 
 /* A run is under way */
 @keyframes run-pulse {
   0%, 100% { opacity: 1;   transform: scale(1); }
   50%      { opacity: 0.4; transform: scale(0.75); }
+}
+@keyframes run-fade {
+  50% { opacity: 0.4; }
 }
 
 /* Names what changes instead of `all`, which would also animate layout and repaint for it. */
@@ -540,17 +561,31 @@ html.dark {
   transition-timing-function: var(--ease-default);
 }
 
+/* Anything pressable gives way a little under the finger or the mouse: the interface heard it.
+   Its own transition, so that it can sit beside transition-colors or transition-ui on any control.
+   Only while pressed: at rest it has no scale, and so no layer of its own (no grey text). */
+@utility press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
-   REDUCED MOTION — respect the OS-level "reduce motion" preference.
-   Collapses all durations/animations to near-instant instead of disabling them
-   outright, so state changes (open/close, tab switches) still complete without
-   relying on transitionend/animationend listeners that assume nonzero duration.
+   REDUCED MOTION — fewer and gentler, not none. What travels or scales stops
+   travelling; what fades in or out still fades, so that something appearing or
+   leaving is still seen to. Unlayered: it wins over every utility.
 ───────────────────────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up, .animate-scale-in, .animate-pop-in { animation-name: fade-in; }
+  .animate-modal-out { animation-name: fade-out; }
+  .animate-run-pulse { animation-name: run-fade; }
+  /* No transition moves or scales anything: hover lifts, presses, chevrons, the toast's drop. */
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow, opacity !important;
     scroll-behavior: auto !important;
   }
+  .press:active { scale: none; }
 }
