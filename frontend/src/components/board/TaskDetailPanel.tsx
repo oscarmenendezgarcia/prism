@@ -61,7 +61,7 @@ const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 const DETAIL_FIELD_BASE =
   'w-full h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-[13.5px] font-semibold cursor-pointer ' +
   'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
-  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 ' +
+  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:[@media(pointer:coarse)]:min-h-9 max-sm:min-h-touch ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select of the column: as wide as its value, so that its chevron follows the text. Where the
@@ -641,7 +641,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={`h-[21px] w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
+                  className={`h-[21px] max-sm:min-h-touch max-sm:border-y-12 max-sm:border-transparent max-sm:bg-clip-padding w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </Select>
@@ -725,7 +725,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Whether agents may take it */}
               <div className={fieldClass}>
                 <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
-                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer max-sm:min-h-touch">
                   <input
                     id="detail-agents-allowed"
                     type="checkbox"
@@ -849,7 +849,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     <button
       onClick={closePanel}
       aria-label="Close issue detail"
-      className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+      className="w-9 h-9 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
     >
       <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">
         close
@@ -891,7 +891,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   aria-label={`Copy key ${issue.key}`}
                   title="Copy key"
                   data-testid="detail-key"
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
+                  className="inline-flex items-center gap-1 h-7 max-sm:min-h-touch max-sm:border-y-8 max-sm:border-transparent max-sm:bg-clip-padding px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
                 >
                   {issue.key}
                   <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">{isCopied ? 'check' : 'content_copy'}</span>
@@ -901,7 +901,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onClick={() => handleCopyLink(issue.key!)}
                   aria-label="Copy link to this issue"
                   title="Copy link"
-                  className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+                  className="w-9 h-9 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
                 >
                   <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">link</span>
                 </button>
@@ -941,7 +941,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 }}
                 aria-label="Issue title"
                 readOnly={!canEdit || !detailLoaded}
-                className="w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
+                className="w-full max-sm:min-h-touch bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
                 placeholder="Issue title"
               />
               {detailFailed && (
@@ -997,7 +997,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       onClick={startEditingDescription}
                       aria-label="Edit description"
                       data-testid="edit-description"
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                      className="inline-flex items-center gap-1 h-7 max-sm:min-h-touch px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">edit</span>
                       Edit
@@ -1060,7 +1060,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       aria-selected={activityTab === tab}
                       onClick={() => setActivityTab(tab)}
                       data-testid={`activity-tab-${tab}`}
-                      className={`h-8 px-3.5 rounded-full text-[13.5px] font-semibold capitalize transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`h-8 max-sm:min-h-touch px-3.5 rounded-full text-[13.5px] font-semibold capitalize transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         activityTab === tab
                           ? 'bg-surface-variant text-text-primary'
                           : 'text-text-secondary hover:text-text-primary'

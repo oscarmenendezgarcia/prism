@@ -147,7 +147,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
           size="sm"
           onClick={() => setAdding(true)}
           data-testid="add-child-issue"
-          className="self-start -ml-2"
+          className="self-start -ml-2 max-sm:min-h-touch"
         >
           <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">add</span>
           {isEpic ? 'Add issue' : 'Add sub-task'}

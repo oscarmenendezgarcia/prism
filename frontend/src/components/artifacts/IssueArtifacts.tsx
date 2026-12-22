@@ -14,8 +14,8 @@ import { useAppStore } from '@/stores/useAppStore';
 import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
-// At least 28px tall: these are the only way to unlink a source and to replace it.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
+// At least 28px tall, and a thumb on the phone: these are the only way to unlink a source and to replace it.
+const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:min-h-touch px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
@@ -126,7 +126,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
   return (
     <section className="flex flex-col gap-2" aria-labelledby="issue-source-label" data-testid="issue-source">
       <p role="status" className="sr-only">{status}</p>
-      <div className="flex items-center justify-between gap-2 min-h-7">
+      <div className="flex items-center justify-between gap-2 min-h-7 max-sm:min-h-touch">
         <h3 id="issue-source-label" ref={heading} tabIndex={-1} className={`${SECTION_LABEL} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs`}>Source</h3>
         {canEdit && source && (
           <div className="flex items-center gap-1">
@@ -140,7 +140,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold bg-transparent border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-7 max-sm:min-h-touch max-w-[9rem] px-2 rounded-full text-xs font-semibold bg-transparent border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Replace…</option>
               {space === null && <option value="" disabled>Loading…</option>}
@@ -174,7 +174,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
                 <button
                   type="button"
                   onClick={() => onOpen(source.id)}
-                  className="ml-auto inline-flex items-center min-h-7 px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
+                  className="ml-auto inline-flex items-center min-h-7 max-sm:min-h-touch px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
                 >
                   See the other {others}
                 </button>
@@ -212,7 +212,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onClick={() => { if (!busy) input.current?.click(); }}
               aria-busy={busy === 'upload' || undefined}
               {...idle()}
-              className="focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
+              className="max-sm:min-h-touch focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
             >
               <span className={`material-symbols-outlined text-[15px] leading-none ${busy === 'upload' ? 'animate-spin' : ''}`} aria-hidden="true">{busy === 'upload' ? 'progress_activity' : 'upload'}</span>
               {busy === 'upload' ? 'Uploading…' : 'Upload'}
@@ -292,7 +292,7 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
             onClick={() => { if (!busy) input.current?.click(); }}
             aria-busy={busy === 'upload' || undefined}
             {...idle()}
-            className="self-start focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
+            className="self-start max-sm:min-h-touch focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
           >
             <span className={`material-symbols-outlined text-[15px] leading-none ${busy === 'upload' ? 'animate-spin' : ''}`} aria-hidden="true">{busy === 'upload' ? 'progress_activity' : 'add'}</span>
             {busy === 'upload' ? 'Uploading…' : 'Add result'}

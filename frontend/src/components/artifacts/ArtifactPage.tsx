@@ -19,7 +19,7 @@ import { countByStatus, publishedLine } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactDetail, ArtifactOrigin } from '@/types';
 
 // 36px to the thumb on a phone, 32px on a desktop.
-const ICON_BUTTON = 'h-9 w-9 md:h-8 md:w-8 flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0';
+const ICON_BUTTON = 'h-9 w-9 md:h-8 md:w-8 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0';
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -156,7 +156,7 @@ export function ArtifactPage(): React.ReactElement | null {
           type="button"
           onClick={closeArtifact}
           data-testid="artifact-back"
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 max-sm:min-h-touch px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
         >
           <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">arrow_back</span>
           <span className={page.origin.kind === 'issue' ? 'tabular-nums' : ''}><span className="sr-only">Back to </span>{backLabel(page.origin)}</span>

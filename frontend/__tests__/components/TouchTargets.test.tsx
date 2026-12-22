@@ -143,4 +143,109 @@ describe('Los tokens del móvil', () => {
     expect(phone).toMatch(/--spacing-col-tab:\s+2\.75rem/);
     expect(phone).toMatch(/--spacing-filter-list:\s+13\.75rem/);
   });
+
+  it('--spacing-touch es el pulgar, 44 px, y no cambia con el ancho', () => {
+    expect(theme).toMatch(/--spacing-touch:\s+2\.75rem/);
+    expect(phone).not.toMatch(/--spacing-touch/);
+  });
+});
+
+/**
+ * El resto de lo que se toca en el móvil (la tarjeta abierta, la Biblioteca, el documento y los
+ * filtros guardados): al menos 44 px solo por debajo de sm (`max-sm:`, la misma frontera de 40rem
+ * que el bloque de arriba), y en el escritorio cada control con su tamaño de siempre. Medido en el
+ * navegador con workspace/emil/tactil-beta.cjs; aquí se fija de dónde sale.
+ */
+describe('Lo que se toca en el móvil mide al menos un pulgar', () => {
+  const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
+  /** Las clases de la etiqueta JSX donde aparece `marker`, o de la constante que se llama así. */
+  function classesAt(file: string, marker: string): string {
+    const src = read(file);
+    const at = src.indexOf(marker);
+    if (at === -1) throw new Error(`${marker} no está en ${file}`);
+    // Una constante, aunque se escriba en varias líneas con +: todas sus cadenas juntas.
+    const constant = new RegExp(`const ${marker}\\s*=([^;]*);`).exec(src);
+    if (constant) return [...constant[1].matchAll(/'([^']*)'/g)].map((m) => m[1]).join('');
+    const tag = src.lastIndexOf('<', at);
+    const found = /className=\{?[`"']([^`"']*)/.exec(src.slice(tag, at + 700));
+    if (!found) throw new Error(`sin className junto a ${marker} en ${file}`);
+    return found[1];
+  }
+
+  const TALL: Array<[string, string]> = [
+    // La tarjeta abierta (la hoja inferior en el móvil)
+    ['components/board/TaskDetailPanel.tsx', 'data-testid="detail-key"'],
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Issue title"'],
+    ['components/board/TaskDetailPanel.tsx', 'DETAIL_FIELD_BASE'],
+    ['components/board/TaskDetailPanel.tsx', 'h-[21px] max-sm'],
+    ['components/board/TaskDetailPanel.tsx', 'flex items-center gap-2 text-xs text-text-primary cursor-pointer'],
+    ['components/board/TaskDetailPanel.tsx', 'data-testid="edit-description"'],
+    ['components/board/TaskDetailPanel.tsx', 'data-testid={`activity-tab-${tab}`}'],
+    ['components/board/CommentsSection.tsx', 'aria-label="Write a comment"'],
+    ['components/board/ChildIssues.tsx', 'data-testid="add-child-issue"'],
+    // Los documentos de la tarjeta (IssueArtifacts:18, 129, 177 y el «Replace…»)
+    ['components/artifacts/IssueArtifacts.tsx', 'SMALL_ACTION'],
+    ['components/artifacts/IssueArtifacts.tsx', 'flex items-center justify-between gap-2 min-h-7'],
+    ['components/artifacts/IssueArtifacts.tsx', 'h-7 max-sm:min-h-touch max-w-[9rem]'],
+    ['components/artifacts/IssueArtifacts.tsx', 'ml-auto inline-flex items-center min-h-7'],
+    ['components/artifacts/IssueArtifacts.tsx', "'Add result'"],
+    // La Biblioteca y la página de un documento
+    ['components/artifacts/ArtifactsView.tsx', 'data-testid={`artifacts-filter-${id}`}'],
+    ['components/artifacts/ArtifactsView.tsx', "'Upload'"],
+    ['components/artifacts/ArtifactPage.tsx', 'data-testid="artifact-back"'],
+    // Los filtros guardados (SavedFilters:220, 233, 244, 253 y la confirmación)
+    ['components/layout/SavedFilters.tsx', 'data-testid="saved-filter"'],
+    ['components/layout/SavedFilters.tsx', 'h-8 max-sm:min-h-touch pl-2'],
+    ['components/layout/SavedFilters.tsx', '>Keep<'],
+    ['components/layout/SavedFilters.tsx', '>Delete<'],
+  ];
+  const SQUARE: Array<[string, string]> = [
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Close issue detail"'],
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Copy link to this issue"'],
+    ['components/board/DependsOnSection.tsx', 'aria-label="Add dependency"'],
+    ['components/artifacts/ArtifactPage.tsx', 'ICON_BUTTON'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Rename ${one.name}`}'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
+  ];
+
+  it.each(TALL)('%s — %s: 44 px de alto en el móvil', (file, marker) => {
+    // Un Button cuyo texto es el marcador: sus clases son las del <Button que lo abre.
+    const classes = marker.startsWith('>') || marker.startsWith("'")
+      ? (() => { const src = read(file); const at = src.indexOf(marker); const open = src.lastIndexOf('<Button', at); return /className="([^"]*)"/.exec(src.slice(open, at))?.[1] ?? ''; })()
+      : classesAt(file, marker);
+    expect(classes).toContain('max-sm:min-h-touch');
+  });
+
+  it.each(SQUARE)('%s — %s: 44 × 44 px en el móvil', (file, marker) => {
+    const classes = classesAt(file, marker);
+    expect(classes).toContain('max-sm:min-h-touch');
+    expect(classes).toContain('max-sm:min-w-touch');
+  });
+
+  it('en el escritorio nada cambia: el pulgar solo entra con max-sm:', () => {
+    const files = [
+      'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
+      'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
+      'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx',
+    ];
+    for (const file of files) {
+      const bare = read(file).match(/(?<![\w:-])(?:min-[hw]|size|[hw])-touch\b/g) ?? [];
+      expect(bare, file).toEqual([]);
+    }
+  });
+
+  it('el campo de la tarjeta: en el móvil 44 px; los 36 px de un puntero grueso, solo desde sm', () => {
+    const field = classesAt('components/board/TaskDetailPanel.tsx', 'DETAIL_FIELD_BASE');
+    expect(field).toContain('sm:[@media(pointer:coarse)]:min-h-9');
+    expect(field).not.toMatch(/(?<!sm:)\[@media\(pointer:coarse\)\]:min-h-9/);
+  });
+
+  it('los chips con fondo conservan su tamaño a la vista: el resto de los 44 px es borde transparente', () => {
+    for (const marker of ['data-testid="detail-key"', 'h-[21px] max-sm']) {
+      const classes = classesAt('components/board/TaskDetailPanel.tsx', marker);
+      expect(classes).toContain('max-sm:bg-clip-padding');
+      expect(classes).toContain('max-sm:border-transparent');
+      expect(classes).toMatch(/max-sm:border-y-\d+/);
+    }
+  });
 });
