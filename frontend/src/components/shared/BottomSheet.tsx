@@ -31,6 +31,8 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
   close.current = onClose;
   // Still on screen while it goes down after `open` turned false.
   const [shown, setShown] = useState(open);
+  // The exit under way, if any: opening again cancels it (it holds its end) and nothing else.
+  const exiting = useRef<Animation[]>([]);
   const drag = useRef<{ id: number; y: number; dy: number; samples: { dy: number; at: number }[] } | null>(null);
   // In the DOM while open, and while it goes down after: open and its dialog arrive in the same
   // commit, so the focus trap and the rise find it.
@@ -52,7 +54,8 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
       prefersReducedMotion() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: from }, { transform: 'translateY(100%)' }],
       timing,
     );
-    backdrop.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], timing);
+    const backdropLeaving = backdrop.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], timing);
+    exiting.current = [leaving, backdropLeaving].filter((a): a is Animation => Boolean(a));
     if (!leaving) {
       setShown(false);
       return undefined;
@@ -66,7 +69,8 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
     if (!open) return undefined;
     opener.current = document.activeElement as HTMLElement | null;
     // Opened again while it was going down: that exit (which holds its end) is over.
-    for (const el of [sheet.current, backdrop.current]) el?.getAnimations?.().forEach((a) => a.cancel());
+    exiting.current.forEach((a) => a.cancel());
+    exiting.current = [];
     if (sheet.current) sheet.current.style.transform = '';
     requestAnimationFrame(() => sheet.current?.focus());
     // Rises from below its own height. WAAPI without fill: once up, no transform is left on it.
