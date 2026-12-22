@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import { Tooltip } from '@/components/shared/Tooltip';
 import { ContextMenu } from '@/components/shared/ContextMenu';
 import { useAppStore } from '@/stores/useAppStore';
 import { useIsAdmin } from '@/stores/useAuthStore';
@@ -229,10 +230,10 @@ export function SpaceTabs() {
 
       {/* Add space button */}
       {isAdmin && (
+        <Tooltip label="Create new space" className="flex-shrink-0">
         <button
           id="space-add-btn"
           aria-label="Create new space"
-          title="Create new space"
           onClick={() => openSpaceModal('create')}
           className="flex items-center justify-center w-9 h-9 -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
         >
@@ -240,6 +241,7 @@ export function SpaceTabs() {
             add
           </span>
         </button>
+        </Tooltip>
       )}
 
       {/* Context menu (portal) — for Edit / Delete from kebab */}
