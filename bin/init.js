@@ -240,6 +240,7 @@ async function run(flags = {}) {
     connect.run({ ...flags, port: flags.port });
     return;
   }
+  if (flags.url) log('[init] --url only applies with --harness: ignored.');
 
   const warnings = [];
 

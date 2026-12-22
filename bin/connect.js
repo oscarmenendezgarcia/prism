@@ -18,8 +18,9 @@
  *   codex   --codex-home <d> or CODEX_HOME   <d>/config.toml → [mcp_servers.<name>]
  *           --scope project          ./.codex/config.toml
  *
- * Then it asks the harness itself to list the server, as advice: a failure there never undoes
- * what was written.
+ * The entry of that name is replaced whole: settings added to it by hand (a timeout, a list of
+ * tools, enabled: false) go. Then it asks the harness itself to list the server, as advice: a
+ * failure there never undoes what was written.
  */
 
 const fs   = require('fs');
@@ -223,10 +224,11 @@ function setYamlServer(text, name, entry) {
   if (inline === '{}' || inline === 'null' || inline === '~') lines[top] = 'mcp_servers:';
   else if (inline) throw new Error('its mcp_servers is written on one line: edit it by hand, or move it to lines of its own.');
 
-  // The block: indented lines after it, up to the next line at the left margin.
+  // The block: indented lines after it, up to the next key at the left margin. Comments at the
+  // margin inside it (`# disabled` before an entry) are part of it; those at its end are not.
   let end = top + 1;
-  while (end < lines.length && (lines[end].trim() === '' || indentOf(lines[end]) > 0)) end++;
-  while (end > top + 1 && lines[end - 1].trim() === '') end--;
+  while (end < lines.length && (isBlankOrComment(lines[end]) || indentOf(lines[end]) > 0)) end++;
+  while (end > top + 1 && (lines[end - 1].trim() === '' || (indentOf(lines[end - 1]) === 0 && isBlankOrComment(lines[end - 1])))) end--;
   const children = lines.slice(top + 1, end).filter((line) => !isBlankOrComment(line));
   const childIndent = children.length ? indentOf(children[0]) : 2;
 
@@ -247,6 +249,7 @@ function setYamlServer(text, name, entry) {
 function hermesHome({ profile, env, home }) {
   const shared = path.join(home, '.hermes');
   if (profile) {
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(profile)) throw new Error(`--profile must be the name of a Hermes profile (lowercase letters, digits, - or _) — got '${profile}'`);
     const dir = path.join(shared, 'profiles', profile);
     if (!fs.existsSync(dir)) throw new Error(`there is no Hermes profile '${profile}' (${dir}). Make it with: hermes profile create ${profile}`);
     return dir;
@@ -283,14 +286,20 @@ function writeHermes({ hermesDir, name, entry }) {
  * dropping the tables of that name it had and leaving every other line as it was.
  * @returns {string}
  */
+/** The table a line opens, its dotted name without spaces or quotes; null if it opens none. */
+function tomlHeader(line) {
+  const header = /^\s*\[\[?\s*([A-Za-z0-9_."' -]+?)\s*\]\]?\s*(?:#.*)?$/.exec(line);
+  return header ? header[1].split('.').map((part) => part.trim().replace(/^["']|["']$/g, '')).join('.') : null;
+}
+
 function setTomlServer(text, name, entry) {
   const table = `mcp_servers.${name}`;
   const lines = text === '' ? [] : text.replace(/\n$/, '').split('\n');
   // Defined in another way (`[mcp_servers]` with `prism = {…}`, or a dotted key): not ours to rewrite.
   let current = '';
   for (const line of lines) {
-    const header = /^\s*\[\[?\s*([^\]]+?)\s*\]\]?/.exec(line);
-    if (header) { current = header[1].replace(/\s+/g, ''); continue; }
+    const header = tomlHeader(line);
+    if (header !== null) { current = header; continue; }
     // Keys inside its own tables are what this rewrites.
     if (current === table || current.startsWith(`${table}.`)) continue;
     const key = /^\s*([A-Za-z0-9_."'-]+)\s*=/.exec(line)?.[1]?.replace(/["']/g, '');
@@ -302,13 +311,23 @@ function setTomlServer(text, name, entry) {
   }
   const kept = [];
   let skipping = false;
+  let skipped = [];
   for (const line of lines) {
-    const header = /^\s*\[\[?\s*([^\]]+?)\s*\]\]?/.exec(line);
-    if (header) {
-      const t = header[1].replace(/\s+/g, '');
-      skipping = t === table || t.startsWith(`${table}.`);
+    const t = tomlHeader(line);
+    if (t !== null) {
+      const ours = t === table || t.startsWith(`${table}.`);
+      // Comments and blank lines right before the next table belong to it: keep them.
+      if (skipping && !ours) {
+        let from = skipped.length;
+        while (from > 0 && isBlankOrComment(skipped[from - 1])) from--;
+        while (from < skipped.length && skipped[from].trim() === '') from++;
+        kept.push(...skipped.slice(from));
+      }
+      skipping = ours;
+      skipped = [];
     }
-    if (!skipping) kept.push(line);
+    if (skipping) skipped.push(line);
+    else kept.push(line);
   }
   while (kept.length && kept.at(-1).trim() === '') kept.pop();
   const block = [
@@ -322,9 +341,15 @@ function setTomlServer(text, name, entry) {
   return [...kept, ...(kept.length ? [''] : []), ...block, ''].join('\n');
 }
 
-function codexConfig({ scope, codexHome, env, cwd }) {
+function codexConfig({ scope, codexHome, env, cwd, home }) {
   if (scope === 'project') return path.join(cwd, '.codex', 'config.toml');
-  const dir = codexHome || env.CODEX_HOME?.trim();
+  const fromEnv = env.CODEX_HOME?.trim();
+  if (!codexHome && fromEnv) {
+    let shared = false;
+    try { shared = fs.realpathSync(path.resolve(fromEnv)) === fs.realpathSync(path.join(home, '.codex')); } catch { /* not there */ }
+    if (shared) throw new Error('CODEX_HOME is ~/.codex, which every Codex agent of this user shares. Give this agent its own, or pass --codex-home ~/.codex if this user runs only one.');
+  }
+  const dir = codexHome || fromEnv;
   if (!dir) {
     throw new Error('say which Codex agent: --codex-home <dir> or CODEX_HOME (its config.toml), or --scope project for .codex/config.toml in this folder. ~/.codex is shared by every Codex agent of this user; pass --codex-home ~/.codex only if this user runs one.');
   }
@@ -459,8 +484,10 @@ function run(flags = {}) {
       const piDir = env.PI_CODING_AGENT_DIR?.trim() || path.join(home, '.pi', 'agent');
       result = writePi({ global: flags.global, cwd, piDir, name, entry });
     } else {
-      where.codexFile = codexConfig({ scope: flags.scope, codexHome: flags.codexHome, env, cwd });
-      result = writeCodex({ file: where.codexFile, name, entry });
+      const codexFile = codexConfig({ scope: flags.scope, codexHome: flags.codexHome, env, cwd, home });
+      // Its own CODEX_HOME for the check; a project file is read by whatever Codex runs there.
+      if (flags.scope !== 'project') where.codexFile = codexFile;
+      result = writeCodex({ file: codexFile, name, entry });
     }
   } catch (err) {
     return fail(err.message);

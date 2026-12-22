@@ -31,7 +31,8 @@ prism init --harness <claude|hermes|pi|codex> --token-file ~/.config/prism/ares.
 
 It writes the Prism MCP server, with the path of the token file, where that harness reads it
 **for this agent alone**, keeping every other server and setting of the file; running it again
-changes nothing. Then it asks the harness to list the server. Start a new session of the agent
+changes nothing. An entry of the same name is replaced whole: settings added to it by hand (a
+timeout, a list of tools) go. Then it asks the harness to list the server. Start a new session of the agent
 to use it.
 
 | Harness | Where it goes (`prism init` options) | Checked with | Prism's rules reach the agent |

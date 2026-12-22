@@ -193,6 +193,27 @@ describe('Hermes', () => {
     assert.deepEqual(fs.readdirSync(path.join(home, '.hermes')), []);
   });
 
+  test('a comment at the margin inside mcp_servers does not leave the old entry behind', () => {
+    const dir = path.join(root, 'commented');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'mcp_servers:\n  a:\n    command: b\n# disabled for now\n  prism:\n    command: old\n    env:\n      PRISM_TOKEN: old\n# ── Next\nmodel: x\n');
+    go({ harness: 'hermes', env: { HERMES_HOME: dir } });
+    const text = read(path.join(dir, 'config.yaml'));
+    assert.equal(text.match(/^ {2}prism:/gm).length, 1, text);
+    assert.ok(!text.includes('PRISM_TOKEN: old'), text);
+    assert.match(text, /^ {2}a:\n {4}command: b\n# disabled for now\n {2}prism:\n/m);
+    assert.match(text, /enabled: true\n# ── Next\nmodel: x\n$/);
+  });
+
+  test('--profile is a name, never a way out of ~/.hermes/profiles', () => {
+    fs.mkdirSync(path.join(home, '.hermes', 'profiles'), { recursive: true });
+    for (const profile of ['..', '../..', 'a/b']) {
+      assert.equal(go({ harness: 'hermes', profile }), undefined, profile);
+    }
+    assert.ok(!fs.existsSync(path.join(home, '.hermes', 'config.yaml')));
+    assert.ok(!fs.existsSync(path.join(home, 'config.yaml')));
+  });
+
   test('an inline mcp_servers it cannot edit safely is left alone', () => {
     const dir = path.join(root, 'inline');
     fs.mkdirSync(dir);
@@ -265,6 +286,25 @@ describe('Codex', () => {
     const result = go({ harness: 'codex', scope: 'project', url: 'http://prism.lan:3002' });
     assert.equal(result.file, path.join(cwd, '.codex', 'config.toml'));
     assert.match(read(result.file), /\nKANBAN_API_URL = "http:\/\/prism\.lan:3002\/api\/v1"\n/);
+  });
+
+  test('a table named with quotes, its subtables and the comments of the next table are handled', () => {
+    const codexHome = path.join(root, 'codex-quoted');
+    fs.mkdirSync(codexHome);
+    const file = path.join(codexHome, 'config.toml');
+    fs.writeFileSync(file, '[mcp_servers."prism"]\ncommand = "old"\n\n[mcp_servers.prism.tools.x]\napproval = "auto"\n\n# GitHub, for reviews\n[mcp_servers.github]\ncommand = "npx"\n');
+    go({ harness: 'codex', codexHome });
+    const text = read(file);
+    assert.equal(text.match(/^\[mcp_servers\.(?:"prism"|prism)\]$/gm).length, 1, text);
+    assert.ok(!text.includes('old') && !text.includes('approval'), text);
+    assert.match(text, /^# GitHub, for reviews\n\[mcp_servers\.github\]\ncommand = "npx"\n/m);
+  });
+
+  test('CODEX_HOME=~/.codex is refused, as it is shared; --codex-home ~/.codex is a choice', () => {
+    fs.mkdirSync(path.join(home, '.codex'));
+    assert.equal(go({ harness: 'codex', env: { CODEX_HOME: path.join(home, '.codex') } }), undefined);
+    assert.match(lines.join('\n'), /every Codex agent of this user shares/);
+    assert.ok(go({ harness: 'codex', codexHome: path.join(home, '.codex') }));
   });
 
   test('needs to know which Codex: no CODEX_HOME, no --codex-home, no --scope project', () => {
