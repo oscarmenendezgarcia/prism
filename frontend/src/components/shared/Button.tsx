@@ -1,8 +1,8 @@
 /**
  * Button component with 7 variants for the Apple-inspired design system.
  * ADR-002: replaces .btn .btn-primary etc. CSS classes.
- * ADR-003 §8.6: bg-error token for danger, transition-ui ease-default,
- *   active:scale-[0.97], icon variant w-8 h-8, no hardcoded hex.
+ * ADR-003 §8.6: bg-error token for danger, icon variant w-8 h-8, no hardcoded hex.
+ * Every variant gives way when pressed (`press`: scale 0.97, 100ms ease-out), not only the filled ones.
  */
 
 import React from 'react';
@@ -27,7 +27,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 // separately so a size override never collides with colour utilities.
 // «B · Papel»: every button is a pill. The only filled one on a screen is the primary.
 const base =
-  'inline-flex items-center justify-center rounded-full whitespace-nowrap transition-ui duration-fast ease-default disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'inline-flex items-center justify-center rounded-full whitespace-nowrap press disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const sizeClasses: Record<ButtonSize, string> = {
   md: 'gap-1 h-9 px-4 text-sm',
@@ -36,7 +36,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 
 const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {
   primary:
-    'bg-primary text-on-primary font-bold hover:bg-primary-hover active:bg-primary-active active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'bg-primary text-on-primary font-bold hover:bg-primary-hover active:bg-primary-active disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   secondary:
     'font-semibold bg-surface-variant text-text-primary hover:bg-border disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
   ghost:
@@ -46,12 +46,12 @@ const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {
   outlined:
     'font-semibold bg-transparent text-text-primary border border-border hover:bg-surface-variant disabled:border-border disabled:text-text-disabled disabled:opacity-50',
   danger:
-    'font-semibold bg-error text-surface hover:bg-error-hover active:scale-[0.97] disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+    'font-semibold bg-error text-surface hover:bg-error-hover disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
 };
 
 // Icon variant is fixed-size (32px) and self-contained — size prop does not apply.
 const iconClasses =
-  'inline-flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default text-base leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
+  'inline-flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed press text-base leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 
 export function Button({
   variant = 'primary',

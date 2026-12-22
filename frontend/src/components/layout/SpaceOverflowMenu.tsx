@@ -229,7 +229,7 @@ export function SpaceOverflowMenu({
         onClick={() => (open ? closeDropdown() : openDropdown())}
         className={[
           'flex items-center gap-px h-9 px-2 rounded-full text-sm font-semibold',
-          'flex-shrink-0 transition-[color,background-color,transform] duration-fast active:scale-95 select-none whitespace-nowrap',
+          'flex-shrink-0 press select-none whitespace-nowrap',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
           open
             ? 'bg-surface-variant text-text-primary'
@@ -298,7 +298,7 @@ export function SpaceOverflowMenu({
                       className={[
                         'absolute right-2 flex items-center justify-center w-6 h-6 rounded-sm',
                         'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
-                        'active:scale-90 transition-[color,background-color,transform] duration-fast',
+                        'press',
                       ].join(' ')}
                     >
                       <span className="material-symbols-outlined text-base leading-none">close</span>
@@ -380,7 +380,7 @@ export function SpaceOverflowMenu({
                           // devices, stay calm and reveal on row hover / keyboard focus.
                           'opacity-100 [@media(hover:hover)]:opacity-0',
                           '[@media(hover:hover)]:group-hover/ovitem:opacity-100 focus-visible:opacity-100',
-                          'active:scale-90 transition-[color,background-color,transform,opacity] duration-fast',
+                          'press',
                         ].join(' ')}
                       >
                         <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">

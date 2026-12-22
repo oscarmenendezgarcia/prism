@@ -234,7 +234,7 @@ export function SpaceTabs() {
           aria-label="Create new space"
           title="Create new space"
           onClick={() => openSpaceModal('create')}
-          className="flex items-center justify-center w-9 h-9 -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-[color,background-color,transform] duration-fast flex-shrink-0"
+          className="flex items-center justify-center w-9 h-9 -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
         >
           <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
             add

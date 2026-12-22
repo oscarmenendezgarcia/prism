@@ -20,7 +20,7 @@ interface ArtifactViewerProps {
 /** A frame that never answers (offline, a server restarted, an artifact deleted) is an error, not a pulse forever. */
 const FRAME_TIMEOUT_MS = 10_000;
 
-const TONAL = 'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium bg-primary/[0.12] text-primary hover:bg-primary/[0.20] active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui duration-fast ease-default';
+const TONAL = 'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium bg-primary/[0.12] text-primary hover:bg-primary/[0.20] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press';
 
 function Placeholder({ icon, children, role }: { icon: string; children: React.ReactNode; role?: 'status' | 'alert' }) {
   return (

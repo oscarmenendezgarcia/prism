@@ -43,7 +43,7 @@ export function ThemeToggle() {
       onClick={handleClick}
       aria-label={LABEL[theme]}
       title={LABEL[theme]}
-      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary active:scale-95 motion-reduce:active:scale-100 transition-ui duration-fast ease-default leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary press leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span
         className="material-symbols-outlined text-lg leading-none"

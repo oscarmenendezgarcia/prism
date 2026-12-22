@@ -40,6 +40,7 @@ import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 import * as api from '@/api/client';
 import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 
@@ -415,10 +416,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (closingRef.current) return;
     const closingId = useAppStore.getState().detailTask?.id;
     // Without a re-render: the panel has nothing left to do but leave.
-    const leaving = { duration: 120, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards' } as const;
-    const exit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      ? undefined
-      : shellRef.current?.animate?.([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.98)' }], leaving);
+    // Quicker than it opened. With reduced motion it only fades, as the CSS exits do.
+    const leaving = { duration: duration('--duration-exit'), easing: ease('--ease-out'), fill: 'forwards' } as const;
+    const exit = shellRef.current?.animate?.(
+      prefersReducedMotion()
+        ? [{ opacity: 1 }, { opacity: 0 }]
+        : [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.98)' }],
+      leaving,
+    );
     if (!exit) {
       closeDetailPanel();
       return;
@@ -671,7 +676,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       type="button"
                       onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
                       data-testid="parent-link"
-                      className="flex-1 min-w-0 text-left text-sm text-text-primary truncate hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary rounded-sm"
+                      className="flex-1 min-w-0 text-left text-sm text-text-primary truncate hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                     >
                       <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
                       {parentIssue.title}
@@ -806,7 +811,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             rel="noopener noreferrer"
                             data-testid="attachment-row"
                             aria-label={`Open link ${att.name} in new tab`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary transition-ui duration-fast ease-default group"
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui duration-fast ease-default group"
                           >
                             <span className="material-symbols-outlined text-[15px] leading-none text-primary flex-shrink-0" aria-hidden="true">link</span>
                             <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
@@ -819,7 +824,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             onClick={() => handleAttachmentClick(index, att.name)}
                             disabled={loadingAttachmentIndex === index}
                             aria-label={`Open attachment ${att.name}`}
-                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
                           >
                             <span className={`material-symbols-outlined text-[15px] leading-none flex-shrink-0 ${loadingAttachmentIndex === index ? 'animate-spin text-text-disabled' : att.name.toLowerCase().endsWith('.md') ? 'text-primary' : 'text-text-secondary'}`} aria-hidden="true">
                               {loadingAttachmentIndex === index ? 'progress_activity' : att.name.toLowerCase().endsWith('.md') ? 'description' : att.type === 'file' ? 'folder' : 'attach_file'}
@@ -844,7 +849,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     <button
       onClick={closePanel}
       aria-label="Close issue detail"
-      className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary active:scale-[0.94] transition-ui duration-fast ease-default flex-shrink-0"
+      className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
     >
       <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">
         close
@@ -886,7 +891,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   aria-label={`Copy key ${issue.key}`}
                   title="Copy key"
                   data-testid="detail-key"
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
                 >
                   {issue.key}
                   <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">{isCopied ? 'check' : 'content_copy'}</span>
@@ -896,7 +901,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onClick={() => handleCopyLink(issue.key!)}
                   aria-label="Copy link to this issue"
                   title="Copy link"
-                  className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast flex-shrink-0"
+                  className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
                 >
                   <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">link</span>
                 </button>

@@ -60,7 +60,7 @@ export function Toast() {
       {toast.action && (
         <button
           onClick={toast.action.onClick}
-          className="shrink-0 px-2.5 py-1 rounded-full bg-surface/20 hover:bg-surface/30 transition-colors text-xs font-semibold"
+          className="shrink-0 px-2.5 py-1 rounded-full bg-surface/20 hover:bg-surface/30 press text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface"
         >
           {toast.action.label}
         </button>

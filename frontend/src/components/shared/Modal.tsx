@@ -147,7 +147,7 @@ export function ModalHeader({ children, onClose }: { children: React.ReactNode; 
         <button
           onClick={handleClose}
           aria-label="Close modal"
-          className="ml-3 w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary transition-ui duration-fast ease-default"
+          className="ml-3 w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press"
         >
           <span className="material-symbols-outlined text-[18px] leading-none select-none">close</span>
         </button>

@@ -198,9 +198,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
         !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),
         // Animate only what changes, and give a subtle lift and press — the card opens the panel.
-        'transition-[transform,box-shadow] duration-fast ease-default',
+        // Tailwind v4 lifts with `translate` and presses with `scale`, not `transform`: those are
+        // what must transition, or the lift and the press jump. Opacity, for the card being dragged.
+        // At rest none of them is set: no layer of its own, and the text keeps its subpixel.
+        'transition-[translate,scale,box-shadow,opacity] duration-fast ease-out',
         'hover:-translate-y-px motion-reduce:hover:translate-y-0',
-        'active:scale-[0.99] active:duration-fast',
+        'active:scale-[0.99] motion-reduce:active:scale-100',
         // 2.4.7 Focus Visible — :focus-visible so mouse clicks don't show a ring, only real keyboard focus does.
         'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isDragging ? 'opacity-40' : '',

@@ -38,7 +38,7 @@ export interface CardActionMenuProps {
 }
 
 // A round icon button: 28px with a mouse; 38×36 and grey under a finger, with no box around.
-const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
+const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 
 /**
  * Inline action toolbar for a Kanban card.

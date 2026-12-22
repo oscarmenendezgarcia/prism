@@ -38,9 +38,7 @@ export function Header() {
           aria-label={SEARCH_LABEL}
           className="md:hidden w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0
             text-text-secondary hover:text-text-primary hover:bg-surface-variant
-            active:scale-95 motion-reduce:active:scale-100
-            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            transition-[color,background-color,transform] duration-fast ease-default"
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press"
         >
           <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">search</span>
         </button>
@@ -53,7 +51,7 @@ export function Header() {
             hover:bg-border
             active:scale-[0.99] motion-reduce:active:scale-100
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            transition-[background-color,transform] duration-fast ease-default cursor-pointer group"
+            transition-[background-color,scale] duration-fast ease-out cursor-pointer group"
         >
           <span className="material-symbols-outlined text-lg leading-none text-text-secondary shrink-0" aria-hidden="true">
             search
