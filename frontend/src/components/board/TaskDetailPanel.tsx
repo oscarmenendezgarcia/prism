@@ -61,12 +61,14 @@ const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 const DETAIL_FIELD_BASE =
   'w-full h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-[13.5px] font-semibold cursor-pointer ' +
   'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
-  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 max-sm:touch-pad-9 ' +
+  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 max-sm:touch-pad-9 max-sm:bg-clip-border! ' +
+  // On the phone the box is 44 tall (touch-pad): the tint takes its height, and spreads only sideways.
+  'max-sm:hover:shadow-[4px_0_0_var(--color-surface-variant),-4px_0_0_var(--color-surface-variant)] max-sm:focus:shadow-[4px_0_0_var(--color-surface),-4px_0_0_var(--color-surface)] ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select of the column: as wide as its value, so that its chevron follows the text. Where the
 // browser cannot size a select to its value, it stays as wide as the column.
-const DETAIL_SELECT = 'max-w-full max-sm:min-w-touch [field-sizing:content] supports-[field-sizing:content]:w-auto!';
+const DETAIL_SELECT = 'max-w-full [field-sizing:content] supports-[field-sizing:content]:w-auto!';
 const DETAIL_INPUT_CLASS = DETAIL_FIELD_CLASS;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
@@ -641,7 +643,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={`h-[21px] max-sm:touch-pad-[21px] w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
+                  className={`h-[21px] max-sm:touch-pad-[21px] max-sm:rounded-touch-pill w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </Select>

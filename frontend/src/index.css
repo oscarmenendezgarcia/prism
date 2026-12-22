@@ -645,6 +645,12 @@ html.dark {
   background-clip: padding-box;
 }
 
+/* A filled pill with touch-pad and no side border (the type chip): its background stops at the
+   padding box, so the outer corners must be taller than wide for the inner ones to stay round. */
+@utility rounded-touch-pill {
+  border-radius: calc(var(--touch-seen) / 2) / calc(var(--spacing-touch) / 2);
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    REDUCED MOTION — fewer and gentler, not none. What travels or scales stops
    travelling; what fades in or out still fades, so that something appearing or

@@ -132,6 +132,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="issue-source-replace">Replace the source with another artifact of this space</label>
             <Select
+              wrapperClassName="max-sm:rounded-full max-sm:has-[select:hover]:bg-surface-variant"
               inset={2}
               icon="xs"
               id="issue-source-replace"
@@ -140,7 +141,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-7 max-sm:touch-pad-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold bg-transparent border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-7 max-sm:touch-pad-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold bg-transparent border border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-variant max-sm:hover:bg-transparent! focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Replace…</option>
               {space === null && <option value="" disabled>Loading…</option>}
@@ -194,12 +195,14 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               inset={3}
               icon="xs"
               id="issue-source-link"
+              // On the phone the select is 44 tall and transparent (its zone), and its wrapper draws the 32px pill.
+              wrapperClassName="max-sm:rounded-full max-sm:bg-surface-variant max-sm:has-[select:hover]:bg-border"
               value=""
               onFocus={load}
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-8 max-sm:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold bg-surface-variant border border-transparent text-text-primary hover:bg-border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-8 max-sm:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold bg-surface-variant max-sm:bg-transparent! border border-transparent text-text-primary hover:bg-border max-sm:hover:bg-transparent! focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Link one from this space…</option>
               {space === null && <option value="" disabled>Loading…</option>}

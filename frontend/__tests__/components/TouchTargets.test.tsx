@@ -246,12 +246,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   it('ningún control crece a la vista en el móvil, salvo las filas de una lista de opciones', () => {
     const grown: string[] = [];
     for (const file of FILES) {
-      for (const c of controls(file)) {
-        // Un <select> transparente de la tarjeta (solo su valor y la flecha) toma 44 de ancho mínimo
-        // para que su zona llegue: el texto no se mueve; la flecha, como mucho 3 px (Low, Bug).
-        const widthOnly = c.tag === 'Select' && c.classes.includes('bg-transparent') && !/max-sm:min-h-touch/.test(c.classes);
-        if (GROWS.test(c.classes) && !isRow(file, c.attrs) && !widthOnly) grown.push(`${c.at} <${c.tag}>`);
-      }
+      for (const c of controls(file)) if (GROWS.test(c.classes) && !isRow(file, c.attrs)) grown.push(`${c.at} <${c.tag}>`);
     }
     expect(grown).toEqual([]);
   });
@@ -337,6 +332,13 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
       expect(control!.classes, marker).toMatch(/(^|\s)max-sm:touch-hit(\s|$)/);
       expect(control!.classes, marker).not.toMatch(/max-sm:border-y-\d+|max-sm:bg-clip-padding/);
     }
+    // El chip del tipo: sus esquinas siguen redondas con el borde transparente (rounded-touch-pill).
+    const type = controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-type"'));
+    expect(type!.classes).toContain('max-sm:rounded-touch-pill');
+    // La píldora de «Link one from this space…»: en el móvil la pinta su envoltorio y el select es transparente.
+    const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('id="issue-source-link"'));
+    expect(link!.attrs).toMatch(/wrapperClassName="[^"]*max-sm:bg-surface-variant/);
+    expect(link!.classes).toContain('max-sm:bg-transparent!');
     // Los dos <select> con fondo: el borde transparente se devuelve con margen (touch-pad-*).
     for (const [file, marker, pad] of [
       ['components/board/TaskDetailPanel.tsx', 'id="detail-type"', 'max-sm:touch-pad-[21px]'],
