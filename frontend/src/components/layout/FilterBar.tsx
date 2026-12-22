@@ -59,7 +59,7 @@ function BoardProgress({ done, total }: { done: number; total: number }) {
         max={total || 1}
         value={done}
         aria-label="Issues done"
-        className="hidden min-[400px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
+        className="hidden min-[360px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
         <span className="sm:hidden">{done}/{total}</span>
