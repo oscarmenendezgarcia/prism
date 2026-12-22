@@ -61,12 +61,12 @@ const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 const DETAIL_FIELD_BASE =
   'w-full h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-[13.5px] font-semibold cursor-pointer ' +
   'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
-  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:[@media(pointer:coarse)]:min-h-9 max-sm:min-h-touch ' +
+  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 max-sm:touch-pad-9 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select of the column: as wide as its value, so that its chevron follows the text. Where the
 // browser cannot size a select to its value, it stays as wide as the column.
-const DETAIL_SELECT = 'max-w-full [field-sizing:content] supports-[field-sizing:content]:w-auto!';
+const DETAIL_SELECT = 'max-w-full max-sm:min-w-touch [field-sizing:content] supports-[field-sizing:content]:w-auto!';
 const DETAIL_INPUT_CLASS = DETAIL_FIELD_CLASS;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
@@ -641,7 +641,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={`h-[21px] max-sm:min-h-touch max-sm:border-y-12 max-sm:border-transparent max-sm:bg-clip-padding w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
+                  className={`h-[21px] max-sm:touch-pad-[21px] w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </Select>
@@ -671,22 +671,25 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
                   <span className={SIDE_LABEL}>Sub-task of</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 max-sm:gap-4">
                     <button
                       type="button"
                       onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
                       data-testid="parent-link"
-                      className="flex-1 min-w-0 max-sm:min-h-touch text-left text-sm text-text-primary truncate hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                      className="flex flex-1 min-w-0 max-sm:touch-hit text-left text-sm text-text-primary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                     >
-                      <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
-                      {parentIssue.title}
+                      {/* Truncated inside, so that the button's zone for the thumb is not cut. */}
+                      <span className="min-w-0 truncate">
+                        <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
+                        {parentIssue.title}
+                      </span>
                     </button>
                     <button
                       type="button"
                       aria-label="Make it an issue of its own"
                       title="Make it an issue of its own"
                       onClick={() => saveIssue({ parentId: null })}
-                      className="flex-shrink-0 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                      className="flex-shrink-0 max-sm:touch-hit text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
                     </button>
@@ -725,7 +728,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Whether agents may take it */}
               <div className={fieldClass}>
                 <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
-                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer max-sm:min-h-touch">
+                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer max-sm:touch-hit">
                   <input
                     id="detail-agents-allowed"
                     type="checkbox"
@@ -811,7 +814,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             rel="noopener noreferrer"
                             data-testid="attachment-row"
                             aria-label={`Open link ${att.name} in new tab`}
-                            className="flex items-center gap-2.5 max-sm:min-h-touch px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui duration-fast ease-default group"
+                            className="flex items-center gap-2.5 max-sm:touch-hit px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui duration-fast ease-default group"
                           >
                             <span className="material-symbols-outlined text-[15px] leading-none text-primary flex-shrink-0" aria-hidden="true">link</span>
                             <span className="font-mono text-xs text-text-primary truncate flex-1">{att.name}</span>
@@ -824,7 +827,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                             onClick={() => handleAttachmentClick(index, att.name)}
                             disabled={loadingAttachmentIndex === index}
                             aria-label={`Open attachment ${att.name}`}
-                            className="flex items-center gap-2.5 max-sm:min-h-touch px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
+                            className="flex items-center gap-2.5 max-sm:touch-hit px-3 py-2.5 rounded-xl bg-surface shadow-card hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-wait transition-ui duration-fast ease-default text-left group"
                           >
                             <span className={`material-symbols-outlined text-[15px] leading-none flex-shrink-0 ${loadingAttachmentIndex === index ? 'animate-spin text-text-disabled' : att.name.toLowerCase().endsWith('.md') ? 'text-primary' : 'text-text-secondary'}`} aria-hidden="true">
                               {loadingAttachmentIndex === index ? 'progress_activity' : att.name.toLowerCase().endsWith('.md') ? 'description' : att.type === 'file' ? 'folder' : 'attach_file'}
@@ -849,7 +852,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     <button
       onClick={closePanel}
       aria-label="Close issue detail"
-      className="w-9 h-9 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+      className="w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
     >
       <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">
         close
@@ -891,7 +894,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   aria-label={`Copy key ${issue.key}`}
                   title="Copy key"
                   data-testid="detail-key"
-                  className="inline-flex items-center gap-1 h-7 max-sm:min-h-touch max-sm:border-y-8 max-sm:border-transparent max-sm:bg-clip-padding px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
+                  className="inline-flex items-center gap-1 h-7 max-sm:touch-hit px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
                 >
                   {issue.key}
                   <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">{isCopied ? 'check' : 'content_copy'}</span>
@@ -901,7 +904,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onClick={() => handleCopyLink(issue.key!)}
                   aria-label="Copy link to this issue"
                   title="Copy link"
-                  className="w-9 h-9 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+                  className="w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
                 >
                   <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">link</span>
                 </button>
@@ -927,6 +930,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
             <div className={`min-w-0 flex-1 overflow-y-auto ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
+              {/* The textarea draws no zone of its own: its label carries the thumb's, which focuses it. */}
+              <label className="block max-sm:touch-hit">
               <textarea
                 id="detail-title"
                 ref={titleInputRef}
@@ -941,9 +946,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 }}
                 aria-label="Issue title"
                 readOnly={!canEdit || !detailLoaded}
-                className="w-full max-sm:min-h-touch bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
+                className="w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
                 placeholder="Issue title"
               />
+              </label>
               {detailFailed && (
                 <p role="alert" className="mt-1 text-xs text-error">
                   This issue could not be loaded, so it cannot be edited yet. Trying again…
@@ -997,7 +1003,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       onClick={startEditingDescription}
                       aria-label="Edit description"
                       data-testid="edit-description"
-                      className="inline-flex items-center gap-1 h-7 max-sm:min-h-touch px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                      className="inline-flex items-center gap-1 h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">edit</span>
                       Edit
@@ -1005,8 +1011,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   )}
                 </div>
                 {showDescriptionEditor ? (
+                  // The thumb's zone is the label's, which focuses the textarea; the name stays the heading.
+                  <label className="flex max-sm:touch-hit">
                   <textarea
                     id="detail-description"
+                    aria-labelledby="detail-description-label"
                     ref={descTextareaRef}
                     value={localDescription}
                     onChange={(e) => setLocalDescription(e.target.value)}
@@ -1017,9 +1026,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
-                    className={`w-full max-sm:min-h-touch px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                     placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
                   />
+                  </label>
                 ) : (
                   <div
                     ref={descViewRef}
@@ -1060,7 +1070,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       aria-selected={activityTab === tab}
                       onClick={() => setActivityTab(tab)}
                       data-testid={`activity-tab-${tab}`}
-                      className={`h-8 max-sm:min-h-touch max-sm:border-y-6 max-sm:border-transparent max-sm:bg-clip-padding px-3.5 rounded-full text-[13.5px] font-semibold capitalize transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`h-8 max-sm:touch-hit px-3.5 rounded-full text-[13.5px] font-semibold capitalize transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         activityTab === tab
                           ? 'bg-surface-variant text-text-primary'
                           : 'text-text-secondary hover:text-text-primary'

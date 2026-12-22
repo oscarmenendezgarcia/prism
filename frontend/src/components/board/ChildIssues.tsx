@@ -82,7 +82,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
   };
 
   return (
-    <div className="flex flex-col gap-1.5" data-testid="child-issues">
+    <div className="flex flex-col gap-1.5 max-sm:gap-2.5" data-testid="child-issues">
       <span className="text-[13px] font-bold text-text-primary">
         {isEpic ? 'Issues in this epic' : 'Sub-tasks'}{total > 0 && ` · ${done} of ${total}${isEpic ? ' done' : ''}`}
       </span>
@@ -102,7 +102,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
             type="button"
             onClick={() => openDetailPanel(child)}
             data-testid="child-issue"
-            className="flex items-center gap-2 max-sm:min-h-touch px-2.5 py-2 rounded-lg border border-border/40 text-left hover:border-primary/40 hover:bg-surface-variant/50 focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
+            className="flex items-center gap-2 max-sm:touch-hit px-2.5 py-2 rounded-lg border border-border/40 text-left hover:border-primary/40 hover:bg-surface-variant/50 focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
           >
             {status && <span className={`w-2 h-2 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} title={status.name} aria-label={status.name} />}
             <span className="font-mono text-[11px] font-semibold text-text-secondary flex-shrink-0">{child.key}</span>
@@ -117,29 +117,31 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
           size="sm"
           onClick={() => setLimit((n) => n + CHILDREN_STEP)}
           data-testid="show-more-children"
-          className="self-start -ml-2 max-sm:min-h-touch"
+          className="self-start -ml-2 max-sm:touch-hit"
         >
           Show more
         </Button>
       )}
       {!canEdit ? null : adding ? (
-        <input
-          type="text"
-          autoFocus
-          data-escape-local
-          value={title}
-          maxLength={200}
-          disabled={saving}
-          placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
-          aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => { if (!title.trim()) setAdding(false); }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); void add(); }
-            if (e.key === 'Escape') { e.stopPropagation(); setTitle(''); setAdding(false); }
-          }}
-          className="w-full max-sm:min-h-touch px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
-        />
+        <label className="flex max-sm:touch-hit">
+          <input
+            type="text"
+            autoFocus
+            data-escape-local
+            value={title}
+            maxLength={200}
+            disabled={saving}
+            placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
+            aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => { if (!title.trim()) setAdding(false); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); void add(); }
+              if (e.key === 'Escape') { e.stopPropagation(); setTitle(''); setAdding(false); }
+            }}
+            className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
+          />
+        </label>
       ) : (
         <Button
           type="button"
@@ -147,7 +149,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
           size="sm"
           onClick={() => setAdding(true)}
           data-testid="add-child-issue"
-          className="self-start -ml-2 max-sm:min-h-touch"
+          className="self-start -ml-2 max-sm:touch-hit"
         >
           <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">add</span>
           {isEpic ? 'Add issue' : 'Add sub-task'}

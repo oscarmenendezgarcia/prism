@@ -48,7 +48,8 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
           if (name.trim()) onSave(name.trim(), shared);
         }}
       >
-        <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
+        {/* Its field is the last thing in it: 4px more below, given back, reach the thumb's 44 on the phone. */}
+        <label className="flex flex-col gap-1 max-sm:pb-1 max-sm:-mb-1 text-xs font-medium text-text-secondary">
           Name
           <input
             autoFocus
@@ -56,7 +57,7 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
             maxLength={NAME_MAX}
             onChange={(e) => setName(e.target.value)}
             data-testid="saved-filter-name"
-            className="h-9 max-sm:min-h-touch px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="h-9 px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
           />
         </label>
         {showShared && (
@@ -75,8 +76,8 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
         )}
         {error && <p role="alert" className="text-xs text-error">{error}</p>}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-touch" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" size="sm" className="max-sm:min-h-touch" disabled={busy || !name.trim()}>Save</Button>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:touch-hit" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" size="sm" className="max-sm:touch-hit" disabled={busy || !name.trim()}>Save</Button>
         </div>
       </form>
     </Modal>
@@ -222,8 +223,8 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
                     <span className="flex-1 min-w-0 text-xs text-text-primary">
                       Delete “{one.name}”{one.shared ? ' for the whole team' : ''}?
                     </span>
-                    <Button autoFocus variant="ghost" size="sm" className="max-sm:min-h-touch" onClick={() => { setDeleting(null); buttonRef.current?.focus(); }}>Keep</Button>
-                    <Button variant="danger" size="sm" className="max-sm:min-h-touch" disabled={busy} onClick={() => void onDelete(one)}>Delete</Button>
+                    <Button autoFocus variant="ghost" size="sm" className="max-sm:touch-hit" onClick={() => { setDeleting(null); buttonRef.current?.focus(); }}>Keep</Button>
+                    <Button variant="danger" size="sm" className="max-sm:touch-hit" disabled={busy} onClick={() => void onDelete(one)}>Delete</Button>
                   </div>
                 ) : (
                   <>
