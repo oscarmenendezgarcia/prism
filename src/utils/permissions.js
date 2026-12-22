@@ -76,7 +76,7 @@ const AGENT_READS = [
   new RegExp(`^${AGENT_SPACE}/tasks(?:/.*)?$`),
   new RegExp(`^${AGENT_SPACE}/artifacts(?:/[^/]+(?:/(?:content|text))?)?$`),
   /^\/api\/v1\/issues\/[^/]+$/,
-  /^\/api\/v1\/(?:worker-harnesses|auth\/status)$/,
+  /^\/api\/v1\/(?:worker-harnesses|auth\/status|agent-instructions)$/,
 ];
 const AGENT_WRITES = [
   ['POST',      new RegExp(`^${AGENT_SPACE}/tasks$`)],

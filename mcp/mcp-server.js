@@ -51,6 +51,7 @@ import {
   submitTask,
   releaseTask,
   setClientName,
+  getAgentInstructions,
   addArtifact,
   getArtifact,
   readArtifactText,
@@ -58,6 +59,8 @@ import {
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
+// The rules every agent follows with Prism, the same text the server serves.
+const { agentInstructions } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -186,10 +189,17 @@ const listTasksFiltersSchema = z
 // Server setup
 // ---------------------------------------------------------------------------
 
+// The rules for agents go in `initialize`, which clients put in the agent's context. They are
+// the ones the Prism this talks to serves, with what its installation adds; the ones this
+// package ships with when it cannot be reached or is older than the route.
+const served = await getAgentInstructions();
+const INSTRUCTIONS = typeof served?.text === 'string' && served.text.trim() ? served.text : agentInstructions();
+if (served?.error) log('WARN', `Agent instructions: Prism did not serve them (${served.code}); using the ones this package ships with`);
+
 const server = new McpServer({
   name:    SERVER_NAME,
   version: SERVER_VERSION,
-});
+}, { instructions: INSTRUCTIONS });
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_list_tasks (updated — optional spaceId)

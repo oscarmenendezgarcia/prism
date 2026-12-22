@@ -22,11 +22,16 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, linkSync } 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, '..', '..');
 const MCP_SERVER_PATH = join(__dirname, '..', 'mcp-server.js');
 const SERVER_JS_PATH = join(PROJECT_ROOT, 'server.js');
+const { baseInstructions } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
+// What the test server's installation adds to the rules for agents: proof that the MCP server
+// passes on what the server serves, not only the text it ships with.
+const INSTANCE_RULE = 'Friction with Prism goes to the space Feedback (FB).';
 
 const TEST_KANBAN_PORT = 3099;
 const MCP_PROTOCOL_VERSION = '2025-11-25';
@@ -174,6 +179,8 @@ async function callTool(name, args, id) {
 // ---------------------------------------------------------------------------
 
 before(async () => {
+  mkdirSync(TEST_DATA_DIR, { recursive: true });
+  writeFileSync(join(TEST_DATA_DIR, 'agent-instructions.md'), `${INSTANCE_RULE}\n`);
   kanbanServer = await startKanbanServer(TEST_KANBAN_PORT);
   // Small delay to let the Kanban server fully bind before the MCP server connects.
   await new Promise((r) => setTimeout(r, 200));
@@ -203,6 +210,15 @@ describe('MCP handshake', () => {
     const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8'));
     assert.equal(initializeResponse.result.serverInfo.name, 'prism');
     assert.equal(initializeResponse.result.serverInfo.version, version);
+  });
+
+  it('gives the agent the rules Prism serves, with what its installation adds', async () => {
+    const { instructions } = initializeResponse.result;
+    const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
+    assert.equal(instructions, served.text);
+    assert.ok(instructions.startsWith(baseInstructions()));
+    assert.ok(instructions.includes(`## On this Prism\n\n${INSTANCE_RULE}`));
+    assert.match(instructions, /kanban_claim_task/);
   });
 
   it('tools/list includes all core CRUD tools and kanban_search_tasks', async () => {
@@ -676,6 +692,8 @@ describe('error handling', () => {
 
     const initResp = await getNextMessage2();
     assert.ok(initResp.result);
+    // Without a Prism to ask, the rules this package ships with.
+    assert.equal(initResp.result.instructions, `${baseInstructions()}\n`);
 
     mcpProc2.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
 

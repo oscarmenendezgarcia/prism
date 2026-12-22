@@ -21,7 +21,7 @@ const T = `${S}/tasks/abc`;
 describe('agentMayRequest', () => {
   test('reads the board, the issues and one issue of its spaces', () => {
     const user = agent();
-    for (const path of [S, `${S}/board`, `${S}/issues`, `${S}/issues/labels`, `${S}/filters`, `${S}/tasks`, T, `${T}/history`, '/api/v1/spaces', '/api/v1/issues/WEB-1', '/api/v1/worker-harnesses']) {
+    for (const path of [S, `${S}/board`, `${S}/issues`, `${S}/issues/labels`, `${S}/filters`, `${S}/tasks`, T, `${T}/history`, '/api/v1/spaces', '/api/v1/issues/WEB-1', '/api/v1/worker-harnesses', '/api/v1/agent-instructions']) {
       assert.equal(agentMayRequest(user, 'GET', path), true, `GET ${path}`);
     }
   });
