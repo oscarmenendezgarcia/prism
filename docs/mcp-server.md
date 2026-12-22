@@ -9,8 +9,13 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 
 - **Entry point:** `mcp/mcp-server.js`
 - **Transport:** stdio — the harness starts and stops the process
-- **`PRISM_TOKEN`:** the token it sends as `Authorization: Bearer`. An agent token (*user menu →
-  API tokens*) to take issues; a personal token works for everything else
+- **`PRISM_TOKEN_FILE`:** the path of a file (mode 600) with the token it sends as
+  `Authorization: Bearer`: an agent token (*user menu → API tokens*) to take issues; a personal
+  token works for everything else. A harness's configuration then holds only the path. Read once at
+  start; a file others can read gets a warning on stderr (without the token). A file that is missing
+  or holds more than a token leaves the server without one: every call is a 401, and the error the
+  agent gets says why
+- **`PRISM_TOKEN`:** the token itself, instead of the file (it wins when both are set)
 - **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
 - **Claude Code:** `prism init --token <agent token>` writes `mcpServers.prism` to
   `~/.claude.json` (user scope) with the token; see [Configuration](#configuration)

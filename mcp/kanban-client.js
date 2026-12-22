@@ -33,6 +33,18 @@ export function setClientName(name) {
   clientName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : null;
 }
 
+/** The agent token, once the server has read it (PRISM_TOKEN or PRISM_TOKEN_FILE). Unset: PRISM_TOKEN. */
+let agentToken;
+
+/** @param {string|null} token */
+export function setAgentToken(token) {
+  agentToken = token || null;
+}
+
+function bearer() {
+  return agentToken === undefined ? process.env.PRISM_TOKEN : agentToken;
+}
+
 // ---------------------------------------------------------------------------
 // Internal HTTP helper
 // ---------------------------------------------------------------------------
@@ -76,7 +88,7 @@ function request(method, path, body = null, { raw } = {}) {
         ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
         'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
         ...(clientName && { 'X-Prism-Client': clientName }),
-        ...(process.env.PRISM_TOKEN && { Authorization: `Bearer ${process.env.PRISM_TOKEN}` }),
+        ...(bearer() && { Authorization: `Bearer ${bearer()}` }),
       },
     };
 

@@ -17,7 +17,9 @@
  * All logs go to stderr — stdout is reserved for the MCP protocol.
  *
  * Usage: node mcp/mcp-server.js
- * Config: set KANBAN_API_URL env var to override default http://localhost:3000/api/v1
+ * Config: KANBAN_API_URL overrides the default http://localhost:3000/api/v1. The agent token comes
+ * from PRISM_TOKEN or, when that is not set, from the file PRISM_TOKEN_FILE names (mode 600), so a
+ * harness's configuration holds only its path.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -51,11 +53,13 @@ import {
   submitTask,
   releaseTask,
   setClientName,
+  setAgentToken,
   getAgentInstructions,
   addArtifact,
   getArtifact,
   readArtifactText,
 } from './kanban-client.js';
+import { readAgentToken } from './agent-token.js';
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
@@ -111,7 +115,9 @@ function withTiming(toolName, fn) {
       const duration = Date.now() - start;
       if (result && result.error) {
         log('INFO', `${toolName} completed in ${duration}ms (error: ${result.code})`);
-        return errorResponse(result.code, result.message);
+        // Turned away for want of a token the file should have given: say why, so the agent can tell its person.
+        const why = result.code === 'UNAUTHENTICATED' && TOKEN.problem ? ` ${TOKEN.problem}` : '';
+        return errorResponse(result.code, `${result.message}${why}`);
       }
       log('INFO', `${toolName} completed in ${duration}ms`);
       return successResponse(result);
@@ -194,6 +200,14 @@ const listTasksFiltersSchema = z
 // package ships with when it cannot be reached or is older than the route.
 // At most 2 s: the harness waits for this process before its first `initialize`.
 log('INFO', `Starting ${SERVER_NAME} v${SERVER_VERSION}`);
+
+// The agent token, read once: from PRISM_TOKEN, or from the file PRISM_TOKEN_FILE names.
+const TOKEN = readAgentToken();
+for (const warning of TOKEN.warnings) log('WARN', warning);
+if (TOKEN.problem) log('ERROR', `${TOKEN.problem} Prism will turn every call away (401) until it is fixed and the harness restarts this server.`);
+else if (TOKEN.source) log('INFO', `Agent token from ${TOKEN.source}`);
+setAgentToken(TOKEN.token);
+
 const INSTRUCTIONS_WAIT_MS = 2000;
 const served = await Promise.race([
   getAgentInstructions(),
@@ -203,7 +217,7 @@ const servedText = typeof served?.text === 'string' && served.text.trim() ? serv
 const INSTRUCTIONS = servedText ?? agentInstructions();
 if (!servedText) {
   const why = served?.error ? `${served.code}: ${served.message}` : 'an answer without text';
-  const hint = served?.code === 'UNAUTHENTICATED' ? ' Check PRISM_TOKEN.' : '';
+  const hint = served?.code === 'UNAUTHENTICATED' ? ` ${TOKEN.problem ?? 'Check PRISM_TOKEN or PRISM_TOKEN_FILE.'}` : '';
   log('WARN', `Agent instructions: Prism did not serve them (${why}); giving the ones this package ships with.${hint}`);
 }
 
@@ -607,7 +621,7 @@ const workSpaceSchema = z.string().optional().describe('Space id. Defaults to th
 server.tool(
   'kanban_claim_task',
   'Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. ' +
-  'Needs an agent token (PRISM_TOKEN). Moves the issue to In progress and assigns it to the member whose token you use. ' +
+  'Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. ' +
   'The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. ' +
   'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. ' +
   'Claiming again what you hold just renews it.',

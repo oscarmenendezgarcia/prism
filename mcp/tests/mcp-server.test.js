@@ -665,6 +665,88 @@ describe('a Prism that does not answer', () => {
   });
 });
 
+describe('the agent token from a file (PRISM_TOKEN_FILE)', () => {
+  const FILE_TOKEN = 'prism_fromafile0123456789';
+  let fake;
+  let seen;
+  let dir;
+
+  before(async () => {
+    dir = join(tmpdir(), `prism-token-file-${Date.now()}`);
+    mkdirSync(dir, { recursive: true });
+    // A Prism that serves its rules only with the right token, and says who called.
+    fake = createServer((req, res) => {
+      seen.push({ url: req.url, authorization: req.headers.authorization ?? null });
+      const ok = req.headers.authorization === `Bearer ${FILE_TOKEN}`;
+      res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(ok
+        ? (req.url.endsWith('/agent-instructions') ? { text: 'Rules from the fake Prism.\n' } : [])
+        : { error: { code: 'UNAUTHENTICATED', message: 'Sign in first.' } }));
+    });
+    await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
+  });
+  after(() => {
+    fake.closeAllConnections();
+    fake.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Starts the MCP server with the file and without PRISM_TOKEN; answers `initialize`, then one call. */
+  async function withServer(tokenFile) {
+    seen = [];
+    const env = { ...process.env, KANBAN_API_URL: `http://127.0.0.1:${fake.address().port}/api/v1`, PRISM_TOKEN_FILE: tokenFile };
+    delete env.PRISM_TOKEN;
+    const proc = spawn('node', [MCP_SERVER_PATH], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (d) => { stderr += d; });
+    let buf = '';
+    const waiting = new Map();
+    proc.stdout.on('data', (chunk) => {
+      buf += chunk.toString();
+      for (let nl; (nl = buf.indexOf('\n')) !== -1;) {
+        const msg = JSON.parse(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        waiting.get(msg.id)?.(msg);
+      }
+    });
+    const send = (id, method, params) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no answer to ${method}`)), 6000);
+      waiting.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+    try {
+      const init = await send(1, 'initialize', { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
+      const listed = await send(2, 'tools/call', { name: 'kanban_list_spaces', arguments: {} });
+      return { init, listed, stderr: () => stderr };
+    } finally {
+      proc.kill('SIGTERM');
+    }
+  }
+
+  it('sends the token the file holds, and never prints it', async () => {
+    const file = join(dir, 'agent.token');
+    writeFileSync(file, `${FILE_TOKEN}\n`, { mode: 0o600 });
+    const { init, listed, stderr } = await withServer(file);
+    assert.ok(seen.length >= 2, JSON.stringify(seen));
+    for (const call of seen) assert.equal(call.authorization, `Bearer ${FILE_TOKEN}`, call.url);
+    assert.ok(init.result.instructions.includes('Rules from the fake Prism.'));
+    assert.equal(listed.result.isError, undefined);
+    assert.match(stderr(), /Agent token from PRISM_TOKEN_FILE/);
+    assert.ok(!stderr().includes(FILE_TOKEN));
+  });
+
+  it('without its file, tells the agent why Prism turns it away', async () => {
+    const file = join(dir, 'missing.token');
+    const { listed, stderr } = await withServer(file);
+    for (const call of seen) assert.equal(call.authorization, null, call.url);
+    assert.equal(listed.result.isError, true);
+    assert.match(listed.result.content[0].text, /UNAUTHENTICATED/);
+    assert.ok(listed.result.content[0].text.includes(`PRISM_TOKEN_FILE ${file} does not exist.`));
+    assert.match(stderr(), /does not exist/);
+  });
+});
+
 describe('error handling', () => {
   let mcpProc2;
 
