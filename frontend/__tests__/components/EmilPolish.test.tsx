@@ -196,6 +196,78 @@ describe('BottomSheet', () => {
     expect(screen.getByRole('dialog', { name: 'Linked issues' })).toBeInTheDocument();
     expect(screen.getByTestId('sheet-handle')).toBeInTheDocument();
   });
+
+  // The height a phone sheet really has: jsdom measures everything as 0, which would make the
+  // distance rule (a quarter of the sheet) pass for any pull at all.
+  function withHeight(px: number, body: () => void) {
+    const proto = HTMLElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(proto, 'offsetHeight');
+    Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => px });
+    try {
+      body();
+    } finally {
+      if (original) Object.defineProperty(proto, 'offsetHeight', original);
+      else delete (proto as any).offsetHeight;
+    }
+  }
+
+  /**
+   * jsdom has no PointerEvent, and RTL then drops clientY and pointerId from the event. A
+   * MouseEvent carrying those two as its own properties is what the sheet's handlers see on a
+   * real phone.
+   */
+  function fire(el: Element, type: string, clientY: number) {
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'clientY', { value: clientY });
+    Object.defineProperty(ev, 'pointerId', { value: 1 });
+    act(() => { el.dispatchEvent(ev); });
+  }
+
+  /** One finger: a pull through these positions, each reached `ms` after the previous one. */
+  function drag(handle: HTMLElement, segments: { px: number; ms: number }[]) {
+    const t0 = Date.parse('2026-12-22T12:00:00Z');
+    let atMs = 0;
+    const at = (offset: number) => vi.setSystemTime(new Date(t0 + offset));
+    at(0);
+    fire(handle, 'pointerdown', 0);
+    let from = 0;
+    for (const seg of segments) {
+      const steps = Math.max(1, Math.round(seg.ms / 16));
+      for (let i = 1; i <= steps; i++) {
+        at(atMs + (seg.ms * i) / steps);
+        fire(handle, 'pointermove', from + ((seg.px - from) * i) / steps);
+      }
+      atMs += seg.ms;
+      from = seg.px;
+    }
+    at(atMs);
+    fire(handle, 'pointerup', from);
+  }
+
+  it('closes on a quick flick after a slow pull (velocity from the last samples, not the whole drag)', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} label="Linked issues"><span>i</span></BottomSheet>);
+    const handle = screen.getByTestId('sheet-handle');
+    withHeight(600, () => {
+      // 40px over two seconds is far too slow to be a flick, and 110px is under a quarter of 600.
+      // The whole drag averages 0.054 px/ms; only the last 30ms are quick (70px in 30ms).
+      drag(handle, [{ px: 40, ms: 2000 }, { px: 110, ms: 30 }]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('stays open when the pull is slow and short, and leaves no transform behind', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} label="Linked issues"><span>i</span></BottomSheet>);
+    const handle = screen.getByTestId('sheet-handle');
+    withHeight(600, () => {
+      drag(handle, [{ px: 40, ms: 2000 }]);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: 'Linked issues' }).style.transform).toBe('');
+    });
+  });
 });
 
 describe('Toast — a new one during the exit of the last', () => {
