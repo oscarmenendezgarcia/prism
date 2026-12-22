@@ -71,9 +71,9 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
       ref={menuRef}
       role="menu"
       style={style}
-      className="bg-surface glass-surface border border-border rounded-lg shadow-md py-1 min-w-[160px] animate-scale-in"
+      className="bg-surface-elevated rounded-2xl shadow-lg p-1.5 min-w-[180px] animate-scale-in"
     >
-      {heading && <div className="px-3 py-2 mb-1 border-b border-border">{heading}</div>}
+      {heading && <div className="px-3 py-2 mb-1 border-b border-border-subtle">{heading}</div>}
       {items.map((item) => (
         <button
           key={item.id}
@@ -83,9 +83,9 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
             onClose();
             onSelect(item.id);
           }}
-          className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors duration-fast
+          className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-left transition-colors duration-fast
             ${item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-            ${item.danger && !item.disabled ? 'text-error hover:bg-error/[0.08]' : 'text-text-primary hover:bg-surface-variant'}
+            ${item.danger && !item.disabled ? 'text-error hover:bg-error-container' : 'text-text-primary hover:bg-surface-variant'}
           `}
         >
           {item.icon && (

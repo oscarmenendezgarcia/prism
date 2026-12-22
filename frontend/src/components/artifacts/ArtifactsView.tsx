@@ -41,9 +41,9 @@ export function LinkSummary({ artifact }: { artifact: ArtifactListItem }) {
     return (
       <span className="flex items-center gap-2 min-w-0" data-testid="link-summary">
         <span className="text-xs text-text-secondary whitespace-nowrap">Result of</span>
-        <span className="inline-flex items-center gap-1.5 min-w-0 h-6 px-2 rounded-md bg-surface-variant border border-border/40 text-xs text-text-primary">
+        <span className="inline-flex items-center gap-1.5 min-w-0 h-6 px-2.5 rounded-full bg-surface-variant text-xs font-semibold text-text-primary">
           <StatusDot statusId={producer.statusId} category={producer.category} className="w-1.5 h-1.5" />
-          {producer.key && <span className="font-mono flex-shrink-0">{producer.key}</span>}
+          {producer.key && <span className="tabular-nums text-text-secondary flex-shrink-0">{producer.key}</span>}
           <span className="truncate">{producer.title}</span>
         </span>
       </span>
@@ -117,12 +117,12 @@ export function ArtifactsView() {
                 onClick={() => setFilter(id)}
                 aria-pressed={filter === id}
                 data-testid={`artifacts-filter-${id}`}
-                className={`flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors duration-fast ${
-                  filter === id ? 'bg-primary/15 border-primary/40 text-primary' : 'bg-surface border-border text-text-secondary hover:border-primary/30 hover:text-text-primary'
+                className={`flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+                  filter === id ? 'bg-surface-variant text-text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant'
                 }`}
               >
                 {label}
-                <span className={filter === id ? 'text-primary/80' : 'text-text-tertiary'}>{artifacts.filter(matches).length}</span>
+                <span className="text-xs font-bold text-text-tertiary tabular-nums">{artifacts.filter(matches).length}</span>
               </button>
             ))}
           </div>
@@ -166,7 +166,7 @@ export function ArtifactsView() {
             <Button variant="secondary" size="sm" onClick={() => setTick((n) => n + 1)}>Try again</Button>
           </div>
         ) : !shown ? (
-          <div role="status" className="h-48 rounded-xl bg-surface-variant/30 animate-pulse"><span className="sr-only">Loading artifacts</span></div>
+          <div role="status" className="h-48 rounded-card bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading artifacts</span></div>
         ) : artifacts.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-16 text-center" data-testid="artifacts-empty">
             <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">folder_open</span>
@@ -178,7 +178,7 @@ export function ArtifactsView() {
         ) : (
           <>
             {/* Desktop: a table */}
-            <div className="hidden md:block rounded-xl border border-border bg-surface overflow-hidden">
+            <div className="hidden md:block rounded-card bg-surface shadow-card overflow-hidden">
               <table className="w-full table-fixed text-left">
                 <thead>
                   <tr className={`border-b border-border ${SECTION_LABEL}`}>
@@ -194,7 +194,7 @@ export function ArtifactsView() {
                       key={artifact.id}
                       onClick={() => open(artifact)}
                       data-testid="artifact-row"
-                      className="border-b border-border/60 last:border-b-0 cursor-pointer hover:bg-surface-variant transition-colors duration-fast"
+                      className="border-b border-border-subtle last:border-b-0 cursor-pointer hover:bg-surface-sunken transition-colors duration-fast"
                     >
                       <td className="px-4 py-3">
                         <span className="flex items-center gap-3 min-w-0">
@@ -204,7 +204,7 @@ export function ArtifactsView() {
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); open(artifact); }}
-                              className="block max-w-full text-sm font-medium text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+                              className="block max-w-full text-[13.5px] font-bold text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               {artifact.name}
                             </button>
@@ -231,12 +231,12 @@ export function ArtifactsView() {
                     type="button"
                     onClick={() => open(artifact)}
                     data-testid="artifact-item"
-                    className="w-full flex flex-col gap-2.5 p-3 rounded-xl border border-border bg-surface text-left hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                    className="w-full flex flex-col gap-2.5 px-4 py-3.5 rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
                       <ArtifactIconTile name={artifact.name} />
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium text-text-primary truncate">{artifact.name}</span>
+                        <span className="block text-[14.5px] font-bold tracking-[-0.01em] text-text-primary truncate">{artifact.name}</span>
                         <span className="block text-[11px] text-text-tertiary truncate">
                           {artifactKind(artifact)} · {artifact.createdBy}, {formatRelativeTime(artifact.createdAt)}
                         </span>

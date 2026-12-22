@@ -36,7 +36,7 @@ function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: bo
       onClick={onOpen}
       aria-current={cameFrom || undefined}
       data-testid="artifact-issue"
-      className={`w-full flex items-start gap-2.5 px-2 py-2 rounded-lg text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+      className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
         cameFrom ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-surface-variant'
       }`}
     >
@@ -46,7 +46,7 @@ function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: bo
         <span className="block text-[11px] text-text-tertiary break-words">{meta}</span>
       </span>
       {cameFrom ? (
-        <span className="text-[11px] font-medium text-primary flex-shrink-0 mt-0.5">You came from here</span>
+        <span className="text-[11.5px] font-bold text-on-primary-container flex-shrink-0 mt-0.5">You came from here</span>
       ) : (
         <span className="material-symbols-outlined text-[18px] leading-none text-text-tertiary flex-shrink-0 mt-0.5" aria-hidden="true">chevron_right</span>
       )}
@@ -81,7 +81,7 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
                 type="button"
                 onClick={() => onOpenArtifact(producer.source!.id)}
                 data-testid="artifact-comes-from"
-                className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-left hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
               >
                 <ArtifactIconTile name={producer.source.name} />
                 <span className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
         <section className="flex flex-col gap-3" aria-labelledby="artifact-issues-from">
           <div className="flex flex-col gap-2">
             <h2 id="artifact-issues-from" className={LABEL}>Issues from this document</h2>
-            <p className="text-xl font-semibold text-text-primary" data-testid="artifact-progress">{doneLabel(cards.done, cards.total)}</p>
+            <p className="text-xl font-extrabold tracking-[-0.02em] text-text-primary" data-testid="artifact-progress">{doneLabel(cards.done, cards.total)}</p>
             <ProgressBar counts={counts} size="full" />
             <ProgressLegend counts={counts} />
           </div>

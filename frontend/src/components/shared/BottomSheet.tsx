@@ -44,14 +44,14 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
 
   return createPortal(
     <div className="fixed inset-0 z-[120] flex flex-col justify-end">
-      <div className="absolute inset-0 bg-black/50 animate-backdrop-in" aria-hidden="true" onClick={onClose} data-testid="sheet-backdrop" />
+      <div className="absolute inset-0 bg-scrim animate-backdrop-in" aria-hidden="true" onClick={onClose} data-testid="sheet-backdrop" />
       <div
         ref={sheet}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="relative max-h-[85vh] flex flex-col bg-surface-elevated rounded-t-modal border-t border-border shadow-modal outline-none animate-fade-in-up"
+        className="relative max-h-[85vh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none animate-fade-in-up"
       >
         <span className="mx-auto mt-2 mb-1 w-9 h-1 rounded-full bg-border flex-shrink-0" aria-hidden="true" />
         <div className="min-h-0 overflow-y-auto">{children}</div>
