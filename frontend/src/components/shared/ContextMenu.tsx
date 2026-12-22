@@ -54,17 +54,20 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
   }, [open, onClose]);
 
   // Close on Escape: only the menu. On the window, capturing, before any dialog under it (a modal,
-  // the issue's detail) hears it on the document and closes too.
+  // the issue's detail) hears it on the document and closes too. A dialog above the menu owns the
+  // key while it is up: the event goes to it, not to the menu behind it.
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      const target = e.target as Element | null;
+      if (target?.closest?.('[aria-modal="true"]') && !menuRef.current?.contains(target)) return;
       e.stopPropagation();
       onClose();
     };
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [open, onClose]);
+  }, [shown, onClose]);
 
   // Focus: into the menu when it opens, back to what opened it when it closes — unless the
   // focus already went somewhere else on purpose (a dialog an item opened, a field clicked).
@@ -72,7 +75,8 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignE
     if (!shown) return undefined;
     // What opened it: the focused control, or — Safari does not focus a button it clicks — the
     // control under the middle of the anchor.
-    const focusedNow = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+    const focusedNow = document.activeElement instanceof HTMLElement
+      && document.activeElement !== document.body && document.activeElement !== document.documentElement
       ? document.activeElement : null;
     const underAnchor = anchorRect
       ? document.elementFromPoint?.(anchorRect.left + anchorRect.width / 2, anchorRect.top + anchorRect.height / 2)
