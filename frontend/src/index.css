@@ -176,6 +176,10 @@
   --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
   --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
                                        hints that the list scrolls; 220px on the phone (below) */
+  /* The rest of what is tapped on the phone (the open card, the library, saved filters): at least
+     a thumb, only below the sm breakpoint (`max-sm:min-h-touch`, `max-sm:min-w-touch`), the same
+     40rem frontier as the block below. Desktop keeps each control's own size. */
+  --spacing-touch:       2.75rem;   /* 44px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;

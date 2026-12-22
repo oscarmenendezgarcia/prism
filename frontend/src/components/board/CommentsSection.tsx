@@ -115,7 +115,7 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
               onClick={() => onResolveToggle(comment.id, !comment.resolved)}
               aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
               title={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
-              className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
+              className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 max-sm:min-h-touch max-sm:min-w-touch max-sm:-my-3 rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
             >
               <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">
                 {comment.resolved ? 'undo' : 'check_circle'}
@@ -177,7 +177,7 @@ function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
         rows={1}
         placeholder="Write a comment…"
         aria-label="Write a comment"
-        className="flex-1 min-w-0 h-10 bg-surface border-0 shadow-[inset_0_0_0_1px_var(--color-border)] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-5 text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
+        className="flex-1 min-w-0 h-10 max-sm:min-h-touch bg-surface border-0 shadow-[inset_0_0_0_1px_var(--color-border)] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-5 text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 disabled:cursor-not-allowed transition-ui duration-fast"
       />
     </div>
     </div>

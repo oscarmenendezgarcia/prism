@@ -143,4 +143,141 @@ describe('Los tokens del móvil', () => {
     expect(phone).toMatch(/--spacing-col-tab:\s+2\.75rem/);
     expect(phone).toMatch(/--spacing-filter-list:\s+13\.75rem/);
   });
+
+  it('--spacing-touch es el pulgar, 44 px, y no cambia con el ancho', () => {
+    expect(theme).toMatch(/--spacing-touch:\s+2\.75rem/);
+    expect(phone).not.toMatch(/--spacing-touch/);
+  });
+});
+
+/**
+ * El resto de lo que se toca en el móvil (la tarjeta abierta, sus documentos, la Biblioteca, la
+ * página de un documento y los filtros guardados): al menos 44 px solo por debajo de sm (`max-sm:`,
+ * la misma frontera de 40rem que el bloque de arriba); en el escritorio cada control conserva su
+ * tamaño. Se barren todos los controles de esos ficheros, así que uno nuevo sin el pulgar falla
+ * aquí. Los tamaños de verdad se miden en el navegador (workspace/emil/tactil-beta.cjs).
+ */
+describe('Lo que se toca en el móvil mide al menos un pulgar', () => {
+  const FILES = [
+    'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
+    'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx',
+  ];
+  const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
+
+  /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
+  function constant(src: string, name: string): string {
+    const found = new RegExp(`const ${name}\\s*=([^;]*);`).exec(src);
+    if (!found) return '';
+    const alias = /^\s*([A-Z_]+)\s*$/.exec(found[1]);
+    if (alias) return constant(src, alias[1]);
+    // Sus cadenas, y las constantes que mete con ${…}.
+    const strings = [...found[1].matchAll(/'([^']*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2]).join(' ');
+    const inner = [...found[1].matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => constant(src, m[1])).join(' ');
+    return `${strings} ${inner}`;
+  }
+
+  /** Cada control del fichero: su línea, su etiqueta y sus clases, con las constantes que usa ya resueltas. */
+  function controls(file: string) {
+    const src = read(file);
+    const out: Array<{ at: string; tag: string; attrs: string; classes: string }> = [];
+    for (const m of src.matchAll(/<(button|select|input|textarea|a|Button|Select)\b(?=[\s>])/g)) {
+      // Lo que nombra una etiqueta en un comentario no es un control.
+      const line = src.slice(src.lastIndexOf('\n', m.index!) + 1, m.index!);
+      if (/^\s*(\/\/|\*|\/\*)/.test(line) || line.includes('{/*')) continue;
+      // La etiqueta llega hasta la siguiente que se abre en otra línea.
+      const rest = src.slice(m.index! + 1, m.index! + 1200);
+      const next = /\n\s*<[A-Za-z/{]/.exec(rest);
+      const attrs = src.slice(m.index!, m.index! + 1 + (next ? next.index : rest.length));
+      const literal = /className=\{?[`"']([^`"']*)/.exec(attrs)?.[1] ?? '';
+      const named = [...attrs.matchAll(/className=\{([A-Z_]+)\}|\$\{([A-Z_]+)\}/g)].map((n) => constant(src, n[1] ?? n[2])).join(' ');
+      out.push({ at: `${file}:${src.slice(0, m.index).split('\n').length}`, tag: m[1], attrs, classes: `${literal} ${named}` });
+    }
+    return out;
+  }
+
+  /** Lo que no tiene que llegar a 44 px por sí mismo, y por qué. */
+  function exempt(c: { attrs: string; classes: string }): string | null {
+    if (/type="file"/.test(c.attrs) && /className="hidden"/.test(c.attrs)) return 'input de fichero oculto: se abre desde un botón';
+    if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>, que sí mide 44';
+    if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra del tablero: fuera de este cambio';
+    if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
+    return null;
+  }
+
+  it('cada control de esas pantallas lleva max-sm:min-h-touch, salvo los exentos con su motivo', () => {
+    const missing: string[] = [];
+    let seen = 0;
+    for (const file of FILES) {
+      for (const c of controls(file)) {
+        if (exempt(c)) continue;
+        seen++;
+        if (!c.classes.includes('max-sm:min-h-touch')) missing.push(`${c.at} <${c.tag}>`);
+      }
+    }
+    expect(missing).toEqual([]);
+    expect(seen).toBeGreaterThan(40);
+  });
+
+  it('las casillas exentas están dentro de una etiqueta de 44 px', () => {
+    for (const [file, input] of [
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-agents-allowed"'],
+      ['components/layout/SavedFilters.tsx', 'checked={!shared}'],
+      ['components/layout/SavedFilters.tsx', 'checked={shared}'],
+    ]) {
+      const src = read(file);
+      const label = src.lastIndexOf('<label', src.indexOf(input));
+      expect(src.slice(label, src.indexOf('>', label)), `${file} ${input}`).toContain('max-sm:min-h-touch');
+    }
+  });
+
+  const SQUARE: Array<[string, string]> = [
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Close issue detail"'],
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Copy link to this issue"'],
+    ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"'],
+    ['components/board/CommentsSection.tsx', "aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}"],
+    ['components/board/DependsOnSection.tsx', 'aria-label="Add dependency"'],
+    ['components/board/DependsOnSection.tsx', 'onClick={() => handleRemove(depId)}'],
+    ['components/artifacts/ArtifactPage.tsx', 'aria-label="Read the document"'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Rename ${one.name}`}'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
+  ];
+
+  it.each(SQUARE)('%s — %s: un icono solo, 44 × 44 px en el móvil', (file, marker) => {
+    const control = controls(file).find((c) => c.attrs.includes(marker));
+    expect(control, marker).toBeDefined();
+    expect(control!.classes).toContain('max-sm:min-h-touch');
+    expect(control!.classes).toContain('max-sm:min-w-touch');
+  });
+
+  it('el pulgar solo entra con max-sm:, nunca sin prefijo ni con otro', () => {
+    for (const file of FILES) {
+      const uses = read(file).match(/[\w:[\]()-]*(?:min-[hw]|size|[hw])-touch\b/g) ?? [];
+      for (const use of uses) expect(use, file).toMatch(/^max-sm:min-[hw]-touch$/);
+    }
+  });
+
+  it('el campo de la tarjeta: en el móvil 44 px; los 36 px de un puntero grueso, solo desde sm', () => {
+    const field = constant(read('components/board/TaskDetailPanel.tsx'), 'DETAIL_FIELD_BASE');
+    expect(field).toContain('max-sm:min-h-touch');
+    expect(field).toContain('sm:[@media(pointer:coarse)]:min-h-9');
+    expect(field).not.toMatch(/(?<!sm:)\[@media\(pointer:coarse\)\]:min-h-9/);
+  });
+
+  it('lo que tiene fondo conserva su tamaño a la vista: el resto de los 44 px es borde transparente', () => {
+    const filled: Array<[string, string]> = [
+      ['components/board/TaskDetailPanel.tsx', 'data-testid="detail-key"'],
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-type"'],
+      ['components/board/TaskDetailPanel.tsx', 'data-testid={`activity-tab-${tab}`}'],
+      ['components/artifacts/ArtifactsView.tsx', 'data-testid={`artifacts-filter-${id}`}'],
+      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"'],
+    ];
+    for (const [file, marker] of filled) {
+      const control = controls(file).find((c) => c.attrs.includes(marker));
+      expect(control, marker).toBeDefined();
+      expect(control!.classes, marker).toContain('max-sm:bg-clip-padding');
+      expect(control!.classes, marker).toMatch(/max-sm:border-y-\d+/);
+      expect(control!.classes, marker).toMatch(/border-transparent/);
+    }
+  });
 });

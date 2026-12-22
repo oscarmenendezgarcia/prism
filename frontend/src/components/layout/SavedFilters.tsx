@@ -56,17 +56,17 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
             maxLength={NAME_MAX}
             onChange={(e) => setName(e.target.value)}
             data-testid="saved-filter-name"
-            className="h-9 px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="h-9 max-sm:min-h-touch px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
           />
         </label>
         {showShared && (
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-xs font-medium text-text-secondary">Who can see it</legend>
-            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+            <label className="flex items-center gap-2 max-sm:min-h-touch text-sm text-text-primary cursor-pointer">
               <input type="radio" name="saved-filter-who" checked={!shared} onChange={() => setShared(false)} className="accent-primary" />
               Only me
             </label>
-            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+            <label className="flex items-center gap-2 max-sm:min-h-touch text-sm text-text-primary cursor-pointer">
               <input type="radio" name="saved-filter-who" checked={shared} onChange={() => setShared(true)} data-testid="saved-filter-team" className="accent-primary" />
               The whole team
             </label>
@@ -75,8 +75,8 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
         )}
         {error && <p role="alert" className="text-xs text-error">{error}</p>}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()}>Save</Button>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-touch" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" size="sm" className="max-sm:min-h-touch" disabled={busy || !name.trim()}>Save</Button>
         </div>
       </form>
     </Modal>
@@ -216,21 +216,21 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
           <ul>
             {saved.map((one) => (
-              <li key={one.id} data-testid="saved-filter" className="flex items-center gap-1 min-h-8 rounded hover:bg-surface-variant">
+              <li key={one.id} data-testid="saved-filter" className="flex items-center gap-1 min-h-8 max-sm:min-h-touch rounded hover:bg-surface-variant">
                 {deleting === one.id ? (
                   <div className="flex flex-1 min-w-0 items-center gap-1 pl-2 py-1" data-testid="saved-filter-confirm">
                     <span className="flex-1 min-w-0 text-xs text-text-primary">
                       Delete “{one.name}”{one.shared ? ' for the whole team' : ''}?
                     </span>
-                    <Button autoFocus variant="ghost" size="sm" onClick={() => { setDeleting(null); buttonRef.current?.focus(); }}>Keep</Button>
-                    <Button variant="danger" size="sm" disabled={busy} onClick={() => void onDelete(one)}>Delete</Button>
+                    <Button autoFocus variant="ghost" size="sm" className="max-sm:min-h-touch" onClick={() => { setDeleting(null); buttonRef.current?.focus(); }}>Keep</Button>
+                    <Button variant="danger" size="sm" className="max-sm:min-h-touch" disabled={busy} onClick={() => void onDelete(one)}>Delete</Button>
                   </div>
                 ) : (
                   <>
                     <button
                       type="button"
                       onClick={() => { setFilters(one.filters); setAppliedId(one.id); onOpenChange(false); buttonRef.current?.focus(); }}
-                      className={`flex flex-1 min-w-0 items-center gap-1.5 h-8 pl-2 text-left text-xs rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${one === current ? 'font-medium text-primary' : 'text-text-primary'}`}
+                      className={`flex flex-1 min-w-0 items-center gap-1.5 h-8 max-sm:min-h-touch pl-2 text-left text-xs rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${one === current ? 'font-medium text-primary' : 'text-text-primary'}`}
                     >
                       <span className="truncate">{one.name}</span>
                       {one.shared && <span className="flex-shrink-0 text-[11px] text-text-secondary">Team</span>}
@@ -241,7 +241,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
                           type="button"
                           aria-label={`Rename ${one.name}`}
                           onClick={() => { onOpenChange(false); setError(null); setDialog({ renaming: one }); }}
-                          className="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded text-text-secondary hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                          className="flex items-center justify-center w-7 h-7 max-sm:min-h-touch max-sm:min-w-touch flex-shrink-0 rounded text-text-secondary hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
                           <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">edit</span>
                         </button>
@@ -249,7 +249,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
                           type="button"
                           aria-label={`Delete ${one.name}`}
                           onClick={() => setDeleting(one.id)}
-                          className="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                          className="flex items-center justify-center w-7 h-7 max-sm:min-h-touch max-sm:min-w-touch flex-shrink-0 rounded text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
                           <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">delete</span>
                         </button>
@@ -265,7 +265,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
               type="button"
               onClick={() => { onOpenChange(false); setError(null); setDialog({}); }}
               data-testid="save-filter"
-              className="flex items-center gap-1.5 w-full h-8 mt-1 px-2 rounded border-t border-border-subtle text-left text-xs font-medium text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="flex items-center gap-1.5 w-full h-8 max-sm:min-h-touch mt-1 px-2 rounded border-t border-border-subtle text-left text-xs font-medium text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">add</span>
               Save current filters
