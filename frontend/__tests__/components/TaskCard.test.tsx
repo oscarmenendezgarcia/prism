@@ -185,9 +185,9 @@ describe('TaskCard — Zone B (assigned)', () => {
       <TaskCard task={{ ...BASE_TASK, description: 'Some desc' }} column="todo" {...DRAG_HANDLERS} />
     );
     expect(screen.queryByTestId('assigned-name')).not.toBeInTheDocument();
-    // Nobody is said by no avatar: «Unassigned» is not written on the card.
+    // Nobody is said by no avatar: «Unassigned» is not seen on the card, only told to a screen reader.
     expect(screen.queryByTestId('avatar')).not.toBeInTheDocument();
-    expect(screen.queryByText('Unassigned')).not.toBeInTheDocument();
+    expect(screen.getByText('Unassigned')).toHaveClass('sr-only');
   });
 });
 
@@ -262,9 +262,10 @@ describe('TaskCard — issue tags', () => {
     expect(screen.getByTestId('priority-icon')).toHaveTextContent('keyboard_arrow_up');
   });
 
-  it('says nothing of a medium priority, nor of an issue without one', () => {
+  it('shows nothing for a medium priority, nor for an issue without one, and tells a screen reader', () => {
     render(<TaskCard task={BASE_TASK} column="todo" />);
     expect(screen.queryByTestId('priority-icon')).not.toBeInTheDocument();
+    expect(screen.getByText('Medium priority')).toHaveClass('sr-only');
   });
 
   it('has no tags at all when the issue has none of them', () => {
