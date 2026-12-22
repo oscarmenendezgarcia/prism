@@ -111,10 +111,9 @@ export const Column = memo(function Column({ column, status, statuses = [], task
 
   return (
     <section
-      className={`flex flex-col sm:bg-surface sm:rounded-xl border-0 sm:border overflow-hidden min-h-[200px] h-full transition-ui duration-fast ${
-        isDragOver
-          ? 'border-primary/60 ring-2 ring-primary/20 bg-primary/[0.03]'
-          : 'border-border'
+      // «B · Papel»: a column is no box, only its cards; a drag over it tints it.
+      className={`flex flex-col min-h-[200px] h-full rounded-card transition-ui duration-fast ${
+        isDragOver ? 'bg-primary-container/50 ring-2 ring-primary/25' : ''
       }`}
       aria-label={`${label} column`}
       onDragOver={handleDragOver}
@@ -123,13 +122,13 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       data-column={column}
     >
       {/* Column header — wireframe S-01/S-02 */}
-      <div className="hidden sm:flex px-4 py-3 border-b border-border items-center justify-between flex-shrink-0">
-        <h2 className="flex items-center gap-2 text-xs font-semibold text-text-secondary uppercase tracking-widest">
-          {status && <span className={`w-2 h-2 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
-          {label}
+      <div className="hidden sm:flex items-center gap-2 px-1 pt-1 pb-3 min-w-0 flex-shrink-0">
+        <h2 className="flex items-center gap-2 min-w-0 text-[15px] leading-[1.45] font-bold tracking-[-0.01em] text-text-primary">
+          {status && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
+          <span className="truncate">{label}</span>
         </h2>
         <span
-          className="ml-2 px-2 py-0.5 text-xs font-mono bg-surface-elevated rounded-full text-text-secondary tabular-nums"
+          className="text-[13.5px] font-semibold text-text-tertiary tabular-nums"
           aria-live="polite"
         >
           {total}
@@ -140,7 +139,8 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       <div
         ref={listRef}
         role="list"
-        className="flex-1 p-3 flex flex-col gap-2 overflow-y-auto"
+        // 2px of room so that the line around a card an agent holds is not cut.
+        className="flex-1 flex flex-col gap-2.5 overflow-y-auto px-4 pt-1.5 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5"
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (

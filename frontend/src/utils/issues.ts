@@ -96,12 +96,15 @@ export function parentIssueOf(task: Task): { id: string; key?: string; title: st
   return task.parentKey === null ? null : undefined;
 }
 
-/** The dot of a status. An in-progress status after the first is one step further along. */
+/**
+ * The dot of a status: the only colour a column has («B · Papel»). An in-progress status after
+ * the first is one step further along, such as In review.
+ */
 export function statusDotClass(status: Status, statuses: Status[]): string {
-  if (status.category === 'done') return 'bg-success';
-  if (status.category === 'todo') return 'bg-text-disabled';
+  if (status.category === 'done') return 'bg-col-done';
+  if (status.category === 'todo') return 'bg-col-todo';
   const first = statuses.find((s) => s.category === 'in-progress');
-  return first?.id === status.id ? 'bg-primary' : 'bg-warning';
+  return first?.id === status.id ? 'bg-col-in-progress' : 'bg-col-review';
 }
 
 /** A due date as "Nov 3", with the year if it is not this one. */
