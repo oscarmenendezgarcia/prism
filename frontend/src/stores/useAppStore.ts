@@ -165,7 +165,7 @@ interface AppState {
 
   // Toast
   toast: ToastState | null;
-  /** T-1: true during the 200ms exit animation window before toast is cleared */
+  /** T-1: true while the toast leaves (--duration-exit, 120ms) before it is cleared */
   toastLeaving: boolean;
   showToast: (message: string, type?: 'success' | 'error' | 'info', action?: { label: string; onClick: () => void }) => void;
 
@@ -779,7 +779,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       setTimeout(() => {
         set({ toast: null, toastLeaving: false });
         toastTimer = null;
-      }, 200);
+      }, 160);
     }, displayMs);
   },
 
