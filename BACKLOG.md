@@ -30,6 +30,14 @@ Antes de ese OK no había ninguna decisión abierta.
 
   Artifact «Prism · Lavado de cara» (6109ca45-733f-4f8a-8f30-2a9f7cae668a). Referencia copiada en el workspace del bot (`facelift-ref/`).
 
+- **Aire en «Papel»: en PR #250, sin fusionar (22/12).** Oscar vio la beta «muy junta» y aprobó los tres ajustes del artifact «Prism · Aire en Papel» (897a9d56) con un «hazlos».
+  - **Ritmo:** de la barra a las columnas, 36 px.
+  - **Tarjeta:** relleno 18×20 y 14 px entre tarjetas, 12 en el móvil.
+  - **Margen:** `clamp(32px, 4vw, 72px)` y 32 px entre columnas. Lo comparten también la Lista y la Biblioteca.
+  - Rama `feat/v2-papel-aire`, con tokens de espaciado nuevos en `@theme`. Las medidas son iguales al «después» del artifact.
+  - Falta el OK de Oscar para fusionar y subir a la beta.
+  - Siguen por decidir: actualizar el prototipo B, la fila de botones fija de la tarjeta en el móvil y el contraste del terciario en oscuro.
+
 ### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
 
 | # | Decisión | Resuelta |
