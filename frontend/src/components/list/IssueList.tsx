@@ -50,7 +50,7 @@ function Assignee({ name }: { name?: string }) {
           <span className="material-symbols-outlined text-xs leading-none text-text-secondary" aria-hidden="true">smart_toy</span>
         </span>
       ) : (
-        <span className={`w-5 h-5 rounded-full bg-gradient-to-br ${getGradient(name)} flex items-center justify-center text-[8px] font-semibold text-white flex-shrink-0`} aria-hidden="true">
+        <span className={`w-5 h-5 rounded-full ${getGradient(name)} flex items-center justify-center text-[8px] font-semibold text-white flex-shrink-0`} aria-hidden="true">
           {getInitials(name)}
         </span>
       )}

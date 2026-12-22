@@ -7,7 +7,7 @@ import { ContextMenu } from '@/components/shared/ContextMenu';
 import { TeamModal } from '@/components/modals/TeamModal';
 import { TokensModal } from '@/components/modals/TokensModal';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { getGradient, getInitials } from '@/utils/avatar';
+import { getGradient, getInitial } from '@/utils/avatar';
 
 const ROLE_LABELS = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -31,10 +31,10 @@ export function UserMenu() {
         aria-expanded={!!anchor}
         data-testid="user-menu"
         onClick={() => setAnchor(anchor ? null : buttonRef.current!.getBoundingClientRect())}
-        className={`w-8 h-8 rounded-full bg-gradient-to-br ${getGradient(user.name)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface`}
+        className={`w-8 h-8 rounded-full ${getGradient(user.name)} flex items-center justify-center text-xs font-bold text-white flex-shrink-0
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
       >
-        {getInitials(user.name)}
+        {getInitial(user.name)}
       </button>
       <ContextMenu
         open={!!anchor}

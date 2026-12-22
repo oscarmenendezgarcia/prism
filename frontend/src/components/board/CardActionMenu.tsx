@@ -37,6 +37,9 @@ export interface CardActionMenuProps {
   onDelete?: () => void;
 }
 
+// A round icon button: 28px with a mouse; 38×36 and grey under a finger, with no box around.
+const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
+
 /**
  * Inline action toolbar for a Kanban card.
  *
@@ -67,7 +70,7 @@ export function CardActionMenu({
     <div
       role="toolbar"
       aria-label="Card actions"
-      className="flex items-center gap-0.5 px-1 py-0.5"
+      className="flex items-center gap-0.5 p-0.5 [@media(pointer:coarse)]:p-0 [@media(pointer:coarse)]:gap-0"
     >
       {showVertical && (
         <>
@@ -78,9 +81,9 @@ export function CardActionMenu({
             aria-label="Move up"
             title="Move up (Alt+↑)"
             data-testid="move-up-button"
-            className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast"
+            className={ACTION}
           >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
               arrow_upward
             </span>
           </button>
@@ -91,9 +94,9 @@ export function CardActionMenu({
             aria-label="Move down"
             title="Move down (Alt+↓)"
             data-testid="move-down-button"
-            className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast"
+            className={ACTION}
           >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
               arrow_downward
             </span>
           </button>
@@ -101,7 +104,7 @@ export function CardActionMenu({
               horizontal column-move pair. Only rendered when a horizontal
               group actually follows (the first status has no ←, the last no →). */}
           {showColumnMoveGroup && (
-            <div aria-hidden="true" className="w-px h-4 bg-border mx-0.5" />
+            <div aria-hidden="true" className="w-px h-4 bg-border mx-0.5 [@media(pointer:coarse)]:hidden" />
           )}
         </>
       )}
@@ -113,9 +116,9 @@ export function CardActionMenu({
           disabled={isMutating}
           aria-label={`Move to ${leftLabel}`}
           title={`Move to ${leftLabel}`}
-          className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast"
+          className={ACTION}
         >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
+          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
             arrow_back
           </span>
         </button>
@@ -128,9 +131,9 @@ export function CardActionMenu({
           disabled={isMutating}
           aria-label={`Move to ${rightLabel}`}
           title={`Move to ${rightLabel}`}
-          className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast"
+          className={ACTION}
         >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
+          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
             arrow_forward
           </span>
         </button>
@@ -143,9 +146,9 @@ export function CardActionMenu({
           disabled={isMutating}
           aria-label="Delete issue"
           title="Delete issue"
-          className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-error hover:bg-error/[0.08] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast"
+          className={`${ACTION} hover:text-error! hover:bg-error-container!`}
         >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
+          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
             delete
           </span>
         </button>

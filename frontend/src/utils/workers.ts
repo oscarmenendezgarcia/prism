@@ -37,19 +37,19 @@ export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, now = D
 
 /** The monogram of each harness, on its own tone: the only colour that tells one from another. */
 export const HARNESS_TONES: Record<WorkerHarnessId, { mark: string; className: string }> = {
-  'claude-code': { mark: 'C', className: 'bg-[#E8875A]' },
-  codex:         { mark: 'X', className: 'bg-[#9AA4B2]' },
-  pi:            { mark: 'π', className: 'bg-[#5FB3C9]' },
-  opencode:      { mark: 'O', className: 'bg-[#A78BFA]' },
-  hermes:        { mark: 'H', className: 'bg-[#E2B341]' },
-  codync:        { mark: 'Y', className: 'bg-[#4FC08D]' },
-  cursor:        { mark: 'Cu', className: 'bg-[#C9CED6]' },
-  gemini:        { mark: 'G', className: 'bg-[#7BA7F0]' },
-  other:         { mark: '?', className: 'bg-[#B8B8C4]' },
+  'claude-code': { mark: 'C', className: 'bg-harness-claude-code' },
+  codex:         { mark: 'X', className: 'bg-harness-codex' },
+  pi:            { mark: 'π', className: 'bg-harness-pi' },
+  opencode:      { mark: 'O', className: 'bg-harness-opencode' },
+  hermes:        { mark: 'H', className: 'bg-harness-hermes' },
+  codync:        { mark: 'Y', className: 'bg-harness-codync' },
+  cursor:        { mark: 'Cu', className: 'bg-harness-cursor' },
+  gemini:        { mark: 'G', className: 'bg-harness-gemini' },
+  other:         { mark: '?', className: 'bg-harness-other' },
 };
 
-/** Dark ink on every monogram: the tones are all light, so one ink reads on all of them. */
-export const MARK_INK = 'text-[#0A0A0F]';
+/** White ink on every monogram: the tones are all deep, so one ink reads on all of them. */
+export const MARK_INK = 'text-harness-ink';
 
 /** How the board names each harness, for a filter token before the list of them has loaded. */
 export const HARNESS_NAMES: Record<WorkerHarnessId, string> = {

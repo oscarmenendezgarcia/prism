@@ -55,7 +55,7 @@ export function LinkSummary({ artifact }: { artifact: ArtifactListItem }) {
 function AddedBy({ name }: { name: string }) {
   return (
     <span className="flex items-center gap-1.5 min-w-0">
-      <span className={`w-4 h-4 rounded-full bg-gradient-to-br ${getGradient(name)} flex items-center justify-center text-[7px] font-bold text-on-primary flex-shrink-0`} aria-hidden="true">
+      <span className={`w-4 h-4 rounded-full ${getGradient(name)} flex items-center justify-center text-[7px] font-bold text-white flex-shrink-0`} aria-hidden="true">
         {getInitials(name)}
       </span>
       <span className="text-xs text-text-secondary truncate">{name}</span>
