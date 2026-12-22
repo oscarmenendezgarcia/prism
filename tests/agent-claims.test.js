@@ -874,6 +874,8 @@ describe('the rules Prism serves to agents', () => {
       assert.ok(res.json.text.includes(said), said);
     }
     assert.equal((await t.api('GET', '/api/v1/agent-instructions', { cookie: t.carlos.cookie })).status, 200);
+    // Claude Code cuts a server's instructions at 4,096 characters: room for what an installation adds.
+    assert.ok(baseInstructions().length <= 3072, `${baseInstructions().length} characters`);
   });
 
   test('nobody writes them through the API', async () => {

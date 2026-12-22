@@ -17,6 +17,24 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 
 The Prism server must be running.
 
+### Instructions for the agent
+
+`initialize` answers with `instructions`: the rules every agent follows when it works with Prism
+(card first, claim it, report progress, block it with a reason, deliver with the PR and move it to
+Done, friction with Prism as a card; and the three of artifacts). The server asks the Prism it
+talks to for them at start (`GET /api/v1/agent-instructions`, with what the installation adds in
+`<DATA_DIR>/agent-instructions.md`); when it cannot, it gives the text it ships with,
+`src/agent-instructions.md`. A client that puts them in the agent's context needs nothing else:
+
+| Client | Puts `instructions` in the agent's context |
+|---|---|
+| Claude Code | Yes, whole, at session start (cut at 4,096 characters) |
+| pi 1.5 | The first line only, in its list of servers (codemode or `tool_search` exposure); the rest when the agent calls `describeNamespace()` |
+| Hermes 1.0 | No: it keeps the `initialize` result for its capabilities only |
+
+An agent whose harness does not read them, or that uses the REST API, reads them with
+`GET /api/v1/agent-instructions`: its own instructions say so in one line.
+
 ## Tools
 
 All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in Claude Code.
