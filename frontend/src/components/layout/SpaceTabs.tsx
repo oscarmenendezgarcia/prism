@@ -170,7 +170,10 @@ export function SpaceTabs() {
 
   // During the measure pass, render all tabs invisible so the hook can read widths.
   // After measurement, render only the visible set.
-  const tabsToRender: Space[] = measuring ? orderedSpaces : visible;
+  const shown: Space[] = measuring ? orderedSpaces : visible;
+  // The active space is the page's title and comes first: first in the DOM too, so Tab meets it
+  // where the eye does (CSS order would leave the keyboard in the old order).
+  const tabsToRender: Space[] = [...shown.filter((s) => s.id === activeSpaceId), ...shown.filter((s) => s.id !== activeSpaceId)];
 
   return (
     <nav
