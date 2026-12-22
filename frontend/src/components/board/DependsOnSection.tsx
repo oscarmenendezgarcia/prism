@@ -183,7 +183,7 @@ export function DependsOnSection({
   }, [dependsOn, spaceId, taskId, mutating, onUpdated, showToast]);
 
   return (
-    <div className="flex flex-col gap-2 max-sm:gap-3.5" data-testid="depends-on-section">
+    <div className="flex flex-col gap-2" data-testid="depends-on-section">
       {/* Header */}
       <div className="flex items-center justify-between">
         <span className="text-xs text-text-secondary">
@@ -206,7 +206,7 @@ export function DependsOnSection({
       {dependsOn.length === 0 ? (
         <p className="text-[12px] text-text-disabled italic">{loading ? 'Loading…' : 'No dependencies'}</p>
       ) : (
-        <ul className="flex flex-col gap-1 max-sm:gap-2.5" aria-label="Dependencies">
+        <ul className="flex flex-col gap-1" aria-label="Dependencies">
           {dependsOn.map((depId) => {
             const dep = depTaskMap.get(depId);
             return (

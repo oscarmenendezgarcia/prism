@@ -251,6 +251,17 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     expect(grown).toEqual([]);
   });
 
+  it('el layout del móvil no cambia: ni huecos propios del móvil ni un control pequeño al final de su fila sobre su texto', () => {
+    for (const file of FILES) expect(read(file), file).not.toMatch(/max-sm:(gap|space)-/);
+    for (const [file, marker] of [
+      ['components/board/DependsOnSection.tsx', 'data-testid="remove-dep-btn"'],
+      ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"'],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c!.classes, marker).toMatch(/(^|\s)max-sm:touch-hit-end(\s|$)/);
+    }
+  });
+
   it('las filas de opciones que se ven de 44 siguen ahí', () => {
     for (const [file, marker] of ROWS) {
       const control = controls(file).find((c) => c.attrs.includes(marker));

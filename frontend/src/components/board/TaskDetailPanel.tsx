@@ -673,7 +673,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
                   <span className={SIDE_LABEL}>Sub-task of</span>
-                  <div className="flex items-center gap-2 max-sm:gap-4">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
@@ -691,7 +691,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       aria-label="Make it an issue of its own"
                       title="Make it an issue of its own"
                       onClick={() => saveIssue({ parentId: null })}
-                      className="flex-shrink-0 max-sm:touch-hit text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                      className="flex-shrink-0 max-sm:touch-hit-end text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
                     </button>

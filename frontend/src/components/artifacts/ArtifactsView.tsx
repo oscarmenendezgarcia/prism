@@ -109,7 +109,7 @@ export function ArtifactsView() {
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* What to show, how much there is, and adding one */}
-        <div className="flex items-center gap-2 max-sm:gap-y-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <div role="group" aria-label="Show" className="flex items-center gap-1.5 flex-wrap">
             {FILTERS.map(({ id, label, matches }) => (
               <button
