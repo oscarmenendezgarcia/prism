@@ -52,9 +52,16 @@ function onScreen(rect: DOMRect): boolean {
   return rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
 }
 
-/** What can be seen of a card's column: the box that scrolls it, the list on the phone and the board from sm on. */
-function clipOf(el: HTMLElement): DOMRect | undefined {
-  return (scrollerOf(el) ?? el.closest('[role="list"]'))?.getBoundingClientRect();
+/**
+ * What can be seen of a card's column: the box that scrolls it, the list on the phone and the
+ * board from sm on, less the column's name, which stays at the top of the board and hides what
+ * passes under it.
+ */
+function clipOf(el: HTMLElement): { top: number; bottom: number } | undefined {
+  const box = (scrollerOf(el) ?? el.closest('[role="list"]'))?.getBoundingClientRect();
+  if (!box) return undefined;
+  const name = el.closest('section')?.querySelector('[data-testid="column-header"]')?.getBoundingClientRect();
+  return { top: name?.height ? Math.max(box.top, name.bottom) : box.top, bottom: box.bottom };
 }
 
 function shownInList(el: HTMLElement, rect: DOMRect): boolean {

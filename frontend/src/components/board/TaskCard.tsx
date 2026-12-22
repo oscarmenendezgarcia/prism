@@ -192,7 +192,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         // «B · Papel»: white paper with a soft shadow. Colour only where something happens:
         // a whole line, green while an agent works, amber while it waits for you.
         // Over its neighbours while hovered or focused: its action bar hangs into the gap below.
-        'group relative flex flex-col rounded-card px-card-x py-card-y cursor-pointer min-w-0 hover:z-10 focus-within:z-10',
+        // Still under the column's name (z-10), which stays at the top of the board on sm+.
+        'group relative flex flex-col rounded-card px-card-x py-card-y cursor-pointer min-w-0 hover:z-[5] focus-within:z-[5]',
         'shrink-0',
         isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
         !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),

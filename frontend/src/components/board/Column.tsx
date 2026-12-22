@@ -131,10 +131,13 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           and its text keeps its subpixel; a drag over the column tints it like the rest of it.
           It takes in the board's top padding (-mt-7, pt-8), so that no card shows above it once
           stuck: a shadow or a pseudo-element painting that band instead makes Chrome draw its text
-          grey. 2px wider each side, as the list is, so no card's ring or shadow shows beside it. */}
+          grey. 2px wider each side, as the list is, so no card's ring or shadow shows beside it.
+          Above the cards (a hovered or focused card rises only to z-5): any higher and, over a card
+          with a layer of its own, Chrome draws its text grey. Covering the column's
+          top, it draws the column's tint and ring there itself, the ring open at the bottom. */}
       <div
         className={`hidden sm:flex sticky top-0 z-10 bg-background items-center gap-2 -mx-0.5 -mt-7 px-1.5 pt-8 pb-3.5 min-w-0 flex-shrink-0 ${
-          isDragOver ? 'before:absolute before:inset-x-0 before:top-7 before:bottom-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50' : ''
+          isDragOver ? 'before:absolute before:inset-x-0.5 before:top-7 before:bottom-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50 before:ring-2 before:ring-primary/25 before:[clip-path:inset(-2px_-2px_0_-2px)]' : ''
         }`}
         data-testid="column-header"
       >

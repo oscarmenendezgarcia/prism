@@ -167,7 +167,7 @@ describe('Board — rendering', () => {
     useAppStore.setState({ tasks: TASKS_FIXTURE });
     render(<Board />);
     const main = screen.getByRole('main');
-    expect(main).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'sm:overflow-y-auto');
+    expect(main).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'sm:overflow-y-auto', 'sm:scroll-pt-18');
     const panels = screen.getAllByRole('tabpanel');
     const grid = panels[0].parentElement!;
     // A fixed row would make each list as tall as the board, and each would scroll on its own.
@@ -177,7 +177,7 @@ describe('Board — rendering', () => {
       expect(panel).toHaveClass('h-full', 'sm:h-auto');
       const list = within(panel).getByRole('list');
       expect(list).toHaveClass('flex-1', 'overflow-y-auto', 'sm:overflow-y-visible');
-      expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-0', '-mt-7', 'pt-8', 'bg-background');
+      expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-0', 'z-10', '-mt-7', 'pt-8', 'bg-background');
     }
   });
 });

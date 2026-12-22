@@ -289,12 +289,14 @@ export function Board() {
         // overflow. The top one is on the grid: above the column names, which stick to the top.
         // Opaque, with the page's background: overflowing, it gets a layer of its own, and on a
         // transparent one Chrome draws the text grey instead of with subpixel. On the phone each
-        // column scrolls its own list; from sm on the board scrolls, all the columns at once.
-        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto bg-background sm:px-page"
+        // column scrolls its own list; from sm on the board scrolls, all the columns at once, and
+        // a card brought into view (Tab, scrollIntoView) stops below the column names stuck on top.
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto sm:scroll-pt-18 bg-background sm:px-page"
       >
         {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll.
             From sm on, one row as tall as the tallest column, and never shorter than the board, so
-            that a short column still takes a drop anywhere down to the bottom. */}
+            that a short column still takes a drop anywhere down to the bottom. self-start: <main> is
+            a row flexbox, and stretched the grid would be only as tall as the board. */}
         <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full sm:h-auto sm:min-h-full sm:self-start sm:pt-7">
         {statuses.map(({ id: col }) => (
           <div
