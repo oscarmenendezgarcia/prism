@@ -29,8 +29,8 @@ const DOT: Record<WorkerView, string> = {
 function AgentName({ who, quiet = false }: { who: WorkerIdentity; quiet?: boolean }) {
   return (
     <span className={`truncate min-w-0 text-[13px] ${quiet ? 'font-semibold text-text-secondary' : 'font-bold text-text-primary'}`} aria-hidden="true">
-      {who.harnessLabel}
-      <span className="font-normal text-text-tertiary"> · </span>
+      {who.harnessLabel}{' '}
+      <span className="font-normal text-text-tertiary">·</span>{' '}
       <span className={quiet ? 'font-medium text-text-secondary' : 'font-semibold text-text-secondary'}>{who.member.name}</span>
     </span>
   );
@@ -69,8 +69,8 @@ export function WorkerLine({ task }: { task: Task }) {
             {worker.blockReason ? ` ${worker.blockReason}` : ''}
           </p>
         ) : progress ? (
-          <p data-testid="worker-status" className={`flex min-w-0 mt-[3px] text-[12.5px] leading-[1.4] ${WORKER_STATE_TONE.working}`}>
-            <span data-testid="worker-progress" className="truncate" title={progress}>{progress}</span>
+          <p data-testid="worker-status" className={`min-w-0 mt-[3px] text-[12.5px] leading-[1.4] line-clamp-1 break-words ${WORKER_STATE_TONE.working}`}>
+            <span data-testid="worker-progress" title={progress}>{progress}</span>
           </p>
         ) : view === 'stale' ? (
           <p data-testid="worker-status" className={`mt-[3px] text-[12.5px] leading-[1.4] ${WORKER_STATE_TONE.stale}`}>{state}</p>

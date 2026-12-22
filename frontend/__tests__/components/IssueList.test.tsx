@@ -61,7 +61,7 @@ describe('IssueList', () => {
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');
     expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
-    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database? · 12m ago');
+    expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database? · 12 min ago');
     expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
     // Narrow screens hide the Agent column: the chip goes under the title instead.
     expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
@@ -81,11 +81,11 @@ describe('IssueList', () => {
       answer([issue(1, { worker })]);
       render(<IssueList />);
       const row = await screen.findByTestId('issue-row');
-      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Working · 9m ago');
-      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 9m ago');
+      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Working · 9 min ago');
+      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 9 min ago');
       act(() => { vi.advanceTimersByTime(2 * 60_000); });
       expect(row.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'stale');
-      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('No signal · 11m ago');
+      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('No signal · 11 min ago');
     } finally {
       vi.useRealTimers();
     }

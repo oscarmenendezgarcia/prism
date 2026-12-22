@@ -176,7 +176,7 @@ export function SpaceTabs() {
     <nav
       ref={containerRef as React.RefCallback<HTMLElement>}
       // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
-      className="flex items-end gap-1.5 h-[52px] pb-1.5 pl-3.5 sm:pl-8 overflow-hidden"
+      className="flex items-end gap-1.5 h-[52px] sm:pb-1.5 pl-3.5 sm:pl-8 overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >

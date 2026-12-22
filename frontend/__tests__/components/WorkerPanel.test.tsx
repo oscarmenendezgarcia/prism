@@ -26,10 +26,10 @@ describe('WorkerPanel', () => {
     renderPanel(TASK);
     expect(screen.getByRole('region', { name: 'Working now' })).toBeInTheDocument();
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'working');
-    expect(screen.getByTestId('worker-state')).toHaveTextContent('Working · last signal 2m ago');
+    expect(screen.getByTestId('worker-state')).toHaveTextContent('Working · last signal 2 min ago');
     expect(screen.getByText('gpt-5.3-codex')).toBeInTheDocument();
     expect(screen.getByText('pam/web-5')).toBeInTheDocument();
-    expect(screen.getByText('40m ago')).toHaveAttribute('title', expect.stringMatching(/\d{2}:\d{2}$/));
+    expect(screen.getByText('40 min ago')).toHaveAttribute('title', expect.stringMatching(/\d{2}:\d{2}$/));
     expect(screen.getByTestId('worker-expires')).toHaveTextContent('Ends in 28m if the agent stays quiet');
   });
 

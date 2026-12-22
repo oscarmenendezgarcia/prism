@@ -128,7 +128,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           <span className="truncate">{label}</span>
         </h2>
         <span
-          className="text-[13.5px] font-semibold text-text-tertiary tabular-nums"
+          className="text-[13.5px] font-semibold text-text-tertiary"
           aria-live="polite"
         >
           {total}

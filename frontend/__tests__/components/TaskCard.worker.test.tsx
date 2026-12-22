@@ -34,7 +34,7 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'working');
     // «B · Papel»: the state in words in the row (for a screen reader), how long ago at its end.
     expect(screen.getByTestId('worker-chip')).toHaveTextContent('Working');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('1m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('1 min ago');
     expect(screen.queryByTestId('assigned-name')).toBeNull();
   });
 
@@ -48,14 +48,14 @@ describe('TaskCard with an agent', () => {
     vi.useFakeTimers();
     const minute = 60_000;
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: new Date(Date.now() - STALE_AFTER_MS + minute).toISOString() } });
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('9m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('9 min ago');
     act(() => { vi.advanceTimersByTime(minute); });
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('10m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('10 min ago');
     expect(screen.getByTestId('task-card')).toHaveAttribute('data-agent', 'working');
     act(() => { vi.advanceTimersByTime(minute); });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
     expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('11m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('11 min ago');
     // A quiet agent loses the green line: it is no longer known to work.
     expect(screen.getByTestId('task-card')).not.toHaveAttribute('data-agent');
   });
@@ -65,17 +65,17 @@ describe('TaskCard with an agent', () => {
     card({ ...TASK, worker: { ...WORKER, lastProgress: { text, at: ago(1) } } });
     const progress = screen.getByTestId('worker-progress');
     expect(progress).toHaveTextContent(text);
-    expect(progress).toHaveClass('truncate');
+    expect(screen.getByTestId('worker-status')).toHaveClass('line-clamp-1');
     expect(progress).toHaveAttribute('title', text);
     expect(screen.getByTestId('worker-status')).toHaveTextContent(text);
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('1m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('1 min ago');
   });
 
   it('should_not_show_old_progress_once_the_agent_is_quiet', () => {
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26), lastProgress: { text: 'Tests green', at: ago(26) } } });
     expect(screen.queryByTestId('worker-progress')).toBeNull();
     expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('26m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('26 min ago');
   });
 
   it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {
@@ -86,7 +86,7 @@ describe('TaskCard with an agent', () => {
     // reason never cuts it.
     expect(status).toHaveTextContent('Waiting for you: Client or webhook?');
     expect(status).toHaveClass('bg-warning-container');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('5m ago');
+    expect(screen.getByTestId('worker-time')).toHaveTextContent('5 min ago');
     expect(screen.getByTestId('worker-time')).toHaveClass('flex-shrink-0');
     expect(screen.getByTestId('task-card')).toHaveAttribute('data-agent', 'waiting');
     expect(screen.queryByRole('button', { name: /answer/i })).toBeNull();

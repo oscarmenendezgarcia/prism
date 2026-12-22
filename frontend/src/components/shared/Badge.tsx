@@ -39,7 +39,7 @@ const badgeLabel: Record<BadgeType, string> = {
 export function Badge({ type, label, className = '' }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center h-[21px] px-2 rounded-full text-[11.5px] font-bold leading-none whitespace-nowrap flex-shrink-0 ${badgeClasses[type]} ${className}`}
+      className={`inline-flex items-center h-[21px] px-2 rounded-full text-[11.5px] font-bold whitespace-nowrap flex-shrink-0 ${badgeClasses[type]} ${className}`}
     >
       {label ?? badgeLabel[type]}
     </span>

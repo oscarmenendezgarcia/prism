@@ -60,7 +60,7 @@ function BoardProgress({ done, total }: { done: number; total: number }) {
         max={total || 1}
         value={done}
         aria-label="Issues done"
-        className="hidden min-[375px]:block w-5 sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
+        className="hidden min-[420px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
         <span className="sm:hidden">{done}/{total}</span>
@@ -101,7 +101,7 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 px-2 sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
               view === id ? 'bg-surface-elevated text-text-primary shadow-segment' : 'text-text-secondary hover:text-text-primary'
             }`}
           >

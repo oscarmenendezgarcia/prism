@@ -25,6 +25,11 @@
 ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
+  /* «B · Papel» sets one line-height, 1.45, and the text inherits it; the small sizes keep it. */
+  --text-xs--line-height: 1.45;
+  --text-sm--line-height: 1.45;
+  --text-base--line-height: 1.45;
+
   /* ── Surfaces: paper on a warm off-white ───────────────────────────────── */
   --color-background:        #FAF9F6;
   --color-surface:           #FFFFFF;
@@ -359,13 +364,13 @@ html.dark {
   /* The class keeps its old name; the face is Material Symbols Rounded at 500 («B · Papel»).
      Use font-variation-settings for filled icons. */
   .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
     font-family: 'Material Symbols Rounded';
+    font-weight: 400;
     font-style: normal;
     display: inline-block;
     line-height: 1;
     text-transform: none;
-    letter-spacing: normal;
     word-wrap: normal;
     white-space: nowrap;
     direction: ltr;

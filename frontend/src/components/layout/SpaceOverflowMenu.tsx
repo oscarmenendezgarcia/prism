@@ -236,10 +236,10 @@ export function SpaceOverflowMenu({
             : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
         ].join(' ')}
       >
-        <span className="tabular-nums">{spaces.length}</span>
+        <span>{spaces.length}</span>
         <span
           className={[
-            'material-symbols-outlined text-base leading-none transition-transform duration-fast',
+            'material-symbols-outlined text-lg leading-none transition-transform duration-fast',
             open ? 'rotate-180' : '',
           ].join(' ')}
           aria-hidden="true"

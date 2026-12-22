@@ -315,7 +315,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
 
         {/* ── Foot: type, priority, key, label, where it came from, what it produced, who ── */}
         <div className="flex items-center gap-[7px] mt-2.5 min-h-6 min-w-0" data-testid="zone-b">
-          <span className="flex-shrink-0" data-testid="type-badge">
+          <span className="flex flex-shrink-0" data-testid="type-badge">
             <Badge type={task.type} label={type.label} />
           </span>
           {/* Medium says nothing: only what differs from it is shown. */}

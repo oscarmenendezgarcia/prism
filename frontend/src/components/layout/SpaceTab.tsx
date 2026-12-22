@@ -92,7 +92,7 @@ export function SpaceTab({
       onDragEnd={draggable ? onDragEnd : undefined}
       className={[
         // Base layout: the spaces are type, with no chip around them
-        'group relative inline-flex items-center gap-1 leading-[1.2] rounded-sm',
+        'group relative inline-flex items-center gap-1 leading-[1.2] min-h-9 sm:min-h-0 rounded-sm',
         'transition-[color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
         // Focus ring
