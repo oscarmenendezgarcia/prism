@@ -159,7 +159,7 @@ export function FilterBar() {
               type="button"
               aria-label={`Remove filter ${name}: ${value}`}
               onClick={() => setFilters({ ...filters, [field]: undefined })}
-              className="flex items-center justify-center w-5 h-5 rounded-full text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+              className="relative flex items-center justify-center w-5 h-5 rounded-full text-text-secondary hover:text-error after:absolute after:-inset-1.5 after:content-[''] press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
             >
               <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">close</span>
             </button>

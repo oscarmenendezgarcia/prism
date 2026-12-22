@@ -43,7 +43,7 @@ export function EmptyState({ column }: EmptyStateProps) {
         {icon}
       </span>
       <p className="text-sm font-medium text-text-secondary mb-1">{title}</p>
-      <p className="text-xs text-text-disabled">{subtitle}</p>
+      <p className="text-xs text-text-tertiary">{subtitle}</p>
     </div>
   );
 }
