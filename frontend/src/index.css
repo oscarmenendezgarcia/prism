@@ -632,6 +632,23 @@ html.dark {
   }
 }
 
+/* The same, growing only towards the end: for a small icon at the end of a row of text (remove a
+   dependency), so that the zone takes the empty side and never the text of its row. */
+@utility touch-hit-end {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    inset-inline-start: 0;
+    width: max(100%, var(--spacing-touch));
+    height: max(100%, var(--spacing-touch));
+    translate: 0 -50%;
+  }
+}
+
 /* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,
    `touch-pad-[21px]`): a transparent border takes it to --spacing-touch, the background stays
    inside it, and a negative margin gives the space back, so the row keeps its height. */

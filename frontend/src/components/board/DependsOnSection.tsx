@@ -237,7 +237,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 max-sm:touch-hit text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:touch-hit-end text-text-disabled hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>

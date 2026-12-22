@@ -170,7 +170,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
-  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
+  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-hit-end|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
   const GROWS = /max-sm:min-[hw]-touch/;
 
   /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
@@ -309,7 +309,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
 
   it('el pulgar solo entra con max-sm:, nunca sin prefijo ni con otro', () => {
     for (const file of FILES) {
-      const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
+      const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
       for (const use of uses) expect(use, file).toMatch(/^max-sm:/);
     }
   });
@@ -366,6 +366,15 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
     // Nada que mueva el layout: ni tamaño, ni margen, ni relleno en el propio control.
     const own = b.slice(0, b.indexOf('&::after'));
     expect(own).not.toMatch(/(^|\s)(width|height|min-|margin|padding|border)/);
+  });
+
+  it('touch-hit-end: crece hacia el final, nunca sobre el texto de su fila', () => {
+    const b = block('touch-hit-end');
+    expect(b).toMatch(/inset-inline-start:\s*0/);
+    expect(b).toMatch(/width:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
+    expect(b).toMatch(/translate:\s*0 -50%/);
+    const rm = readFileSync(resolve(process.cwd(), 'src/components/board/DependsOnSection.tsx'), 'utf8');
+    expect(rm).toMatch(/max-sm:touch-hit-end[^"]*"\s*\n\s*data-testid="remove-dep-btn"/);
   });
 
   it('touch-hit-y: lo mismo, solo en alto', () => {
