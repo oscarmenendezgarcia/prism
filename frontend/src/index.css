@@ -190,8 +190,10 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 
   /* ── Animation tokens ────────────────────────────────────────────────── */
-  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.2, 0, 0, 1) both;
-  --animate-scale-in:    scale-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+  /* `backwards`, not `both`: once in, they leave no transform behind. A transform kept for good
+     keeps the dialog in a layer of its own, where Chrome draws text grey instead of in colour. */
+  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  --animate-scale-in:    scale-in 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
   --animate-modal-out:   modal-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
   --animate-backdrop-in: backdrop-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
   --animate-backdrop-out: backdrop-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards;

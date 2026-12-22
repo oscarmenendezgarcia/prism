@@ -30,6 +30,7 @@ import { isOverdue, parentIssueOf, PRIORITIES, priorityOf, statusDotClass, TYPES
 import { BADGE_CLASSES } from '@/components/shared/Badge';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
+import { WorkerMark } from '@/components/shared/WorkerChip';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { IssueResults, IssueSource } from '@/components/artifacts/IssueArtifacts';
@@ -572,6 +573,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
   // ── The fields, in the column beside on a wide screen, in the one column on a phone ──
   const fieldClass = FIELD;
   const statusNow = statuses.find((st) => st.id === issue.statusId);
+  // The agent that holds the issue (or delivered it) for the person it is assigned to.
+  const agentOfIssue = detailTask.worker ?? detailTask.lastWorker;
+  const holder = agentOfIssue && agentOfIssue.member.name === localAssigned ? agentOfIssue : null;
   const workerPanel = (
               <WorkerPanel
                 task={detailTask}
@@ -634,11 +638,13 @@ export function TaskDetailPanel(): React.ReactElement | null {
               <div className={fieldClass}>
                 <label htmlFor="detail-assigned" className={SIDE_LABEL}>Assignee</label>
                 <div className={FIELD_VALUE}>
+                  {holder && <WorkerMark worker={holder} />}
                   <AssigneeSelect
                     id="detail-assigned"
                     value={localAssigned}
                     onChange={handleAssignedChange}
                     className={DETAIL_FIELD_CLASS}
+                    heldBy={holder?.harnessLabel}
                   />
                 </div>
               </div>
@@ -854,7 +860,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
             aria-modal="true"
             aria-label="Issue detail"
             tabIndex={-1}
-            className="outline-none flex-1 min-h-0 flex flex-col bg-surface rounded-modal overflow-hidden"
+            // No overflow-hidden here: a rounded clip around the scrolling column puts it in a layer
+            // of its own, where Chrome draws text grey. The body below rounds its own corners.
+            className="outline-none flex-1 min-h-0 flex flex-col bg-surface rounded-modal"
           >
           {/* ── Header ────────────────────────────────────────────────── */}
           <div className="flex items-center gap-2 h-14 pl-6 pr-3 border-b border-border-subtle flex-shrink-0">
