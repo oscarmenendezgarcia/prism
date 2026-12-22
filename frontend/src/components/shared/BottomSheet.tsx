@@ -1,11 +1,17 @@
 /**
  * A sheet that rises from the bottom of a phone's screen, over whatever opened it: a dialog that
  * keeps the keyboard inside, closes on Escape or on the backdrop, and gives focus back on closing.
+ *
+ * A drawer: it rises from below its own height (translateY(100%), the drawer curve) and goes back
+ * down the same way, a little quicker. Its handle can be dragged down to close it: past a quarter
+ * of its height, or with a flick (faster than 0.11 px/ms) whatever the distance. Upwards it gives
+ * with friction instead of stopping dead. With reduced motion it only fades.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 
 interface BottomSheetProps {
   open: boolean;
@@ -15,18 +21,55 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
+const FLICK_PX_PER_MS = 0.11;
+
 export function BottomSheet({ open, onClose, label, children }: BottomSheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Still on screen while it goes down after `open` turned false.
+  const [shown, setShown] = useState(open);
+  const drag = useRef<{ id: number; y: number; at: number; dy: number } | null>(null);
 
   useFocusTrap(sheet, open);
+
+  // Leaving: down by its own height (or a fade), from wherever a finger left it.
+  useEffect(() => {
+    if (open) {
+      setShown(true);
+      return undefined;
+    }
+    if (!shown) return undefined;
+    const el = sheet.current;
+    const timing = { duration: duration('--duration-slow'), easing: ease('--ease-out'), fill: 'forwards' as const };
+    const from = el?.style.transform || 'translateY(0)';
+    const leaving = el?.animate?.(
+      prefersReducedMotion() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: from }, { transform: 'translateY(100%)' }],
+      timing,
+    );
+    backdrop.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], timing);
+    if (!leaving) {
+      setShown(false);
+      return undefined;
+    }
+    let cancelled = false;
+    leaving.finished.catch(() => {}).finally(() => { if (!cancelled) setShown(false); });
+    return () => { cancelled = true; };
+  }, [open, shown]);
 
   useEffect(() => {
     if (!open) return undefined;
     opener.current = document.activeElement as HTMLElement | null;
     requestAnimationFrame(() => sheet.current?.focus());
+    // Rises from below its own height. WAAPI without fill: once up, no transform is left on it.
+    if (!prefersReducedMotion()) {
+      sheet.current?.animate?.(
+        [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
+        { duration: duration('--duration-sheet'), easing: ease('--ease-drawer') },
+      );
+    }
     // Before anything else hears it: Escape closes the sheet, not the page under it.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -40,20 +83,66 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
+
+  // ── Drag the handle down to close ──────────────────────────────────────────
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (drag.current || !open) return;   // one finger at a time: a second one is ignored
+    drag.current = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId || !sheet.current) return;
+    const raw = e.clientY - d.y;
+    // Up, past where it rests, it gives less and less, as a real thing would.
+    d.dy = raw >= 0 ? raw : -Math.sqrt(-raw) * 2;
+    sheet.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const el = sheet.current;
+    if (!el) return;
+    const velocity = d.dy / Math.max(1, e.timeStamp - d.at);
+    if (e.type === 'pointerup' && (d.dy > el.offsetHeight / 4 || (d.dy > 8 && velocity > FLICK_PX_PER_MS))) {
+      close.current();   // the exit starts from where the finger left it
+      return;
+    }
+    // Back to rest, and then nothing left on it.
+    el.style.transform = '';
+    if (d.dy !== 0) {
+      el.animate?.(
+        [{ transform: `translateY(${d.dy}px)` }, { transform: 'translateY(0)' }],
+        { duration: duration('--duration-base'), easing: ease('--ease-out') },
+      );
+    }
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[120] flex flex-col justify-end">
-      <div className="absolute inset-0 bg-scrim animate-backdrop-in" aria-hidden="true" onClick={onClose} data-testid="sheet-backdrop" />
+      <div ref={backdrop} className="absolute inset-0 bg-scrim animate-backdrop-in" aria-hidden="true" onClick={onClose} data-testid="sheet-backdrop" />
       <div
         ref={sheet}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="relative max-h-[85vh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none animate-fade-in-up"
+        className="relative max-h-[85vh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none"
       >
         <span className="mx-auto mt-2 mb-1 w-9 h-1 rounded-full bg-border flex-shrink-0" aria-hidden="true" />
+        {/* What the finger holds: the whole width around the handle, 32px tall, from a little above
+            the sheet to just below the handle. It draws nothing. */}
+        <div
+          className="absolute inset-x-0 -top-3 h-8 touch-none cursor-grab active:cursor-grabbing"
+          aria-hidden="true"
+          data-testid="sheet-handle"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+        />
         <div className="min-h-0 overflow-y-auto">{children}</div>
       </div>
     </div>,
