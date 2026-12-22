@@ -33,7 +33,7 @@ export function ColumnTabBar({ statuses, activeColumn, taskCounts, onSelect }: C
             aria-controls={`column-panel-${column}`}
             onClick={() => onSelect(column)}
             className={[
-              'flex-shrink-0 snap-start flex items-center gap-1.5 h-tab px-2.5 rounded-full text-[13.5px] font-bold whitespace-nowrap press',
+              'flex-shrink-0 snap-start flex items-center gap-1.5 h-col-tab px-2.5 rounded-full text-[13.5px] font-bold whitespace-nowrap press',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               isActive
                 ? 'bg-surface-variant text-text-primary'

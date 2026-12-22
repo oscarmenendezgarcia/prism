@@ -172,9 +172,10 @@
   --spacing-gutter:     2rem;      /* 32px between the board's columns */
   /* Touch targets (Oscar, 22/12/2026): on a phone a filter row and a column tab are as tall as a
      thumb, and the filter lists still show five of them whole. Desktop keeps the tighter rows. */
-  --spacing-row:         1.75rem;  /* 28px: a filter row; 44px on the phone (below) */
-  --spacing-tab:         2.375rem; /* 38px: a column tab; 44px on the phone (below) */
-  --spacing-filter-list: 9rem;     /* 144px: five rows of 28px; 220px on the phone (below) */
+  --spacing-filter-row:  1.75rem;   /* 28px: a filter row; 44px on the phone (below) */
+  --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
+  --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
+                                       hints that the list scrolls; 220px on the phone (below) */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
@@ -369,9 +370,9 @@ html.dark {
   :root {
     --spacing-page:        1.25rem;
     --spacing-card-stack:  0.75rem;
-    --spacing-row:         2.75rem;  /* 44px */
-    --spacing-tab:         2.75rem;  /* 44px */
-    --spacing-filter-list: 13.75rem; /* 220px: five rows of 44px, none cut off */
+    --spacing-filter-row:  2.75rem;   /* 44px */
+    --spacing-col-tab:     2.75rem;   /* 44px */
+    --spacing-filter-list: 13.75rem;  /* 220px: five rows of 44px, none cut off */
   }
 }
 
