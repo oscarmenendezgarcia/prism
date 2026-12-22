@@ -43,6 +43,7 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 import * as api from '@/api/client';
 import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
+import { keepFieldFocus } from '@/utils/touch';
 
 // ---------------------------------------------------------------------------
 // Shared input style for the details column's editable fields
@@ -691,7 +692,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       aria-label="Make it an issue of its own"
                       title="Make it an issue of its own"
                       onClick={() => saveIssue({ parentId: null })}
-                      className="flex-shrink-0 max-sm:touch-hit-end text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                      className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
                     </button>
@@ -933,7 +934,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
               {/* The textarea draws no zone of its own: its label carries the thumb's, which focuses it. */}
-              <label className="block max-sm:touch-hit">
+              <label className="block max-sm:touch-hit" onMouseDown={keepFieldFocus}>
               <textarea
                 id="detail-title"
                 ref={titleInputRef}
@@ -1005,7 +1006,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                       onClick={startEditingDescription}
                       aria-label="Edit description"
                       data-testid="edit-description"
-                      className="inline-flex items-center gap-1 h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                      className="inline-flex items-center gap-1 h-7 max-sm:touch-hit max-sm:touch-hit-up px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                     >
                       <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">edit</span>
                       Edit
@@ -1014,7 +1015,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
                 {showDescriptionEditor ? (
                   // The thumb's zone is the label's, which focuses the textarea; the name stays the heading.
-                  <label className="flex max-sm:touch-hit">
+                  <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
                   <textarea
                     id="detail-description"
                     aria-labelledby="detail-description-label"

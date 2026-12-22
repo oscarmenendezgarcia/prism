@@ -606,11 +606,11 @@ html.dark {
     content: "";
     position: absolute;
     z-index: -1;
-    top: 50%;
+    top: var(--touch-hit-top, 50%);
     left: 50%;
     width: max(100%, var(--spacing-touch));
-    height: max(100%, var(--spacing-touch));
-    translate: -50% -50%;
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: -50% var(--touch-hit-ty, -50%);
   }
 }
 
@@ -641,12 +641,27 @@ html.dark {
     content: "";
     position: absolute;
     z-index: -1;
-    top: 50%;
+    top: var(--touch-hit-top, 50%);
     inset-inline-start: 0;
     width: max(100%, var(--spacing-touch));
-    height: max(100%, var(--spacing-touch));
-    translate: 0 -50%;
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: 0 var(--touch-hit-ty, -50%);
   }
+}
+
+/* Where the zone may grow in height, with touch-hit or touch-hit-end, when the text beside the control
+   is not its own (a tap there must not act on it): only upwards (its bottom on the control's), only
+   downwards, or not at all. A zone cut short by a neighbour is fine; one over another's text is not. */
+@utility touch-hit-up {
+  --touch-hit-top: 100%;
+  --touch-hit-ty: -100%;
+}
+@utility touch-hit-down {
+  --touch-hit-top: 0%;
+  --touch-hit-ty: 0%;
+}
+@utility touch-hit-flat {
+  --touch-hit-h: 0px;
 }
 
 /* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,

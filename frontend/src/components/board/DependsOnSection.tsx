@@ -13,6 +13,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/stores/useAppStore';
 import { apiFetch, getTasksByIds, updateTask } from '@/api/client';
 import type { Status, StatusCategory, Task } from '@/types';
+import { keepFieldFocus } from '@/utils/touch';
 
 // Column pill styles
 const COLUMN_PILL_CLASS: Record<StatusCategory, string> = {
@@ -195,7 +196,7 @@ export function DependsOnSection({
             onClick={() => setSearchOpen(true)}
             aria-label="Add dependency"
             title="Add dependency"
-            className="p-2.5 -m-1 max-sm:touch-hit flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
+            className="p-2.5 -m-1 max-sm:touch-hit max-sm:touch-hit-up flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
           >
             <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">add</span>
           </button>
@@ -237,7 +238,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 max-sm:touch-hit-end text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -253,7 +254,7 @@ export function DependsOnSection({
       {searchOpen && !disabled && (
         <div className="flex flex-col gap-1 mt-1" data-testid="dep-search">
           {/* A label, so that its thumb's zone on the phone focuses the field. */}
-          <label className="relative block max-sm:touch-hit">
+          <label className="relative block max-sm:touch-hit" onMouseDown={keepFieldFocus}>
             <input
               ref={searchRef}
               data-escape-local

@@ -18,6 +18,7 @@ import { Board } from '../../src/components/board/Board';
 import { FilterPanel } from '../../src/components/layout/FilterPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useDragStore } from '../../src/stores/useDragStore';
+import { keepFieldFocus } from '../../src/utils/touch';
 import type { Status } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -170,7 +171,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
-  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-hit-end|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
+  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-hit-end|touch-hit-up|touch-hit-down|touch-hit-flat|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
   const GROWS = /max-sm:min-[hw]-touch/;
 
   /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
@@ -262,6 +263,33 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     }
   });
 
+  it('una zona no tapa texto que no es del control: crece solo hacia donde no lo hay', () => {
+    for (const [file, marker, dir] of [
+      ['components/board/TaskDetailPanel.tsx', 'data-testid="edit-description"', 'max-sm:touch-hit-up'],
+      ['components/board/DependsOnSection.tsx', 'aria-label="Add dependency"', 'max-sm:touch-hit-up'],
+      ['components/artifacts/IssueArtifacts.tsx', 'See the other', 'max-sm:touch-hit-down'],
+      ['components/board/DependsOnSection.tsx', 'data-testid="remove-dep-btn"', 'max-sm:touch-hit-flat'],
+      ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"', 'max-sm:touch-hit-flat'],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c, marker).toBeDefined();
+      expect(c!.classes, marker).toContain(dir);
+    }
+  });
+
+  it('una <label> que da la zona a su campo no le quita el foco al tocar su banda', () => {
+    for (const [file, marker] of [
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-title"'],
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-description"'],
+      ['components/board/CommentsSection.tsx', 'aria-label="Write a comment"'],
+      ['components/board/DependsOnSection.tsx', 'ref={searchRef}'],
+      ['components/board/ChildIssues.tsx', "aria-label={isEpic ? 'New issue title' : 'New sub-task title'}"],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c!.label, marker).toContain('onMouseDown={keepFieldFocus}');
+    }
+  });
+
   it('las filas de opciones que se ven de 44 siguen ahí', () => {
     for (const [file, marker] of ROWS) {
       const control = controls(file).find((c) => c.attrs.includes(marker));
@@ -320,7 +348,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
 
   it('el pulgar solo entra con max-sm:, nunca sin prefijo ni con otro', () => {
     for (const file of FILES) {
-      const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
+      const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end|-up|-down|-flat)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
       for (const use of uses) expect(use, file).toMatch(/^max-sm:/);
     }
   });
@@ -361,6 +389,20 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   });
 });
 
+describe('keepFieldFocus', () => {
+  it('en la banda de la etiqueta no deja que el campo pierda el foco; en el campo, no hace nada', () => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    label.appendChild(input);
+    const onBand = { target: label, currentTarget: label, preventDefault: vi.fn() };
+    keepFieldFocus(onBand as never);
+    expect(onBand.preventDefault).toHaveBeenCalled();
+    const onField = { target: input, currentTarget: label, preventDefault: vi.fn() };
+    keepFieldFocus(onField as never);
+    expect(onField.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
 describe('Las utilidades de la zona del pulgar, en index.css', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
   const block = (name: string) => new RegExp(`@utility ${name.replace(/[*-]/g, '\\$&')} \\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1] ?? '';
@@ -370,8 +412,8 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
     expect(b).toMatch(/&::after\s*\{/);
     expect(b).toMatch(/position:\s*absolute/);
     expect(b).toMatch(/width:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
-    expect(b).toMatch(/height:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
-    expect(b).toMatch(/translate:\s*-50% -50%/);
+    expect(b).toMatch(/height:\s*max\(100%,\s*var\(--touch-hit-h,\s*var\(--spacing-touch\)\)\)/);
+    expect(b).toMatch(/translate:\s*-50% var\(--touch-hit-ty,\s*-50%\)/);
     expect(b).toMatch(/z-index:\s*-1/);
     expect(b).toMatch(/isolation:\s*isolate/);
     // Nada que mueva el layout: ni tamaño, ni margen, ni relleno en el propio control.
@@ -383,9 +425,15 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
     const b = block('touch-hit-end');
     expect(b).toMatch(/inset-inline-start:\s*0/);
     expect(b).toMatch(/width:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
-    expect(b).toMatch(/translate:\s*0 -50%/);
+    expect(b).toMatch(/translate:\s*0 var\(--touch-hit-ty,\s*-50%\)/);
     const rm = readFileSync(resolve(process.cwd(), 'src/components/board/DependsOnSection.tsx'), 'utf8');
     expect(rm).toMatch(/max-sm:touch-hit-end[^"]*"\s*\n\s*data-testid="remove-dep-btn"/);
+  });
+
+  it('touch-hit-up/-down/-flat solo cambian hacia dónde crece la zona en alto', () => {
+    expect(block('touch-hit-up')).toMatch(/--touch-hit-top:\s*100%;\s*--touch-hit-ty:\s*-100%/);
+    expect(block('touch-hit-down')).toMatch(/--touch-hit-top:\s*0%;\s*--touch-hit-ty:\s*0%/);
+    expect(block('touch-hit-flat')).toMatch(/--touch-hit-h:\s*0px/);
   });
 
   it('touch-hit-y: lo mismo, solo en alto', () => {

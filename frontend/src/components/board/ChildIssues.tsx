@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { parentIssueOf, statusDotClass } from '@/utils/issues';
 import type { Task } from '@/types';
+import { keepFieldFocus } from '@/utils/touch';
 
 /** How many of them show, and how many more each "Show more" brings: an epic can have thousands. */
 const CHILDREN_STEP = 200;
@@ -123,7 +124,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
         </Button>
       )}
       {!canEdit ? null : adding ? (
-        <label className="flex max-sm:touch-hit">
+        <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
           <input
             type="text"
             autoFocus

@@ -21,6 +21,7 @@ import { useNow } from '@/hooks/useNow';
 import { workerTitle } from '@/utils/workers';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { getGradient } from '@/utils/avatar';
+import { keepFieldFocus } from '@/utils/touch';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -169,7 +170,7 @@ function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
     // «B · Papel»: a sheet of 40px with a hairline, and nothing beside it.
     <div className="flex flex-col gap-2 pt-3" data-testid="add-comment-form">
     {/* The label carries the thumb's zone on the phone, and a tap on it focuses the field. */}
-    <label className="flex max-sm:touch-hit">
+    <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}

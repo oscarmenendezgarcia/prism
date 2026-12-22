@@ -175,7 +175,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
                 <button
                   type="button"
                   onClick={() => onOpen(source.id)}
-                  className="ml-auto inline-flex items-center min-h-7 max-sm:touch-hit px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
+                  className="ml-auto inline-flex items-center min-h-7 max-sm:touch-hit max-sm:touch-hit-down px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
                 >
                   See the other {others}
                 </button>
