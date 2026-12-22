@@ -147,10 +147,11 @@ describe('Column', () => {
       expect(button.compareDocumentPosition(screen.getAllByTestId('task-card')[0]) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     });
 
-    function scrollable(height: { value: number }) {
-      const list = screen.getByRole('list');
-      Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => height.value });
-      return list;
+    // jsdom has no stylesheet: what scrolls is said inline, and where the card is, by its rect.
+    function shownCard(top: { value: number }) {
+      const card = screen.getByTestId('task-card');
+      card.getBoundingClientRect = () => ({ top: top.value } as DOMRect);
+      return card;
     }
 
     it('in a done column, what was on screen stays there when earlier cards arrive above it', async () => {
@@ -158,26 +159,52 @@ describe('Column', () => {
       const showMoreCards = vi.fn(() => new Promise<void>((resolve) => { loaded = resolve; }));
       useAppStore.setState({ columnTotals: { done: 300 }, showMoreCards } as never);
       const { rerender } = render(<Column column="done" status={DONE} tasks={[doneCard('b')]} />);
-      const height = { value: 500 };
-      const list = scrollable(height);
+      const top = { value: 100 };
+      shownCard(top);
+      const list = screen.getByRole('list');
+      list.style.overflowY = 'auto';
       list.scrollTop = 30;
       fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-      height.value = 900;
+      top.value = 500;
       rerender(<Column column="done" status={DONE} tasks={[doneCard('a'), doneCard('b')]} />);
       expect(list.scrollTop).toBe(430);
       await act(async () => { loaded(); });
       expect(list.scrollTop).toBe(430);
     });
 
+    // From sm on the list does not scroll: the board does, every column at once.
+    it('when the board scrolls instead of the list, it is the board that holds the cards in place', async () => {
+      let loaded: () => void = () => {};
+      const showMoreCards = vi.fn(() => new Promise<void>((resolve) => { loaded = resolve; }));
+      useAppStore.setState({ columnTotals: { done: 300 }, showMoreCards } as never);
+      const board = document.body.appendChild(document.createElement('main'));
+      board.style.overflowY = 'auto';
+      const { rerender } = render(<Column column="done" status={DONE} tasks={[doneCard('b')]} />, { container: board });
+      const top = { value: 100 };
+      shownCard(top);
+      const list = screen.getByRole('list');
+      list.style.overflowY = 'visible';
+      board.scrollTop = 30;
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+      top.value = 500;
+      rerender(<Column column="done" status={DONE} tasks={[doneCard('a'), doneCard('b')]} />);
+      expect(board.scrollTop).toBe(430);
+      expect(list.scrollTop).toBe(0);
+      await act(async () => { loaded(); });
+      board.remove();
+    });
+
     it('does not move the column for a change after it, if nothing arrived', async () => {
       const showMoreCards = vi.fn().mockResolvedValue(undefined);
       useAppStore.setState({ columnTotals: { done: 300 }, showMoreCards } as never);
       const { rerender } = render(<Column column="done" status={DONE} tasks={[doneCard('b')]} />);
-      const height = { value: 500 };
-      const list = scrollable(height);
+      const top = { value: 100 };
+      shownCard(top);
+      const list = screen.getByRole('list');
+      list.style.overflowY = 'auto';
       list.scrollTop = 30;
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show more' })); });
-      height.value = 900;
+      top.value = 500;
       rerender(<Column column="done" status={DONE} tasks={[doneCard('a'), doneCard('b')]} />);
       expect(list.scrollTop).toBe(30);
     });

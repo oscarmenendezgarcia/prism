@@ -285,14 +285,17 @@ export function Board() {
       <main
         ref={mainRef}
         role="main"
-        // The padding is on the scroller, so that it stays after the last column when they overflow.
+        // The side padding is on the scroller, so that it stays after the last column when they
+        // overflow. The top one is on the grid: above the column names, which stick to the top.
         // Opaque, with the page's background: overflowing, it gets a layer of its own, and on a
-        // transparent one Chrome draws the text grey instead of with subpixel.
-        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden bg-background sm:px-page sm:pt-7"
+        // transparent one Chrome draws the text grey instead of with subpixel. On the phone each
+        // column scrolls its own list; from sm on the board scrolls, all the columns at once.
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto bg-background sm:px-page"
       >
         {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll.
-            grid-rows-1: one row as tall as the board, or it grows to the tallest column and no list scrolls. */}
-        <div className="flex sm:grid sm:grid-flow-col sm:grid-rows-1 sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full">
+            From sm on, one row as tall as the tallest column, and never shorter than the board, so
+            that a short column still takes a drop anywhere down to the bottom. */}
+        <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full sm:h-auto sm:min-h-full sm:self-start sm:pt-7">
         {statuses.map(({ id: col }) => (
           <div
             key={col}
@@ -300,7 +303,7 @@ export function Board() {
             role="tabpanel"
             aria-labelledby={col}
             // MB-1: on mobile only show the active column; on sm+ all are shown
-            className={`flex-1 w-full min-w-0 h-full ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
+            className={`flex-1 w-full min-w-0 h-full sm:h-auto ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
           >
             <Column
               column={col}

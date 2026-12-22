@@ -11,6 +11,7 @@
 import { useLayoutEffect, useMemo, useRef, type DragEvent, type RefObject } from 'react';
 import type { BoardTasks } from '@/types';
 import { useDragStore } from '@/stores/useDragStore';
+import { scrollerOf } from '@/utils/scroller';
 
 const MOVE_MS = 220;
 const ENTER_MS = 160;
@@ -51,14 +52,19 @@ function onScreen(rect: DOMRect): boolean {
   return rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
 }
 
+/** What can be seen of a card's column: the box that scrolls it, the list on the phone and the board from sm on. */
+function clipOf(el: HTMLElement): DOMRect | undefined {
+  return (scrollerOf(el) ?? el.closest('[role="list"]'))?.getBoundingClientRect();
+}
+
 function shownInList(el: HTMLElement, rect: DOMRect): boolean {
-  const list = el.closest('[role="list"]')?.getBoundingClientRect();
+  const list = clipOf(el);
   return !list || (rect.bottom > list.top && rect.top < list.bottom);
 }
 
 function fly(el: HTMLElement, id: string, from: { left: number; top: number }, to: DOMRect) {
   // Where the column ends: a card that lands below the fold leaves towards it, and fades.
-  const listBottom = el.closest('[role="list"]')?.getBoundingClientRect().bottom ?? Infinity;
+  const listBottom = clipOf(el)?.bottom ?? Infinity;
   const top = Math.min(to.top, listBottom - to.height);
   const copy = el.cloneNode(true) as HTMLElement;
   copy.removeAttribute('data-testid');

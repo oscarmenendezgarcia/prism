@@ -160,19 +160,24 @@ describe('Board — rendering', () => {
     expect(screen.getByText('Task Three')).toBeInTheDocument();
   });
 
-  // jsdom lays nothing out, so this holds the classes the layout needs. With the grid's implicit
-  // row, the row grew to the tallest column: the lists were as tall as their cards, the board
-  // clipped them and nothing could scroll down to the last card.
-  it('a column is as tall as the board and its list scrolls, however many cards it has', () => {
+  // jsdom lays nothing out, so this holds the classes the layout needs. From sm on the board is
+  // what scrolls, every column at once, as tall as the longest; the columns have no scroll of
+  // their own and their names stay at the top. On the phone, one column at a time, its list scrolls.
+  it('from sm on the board scrolls, not each column, and the column names stay at its top', () => {
     useAppStore.setState({ tasks: TASKS_FIXTURE });
     render(<Board />);
+    const main = screen.getByRole('main');
+    expect(main).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'sm:overflow-y-auto');
     const panels = screen.getAllByRole('tabpanel');
     const grid = panels[0].parentElement!;
-    expect(grid).toHaveClass('sm:grid', 'sm:grid-rows-1', 'h-full');
+    // A fixed row would make each list as tall as the board, and each would scroll on its own.
+    expect(grid).toHaveClass('sm:grid', 'h-full', 'sm:h-auto', 'sm:min-h-full');
+    expect(grid.className).not.toMatch(/grid-rows/);
     for (const panel of panels) {
-      expect(panel).toHaveClass('h-full');
+      expect(panel).toHaveClass('h-full', 'sm:h-auto');
       const list = within(panel).getByRole('list');
-      expect(list).toHaveClass('flex-1', 'overflow-y-auto');
+      expect(list).toHaveClass('flex-1', 'overflow-y-auto', 'sm:overflow-y-visible');
+      expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-7', 'bg-background');
     }
   });
 });
