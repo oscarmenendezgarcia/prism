@@ -701,6 +701,65 @@ describe('a Prism that does not answer', () => {
   });
 });
 
+describe('the rules with the first answer of a session', () => {
+  /** A new MCP session as `clientName`: the answers to `calls`, in order. */
+  async function session(clientName, calls) {
+    const proc = spawn('node', [MCP_SERVER_PATH], {
+      env: { ...process.env, KANBAN_API_URL: `http://localhost:${TEST_KANBAN_PORT}/api/v1` },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let buf = '';
+    const waiting = new Map();
+    proc.stdout.on('data', (chunk) => {
+      buf += chunk.toString();
+      for (let nl; (nl = buf.indexOf('\n')) !== -1;) {
+        const msg = JSON.parse(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        waiting.get(msg.id)?.(msg);
+      }
+    });
+    const send = (id, method, params) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no answer to ${method}`)), 8000);
+      waiting.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+    try {
+      await send(1, 'initialize', { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: clientName, version: '1.0.0' } });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
+      const answers = [];
+      for (const [i, [name, args]] of calls.entries()) answers.push((await send(10 + i, 'tools/call', { name, arguments: args })).result);
+      return answers;
+    } finally {
+      proc.kill('SIGTERM');
+    }
+  }
+
+  it('the first call of any tool carries them after its result, once, as Prism serves them', async () => {
+    const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
+    const [first, second] = await session('hermes', [['kanban_list_spaces', {}], ['kanban_find_issues', { claimable: true }]]);
+    assert.equal(first.content.length, 2);
+    assert.ok(Array.isArray(JSON.parse(first.content[0].text)), 'the result stays first, as it was');
+    assert.match(first.content[1].text, /^Prism's rules for agents, given once with your first Prism call of this session/);
+    assert.ok(first.content[1].text.endsWith(served.text));
+    assert.ok(first.content[1].text.includes(INSTANCE_RULE));
+    assert.equal(second.content.length, 1, 'only once a session');
+  });
+
+  it('also with an error as the first answer', async () => {
+    const [first] = await session('pi', [['kanban_get_task', { id: 'NOPE-1' }]]);
+    assert.equal(first.isError, true);
+    assert.equal(first.content.length, 2);
+  });
+
+  it('not again after kanban_agent_rules, and never to a client that puts the instructions in the context', async () => {
+    const [rules, next] = await session('hermes', [['kanban_agent_rules', {}], ['kanban_list_spaces', {}]]);
+    assert.equal(rules.content.length, 1);
+    assert.equal(next.content.length, 1);
+    const [claude] = await session('claude-code', [['kanban_list_spaces', {}]]);
+    assert.equal(claude.content.length, 1);
+  });
+});
+
 describe('the agent token from a file (PRISM_TOKEN_FILE)', () => {
   const FILE_TOKEN = 'prism_fromafile0123456789';
   let fake;

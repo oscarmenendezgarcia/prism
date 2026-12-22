@@ -165,6 +165,46 @@ const server = new McpServer({
 // Its first line sends the agents whose harness shows no more of it to kanban_agent_rules.
 }, { instructions: `${RULES_FIRST_LINE}\n\n${RULES}` });
 
+/** The rules as Prism serves them now; the ones this server started with if it does not answer. */
+async function currentRules(why) {
+  const now = await getAgentInstructions();
+  const text = typeof now?.text === 'string' && now.text.trim() ? now.text : RULES;
+  log('INFO', `rules ${why}: ${text === now?.text ? 'served by Prism' : `from start (${now?.code ?? 'no text'})`}`);
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// The rules with the first answer of the session. A model does not always call
+// kanban_agent_rules when told to (Hermes with a local model did not), and Hermes leaves the
+// `instructions` out: so the first answer of any tool of this server carries them too, once,
+// after its result. Clients that put the `instructions` in the context already have them.
+// ---------------------------------------------------------------------------
+
+/** Clients, by the name they give in `initialize`, that put the whole `instructions` in the agent's context. */
+const READS_INSTRUCTIONS = new Set(['claude-code']);
+const RULES_WITH_FIRST_ANSWER = "Prism's rules for agents, given once with your first Prism call of this session. Follow them for all your work with Prism:";
+let rulesGiven = false;
+
+function withRulesOnce(name, handler) {
+  return async (...args) => {
+    const first = !rulesGiven;
+    rulesGiven = true;
+    const response = await handler(...args);
+    const client = String(server.server.getClientVersion()?.name ?? '').toLowerCase();
+    if (!first || name === RULES_TOOL || READS_INSTRUCTIONS.has(client)) return response;
+    const rules = await currentRules(`with the first answer (${name})`);
+    return { ...response, content: [...(response.content ?? []), { type: 'text', text: `${RULES_WITH_FIRST_ANSWER}\n\n${rules}` }] };
+  };
+}
+
+// Every tool registered from here on answers its first call with the rules after its result.
+const registerTool = server.tool.bind(server);
+server.tool = (...params) => {
+  const last = params.length - 1;
+  params[last] = withRulesOnce(params[0], params[last]);
+  return registerTool(...params);
+};
+
 // ---------------------------------------------------------------------------
 // Tool: kanban_agent_rules — the rules, for harnesses that leave `instructions` out
 // ---------------------------------------------------------------------------
@@ -173,13 +213,7 @@ server.tool(
   RULES_TOOL,
   tools[RULES_TOOL].description,
   tools[RULES_TOOL].params,
-  async () => {
-    // As Prism serves them now; the ones this server started with if it does not answer.
-    const now = await getAgentInstructions();
-    const text = typeof now?.text === 'string' && now.text.trim() ? now.text : RULES;
-    log('INFO', `${RULES_TOOL} ${text === now?.text ? 'served by Prism' : `from start (${now?.code ?? 'no text'})`}`);
-    return { content: [{ type: 'text', text }] };
-  }
+  async () => ({ content: [{ type: 'text', text: await currentRules(RULES_TOOL) }] })
 );
 
 // ---------------------------------------------------------------------------

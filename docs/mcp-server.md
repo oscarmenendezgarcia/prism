@@ -47,6 +47,11 @@ So that they reach every agent, also those whose harness leaves `instructions` o
   once and follow it.»;
 - puts the same in the first line of `instructions` (all that pi shows of them).
 
+- gives them once more after the result of the first call of any of its tools in a session
+  (an error too), so that they reach the agent even when the model does not call
+  `kanban_agent_rules`; not after `kanban_agent_rules` itself, and never to Claude Code (client
+  `claude-code`), which already has them as `instructions`.
+
 An agent that uses the REST API reads them with `GET /api/v1/agent-instructions`.
 
 ## Tools
