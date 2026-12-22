@@ -764,6 +764,7 @@ describe('the agent token from a file (PRISM_TOKEN_FILE)', () => {
   it('without its file, tells the agent why Prism turns it away', async () => {
     const file = join(dir, 'missing.token');
     const { listed, stderr } = await withServer(file);
+    assert.ok(seen.length >= 1, JSON.stringify(seen));
     for (const call of seen) assert.equal(call.authorization, null, call.url);
     assert.equal(listed.result.isError, true);
     assert.match(listed.result.content[0].text, /UNAUTHENTICATED/);
