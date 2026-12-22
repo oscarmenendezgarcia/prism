@@ -137,7 +137,8 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           top, it draws the column's tint and ring there itself, the ring open at the bottom.
           contain:paint: without it Chrome squashes the names of two columns into one layer, with
           the gutter between them transparent, and draws their text grey; isolating each column
-          instead greys the cards of some. */}
+          instead greys the cards of some. It clips to the name's box: a popover or a focus ring
+          added inside it must fit there, or go through a portal. */}
       <div
         className={`hidden sm:flex sticky top-0 z-10 bg-background [contain:paint] items-center gap-2 -mx-0.5 -mt-7 px-1.5 pt-8 pb-3.5 min-w-0 flex-shrink-0 ${
           isDragOver ? 'before:absolute before:inset-x-0.5 before:top-7 before:bottom-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50 before:ring-2 before:ring-primary/25 before:[clip-path:inset(-2px_-2px_0_-2px)]' : ''
@@ -171,10 +172,12 @@ export const Column = memo(function Column({ column, status, statuses = [], task
         {fromEnd && showMore}
         {tasks.length === 0 ? (
           // From sm on the column is as tall as the longest one: the note of an empty column sits in
-          // the middle of what is seen of it at the top of the board, under the name (67.75px tall)
-          // and above the list's bottom padding (24px), as when each column was as tall as the
-          // board. 100cqh is the board's height: <main> is a size container. Not sticky: stuck, it
-          // would be a layer of its own, and Chrome draws the names after it grey.
+          // the middle of what is seen of it at the top of the board, as when each column was as
+          // tall as the board. 100cqh is the board's height (<main> is a size container); the
+          // column gets 100cqh - 28 (the grid's pt-7 less the name's -mt-7), and 93.75 = the name
+          // (pt-8 32 + 15px × 1.45 + pb-3.5 14 = 67.75) + the list's sm:p-0.5 (2) + sm:pb-6 (24):
+          // change one of those and this. Not sticky: stuck, it would be a layer of its own, and
+          // Chrome draws the names after it grey.
           <div className="flex flex-col flex-1 sm:flex-none sm:h-[calc(100cqh-93.75px)]">
             <EmptyState column={status?.category ?? 'todo'} />
           </div>
