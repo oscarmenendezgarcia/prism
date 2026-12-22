@@ -146,11 +146,12 @@ function mayRequest(user, method, urlPath) {
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 
-const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE'];
+const EDITS = ['POST', 'PUT', 'PATCH'];
 
 /**
- * The other methods that would write to this path, for a refusal that says which one to use:
- * a `POST …/move` from an agent is refused, and `PUT` is the one that moves.
+ * When one method that sends a body is refused, the others that this user may send to the same
+ * path: a `POST …/move` from an agent is refused, and `PUT` is the one that moves. Never about
+ * DELETE, either way: nothing else stands in for it, and it stands in for nothing.
  *
  * @param {object} user
  * @param {string} method - The one refused.
@@ -158,7 +159,8 @@ const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE'];
  * @returns {string[]}
  */
 function otherWritesAllowed(user, method, urlPath) {
-  return WRITES.filter((other) => other !== method && mayRequest(user, other, urlPath));
+  if (!EDITS.includes(method)) return [];
+  return EDITS.filter((other) => other !== method && mayRequest(user, other, urlPath));
 }
 
 module.exports = { agentMayRequest, leastRole, mayRequest, otherWritesAllowed, runMayRequest };

@@ -113,6 +113,14 @@ describe('agentMayRequest', () => {
     assert.deepEqual(otherWritesAllowed(agent(), 'POST', `${T}/move`), ['PUT']);
     assert.deepEqual(otherWritesAllowed(agent(), 'POST', '/api/v1/spaces'), []);
     assert.deepEqual(otherWritesAllowed(agent('viewer'), 'POST', `${T}/move`), []);
+    assert.deepEqual(otherWritesAllowed(agent(), 'DELETE', T), [], 'nothing stands in for DELETE');
+    assert.deepEqual(otherWritesAllowed(agent(), 'OPTIONS', T), [], 'only methods with a body');
+    assert.deepEqual(otherWritesAllowed(agent(), 'POST', T), ['PUT'], 'and DELETE is never offered');
+    const readOnly = { id: 'u1', role: 'member', viaToken: true, readOnly: true };
+    assert.deepEqual(otherWritesAllowed(readOnly, 'POST', `${T}/move`), []);
+    const run = { id: 'agent:r', role: 'agent', viaToken: true, run: { runId: 'r', spaceId: 'web', taskId: 'abc', taskKey: null } };
+    assert.deepEqual(otherWritesAllowed(run, 'POST', `${T}/move`), []);
+    assert.deepEqual(otherWritesAllowed(run, 'POST', T), ['PUT']);
   });
 
   test('mayRequest hands an agent to agentMayRequest, and a run token stays as it was', () => {

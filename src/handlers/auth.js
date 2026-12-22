@@ -210,7 +210,8 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
   function refuse(res, user, method, urlPath, message) {
     const allowed = otherWritesAllowed(user, method, urlPath);
     if (!allowed.length) return sendError(res, 403, 'FORBIDDEN', message);
-    sendError(res, 403, 'FORBIDDEN', `${message} Not ${method}; on this route it may use ${allowed.join(' or ')}.`, { allowed });
+    const who = user.viaToken ? 'it' : 'you';
+    sendError(res, 403, 'FORBIDDEN', `${message} Not ${method}. What ${who} may send here: ${allowed.join(', ')}.`, { allowed });
   }
 
   /** A token counts for the request alone. A wrong one does not fall back to a cookie. */

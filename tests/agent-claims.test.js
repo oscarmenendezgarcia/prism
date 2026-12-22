@@ -160,7 +160,7 @@ describe('agent tokens', () => {
     const wrong = await agent.call('POST', t.url(task, '/move'), { body: { to: 'done' } });
     assert.equal(wrong.status, 403);
     assert.deepEqual(wrong.json.error.allowed, ['PUT']);
-    assert.match(wrong.json.error.message, /Not POST; on this route it may use PUT\./);
+    assert.match(wrong.json.error.message, /Not POST\. What it may send here: PUT\./);
     const right = await agent.call('PUT', t.url(task, '/move'), { body: { to: 'done' } });
     assert.equal(right.status, 200);
     assert.equal(right.json.to, 'done');
@@ -168,6 +168,14 @@ describe('agent tokens', () => {
     const space = await agent.call('POST', '/api/v1/spaces', { body: { name: 'Nope' } });
     assert.equal(space.json.error.message, 'This token does not allow this.');
     assert.equal(space.json.error.allowed, undefined);
+    // A refused DELETE is not pointed at PUT, which only edits.
+    const gone = await agent.call('DELETE', t.url(task));
+    assert.equal(gone.status, 403);
+    assert.equal(gone.json.error.allowed, undefined);
+    // A person signed in reads it as said to them.
+    const byBea = await t.api('POST', t.url(task, '/move'), { cookie: t.bea.cookie, body: { to: 'done' } });
+    assert.equal(byBea.status, 403);
+    assert.match(byBea.json.error.message, /^Your role does not allow this\. Not POST\. What you may send here: PUT\.$/);
   });
 
   test('a token for some spaces knows of no others', async () => {
