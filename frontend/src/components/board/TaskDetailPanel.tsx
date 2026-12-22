@@ -28,6 +28,7 @@ import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isOverdue, parentIssueOf, PRIORITIES, priorityOf, statusDotClass, TYPES } from '@/utils/issues';
 import { BADGE_CLASSES } from '@/components/shared/Badge';
+import { Select } from '@/components/shared/Select';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { WorkerMark } from '@/components/shared/WorkerChip';
@@ -62,6 +63,8 @@ const DETAIL_FIELD_BASE =
   'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(pointer:coarse)]:min-h-9 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
+// A select of the column: as wide as its value, so that its chevron follows the text.
+const DETAIL_SELECT = 'w-auto! max-w-full [field-sizing:content]';
 const DETAIL_INPUT_CLASS = DETAIL_FIELD_CLASS;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
@@ -591,14 +594,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
                 <div className={FIELD_VALUE}>
                   {statusNow && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(statusNow, statuses)}`} aria-hidden="true" />}
-                  <select
+                  <Select inset={0}
                     id="detail-status"
                     value={issue.statusId ?? ''}
                     onChange={(e) => { if (detailLoaded) void moveTask(issue.id, e.target.value); }}
-                    className={DETAIL_FIELD_CLASS}
+                    className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
                   >
                     {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -607,14 +610,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
                 <div className={FIELD_VALUE}>
                   <span className="material-symbols-outlined text-lg leading-none flex-shrink-0 text-text-primary" aria-hidden="true">{priorityOf(issue.priority).icon}</span>
-                  <select
+                  <Select inset={0}
                     id="detail-priority"
                     value={issue.priority ?? 'medium'}
                     onChange={(e) => saveIssue({ priority: e.target.value as Priority })}
-                    className={DETAIL_FIELD_CLASS}
+                    className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
                   >
                     {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -623,14 +626,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
                 {/* The type is its pill, as on the card. */}
                 <div className={FIELD_VALUE}>
-                <select
+                <Select inset={2} icon="xs" iconClassName={BADGE_CLASSES[issue.type].split(' ').find((c) => c.startsWith('text-'))}
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
                   className={`h-[21px] w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
+                </Select>
                 </div>
               </div>
 
@@ -643,7 +646,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     id="detail-assigned"
                     value={localAssigned}
                     onChange={handleAssignedChange}
-                    className={DETAIL_FIELD_CLASS}
+                    inset={0}
+                    className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
                     heldBy={holder?.harnessLabel}
                   />
                 </div>
@@ -680,15 +684,15 @@ export function TaskDetailPanel(): React.ReactElement | null {
               ) : (
                 <div className={fieldClass}>
                   <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
-                  <select
+                  <Select inset={0} wrapperClassName="self-start"
                     id="detail-epic"
                     value={issue.parentId ?? ''}
                     onChange={(e) => saveIssue({ parentId: e.target.value || null })}
-                    className={issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`}
+                    className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
                   >
                     <option value="">None</option>
                     {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
-                  </select>
+                  </Select>
                 </div>
               ))}
 
