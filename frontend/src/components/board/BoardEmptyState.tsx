@@ -89,7 +89,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
               variant="primary"
               onClick={onCreateTask}
               aria-label="Add your first task to start using Prism"
-              className="min-h-[44px] active:scale-[0.97] transition-transform duration-fast"
+              className="min-h-[44px]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
               Add first task

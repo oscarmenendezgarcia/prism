@@ -119,7 +119,7 @@ export function ArtifactsView() {
                 aria-pressed={filter === id}
                 data-testid={`artifacts-filter-${id}`}
                 // A little narrower on the phone, so that the four fit in one row inside its margin.
-                className={`flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+                className={`flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press ${
                   filter === id ? 'bg-surface-variant text-text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant'
                 }`}
               >

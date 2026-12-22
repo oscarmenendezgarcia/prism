@@ -101,7 +101,7 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press ${
               view === id ? 'bg-surface-elevated text-text-primary shadow-segment' : 'text-text-secondary hover:text-text-primary'
             }`}
           >
@@ -159,7 +159,7 @@ export function FilterBar() {
               type="button"
               aria-label={`Remove filter ${name}: ${value}`}
               onClick={() => setFilters({ ...filters, [field]: undefined })}
-              className="flex items-center justify-center w-5 h-5 rounded-full text-text-secondary hover:text-error focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+              className="relative flex items-center justify-center w-5 h-5 rounded-full text-text-secondary hover:text-error after:absolute after:-inset-1.5 after:content-[''] press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">close</span>
             </button>

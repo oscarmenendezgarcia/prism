@@ -12,10 +12,8 @@ import { useLayoutEffect, useMemo, useRef, type DragEvent, type RefObject } from
 import type { BoardTasks } from '@/types';
 import { useDragStore } from '@/stores/useDragStore';
 import { scrollerOf } from '@/utils/scroller';
+import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 
-const MOVE_MS = 220;
-const ENTER_MS = 160;
-const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 /** The board changes at once on a drop. If it did not, the card landed where it was. */
 const DROP_TTL_MS = 300;
 const CARD_SELECTOR = '[data-testid="task-card"]';
@@ -86,7 +84,8 @@ function fly(el: HTMLElement, id: string, from: { left: number; top: number }, t
   document.body.append(copy);
   flying.set(id, copy);
 
-  const options = { duration: MOVE_MS, easing: EASE };
+  // Let go of, it lands: it starts at once from the pointer and settles (ease-out).
+  const options = { duration: duration('--duration-slow'), easing: ease('--ease-out') };
   const landsHidden = top !== to.top;
   // A done card is dimmed: it must not brighten for the trip.
   const opacity = Number(getComputedStyle(el).opacity) || 1;
@@ -112,7 +111,7 @@ function animate(root: HTMLElement, before: Map<string, Seen> | null) {
     if (!onScreen(rect)) return;
     const was = before?.get(id);
     if (!was) {
-      if (shownInList(el, rect)) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTER_MS, easing: EASE });
+      if (shownInList(el, rect)) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration('--duration-base'), easing: ease('--ease-out') });
       return;
     }
     if (origin?.taskId === id) {
@@ -129,14 +128,15 @@ function animate(root: HTMLElement, before: Map<string, Seen> | null) {
     const dx = was.rect.left - rect.left;
     const dy = was.rect.top - rect.top;
     if ((Math.abs(dx) < 1 && Math.abs(dy) < 1) || !was.rect.width) return;
-    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing: EASE });
+    // A neighbour making room travels on screen: it speeds up and slows down (ease-in-out).
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: duration('--duration-slow'), easing: ease('--ease-in-out') });
   });
   if (origin) drop = null;
 }
 
 function canAnimate(root: HTMLElement): boolean {
   return typeof root.animate === 'function'
-    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    && !prefersReducedMotion()
     && useDragStore.getState().draggedTaskId === null;
 }
 

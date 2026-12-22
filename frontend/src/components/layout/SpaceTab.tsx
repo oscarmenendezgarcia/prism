@@ -142,11 +142,10 @@ export function SpaceTab({
             // Visual
             'px-2.5 py-1 text-xs font-semibold text-text-primary',
             'bg-surface-elevated border border-border rounded-md shadow-md',
-            // Animate in on hover — uses the button's group hover
-            'opacity-0 translate-y-1',
-            'group-hover:opacity-100 group-hover:translate-y-0',
-            'transition-ui duration-fast',
-            '[transition-delay:400ms]',
+            // Waits before it shows (a pass of the pointer is not a question), leaves at once.
+            'opacity-0 group-hover:opacity-100',
+            'transition-opacity duration-fast ease-out',
+            'group-hover:delay-[500ms]',
           ].join(' ')}
         >
           {space.name}

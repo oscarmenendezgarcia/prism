@@ -9,6 +9,7 @@
  */
 
 import React from 'react';
+import { Tooltip } from '@/components/shared/Tooltip';
 
 export interface CardActionMenuProps {
   /** Name of the status to the left, if there is one. */
@@ -38,7 +39,7 @@ export interface CardActionMenuProps {
 }
 
 // A round icon button: 28px with a mouse; 38×36 and grey under a finger, with no box around.
-const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast';
+const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 
 /**
  * Inline action toolbar for a Kanban card.
@@ -74,32 +75,36 @@ export function CardActionMenu({
     >
       {showVertical && (
         <>
-          <button
-            type="button"
-            onClick={onMoveUp}
-            disabled={isMutating || !canMoveUp}
-            aria-label="Move up"
-            title="Move up (Alt+↑)"
-            data-testid="move-up-button"
-            className={ACTION}
-          >
-            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
-              arrow_upward
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onMoveDown}
-            disabled={isMutating || !canMoveDown}
-            aria-label="Move down"
-            title="Move down (Alt+↓)"
-            data-testid="move-down-button"
-            className={ACTION}
-          >
-            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
-              arrow_downward
-            </span>
-          </button>
+          <Tooltip label="Move up (Alt+↑)">
+            <button
+              type="button"
+              onClick={onMoveUp}
+              disabled={isMutating || !canMoveUp}
+              aria-label="Move up"
+              aria-keyshortcuts="Alt+ArrowUp"
+              data-testid="move-up-button"
+              className={ACTION}
+            >
+              <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+                arrow_upward
+              </span>
+            </button>
+          </Tooltip>
+          <Tooltip label="Move down (Alt+↓)">
+            <button
+              type="button"
+              onClick={onMoveDown}
+              disabled={isMutating || !canMoveDown}
+              aria-label="Move down"
+              aria-keyshortcuts="Alt+ArrowDown"
+              data-testid="move-down-button"
+              className={ACTION}
+            >
+              <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+                arrow_downward
+              </span>
+            </button>
+          </Tooltip>
           {/* Thin divider — separates the vertical reorder pair from the
               horizontal column-move pair. Only rendered when a horizontal
               group actually follows (the first status has no ←, the last no →). */}
@@ -110,48 +115,51 @@ export function CardActionMenu({
       )}
 
       {showLeft && (
-        <button
-          type="button"
-          onClick={onMoveLeft}
-          disabled={isMutating}
-          aria-label={`Move to ${leftLabel}`}
-          title={`Move to ${leftLabel}`}
-          className={ACTION}
-        >
-          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
-            arrow_back
-          </span>
-        </button>
+        <Tooltip label={`Move to ${leftLabel}`}>
+          <button
+            type="button"
+            onClick={onMoveLeft}
+            disabled={isMutating}
+            aria-label={`Move to ${leftLabel}`}
+            className={ACTION}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              arrow_back
+            </span>
+          </button>
+        </Tooltip>
       )}
 
       {showRight && (
-        <button
-          type="button"
-          onClick={onMoveRight}
-          disabled={isMutating}
-          aria-label={`Move to ${rightLabel}`}
-          title={`Move to ${rightLabel}`}
-          className={ACTION}
-        >
-          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
-            arrow_forward
-          </span>
-        </button>
+        <Tooltip label={`Move to ${rightLabel}`}>
+          <button
+            type="button"
+            onClick={onMoveRight}
+            disabled={isMutating}
+            aria-label={`Move to ${rightLabel}`}
+            className={ACTION}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              arrow_forward
+            </span>
+          </button>
+        </Tooltip>
       )}
 
       {onDelete && (
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={isMutating}
-          aria-label="Delete issue"
-          title="Delete issue"
-          className={`${ACTION} hover:text-error! hover:bg-error-container!`}
-        >
-          <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
-            delete
-          </span>
-        </button>
+        <Tooltip label="Delete issue">
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={isMutating}
+            aria-label="Delete issue"
+            className={`${ACTION} hover:text-error! hover:bg-error-container!`}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              delete
+            </span>
+          </button>
+        </Tooltip>
       )}
     </div>
   );

@@ -149,7 +149,7 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
             onClick={() => { clearSelection(); onDone(); }}
             aria-label="Clear selection"
             data-testid="bulk-clear"
-            className="flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors duration-fast"
+            className="flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 press"
           >
             <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">close</span>
           </button>

@@ -32,6 +32,7 @@ export function UserMenu() {
         data-testid="user-menu"
         onClick={() => setAnchor(anchor ? null : buttonRef.current!.getBoundingClientRect())}
         className={`w-8 h-8 rounded-full ${getGradient(user.name)} flex items-center justify-center text-xs font-bold text-white flex-shrink-0
+          hover:brightness-110 press
           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
       >
         {getInitial(user.name)}

@@ -187,10 +187,12 @@ describe('CardActionMenu — move-up / move-down buttons', () => {
     expect(screen.getByRole('button', { name: 'Move down' })).toBeDisabled();
   });
 
-  it('tooltips include the shortcut hint', () => {
+  it('tooltips include the shortcut hint, and the buttons name it', async () => {
     renderMenu({ onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true });
-    expect(screen.getByRole('button', { name: 'Move up' })).toHaveAttribute('title', 'Move up (Alt+↑)');
-    expect(screen.getByRole('button', { name: 'Move down' })).toHaveAttribute('title', 'Move down (Alt+↓)');
+    expect(screen.getByRole('button', { name: 'Move up' })).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp');
+    expect(screen.getByRole('button', { name: 'Move down' })).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowDown');
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Move up' }).parentElement!, { pointerType: 'mouse' });
+    expect(await screen.findByText('Move up (Alt+↑)', {}, { timeout: 1500 })).toBeInTheDocument();
   });
 
   it('aria-label stays stable at the boundary — does not switch to "Already at top" text', () => {

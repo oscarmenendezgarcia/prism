@@ -13,6 +13,7 @@
 import React from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import type { ThemePreference } from '@/hooks/useTheme';
+import { Tooltip } from '@/components/shared/Tooltip';
 
 const CYCLE: ThemePreference[] = ['light', 'dark', 'system'];
 
@@ -38,12 +39,12 @@ export function ThemeToggle() {
   }
 
   return (
+    <Tooltip label={LABEL[theme]} className="flex-shrink-0">
     <button
       type="button"
       onClick={handleClick}
       aria-label={LABEL[theme]}
-      title={LABEL[theme]}
-      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary active:scale-95 motion-reduce:active:scale-100 transition-ui duration-fast ease-default leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      className="inline-flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 text-text-secondary hover:bg-surface-variant hover:text-text-primary press leading-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span
         className="material-symbols-outlined text-lg leading-none"
@@ -52,5 +53,6 @@ export function ThemeToggle() {
         {ICON[theme]}
       </span>
     </button>
+    </Tooltip>
   );
 }

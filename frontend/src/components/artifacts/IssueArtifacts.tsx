@@ -15,7 +15,7 @@ import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts
 import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
 // At least 28px tall: these are the only way to unlink a source and to replace it.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait transition-colors duration-fast';
+const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
