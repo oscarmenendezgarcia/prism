@@ -49,17 +49,20 @@ export function Tooltip({ label, children, className = '' }: TooltipProps) {
     if (!state) return undefined;
     openCount += 1;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
-    // The focus went elsewhere, or the page scrolled under it: it no longer points at its control.
-    const onAway = (e: Event) => { if (e.type === 'scroll' || !anchor.current?.contains(e.target as Node)) hide(); };
+    // The focus went elsewhere, or the page scrolled or resized under it.
+    // A resize moves the control too: placed once, it would no longer point at it.
+    const onAway = (e: Event) => { if (e.type !== 'focusin' || !anchor.current?.contains(e.target as Node)) hide(); };
     document.addEventListener('keydown', onKey);
     document.addEventListener('focusin', onAway);
     window.addEventListener('scroll', onAway, true);
+    window.addEventListener('resize', onAway);
     return () => {
       openCount -= 1;
       lastClosedAt = performance.now();
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('focusin', onAway);
       window.removeEventListener('scroll', onAway, true);
+      window.removeEventListener('resize', onAway);
     };
   }, [state]);
 

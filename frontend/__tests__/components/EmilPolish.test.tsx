@@ -93,6 +93,10 @@ describe('ContextMenu — keyboard', () => {
     expect(document.activeElement).toHaveTextContent('Alpha');
     fireEvent.keyDown(menu, { key: 'End' });
     expect(document.activeElement).toHaveTextContent('Delta');
+    // ArrowUp with no item focused (the focus is not on any of them): it goes to the last item.
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(menu, { key: 'ArrowUp' });
+    expect(document.activeElement).toHaveTextContent('Delta');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(document.activeElement).toBe(opener);
@@ -108,6 +112,110 @@ describe('ContextMenu — keyboard', () => {
   it('grows from the middle of its anchor', () => {
     render(<ContextMenu open anchorRect={rect()} items={ITEMS} onSelect={() => {}} onClose={() => {}} />);
     expect(screen.getByRole('menu').style.transformOrigin).toBe('20px top');
+  });
+});
+
+describe('ContextMenu inside a dialog', () => {
+  it('Escape closes only the menu, not the dialog under it', () => {
+    const onModalClose = vi.fn();
+    const onMenuClose = vi.fn();
+    render(
+      // `instant`: the modal closes in the same commit, so this catches the old code, which let
+      // the dialog's own handler run and close it after the exit (a 120 ms timer the test would
+      // never have waited for).
+      <Modal open instant onClose={onModalClose}>
+        <ContextMenu open anchorRect={rect()} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={onMenuClose} />
+      </Modal>,
+    );
+    // The menu took the focus: this is the case of a menu focused inside a dialog.
+    expect(document.activeElement).toHaveTextContent('Alpha');
+    fireEvent.keyDown(document.activeElement ?? document, { key: 'Escape' });
+    expect(onMenuClose).toHaveBeenCalledTimes(1);        // the menu was asked to close…
+    expect(onModalClose).not.toHaveBeenCalled();          // …and the dialog was not
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('leaves Escape to a dialog opened over the menu, instead of closing the menu behind it', () => {
+    const onMenuClose = vi.fn();
+    const onModalClose = vi.fn();
+    render(
+      <>
+        <ContextMenu open anchorRect={rect()} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={onMenuClose} />
+        <Modal open instant onClose={onModalClose}>
+          <input aria-label="q" />
+        </Modal>
+      </>,
+    );
+    const field = screen.getByRole('textbox', { name: 'q' });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onMenuClose).not.toHaveBeenCalled();
+    expect(onModalClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the focus back to the control under its anchor when the click focused nothing (Safari)', () => {
+    function Harness() {
+      const [anchor, setAnchor] = useState<DOMRect | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setAnchor(anchor ? null : rect())}>Open</button>
+          <ContextMenu open={!!anchor} anchorRect={anchor} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={() => setAnchor(null)} />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => opener;
+    try {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      fireEvent.click(opener);   // no focus, as in Safari
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      // jsdom has no elementFromPoint at all: put it back as absent, not as undefined.
+      if (original) document.elementFromPoint = original;
+      else delete (document as { elementFromPoint?: typeof document.elementFromPoint }).elementFromPoint;
+    }
+  });
+  it('gives the focus back to the control under its anchor when the browser left it on <html> (Firefox)', () => {
+    function Harness() {
+      const [anchor, setAnchor] = useState<DOMRect | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setAnchor(anchor ? null : rect())}>Open</button>
+          <ContextMenu open={!!anchor} anchorRect={anchor} items={[{ id: 'a', label: 'Alpha' }]} onSelect={() => {}} onClose={() => setAnchor(null)} />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => opener;
+    document.documentElement.setAttribute('tabindex', '-1');   // jsdom only makes <html> focusable with it
+    try {
+      document.documentElement.focus();
+      fireEvent.click(opener);
+      expect(document.activeElement).not.toBe(document.documentElement);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      document.documentElement.removeAttribute('tabindex');
+      if (original) document.elementFromPoint = original;
+      else delete (document as { elementFromPoint?: typeof document.elementFromPoint }).elementFromPoint;
+    }
+  });
+});
+
+describe('Tooltip — resize', () => {
+  it('closes when the window is resized', () => {
+    vi.useFakeTimers();
+    render(<Tooltip label="Resize me"><button type="button">r</button></Tooltip>);
+    fireEvent.pointerEnter(screen.getByRole('button').parentElement!);
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getByText('Resize me')).toBeInTheDocument();
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByText('Resize me')).not.toBeInTheDocument();
   });
 });
 
@@ -144,6 +252,76 @@ describe('BottomSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByRole('dialog', { name: 'Linked issues' })).toBeInTheDocument();
     expect(screen.getByTestId('sheet-handle')).toBeInTheDocument();
+  });
+
+  // The height a phone sheet really has: jsdom measures everything as 0, which would make the
+  // distance rule (a quarter of the sheet) pass for any pull at all.
+  function withHeight(px: number, body: () => void) {
+    const proto = HTMLElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(proto, 'offsetHeight');
+    Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => px });
+    try {
+      body();
+    } finally {
+      if (original) Object.defineProperty(proto, 'offsetHeight', original);
+      else delete (proto as any).offsetHeight;
+    }
+  }
+
+  /**
+   * jsdom has no PointerEvent, and RTL then drops clientY and pointerId from the event. A
+   * MouseEvent carrying those three as its own properties is what the sheet's handlers see on a
+   * real phone. The instant goes in with it: the sheet measures the drag with `timeStamp`, and
+   * jsdom takes that from `Date.now()`, which is a stranger to the test unless we pin it here.
+   */
+  function fire(el: Element, type: string, clientY: number, at: number) {
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'clientY', { value: clientY });
+    Object.defineProperty(ev, 'pointerId', { value: 1 });
+    Object.defineProperty(ev, 'timeStamp', { value: at });
+    act(() => { el.dispatchEvent(ev); });
+  }
+
+  /** One finger: a pull through these positions, each reached `ms` after the previous one. */
+  function drag(handle: HTMLElement, segments: { px: number; ms: number }[]) {
+    const t0 = 1_000_000;
+    let atMs = 0;
+    fire(handle, 'pointerdown', 0, t0);
+    let from = 0;
+    for (const seg of segments) {
+      const steps = Math.max(1, Math.round(seg.ms / 16));
+      for (let i = 1; i <= steps; i++) {
+        fire(handle, 'pointermove', from + ((seg.px - from) * i) / steps, t0 + atMs + (seg.ms * i) / steps);
+      }
+      atMs += seg.ms;
+      from = seg.px;
+    }
+    fire(handle, 'pointerup', from, t0 + atMs);
+  }
+
+  it('closes on a quick flick after a slow pull (velocity from the last samples, not the whole drag)', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} label="Linked issues"><span>i</span></BottomSheet>);
+    const handle = screen.getByTestId('sheet-handle');
+    withHeight(600, () => {
+      // 40px over two seconds is far too slow to be a flick, and 110px is under a quarter of 600.
+      // The whole drag averages 0.054 px/ms; only the last 30ms are quick (70px in 30ms).
+      drag(handle, [{ px: 40, ms: 2000 }, { px: 110, ms: 30 }]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('stays open when the pull is slow and short, and leaves no transform behind', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} label="Linked issues"><span>i</span></BottomSheet>);
+    const handle = screen.getByTestId('sheet-handle');
+    withHeight(600, () => {
+      drag(handle, [{ px: 40, ms: 2000 }]);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: 'Linked issues' }).style.transform).toBe('');
+    });
   });
 });
 
