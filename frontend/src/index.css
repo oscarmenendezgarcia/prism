@@ -170,6 +170,11 @@
   /* Full-width rows (the list) reach 8px past the margin, so their hover shows around the content. */
   --spacing-page-bleed: calc(var(--spacing-page) - 0.5rem);
   --spacing-gutter:     2rem;      /* 32px between the board's columns */
+  /* Touch targets (Oscar, 22/12/2026): on a phone a filter row and a column tab are as tall as a
+     thumb, and the filter lists still show five of them whole. Desktop keeps the tighter rows. */
+  --spacing-row:         1.75rem;  /* 28px: a filter row; 44px on the phone (below) */
+  --spacing-tab:         2.375rem; /* 38px: a column tab; 44px on the phone (below) */
+  --spacing-filter-list: 9rem;     /* 144px: five rows of 28px; 220px on the phone (below) */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
@@ -358,11 +363,15 @@ html.dark {
   --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(0, 0, 0, 0.50);
 }
 
-/* The phone: a fixed margin, and cards a little closer, for its height. Unlayered, so that it wins over @theme. */
+/* The phone: a fixed margin, cards a little closer, and rows and tabs tall enough for a thumb.
+   Unlayered, so that it wins over @theme. */
 @media (width < 40rem) {
   :root {
-    --spacing-page:       1.25rem;
-    --spacing-card-stack: 0.75rem;
+    --spacing-page:        1.25rem;
+    --spacing-card-stack:  0.75rem;
+    --spacing-row:         2.75rem;  /* 44px */
+    --spacing-tab:         2.75rem;  /* 44px */
+    --spacing-filter-list: 13.75rem; /* 220px: five rows of 44px, none cut off */
   }
 }
 

@@ -34,11 +34,11 @@ function Choices({ title, options, chosen, onChange }: { title: string; options:
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1 text-[11px] font-medium text-text-secondary">{title}</legend>
-      <div className="flex flex-col max-h-36 overflow-y-auto">
+      <div className="flex flex-col max-h-filter-list overflow-y-auto">
         {options.map(({ id, label }) => {
           const on = chosen?.includes(id) ?? false;
           return (
-            <label key={id || '-none'} className="flex items-center gap-2 min-h-7 px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
+            <label key={id || '-none'} className="flex items-center gap-2 min-h-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
               <input
                 type="checkbox"
                 checked={on}
@@ -221,7 +221,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
         <fieldset className="min-w-0">
           <legend className="mb-1 text-[11px] font-medium text-text-secondary">Agents</legend>
           {([['waiting', 'Waiting for you'], ['claimable', 'Open to agents']] as const).map(([field, label]) => (
-            <label key={field} className="flex items-center gap-2 min-h-7 px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
+            <label key={field} className="flex items-center gap-2 min-h-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
               <input type="checkbox" checked={filters[field] === true} onChange={(e) => update({ [field]: e.target.checked || undefined })} className="accent-primary flex-shrink-0" />
               {label}
             </label>
@@ -231,7 +231,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
           <legend className="mb-1 text-[11px] font-medium text-text-secondary">Due</legend>
           <div className="flex flex-col">
             {[{ id: undefined, label: 'Any' }, ...DUE_OPTIONS].map(({ id, label }) => (
-              <label key={label} className="flex items-center gap-2 min-h-7 px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
+              <label key={label} className="flex items-center gap-2 min-h-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
                 <input type="radio" name="filter-due" checked={filters.due === id} onChange={() => update({ due: id })} className="accent-primary flex-shrink-0" />
                 {label}
               </label>
