@@ -56,17 +56,17 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
             maxLength={NAME_MAX}
             onChange={(e) => setName(e.target.value)}
             data-testid="saved-filter-name"
-            className="h-9 px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="h-9 max-sm:min-h-touch px-2 rounded-md border border-border bg-surface text-sm font-normal text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
           />
         </label>
         {showShared && (
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-xs font-medium text-text-secondary">Who can see it</legend>
-            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+            <label className="flex items-center gap-2 max-sm:min-h-touch text-sm text-text-primary cursor-pointer">
               <input type="radio" name="saved-filter-who" checked={!shared} onChange={() => setShared(false)} className="accent-primary" />
               Only me
             </label>
-            <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
+            <label className="flex items-center gap-2 max-sm:min-h-touch text-sm text-text-primary cursor-pointer">
               <input type="radio" name="saved-filter-who" checked={shared} onChange={() => setShared(true)} data-testid="saved-filter-team" className="accent-primary" />
               The whole team
             </label>
@@ -75,8 +75,8 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
         )}
         {error && <p role="alert" className="text-xs text-error">{error}</p>}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()}>Save</Button>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-touch" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" size="sm" className="max-sm:min-h-touch" disabled={busy || !name.trim()}>Save</Button>
         </div>
       </form>
     </Modal>
@@ -265,7 +265,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
               type="button"
               onClick={() => { onOpenChange(false); setError(null); setDialog({}); }}
               data-testid="save-filter"
-              className="flex items-center gap-1.5 w-full h-8 mt-1 px-2 rounded border-t border-border-subtle text-left text-xs font-medium text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="flex items-center gap-1.5 w-full h-8 max-sm:min-h-touch mt-1 px-2 rounded border-t border-border-subtle text-left text-xs font-medium text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">add</span>
               Save current filters

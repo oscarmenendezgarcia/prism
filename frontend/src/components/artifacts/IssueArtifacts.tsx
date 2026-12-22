@@ -18,7 +18,7 @@ import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } fr
 const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:min-h-touch px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
-const CARD_ROW = 'w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
+const CARD_ROW = 'w-full flex items-center gap-3 max-sm:min-h-touch px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
 
 /** A document as a card: what it is, and a chevron that says it opens. */
 function ArtifactCardButton({ artifact, onOpen }: { artifact: ArtifactRef & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
@@ -199,7 +199,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold bg-surface-variant border border-transparent text-text-primary hover:bg-border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-8 max-sm:min-h-touch max-sm:border-y-6 max-sm:bg-clip-padding min-w-0 max-w-full px-3 rounded-full text-xs font-semibold bg-surface-variant border border-transparent text-text-primary hover:bg-border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Link one from this space…</option>
               {space === null && <option value="" disabled>Loading…</option>}

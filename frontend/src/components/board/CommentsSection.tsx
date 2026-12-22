@@ -115,7 +115,7 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
               onClick={() => onResolveToggle(comment.id, !comment.resolved)}
               aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
               title={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
-              className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
+              className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 max-sm:min-h-touch max-sm:min-w-touch max-sm:-my-3 rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
             >
               <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">
                 {comment.resolved ? 'undo' : 'check_circle'}

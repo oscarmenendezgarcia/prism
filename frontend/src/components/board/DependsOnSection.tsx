@@ -237,7 +237,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center text-text-disabled hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -261,7 +261,7 @@ export function DependsOnSection({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); setQuery(''); } }}
               placeholder="Search tasks to add…"
-              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
+              className="w-full max-sm:min-h-touch px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
               aria-label="Search tasks to add as dependency"
             />
             {searching && (
@@ -281,7 +281,7 @@ export function DependsOnSection({
                       type="button"
                       onClick={() => handleAdd(t.id)}
                       disabled={mutating}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-surface-variant transition-colors disabled:opacity-50"
+                      className="w-full flex items-center gap-2 max-sm:min-h-touch px-3 py-2 text-left hover:bg-surface-variant transition-colors disabled:opacity-50"
                       data-testid="search-result-item"
                     >
                       <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${COLUMN_PILL_CLASS[known?.category ?? t.category ?? 'todo']}`}>
@@ -305,7 +305,7 @@ export function DependsOnSection({
           <button
             type="button"
             onClick={() => { setSearchOpen(false); setQuery(''); }}
-            className="text-[11px] text-text-secondary hover:text-text-primary self-start transition-colors"
+            className="text-[11px] max-sm:min-h-touch text-text-secondary hover:text-text-primary self-start transition-colors"
           >
             Cancel
           </button>

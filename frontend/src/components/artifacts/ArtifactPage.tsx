@@ -132,7 +132,7 @@ export function ArtifactPage(): React.ReactElement | null {
     />
   );
   const newIssueButton = canEdit && shown && (
-    <Button variant="secondary" size="sm" onClick={newIssue} data-testid="artifact-new-issue">
+    <Button variant="secondary" size="sm" className="max-sm:min-h-touch" onClick={newIssue} data-testid="artifact-new-issue">
       <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">add</span>
       New issue from this document
     </Button>
@@ -192,7 +192,7 @@ export function ArtifactPage(): React.ReactElement | null {
             <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">error</span>
               <p className="text-sm text-text-secondary">This artifact could not be opened. It may have been deleted.</p>
-              <Button variant="secondary" size="sm" onClick={() => setReload((n) => n + 1)}>Try again</Button>
+              <Button variant="secondary" size="sm" className="max-sm:min-h-touch" onClick={() => setReload((n) => n + 1)}>Try again</Button>
             </div>
           ) : shown ? (
             <ArtifactViewer spaceId={spaceId} artifact={shown} />
@@ -217,7 +217,7 @@ export function ArtifactPage(): React.ReactElement | null {
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
           data-testid="artifact-links-bar"
-          className="lg:hidden flex items-center gap-3 px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          className="lg:hidden flex items-center gap-3 max-sm:min-h-touch px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
           {shown.cards.total === 0 && shown.producer && <StatusDot statusId={shown.producer.statusId} category={shown.producer.category} />}
           <span className="min-w-0 flex-1">
