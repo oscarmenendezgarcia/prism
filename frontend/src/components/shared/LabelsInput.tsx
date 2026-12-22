@@ -36,7 +36,7 @@ export function LabelsInput({ labels, onChange, disabled, inputClassName = '', c
         <div className={`flex flex-wrap ${plain ? 'gap-x-2' : 'gap-1.5'} ${chipsClassName}`}>
           {labels.map((label) => (
             <span key={label} className={plain
-              ? 'group/label relative inline-flex items-center min-h-6 text-[13.5px] font-semibold text-text-primary'
+              ? 'group/label inline-flex items-center gap-0.5 min-h-6 text-[13.5px] font-semibold text-text-primary'
               : 'inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-surface-variant text-text-secondary'}>
               {label}
               <button
@@ -45,7 +45,8 @@ export function LabelsInput({ labels, onChange, disabled, inputClassName = '', c
                 aria-label={`Remove label ${label}`}
                 onClick={() => onChange(labels.filter((l) => l !== label))}
                 className={plain
-                  ? 'absolute -right-4 text-text-tertiary hover:text-error opacity-0 group-hover/label:opacity-100 focus-visible:opacity-100 disabled:hidden transition-[color,opacity] duration-fast'
+                  // In the flow, so no label covers the next one's ×; a finger sees it and gets 24px.
+                  ? 'relative inline-flex text-text-tertiary hover:text-error opacity-0 group-hover/label:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 after:absolute after:-inset-1.5 disabled:hidden transition-[color,opacity] duration-fast'
                   : 'text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast'}
               >
                 <span className="material-symbols-outlined text-xs leading-none" aria-hidden="true">close</span>
