@@ -164,6 +164,12 @@
   --spacing-card-x:     1.25rem;   /* 20px: a card's side padding */
   --spacing-card-y:     1.125rem;  /* 18px: its top and bottom padding */
   --spacing-card-stack: 0.875rem;  /* 14px between cards; 12px on the phone (below) */
+  /* The page's side margin grows with the screen: 4% of the width, from 32 to 72px; 20px on the
+     phone (below). The header, the spaces, the view bar and the board share it. */
+  --spacing-page:       clamp(2rem, 4vw, 4.5rem);
+  /* Full-width rows (the list) reach 8px past the margin, so their hover shows around the content. */
+  --spacing-page-bleed: calc(var(--spacing-page) - 0.5rem);
+  --spacing-gutter:     2rem;      /* 32px between the board's columns */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
@@ -337,9 +343,12 @@ html.dark {
   --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(0, 0, 0, 0.50);
 }
 
-/* The phone has less height: its cards sit a little closer. Unlayered, so that it wins over @theme. */
+/* The phone: a fixed margin, and cards a little closer, for its height. Unlayered, so that it wins over @theme. */
 @media (width < 40rem) {
-  :root { --spacing-card-stack: 0.75rem; }
+  :root {
+    --spacing-page:       1.25rem;
+    --spacing-card-stack: 0.75rem;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

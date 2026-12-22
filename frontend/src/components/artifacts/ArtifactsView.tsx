@@ -104,8 +104,9 @@ export function ArtifactsView() {
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
 
   return (
-    <div className="h-full overflow-y-auto" data-testid="artifacts-view">
-      <div className="max-w-[1160px] mx-auto px-3 md:px-6 py-4 md:py-6 flex flex-col gap-4">
+    // The page's margin on the scroller; the content keeps its width on a wide screen.
+    <div className="h-full overflow-y-auto px-page" data-testid="artifacts-view">
+      <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* What to show, how much there is, and adding one */}
         <div className="flex items-center gap-2 flex-wrap">
@@ -117,7 +118,8 @@ export function ArtifactsView() {
                 onClick={() => setFilter(id)}
                 aria-pressed={filter === id}
                 data-testid={`artifacts-filter-${id}`}
-                className={`flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+                // A little narrower on the phone, so that the four fit in one row inside its margin.
+                className={`flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
                   filter === id ? 'bg-surface-variant text-text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant'
                 }`}
               >

@@ -143,7 +143,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
         // background, opaque: a scroller that overflows gets a layer of its own, and on a
         // transparent one Chrome draws the text grey instead of with subpixel. Not while a card
         // is dragged over, so the column's tint shows.
-        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto px-4 pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
+        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (

@@ -10,10 +10,10 @@ export function SpaceSettingsButton() {
   const isAdmin = useIsAdmin();
   const space = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId));
 
-  if (!space || !isAdmin) return <div className="pr-3.5 sm:pr-8 flex-shrink-0" />;
+  if (!space || !isAdmin) return <div className="pr-page flex-shrink-0" />;
 
   return (
-    <div className="flex items-end h-13 sm:h-15 sm:pb-1.5 pl-1.5 pr-3.5 sm:pr-8 flex-shrink-0">
+    <div className="flex items-end h-13 sm:h-15 sm:pb-1.5 pl-1.5 pr-page flex-shrink-0">
       <button
         type="button"
         onClick={() => openSpaceModal('rename', space)}
