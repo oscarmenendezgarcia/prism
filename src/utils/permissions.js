@@ -58,6 +58,8 @@ function runMayRequest(run, method, urlPath) {
   const own = [run.taskId, run.taskKey].filter(Boolean).some((ref) => path === `${space}/tasks/${ref}` || path.startsWith(`${space}/tasks/${ref}/`));
 
   if (method === 'GET') {
+    // The rules every agent follows: the MCP server of a run asks for them as any other.
+    if (path === '/api/v1/agent-instructions') return true;
     if (path.startsWith(`${space}/artifacts`)) return /^\/artifacts(?:\/[^/]+(?:\/(?:content|text))?)?$/.test(path.slice(space.length));
     return path === '/api/v1/spaces' || path === space || path === `${space}/board` || path === `${space}/issues` || path === `${space}/issues/labels` || path === `${space}/filters` || path === `${space}/tasks` || path.startsWith(`${space}/tasks/`);
   }

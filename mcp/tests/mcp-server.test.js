@@ -630,6 +630,41 @@ describe('artifacts', () => {
 // Test 9: Error path — Kanban server unavailable
 // ---------------------------------------------------------------------------
 
+describe('a Prism that does not answer', () => {
+  it('still lets the agent in within seconds, with the rules this package ships with', async () => {
+    // Takes the connection and never answers.
+    const silent = createServer(() => {});
+    await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const proc = spawn('node', [MCP_SERVER_PATH], {
+      env: { ...process.env, KANBAN_API_URL: `http://127.0.0.1:${silent.address().port}/api/v1` },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    try {
+      const started = Date.now();
+      let buf = '';
+      const answer = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no initialize answer')), 6000);
+        proc.stdout.on('data', (chunk) => {
+          buf += chunk.toString();
+          const nl = buf.indexOf('\n');
+          if (nl !== -1) { clearTimeout(timer); resolve(JSON.parse(buf.slice(0, nl))); }
+        });
+      });
+      proc.stdin.write(JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'initialize',
+        params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+      }) + '\n');
+      const resp = await answer;
+      assert.equal(resp.result.instructions, `${baseInstructions()}\n`);
+      assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`);
+    } finally {
+      proc.kill('SIGTERM');
+      silent.closeAllConnections();
+      silent.close();
+    }
+  });
+});
+
 describe('error handling', () => {
   let mcpProc2;
 

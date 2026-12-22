@@ -18,7 +18,7 @@ const INSTANCE_FILE = 'agent-instructions.md';
 
 let base = null;
 
-/** The rules Prism ships with. */
+/** The rules Prism ships with, read once: they change with the package. */
 function baseInstructions() {
   if (base === null) base = fs.readFileSync(BASE_FILE, 'utf8').trim();
   return base;
@@ -37,7 +37,8 @@ function agentInstructions(dataDir) {
     try {
       extra = fs.readFileSync(path.join(dataDir, INSTANCE_FILE), 'utf8').trim();
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+      // Unreadable (a directory, no permission): the rules still go out, without the addition.
+      if (err.code !== 'ENOENT') console.warn(`[agent-instructions] ${path.join(dataDir, INSTANCE_FILE)} left out: ${err.code ?? err.message}`);
     }
   }
   return extra ? `${baseInstructions()}\n\n## On this Prism\n\n${extra}\n` : `${baseInstructions()}\n`;

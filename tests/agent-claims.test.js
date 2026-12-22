@@ -896,4 +896,16 @@ describe('the rules Prism serves to agents', () => {
     }
     assert.equal((await t.api('GET', '/api/v1/agent-instructions', { cookie: t.bea.cookie })).json.text, `${baseInstructions()}\n`);
   });
+
+  test('when what the installation adds cannot be read, the rules still go out', async () => {
+    const file = path.join(t.dataDir, 'agent-instructions.md');
+    fs.mkdirSync(file);
+    try {
+      const res = await t.api('GET', '/api/v1/agent-instructions', { cookie: t.bea.cookie });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.text, `${baseInstructions()}\n`);
+    } finally {
+      fs.rmSync(file, { recursive: true });
+    }
+  });
 });
