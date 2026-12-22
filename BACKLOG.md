@@ -37,6 +37,8 @@ Antes de ese OK no había ninguna decisión abierta.
   - Rama `feat/v2-papel-aire`, con tokens de espaciado nuevos en `@theme`. Las medidas son iguales al «después» del artifact.
   - Siguen por decidir: actualizar el prototipo B, la fila de botones fija de la tarjeta en el móvil y el contraste del terciario en oscuro.
 
+- **El tablero vuelve a bajar: fusionado (#251 → fad8fb8) y en beta (`v2-fad8fb8`), 22/12.** A la rejilla de columnas de `Board.tsx` le faltaba `sm:grid-rows-1` (lo rompió f3e0825, en #249): la fila crecía hasta la columna más alta y ninguna lista se desplazaba.
+
 ### Decisiones A–J — aceptadas por Oscar vía Zeus (09/12), tal como las propuse
 
 | # | Decisión | Resuelta |
@@ -220,6 +222,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 ---
 
 ## Registro
+
+- 22/12 (13:55): **OK de Oscar — scroll del tablero.** #251 fusionada con squash en `v2` → fad8fb8 (CI verde en 9471ca2, CLEAN, sin rebase). Beta con imagen local `v2-fad8fb8` (mismo bind, puertos, restart y env); rollback con `v2-fc58101` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-fad8fb8-20261222-134805/` (integrity ok). Verificado: 200 en los dos bind, sin errores ni reinicios, datos iguales (38 tarjetas, 5 tokens, 1 artifact, 6 usuarios, 5 espacios, 36 comentarios), MCP con `kanban_add_artifact`/`kanban_read_artifact`. En la beta real, espacio «Prism beta», columna To do (11 tarjetas): a 1512×982 @2x la rueda baja 872/872 px con la última tarjeta visible; 80 eventos de trackpad (deltaY 4) bajan 320 px, y siguiendo con los mismos eventos se llega al final con 220. A 390×844 @3x: rueda 1330/1330, trackpad 320 px tras 80 y final con 340, y 3 deslizamientos táctiles llegan a la última tarjeta. Sin errores de consola. Capturas en `/home/oscar/prism-captures/v2-fad8fb8/`. Sesión temporal borrada.
 
 - 22/12 (12:05): **OK de Oscar («si») — aire en «Papel».** #250 fusionada con squash en `v2` → fc58101 (CI verde en c28a88e, CLEAN, sin rebase). Beta con imagen local `v2-fc58101` (mismo bind, puertos, restart y env); rollback con `v2-f1a4ce6` conservado, backup pre-upgrade en `/home/oscar/prism-backups/pre-v2-fc58101-20261222-120102/` (integrity ok). Verificado: 200 en los dos bind, arranque sin errores ni reinicios, datos iguales (38 tarjetas, 5 tokens, 1 artifact, 6 usuarios, 5 espacios, 36 comentarios), MCP con `kanban_add_artifact`/`kanban_read_artifact`. Medido en el DOM del espacio «Prism beta»: margen 60 px a 1512 y 20 px a 390, 14/12 px entre tarjetas, relleno 18×20, claro por defecto, sin errores de consola. Capturas en `/home/oscar/prism-captures/v2-fc58101/`. Sesión temporal borrada.
 
