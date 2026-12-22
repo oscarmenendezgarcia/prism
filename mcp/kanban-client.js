@@ -348,6 +348,15 @@ export async function listSpaces() {
 }
 
 /**
+ * The rules every agent follows with Prism, as this server serves them, with what its
+ * installation adds.
+ * @returns {Promise<{ text: string }|{ error: true, code: string, message: string }>}
+ */
+export function getAgentInstructions() {
+  return request('GET', '/agent-instructions');
+}
+
+/**
  * Create a new space.
  * @param {string} name
  * @returns {Promise<object|{ error: true, code: string, message: string }>}

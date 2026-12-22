@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- **Prism serves the rules its agents follow.** One text, `src/agent-instructions.md` (card
+  first, claim it, report progress, block it with a reason, deliver with the PR and move it to
+  Done, friction as a card; and the three of artifacts), goes in the `instructions` of the MCP
+  server's `initialize` and in `GET /api/v1/agent-instructions` for agents on the REST API. An
+  installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
+
 ### Changed
 - **A claim lives while its agent does.** Any request of an agent token renews every claim it
   holds, whatever the request is about: an agent busy compiling or reviewing for one issue no

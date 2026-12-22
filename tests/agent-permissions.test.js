@@ -8,7 +8,7 @@
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { agentMayRequest, mayRequest } = require('../src/utils/permissions');
+const { agentMayRequest, mayRequest, runMayRequest } = require('../src/utils/permissions');
 
 const agent = (role = 'member', spaceIds = null) => ({
   id: 'u1', name: 'Bea', role, viaToken: true,
@@ -18,10 +18,20 @@ const agent = (role = 'member', spaceIds = null) => ({
 const S = '/api/v1/spaces/web';
 const T = `${S}/tasks/abc`;
 
+describe('the rules Prism serves to agents', () => {
+  test('the token of a run reads them too, and nobody writes them', () => {
+    const run = { spaceId: 'web', taskId: 'abc', taskKey: 'WEB-1' };
+    assert.equal(runMayRequest(run, 'GET', '/api/v1/agent-instructions'), true);
+    assert.equal(runMayRequest(run, 'POST', '/api/v1/agent-instructions'), false);
+    assert.equal(agentMayRequest(agent('member', ['web']), 'GET', '/api/v1/agent-instructions'), true);
+    assert.equal(agentMayRequest(agent(), 'PUT', '/api/v1/agent-instructions'), false);
+  });
+});
+
 describe('agentMayRequest', () => {
   test('reads the board, the issues and one issue of its spaces', () => {
     const user = agent();
-    for (const path of [S, `${S}/board`, `${S}/issues`, `${S}/issues/labels`, `${S}/filters`, `${S}/tasks`, T, `${T}/history`, '/api/v1/spaces', '/api/v1/issues/WEB-1', '/api/v1/worker-harnesses']) {
+    for (const path of [S, `${S}/board`, `${S}/issues`, `${S}/issues/labels`, `${S}/filters`, `${S}/tasks`, T, `${T}/history`, '/api/v1/spaces', '/api/v1/issues/WEB-1', '/api/v1/worker-harnesses', '/api/v1/agent-instructions']) {
       assert.equal(agentMayRequest(user, 'GET', path), true, `GET ${path}`);
     }
   });

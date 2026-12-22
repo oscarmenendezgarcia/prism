@@ -22,11 +22,16 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, linkSync } 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, '..', '..');
 const MCP_SERVER_PATH = join(__dirname, '..', 'mcp-server.js');
 const SERVER_JS_PATH = join(PROJECT_ROOT, 'server.js');
+const { baseInstructions } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
+// What the test server's installation adds to the rules for agents: proof that the MCP server
+// passes on what the server serves, not only the text it ships with.
+const INSTANCE_RULE = 'Friction with Prism goes to the space Feedback (FB).';
 
 const TEST_KANBAN_PORT = 3099;
 const MCP_PROTOCOL_VERSION = '2025-11-25';
@@ -174,6 +179,8 @@ async function callTool(name, args, id) {
 // ---------------------------------------------------------------------------
 
 before(async () => {
+  mkdirSync(TEST_DATA_DIR, { recursive: true });
+  writeFileSync(join(TEST_DATA_DIR, 'agent-instructions.md'), `${INSTANCE_RULE}\n`);
   kanbanServer = await startKanbanServer(TEST_KANBAN_PORT);
   // Small delay to let the Kanban server fully bind before the MCP server connects.
   await new Promise((r) => setTimeout(r, 200));
@@ -203,6 +210,15 @@ describe('MCP handshake', () => {
     const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8'));
     assert.equal(initializeResponse.result.serverInfo.name, 'prism');
     assert.equal(initializeResponse.result.serverInfo.version, version);
+  });
+
+  it('gives the agent the rules Prism serves, with what its installation adds', async () => {
+    const { instructions } = initializeResponse.result;
+    const served = await (await fetch(`http://localhost:${TEST_KANBAN_PORT}/api/v1/agent-instructions`)).json();
+    assert.equal(instructions, served.text);
+    assert.ok(instructions.startsWith(baseInstructions()));
+    assert.ok(instructions.includes(`## On this Prism\n\n${INSTANCE_RULE}`));
+    assert.match(instructions, /kanban_claim_task/);
   });
 
   it('tools/list includes all core CRUD tools and kanban_search_tasks', async () => {
@@ -614,6 +630,41 @@ describe('artifacts', () => {
 // Test 9: Error path — Kanban server unavailable
 // ---------------------------------------------------------------------------
 
+describe('a Prism that does not answer', () => {
+  it('still lets the agent in within seconds, with the rules this package ships with', async () => {
+    // Takes the connection and never answers.
+    const silent = createServer(() => {});
+    await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const proc = spawn('node', [MCP_SERVER_PATH], {
+      env: { ...process.env, KANBAN_API_URL: `http://127.0.0.1:${silent.address().port}/api/v1` },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    try {
+      const started = Date.now();
+      let buf = '';
+      const answer = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no initialize answer')), 6000);
+        proc.stdout.on('data', (chunk) => {
+          buf += chunk.toString();
+          const nl = buf.indexOf('\n');
+          if (nl !== -1) { clearTimeout(timer); resolve(JSON.parse(buf.slice(0, nl))); }
+        });
+      });
+      proc.stdin.write(JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'initialize',
+        params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+      }) + '\n');
+      const resp = await answer;
+      assert.equal(resp.result.instructions, `${baseInstructions()}\n`);
+      assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`);
+    } finally {
+      proc.kill('SIGTERM');
+      silent.closeAllConnections();
+      silent.close();
+    }
+  });
+});
+
 describe('error handling', () => {
   let mcpProc2;
 
@@ -676,6 +727,8 @@ describe('error handling', () => {
 
     const initResp = await getNextMessage2();
     assert.ok(initResp.result);
+    // Without a Prism to ask, the rules this package ships with.
+    assert.equal(initResp.result.instructions, `${baseInstructions()}\n`);
 
     mcpProc2.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
 

@@ -14,6 +14,7 @@ const os   = require('os');
 const path = require('path');
 
 const { startServer } = require('../server');
+const { baseInstructions } = require('../src/utils/agentInstructions');
 
 const PASSWORD = 'correct horse battery';
 
@@ -854,5 +855,57 @@ describe('a server without accounts, as the tests of the rest start it', () => {
     assert.equal(submitted.status, 200);
     assert.equal(submitted.json.lastWorker.pr.number, 7);
     assert.equal((await open('DELETE', `/api/v1/tasks/${two.id}/claim`, { harness: 'codex', label: 'laptop' })).json.worker, null);
+  });
+});
+
+describe('the rules Prism serves to agents', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(() => t.close());
+
+  test('an agent reads them as the rest of the API, and they name the tools and their routes', async () => {
+    assert.equal((await t.api('GET', '/api/v1/agent-instructions')).status, 401);
+    const agent = await t.agentFor(t.bea, { harness: 'hermes', spaceIds: [t.ops.id] });
+    const res = await agent.call('GET', '/api/v1/agent-instructions');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.text, `${baseInstructions()}\n`);
+    for (const said of ['kanban_create_task', 'kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task',
+      'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', '/claim', '/progress', '/block', '/submit', '/move']) {
+      assert.ok(res.json.text.includes(said), said);
+    }
+    assert.equal((await t.api('GET', '/api/v1/agent-instructions', { cookie: t.carlos.cookie })).status, 200);
+    // Claude Code cuts a server's instructions at 4,096 characters: room for what an installation adds.
+    assert.ok(baseInstructions().length <= 3072, `${baseInstructions().length} characters`);
+  });
+
+  test('nobody writes them through the API', async () => {
+    const agent = await t.agentFor(t.bea);
+    assert.equal((await agent.call('POST', '/api/v1/agent-instructions', { body: {} })).status, 403);
+    assert.equal((await t.api('PUT', '/api/v1/agent-instructions', { cookie: t.admin.cookie, body: {} })).status, 405);
+  });
+
+  test('what the installation adds goes after them, as soon as its file is there', async () => {
+    const file = path.join(t.dataDir, 'agent-instructions.md');
+    fs.writeFileSync(file, 'Friction with Prism goes to the space «Prism beta» (PB).\n');
+    try {
+      const { text } = (await t.api('GET', '/api/v1/agent-instructions', { cookie: t.bea.cookie })).json;
+      assert.ok(text.startsWith(baseInstructions()));
+      assert.ok(text.endsWith('## On this Prism\n\nFriction with Prism goes to the space «Prism beta» (PB).\n'));
+    } finally {
+      fs.rmSync(file);
+    }
+    assert.equal((await t.api('GET', '/api/v1/agent-instructions', { cookie: t.bea.cookie })).json.text, `${baseInstructions()}\n`);
+  });
+
+  test('when what the installation adds cannot be read, the rules still go out', async () => {
+    const file = path.join(t.dataDir, 'agent-instructions.md');
+    fs.mkdirSync(file);
+    try {
+      const res = await t.api('GET', '/api/v1/agent-instructions', { cookie: t.bea.cookie });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.text, `${baseInstructions()}\n`);
+    } finally {
+      fs.rmSync(file, { recursive: true });
+    }
   });
 });

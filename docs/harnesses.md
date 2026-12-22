@@ -77,6 +77,13 @@ The loop it follows: `kanban_find_issues` with `claimable: true` → `kanban_cla
 
 To keep an issue for one harness, assign it to that harness («Codex»): only its agents can take it.
 
+The rules of that loop come from Prism, in the `instructions` of the MCP server. Claude Code puts
+them in the agent's context; pi only their first line; Hermes none
+([`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). For those, and for agents on the
+REST API, one line in the agent's own instructions is enough: «You work with Prism: follow the
+rules Prism serves. If they are not already in your context as the instructions of its MCP server,
+read them first with GET /api/v1/agent-instructions.»
+
 ## Tested
 
 | Harness | How | Result |

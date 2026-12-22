@@ -51,6 +51,7 @@ import {
   submitTask,
   releaseTask,
   setClientName,
+  getAgentInstructions,
   addArtifact,
   getArtifact,
   readArtifactText,
@@ -58,6 +59,8 @@ import {
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
+// The rules every agent follows with Prism, the same text the server serves.
+const { agentInstructions } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -186,10 +189,28 @@ const listTasksFiltersSchema = z
 // Server setup
 // ---------------------------------------------------------------------------
 
+// The rules for agents go in `initialize`, which clients put in the agent's context. They are
+// the ones the Prism this talks to serves, with what its installation adds; the ones this
+// package ships with when it cannot be reached or is older than the route.
+// At most 2 s: the harness waits for this process before its first `initialize`.
+log('INFO', `Starting ${SERVER_NAME} v${SERVER_VERSION}`);
+const INSTRUCTIONS_WAIT_MS = 2000;
+const served = await Promise.race([
+  getAgentInstructions(),
+  new Promise((resolve) => setTimeout(resolve, INSTRUCTIONS_WAIT_MS, { error: true, code: 'TIMEOUT', message: `no answer in ${INSTRUCTIONS_WAIT_MS / 1000} s` }).unref()),
+]);
+const servedText = typeof served?.text === 'string' && served.text.trim() ? served.text : null;
+const INSTRUCTIONS = servedText ?? agentInstructions();
+if (!servedText) {
+  const why = served?.error ? `${served.code}: ${served.message}` : 'an answer without text';
+  const hint = served?.code === 'UNAUTHENTICATED' ? ' Check PRISM_TOKEN.' : '';
+  log('WARN', `Agent instructions: Prism did not serve them (${why}); giving the ones this package ships with.${hint}`);
+}
+
 const server = new McpServer({
   name:    SERVER_NAME,
   version: SERVER_VERSION,
-});
+}, { instructions: INSTRUCTIONS });
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_list_tasks (updated — optional spaceId)
@@ -776,7 +797,6 @@ server.tool(
 
 const transport = new StdioServerTransport();
 
-log('INFO', `Starting ${SERVER_NAME} v${SERVER_VERSION}`);
 log('INFO', `Kanban API URL: ${KANBAN_API_URL}`);
 log('INFO', 'Tools registered: kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_release_task, kanban_add_artifact, kanban_read_artifact');
 

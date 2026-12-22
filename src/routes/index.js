@@ -18,6 +18,7 @@ const taskRunner                         = require('../services/taskRunner');
 const { handleStatic }                   = require('../handlers/static');
 const { handleGetHarnesses }             = require('../handlers/harnesses');
 const { workerHarnesses }               = require('../utils/workerHarnesses');
+const { agentInstructions }             = require('../utils/agentInstructions');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
@@ -415,6 +416,13 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // The harnesses an agent token can be made for, and what the board calls them.
     if (WORKER_HARNESSES_ROUTE.test(urlPath)) {
       if (method === 'GET') return sendJSON(res, 200, { harnesses: workerHarnesses(), executor: taskRunner.isEnabled() });
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
+    // The rules every agent follows when it works with Prism: the same text as the MCP
+    // server's `instructions`, for agents that use the REST API.
+    if (urlPath === '/api/v1/agent-instructions') {
+      if (method === 'GET') return sendJSON(res, 200, { text: agentInstructions(dataDir) });
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
 
