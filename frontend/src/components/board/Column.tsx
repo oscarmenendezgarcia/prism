@@ -167,7 +167,14 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (
-          <EmptyState column={status?.category ?? 'todo'} />
+          // From sm on the column is as tall as the longest one: the note of an empty column sits in
+          // the middle of what is seen of it at the top of the board, under the name (67.75px tall)
+          // and above the list's bottom padding (24px), as when each column was as tall as the
+          // board. 100cqh is the board's height: <main> is a size container. Not sticky: stuck, it
+          // would be a layer of its own, and Chrome draws the names after it grey.
+          <div className="flex flex-col flex-1 sm:flex-none sm:h-[calc(100cqh-93.75px)]">
+            <EmptyState column={status?.category ?? 'todo'} />
+          </div>
         ) : (
           tasks.map((task, cardIndex) => (
             <TaskCard

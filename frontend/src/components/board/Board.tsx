@@ -291,7 +291,8 @@ export function Board() {
         // transparent one Chrome draws the text grey instead of with subpixel. On the phone each
         // column scrolls its own list; from sm on the board scrolls, all the columns at once, and
         // a card brought into view (Tab, scrollIntoView) stops below the column names stuck on top.
-        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto sm:scroll-pt-18 bg-background sm:px-page"
+        // A size container, so that an empty column can centre its note in what is seen (cqh).
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto sm:scroll-pt-18 sm:[container-type:size] bg-background sm:px-page"
       >
         {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll.
             From sm on, one row as tall as the tallest column, and never shorter than the board, so
