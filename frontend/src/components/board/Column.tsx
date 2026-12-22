@@ -139,8 +139,11 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       <div
         ref={listRef}
         role="list"
-        // 2px of room so that the line around a card an agent holds is not cut.
-        className="flex-1 flex flex-col gap-2.5 overflow-y-auto px-4 pt-1.5 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5"
+        // 2px of room so that the line around a card an agent holds is not cut. The page's own
+        // background, opaque: a scroller that overflows gets a layer of its own, and on a
+        // transparent one Chrome draws the text grey instead of with subpixel. Not while a card
+        // is dragged over, so the column's tint shows.
+        className={`flex-1 flex flex-col gap-2.5 overflow-y-auto px-4 pt-1.5 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (
