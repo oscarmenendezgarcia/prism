@@ -14,7 +14,7 @@ import { useCanEdit } from '@/stores/useAuthStore';
 import { ARTIFACT_ACCEPT, artifactKind, formatBytes } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { getGradient, getInitials } from '@/utils/avatar';
+import { getGradient, getInitial } from '@/utils/avatar';
 import type { ArtifactListItem } from '@/types';
 
 type Filter = 'all' | 'sources' | 'results' | 'unlinked';
@@ -56,7 +56,7 @@ function AddedBy({ name }: { name: string }) {
   return (
     <span className="flex items-center gap-1.5 min-w-0">
       <span className={`w-4 h-4 rounded-full ${getGradient(name)} flex items-center justify-center text-[7px] font-bold text-white flex-shrink-0`} aria-hidden="true">
-        {getInitials(name)}
+        {getInitial(name)}
       </span>
       <span className="text-xs text-text-secondary truncate">{name}</span>
     </span>

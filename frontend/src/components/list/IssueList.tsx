@@ -10,7 +10,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { BULK_MAX, useListStore } from '@/stores/useListStore';
 import { agentOf, assigneeLabel } from '@/utils/agents';
-import { getGradient, getInitials } from '@/utils/avatar';
+import { getGradient, getInitial } from '@/utils/avatar';
 import { formatDueDate, isOverdue, priorityOf, statusDotClass, typeOf } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
 import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
@@ -50,8 +50,8 @@ function Assignee({ name }: { name?: string }) {
           <span className="material-symbols-outlined text-xs leading-none text-text-secondary" aria-hidden="true">smart_toy</span>
         </span>
       ) : (
-        <span className={`w-5 h-5 rounded-full ${getGradient(name)} flex items-center justify-center text-[8px] font-semibold text-white flex-shrink-0`} aria-hidden="true">
-          {getInitials(name)}
+        <span className={`w-5 h-5 rounded-full ${getGradient(name)} flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0`} aria-hidden="true">
+          {getInitial(name)}
         </span>
       )}
       <span className="hidden md:inline truncate text-xs text-text-secondary">{assigneeLabel(name)}</span>
