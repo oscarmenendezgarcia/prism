@@ -69,8 +69,9 @@ export function SpaceTabs() {
       pinnedIds: forcedVisibleIds,
       activeId: activeSpaceId ?? undefined,
       measureKey: pinnedSetKey,
-      // 130 = nav left padding (32) + overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety
-      reservedTrailingPx: 130,
+      // 98 = overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety; the nav's padding (the
+      // page margin) is taken off the width by the hook.
+      reservedTrailingPx: 98,
       gapPx: 22,
     });
 

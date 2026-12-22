@@ -58,6 +58,12 @@ export interface OverflowResult<T> {
   measuring: boolean;
 }
 
+/** The width the items can use: the container's, without its side padding (the page margin grows with the screen). */
+function contentWidth(el: Element): number {
+  const cs = getComputedStyle(el);
+  return el.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+}
+
 /**
  * Priority left-to-right fit. Three tiers compete for the visible slots:
  *
@@ -225,7 +231,7 @@ export function useOverflowItems<T extends { id: string }>(
       if (!currentIds.has(id)) itemWidths.current.delete(id);
     }
 
-    recompute(container.getBoundingClientRect().width);
+    recompute(contentWidth(container));
     setMeasuring(false);
   });
 
@@ -246,7 +252,7 @@ export function useOverflowItems<T extends { id: string }>(
   // ---------------------------------------------------------------------------
   useLayoutEffect(() => {
     if (measuring || !container) return;
-    recompute(container.getBoundingClientRect().width);
+    recompute(contentWidth(container));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinnedKey]);
 
@@ -262,7 +268,7 @@ export function useOverflowItems<T extends { id: string }>(
     const handleResize = () => {
       if (rafId.current !== null) cancelAnimationFrame(rafId.current);
       rafId.current = requestAnimationFrame(() => {
-        recomputeRef.current(container.getBoundingClientRect().width);
+        recomputeRef.current(contentWidth(container));
         rafId.current = null;
       });
     };
