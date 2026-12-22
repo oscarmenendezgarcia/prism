@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { useAppStore } from '@/stores/useAppStore';
@@ -130,7 +131,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
         {canEdit && source && (
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="issue-source-replace">Replace the source with another artifact of this space</label>
-            <select
+            <Select inset={2} icon="xs"
               id="issue-source-replace"
               value=""
               onFocus={load}
@@ -142,7 +143,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               <option value="">Replace…</option>
               {space === null && <option value="" disabled>Loading…</option>}
               {space?.filter((a) => a.id !== source.id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            </Select>
             <button
               type="button"
               className={SMALL_ACTION}
@@ -187,7 +188,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <label className="sr-only" htmlFor="issue-source-link">Link an artifact of this space</label>
-            <select
+            <Select inset={3} icon="xs"
               id="issue-source-link"
               value=""
               onFocus={load}
@@ -200,7 +201,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               {space === null && <option value="" disabled>Loading…</option>}
               {space?.length === 0 && <option value="" disabled>This space has none yet</option>}
               {space?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            </Select>
             <Button
               variant="secondary"
               size="sm"

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BulkChanges, Priority, Status } from '@/types';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { useAppStore } from '@/stores/useAppStore';
 import { useListStore } from '@/stores/useListStore';
@@ -15,7 +16,7 @@ import { assigneeLabel } from '@/utils/agents';
 import { PRIORITIES } from '@/utils/issues';
 
 const NO_STATUSES: Status[] = [];
-const SELECT = 'h-7 max-w-[7.5rem] pl-2 pr-1 rounded-md border border-border bg-surface text-xs text-text-primary cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50';
+const SELECT = 'h-7 max-w-[7.5rem] rounded-md border border-border bg-surface text-xs text-text-primary cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50';
 const LABEL_INPUT = 'w-full h-8 px-2 rounded-md border border-border bg-surface text-sm text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50';
 
 export function BulkBar({ onDone }: { onDone: () => void }) {
@@ -97,7 +98,7 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
       ) : (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2">
           <span role="status" data-testid="bulk-count" className="text-xs font-medium text-text-primary whitespace-nowrap">{n} selected</span>
-          <select
+          <Select inset={2} icon="xs"
             value=""
             disabled={busy}
             aria-label="Change status"
@@ -110,19 +111,21 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
           >
             <option value="" disabled>Status</option>
             {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          </Select>
           <span className="inline-flex" data-testid="bulk-assignee">
             <AssigneeSelect
               id="bulk-assignee"
               value=""
               placeholder="Assignee"
+              inset={2}
+              icon="xs"
               disabled={busy}
               aria-label="Change assignee"
               className={SELECT}
               onChange={(assigned) => ask({ assigned }, assigned ? `assign to ${assigneeLabel(assigned)}` : 'unassign')}
             />
           </span>
-          <select
+          <Select inset={2} icon="xs"
             value=""
             disabled={busy}
             aria-label="Change priority"
@@ -135,7 +138,7 @@ export function BulkBar({ onDone }: { onDone: () => void }) {
           >
             <option value="" disabled>Priority</option>
             {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </select>
+          </Select>
           <Button variant="secondary" size="sm" onClick={() => setLabelsOpen((was) => !was)} aria-expanded={labelsOpen} data-testid="bulk-labels-button">Labels</Button>
           <button
             type="button"

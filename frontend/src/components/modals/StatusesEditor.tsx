@@ -5,6 +5,7 @@
 import { own } from '@/utils/issues';
 import React, { useRef } from 'react';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import type { Status, StatusCategory } from '@/types';
 
 export interface StatusRow {
@@ -79,14 +80,15 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
             onChange={(e) => update(row.rowKey, { name: e.target.value })}
             className={`${fieldClass} flex-1 min-w-0`}
           />
-          <select
+          <Select inset={2}
             value={row.category}
             aria-label={`Category of ${row.name || 'this status'}`}
             onChange={(e) => update(row.rowKey, { category: e.target.value as StatusCategory })}
-            className={`${fieldClass} w-[118px] flex-shrink-0`}
+            className={`${fieldClass} w-full`}
+            wrapperClassName="w-[118px] flex-shrink-0"
           >
             {CATEGORY_LABELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </select>
+          </Select>
           <button type="button" className={iconButton} disabled={i === 0} aria-label={`Move ${row.name} up`} onClick={() => moveRow(i, i - 1)}>
             <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">arrow_upward</span>
           </button>
@@ -110,7 +112,7 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
           <span className="flex-1">
             «{status.name}» is being removed. Move its {own(counts, status.id)} issue{counts[status.id] === 1 ? '' : 's'} to
           </span>
-          <select
+          <Select inset={2}
             value={moves[status.id] ?? ''}
             onChange={(e) => onMoveChange(status.id, e.target.value)}
             aria-label={`Where the issues of ${status.name} go`}
@@ -118,7 +120,7 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
           >
             <option value="" disabled>Choose…</option>
             {saved.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          </Select>
         </label>
       ))}
 

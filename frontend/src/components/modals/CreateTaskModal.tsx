@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
+import { Select } from '@/components/shared/Select';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { useAppStore } from '@/stores/useAppStore';
@@ -209,18 +210,18 @@ export function CreateTaskModal() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="input-priority" className={labelClass}>Priority</label>
-              <select
+              <Select inset={3} wrapperClassName="w-full"
                 id="input-priority"
                 className={baseInputClass}
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as Priority)}
               >
                 {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <label htmlFor="input-epic" className={labelClass}>Epic</label>
-              <select
+              <Select inset={3} wrapperClassName="w-full"
                 id="input-epic"
                 className={baseInputClass}
                 value={type === 'epic' ? '' : epicId}
@@ -229,7 +230,7 @@ export function CreateTaskModal() {
               >
                 <option value="">None</option>
                 {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <label htmlFor="input-due" className={labelClass}>Due date</label>
@@ -249,7 +250,7 @@ export function CreateTaskModal() {
               <label htmlFor="input-assigned" className={labelClass}>
                 Assignee
               </label>
-              <AssigneeSelect id="input-assigned" className={baseInputClass} value={assigned} onChange={setAssigned} />
+              <AssigneeSelect id="input-assigned" inset={3} wrapperClassName="w-full" className={baseInputClass} value={assigned} onChange={setAssigned} />
             </div>
             <div>
               <label htmlFor="input-labels" className={labelClass}>Labels</label>

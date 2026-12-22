@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { Select, type SelectIcon, type SelectInset } from './Select';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { AGENT_IDS, AGENT_NAMES, agentIsOn, agentOf } from '@/utils/agents';
@@ -21,11 +22,15 @@ interface AssigneeSelectProps {
   disabled?: boolean;
   /** The harness that holds the issue for this member: its option reads «Codex · Pam», as in «B · Papel». */
   heldBy?: string;
+  /** Its padding and chevron: see Select. Bordered fields use 2. */
+  inset?: SelectInset;
+  icon?: SelectIcon;
+  wrapperClassName?: string;
 }
 
 const NOT_CHOSEN = '\u0000';
 
-export function AssigneeSelect({ id, value, onChange, className, 'aria-label': ariaLabel, placeholder, disabled, heldBy }: AssigneeSelectProps) {
+export function AssigneeSelect({ id, value, onChange, className, 'aria-label': ariaLabel, placeholder, disabled, heldBy, inset = 2, icon, wrapperClassName }: AssigneeSelectProps) {
   const people = useAuthStore((s) => s.people);
   const loadPeople = useAuthStore((s) => s.loadPeople);
   const space = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId));
@@ -52,7 +57,7 @@ export function AssigneeSelect({ id, value, onChange, className, 'aria-label': a
   const elsewhere = !!value && !harness && !executorValue && !active.some((p) => p.name === value);
 
   return (
-    <select id={id} value={placeholder ? NOT_CHOSEN : shown} onChange={(e) => onChange(e.target.value)} className={className} aria-label={ariaLabel} disabled={disabled}>
+    <Select id={id} inset={inset} icon={icon} wrapperClassName={wrapperClassName} value={placeholder ? NOT_CHOSEN : shown} onChange={(e) => onChange(e.target.value)} className={className} aria-label={ariaLabel} disabled={disabled}>
       {placeholder && <option value={NOT_CHOSEN} disabled>{placeholder}</option>}
       <option value="">Unassigned</option>
       {elsewhere && <option value={value}>{value} (no account)</option>}
@@ -69,6 +74,6 @@ export function AssigneeSelect({ id, value, onChange, className, 'aria-label': a
           ))}
         </optgroup>
       )}
-    </select>
+    </Select>
   );
 }
