@@ -154,6 +154,22 @@ describe('agent tokens', () => {
     assert.equal((await t.api('GET', t.url(task), { cookie: t.bea.cookie })).status, 200);
   });
 
+  test('an agent moves its issue to Done with PUT, and a POST is told so (PB-20)', async () => {
+    const agent = await t.agentFor(t.bea);
+    const task = await t.issue('Merged already');
+    const wrong = await agent.call('POST', t.url(task, '/move'), { body: { to: 'done' } });
+    assert.equal(wrong.status, 403);
+    assert.deepEqual(wrong.json.error.allowed, ['PUT']);
+    assert.match(wrong.json.error.message, /Not POST; on this route it may use PUT\./);
+    const right = await agent.call('PUT', t.url(task, '/move'), { body: { to: 'done' } });
+    assert.equal(right.status, 200);
+    assert.equal(right.json.to, 'done');
+    // What no other method writes keeps the plain refusal.
+    const space = await agent.call('POST', '/api/v1/spaces', { body: { name: 'Nope' } });
+    assert.equal(space.json.error.message, 'This token does not allow this.');
+    assert.equal(space.json.error.allowed, undefined);
+  });
+
   test('a token for some spaces knows of no others', async () => {
     const agent = await t.agentFor(t.bea, { harness: 'pi', spaceIds: [t.space.id] });
     assert.deepEqual((await agent.call('GET', '/api/v1/spaces')).json.map((s) => s.id), [t.space.id]);

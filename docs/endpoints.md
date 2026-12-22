@@ -188,3 +188,5 @@ Response shape:
 ```json
 { "error": { "code": "SCREAMING_SNAKE_CASE", "message": "Human-readable." } }
 ```
+
+A `403 FORBIDDEN` for a method that the caller may not use, on a route where another method writes (a `POST` to `…/move`, which is `PUT`), carries `allowed` with those methods and says them in `message`: `{ "code": "FORBIDDEN", "message": "This token does not allow this. Not POST; on this route it may use PUT.", "allowed": ["PUT"] }`.

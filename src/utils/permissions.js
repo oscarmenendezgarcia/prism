@@ -146,4 +146,19 @@ function mayRequest(user, method, urlPath) {
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 
-module.exports = { agentMayRequest, leastRole, mayRequest, runMayRequest };
+const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+/**
+ * The other methods that would write to this path, for a refusal that says which one to use:
+ * a `POST …/move` from an agent is refused, and `PUT` is the one that moves.
+ *
+ * @param {object} user
+ * @param {string} method - The one refused.
+ * @param {string} urlPath
+ * @returns {string[]}
+ */
+function otherWritesAllowed(user, method, urlPath) {
+  return WRITES.filter((other) => other !== method && mayRequest(user, other, urlPath));
+}
+
+module.exports = { agentMayRequest, leastRole, mayRequest, otherWritesAllowed, runMayRequest };
