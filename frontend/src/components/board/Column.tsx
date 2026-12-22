@@ -129,12 +129,12 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       {/* Column header — wireframe S-01/S-02. From sm on the board scrolls every column at once and
           the name stays at its top: opaque, with the page's background, so the cards pass under it
           and its text keeps its subpixel; a drag over the column tints it like the rest of it.
-          It stops where it starts, below the board's top padding, and paints that band too, so
-          no card shows above it. 2px wider each side, as the list is, so no card's ring or shadow
-          shows beside it. */}
+          It takes in the board's top padding (-mt-7, pt-8), so that no card shows above it once
+          stuck: a shadow or a pseudo-element painting that band instead makes Chrome draw its text
+          grey. 2px wider each side, as the list is, so no card's ring or shadow shows beside it. */}
       <div
-        className={`hidden sm:flex sticky top-7 z-10 bg-background shadow-[0_-1.75rem_0_var(--color-background)] items-center gap-2 -mx-0.5 px-1.5 pt-1 pb-4 min-w-0 flex-shrink-0 ${
-          isDragOver ? 'before:absolute before:inset-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50' : ''
+        className={`hidden sm:flex sticky top-0 z-10 bg-background items-center gap-2 -mx-0.5 -mt-7 px-1.5 pt-8 pb-3.5 min-w-0 flex-shrink-0 ${
+          isDragOver ? 'before:absolute before:inset-x-0 before:top-7 before:bottom-0 before:-z-10 before:rounded-t-card before:bg-primary-container/50' : ''
         }`}
         data-testid="column-header"
       >
@@ -154,12 +154,13 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       <div
         ref={listRef}
         role="list"
-        // 2px of room so that the line around a card an agent holds is not cut. It scrolls on the
-        // phone only, where a column is the whole screen; from sm on the board scrolls instead. The
-        // page's own background, opaque: a scroller that overflows gets a layer of its own, and on
+        // 2px of room so that the line around a card an agent holds is not cut (the opaque header
+        // leaves them out of its bottom padding). It scrolls on the phone only, where a column is
+        // the whole screen; from sm on the board scrolls instead. The page's own background,
+        // opaque: a scroller that overflows gets a layer of its own, and on
         // a transparent one Chrome draws the text grey instead of with subpixel. Not while a card
         // is dragged over, so the column's tint shows.
-        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 sm:-mt-0.5 ${isDragOver ? '' : 'bg-background'}`}
+        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {tasks.length === 0 ? (

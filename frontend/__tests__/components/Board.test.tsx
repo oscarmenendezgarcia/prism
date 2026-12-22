@@ -177,7 +177,7 @@ describe('Board — rendering', () => {
       expect(panel).toHaveClass('h-full', 'sm:h-auto');
       const list = within(panel).getByRole('list');
       expect(list).toHaveClass('flex-1', 'overflow-y-auto', 'sm:overflow-y-visible');
-      expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-7', 'bg-background');
+      expect(within(panel).getByTestId('column-header')).toHaveClass('sticky', 'top-0', '-mt-7', 'pt-8', 'bg-background');
     }
   });
 });
