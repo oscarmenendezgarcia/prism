@@ -17,8 +17,9 @@ issues. It is a client of the REST API: what a tool may do is what its token may
   agent gets says why
 - **`PRISM_TOKEN`:** the token itself, instead of the file (it wins when both are set)
 - **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
-- **Claude Code:** `prism init --token <agent token>` writes `mcpServers.prism` to
-  `~/.claude.json` (user scope) with the token; see [Configuration](#configuration)
+- **Connecting an agent:** `prism init --harness <claude|hermes|pi|codex> --token-file <file>`
+  writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
+  see [`harnesses.md`](harnesses.md)
 
 The Prism server must be running.
 
@@ -180,15 +181,15 @@ page2 = kanban_list_tasks({ limit: 20, cursor: page1.nextCursor })
 
 ## Configuration
 
-Claude Code, with Prism installed globally:
+Each agent, with its own agent token in a file only you can read:
 
 ```bash
-claude mcp add --scope user prism -e PRISM_TOKEN=<agent token> \
-  -- node "$(npm root -g)/prism-kanban/mcp/mcp-server.js"
+prism init --harness <claude|hermes|pi|codex> --token-file ~/.config/prism/<agent>.token
 ```
 
-Or by hand, in `~/.claude.json` or a project's `.mcp.json`. Any harness that runs stdio MCP
-servers takes the same three things: the command, the path, and the token.
+It writes the entry where that agent's harness reads it for it alone ([`harnesses.md`](harnesses.md)).
+By hand, any harness that runs stdio MCP servers takes the same three things: the command, the
+path, and the token file.
 
 ```json
 {
@@ -196,7 +197,7 @@ servers takes the same three things: the command, the path, and the token.
     "prism": {
       "command": "node",
       "args": ["/absolute/path/to/prism-kanban/mcp/mcp-server.js"],
-      "env": { "PRISM_TOKEN": "<agent token>" }
+      "env": { "PRISM_TOKEN_FILE": "/home/you/.config/prism/<agent>.token" }
     }
   }
 }

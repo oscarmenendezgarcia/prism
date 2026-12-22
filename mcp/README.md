@@ -16,15 +16,12 @@ An agent acts as the member its token belongs to, so it needs an **agent token**
 *user menu → API tokens*, for the harness and the spaces it may work in. Then:
 
 ```bash
-prism init --token <agent token>     # writes the `prism` entry in ~/.claude.json
+(umask 077; cat > ~/.config/prism/ares.token)    # paste the agent token
+prism init --harness claude --token-file ~/.config/prism/ares.token   # or hermes, pi, codex
 ```
 
-or by hand, with the path of the installed server:
-
-```bash
-PRISM_MCP="$(npm root -g)/prism-kanban/mcp/mcp-server.js"
-claude mcp add --scope user prism -e PRISM_TOKEN=<agent token> -- node "$PRISM_MCP"
-```
+It writes the server where that agent's harness reads it for it alone, with the path of the
+token file, never the token ([`docs/harnesses.md`](../docs/harnesses.md)).
 
 Two variables go to the server process:
 

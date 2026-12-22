@@ -1,69 +1,59 @@
-# Connect a harness
+# Connect an agent
 
 An agent takes issues from any harness that speaks MCP, through Prism's MCP server
 (`mcp/mcp-server.js`, stdio). A harness without MCP uses the REST API with
 `Authorization: Bearer <token>` ([`endpoints.md`](endpoints.md)). What the agent does, step by
 step: [`agent-contract.md`](agent-contract.md).
 
-## Before any harness
+**One agent, one token, one place only it reads.** A claim is kept alive by any call of the same
+token, so two agents sharing a token keep each other's claims; and a token in a configuration
+that several agents read is a token all of them send. So each agent gets its own agent token, in
+a file of its own, and its harness gets the path of that file (`PRISM_TOKEN_FILE`), never the
+token, in the configuration it reads for that agent alone.
 
-1. In Prism, *user menu → API tokens*: make an **agent token** for the harness, and the spaces
-   it may work in. It acts as you, never above member; the board shows «Harness · You».
-2. Find the MCP server of your install:
+## 1. A token file for the agent
 
-   ```bash
-   echo "$(npm root -g)/prism-kanban/mcp/mcp-server.js"
-   ```
-
-3. Two variables go to the server: `PRISM_TOKEN`, the agent token, and `KANBAN_API_URL` when
-   Prism is not at `http://localhost:3000/api/v1`.
-
-Below, `$PRISM_MCP` is that path and `$TOKEN` the agent token. A token typed in a command stays in
-the shell's history: set it in the environment first if that matters to you.
-
-## Claude Code
+In Prism, *user menu → API tokens*: make an **agent token** for the harness and the spaces it may
+work in. It acts as you, never above member; the board shows «Harness · You». Save it where only
+you can read it:
 
 ```bash
-prism init --token "$TOKEN"
-# or, by hand:
-claude mcp add --scope user prism -e PRISM_TOKEN="$TOKEN" -- node "$PRISM_MCP"
+mkdir -p ~/.config/prism
+(umask 077; cat > ~/.config/prism/ares.token)   # paste the token, Enter, Ctrl-D
 ```
 
-Codync bots run on Claude Code: give them the same entry.
-
-## Codex
+## 2. `prism init --harness`
 
 ```bash
-codex mcp add prism --env PRISM_TOKEN="$TOKEN" -- node "$PRISM_MCP"
+prism init --harness <claude|hermes|pi|codex> --token-file ~/.config/prism/ares.token \
+  [--url http://prism.lan:3000] [--name prism]
 ```
 
-Or in `~/.codex/config.toml`:
+It writes the Prism MCP server, with the path of the token file, where that harness reads it
+**for this agent alone**, keeping every other server and setting of the file; running it again
+changes nothing. Then it asks the harness to list the server. Start a new session of the agent
+to use it.
 
-```toml
-[mcp_servers.prism]
-command = "node"
-args = ["/path/to/prism-kanban/mcp/mcp-server.js"]
-env = { PRISM_TOKEN = "<agent token>" }
-```
+| Harness | Where it goes (`prism init` options) | Checked with | Prism's rules reach the agent |
+|---|---|---|---|
+| Claude Code | `~/.claude.json`, under this project (`--scope local`, the default: run it from the agent's folder; a subfolder or a worktree of a repository counts as its main checkout, as Claude Code does). `--scope project`: `./.mcp.json`, for the repository (a path, no secret). `--scope user` only if this user runs a single agent | `claude mcp get prism` | Whole, as the server's `instructions` |
+| Hermes | `config.yaml` of the agent's profile: `--profile <p>` (`~/.hermes/profiles/<p>/`), or `HERMES_HOME`. Never `~/.hermes/config.yaml`, which every Hermes agent of the user shares: `prism init` refuses it | `hermes mcp test prism` | Not as `instructions`: through `kanban_agent_rules`, which the descriptions of `kanban_find_issues` and `kanban_claim_task` point to |
+| pi | `./.pi/mcp.json` of the project (pi reads it once you start pi there and trust the project). `--global`: `$PI_CODING_AGENT_DIR/mcp.json` (default `~/.pi/agent`), when that pi is this agent's alone | `pi mcp list` | The first line of `instructions`, which says to call `kanban_agent_rules` |
+| Codex | `config.toml` of the agent's `CODEX_HOME` (`--codex-home <dir>` or `CODEX_HOME`), or `--scope project`: `./.codex/config.toml`. `~/.codex` only with `--codex-home ~/.codex`, when this user runs a single Codex agent | `codex mcp list` | — (not tested yet) |
 
-## OpenCode
+`prism init --token` is gone: it wrote the token into the user scope of `~/.claude.json`, which
+every Claude Code session of that user reads and sends.
+
+## By hand
+
+The entry is the same everywhere: command `node`, argument the path of `mcp/mcp-server.js`
+(`echo "$(npm root -g)/prism-kanban/mcp/mcp-server.js"`), and the variables `PRISM_TOKEN_FILE`
+(the token file) and `KANBAN_API_URL` (when Prism is not at `http://localhost:3000/api/v1`).
+`PRISM_TOKEN` (the token itself) still works, and wins over the file, but puts the token in the
+configuration. OpenCode, which `prism init` does not write yet:
 
 ```bash
-opencode mcp add --global prism --env PRISM_TOKEN="$TOKEN" -- node "$PRISM_MCP"
-```
-
-## pi
-
-```bash
-pi mcp add prism --env PRISM_TOKEN="$TOKEN" -- node "$PRISM_MCP"
-pi mcp list        # checks that it starts and lists its tools
-```
-
-## Hermes
-
-```bash
-hermes mcp add prism --env PRISM_TOKEN="$TOKEN" -- node "$PRISM_MCP"
-hermes mcp test prism
+opencode mcp add prism --env PRISM_TOKEN_FILE="$HOME/.config/prism/ares.token" -- node "$PRISM_MCP"
 ```
 
 ## Then
@@ -79,10 +69,13 @@ To keep an issue for one harness, assign it to that harness («Codex»): only it
 
 The rules of that loop come from Prism, in the `instructions` of the MCP server. Claude Code puts
 them in the agent's context; pi only their first line; Hermes none
-([`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). For those, and for agents on the
-REST API, one line in the agent's own instructions is enough: «You work with Prism: follow the
-rules Prism serves. If they are not already in your context as the instructions of its MCP server,
-read them first with GET /api/v1/agent-instructions.»
+([`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). For those, the server also gives
+them as the tool `kanban_agent_rules`, and the first line of its `instructions` and the
+descriptions of `kanban_find_issues` and `kanban_claim_task` say to call it once before the first
+task. Agents on the REST API read them with `GET /api/v1/agent-instructions`: one line in their
+own instructions is enough: «You work with Prism: follow the rules Prism serves. If they are not
+already in your context as the instructions of its MCP server, read them first with GET
+/api/v1/agent-instructions.»
 
 ## Tested
 
@@ -96,3 +89,4 @@ read them first with GET /api/v1/agent-instructions.»
 What «the loop» means, checked each time against the board and its history rather than the
 agent's own words: `kanban_find_issues` with `claimable` → `kanban_claim_task` →
 `kanban_report_progress` → `kanban_block_task` → `kanban_report_progress` → `kanban_submit_task`.
+| `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, 22 tools) confirm the server; Codex is not installed there, so its writer is tested on the file only. No configuration holds the token |

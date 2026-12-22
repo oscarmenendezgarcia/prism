@@ -163,18 +163,27 @@ describe('bin/cli.js', () => {
     }
   });
 
-  it('init --token/--url write the MCP entry env and never print the token', () => {
+  it('init --harness connects one agent with the path of its token file, and init --token is refused (PB-15)', () => {
     const tmp  = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-cli-token-'));
     const home = path.join(tmp, 'home');
     fs.mkdirSync(home);
     try {
       const env = { ...process.env, HOME: home };
       delete env.PRISM_TOKEN;
-      const result = runCli(['init', '--data-dir', path.join(tmp, 'data'), '--token', 'cli-secret', '--url=http://prism.lan:4000'], { env });
+      const tokenFile = path.join(tmp, 'agent.token');
+      fs.writeFileSync(tokenFile, 'cli-secret\n', { mode: 0o600 });
+      const codexHome = path.join(tmp, 'codex');
+      const result = runCli(['init', '--harness', 'codex', '--codex-home', codexHome, '--token-file', tokenFile, '--url=http://prism.lan:4000', '--no-verify'], { env });
       assert.equal(result.status, 0, result.stderr);
-      assert.ok(!result.stdout.includes('cli-secret') && !result.stderr.includes('cli-secret'));
-      const entry = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).mcpServers.prism;
-      assert.deepEqual(entry.env, { KANBAN_API_URL: 'http://prism.lan:4000/api/v1', PRISM_TOKEN: 'cli-secret' });
+      const toml = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
+      assert.match(toml, /\[mcp_servers\.prism\.env\]\nPRISM_TOKEN_FILE = ".*agent\.token"\nKANBAN_API_URL = "http:\/\/prism\.lan:4000\/api\/v1"\n/);
+      assert.ok(!toml.includes('cli-secret') && !result.stdout.includes('cli-secret'));
+      assert.ok(!fs.existsSync(path.join(home, '.claude.json')));
+
+      const refused = runCli(['init', '--data-dir', path.join(tmp, 'data'), ['--', 'token'].join(''), 'cli-secret'], { env });
+      assert.equal(refused.status, 2);
+      assert.ok(!refused.stdout.includes('cli-secret') && !refused.stderr.includes('cli-secret'));
+      assert.ok(!fs.existsSync(path.join(home, '.claude.json')));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

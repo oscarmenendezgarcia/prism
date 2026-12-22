@@ -40,15 +40,16 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
 
 1. In Prism, *user menu → API tokens*: make an **agent token** for the harness and the spaces it
    may work in.
-2. Register the MCP server (`mcp/mcp-server.js`, stdio) in the harness, with the token in
-   `PRISM_TOKEN`. For Claude Code, with Prism installed globally:
+2. Save it in a file only you can read and register the MCP server (`mcp/mcp-server.js`,
+   stdio) for that agent, with the path of the file. For Claude Code, with Prism installed globally:
 
    ```bash
-   claude mcp add --scope user prism -e PRISM_TOKEN=<agent token> \
-     -- node "$(npm root -g)/prism-kanban/mcp/mcp-server.js"
+   (umask 077; cat > ~/.config/prism/agent.token)      # paste the agent token
+   prism init --harness claude --token-file ~/.config/prism/agent.token
    ```
 
-   Or `prism init --token <agent token>`, which writes the `prism` entry in `~/.claude.json`.
+   Also `--harness hermes`, `pi` or `codex`: each agent its own token file, written where its
+   harness reads it for that agent alone ([`docs/harnesses.md`](docs/harnesses.md)).
 3. Ask the agent to take work. The loop: `kanban_find_issues` with `claimable: true` →
    `kanban_claim_task` → `kanban_report_progress` → `kanban_block_task` with a reason when it
    waits for a person → `kanban_submit_task` with the PR. `kanban_release_task` lets go.
@@ -92,7 +93,8 @@ The MCP server reads `PRISM_TOKEN` (the agent token) and `KANBAN_API_URL` (defau
 ```bash
 prism start                     # start the server
 prism stop                      # stop it (--force to kill it)
-prism init --token <t>          # data directory, server, and the MCP entry for Claude Code
+prism init                      # data directory and server
+prism init --harness <h> --token-file <f>   # connect one agent (claude, hermes, pi, codex)
 prism reset-password <email>    # a link to set a new password
 prism doctor                    # check the runtime (--json)
 prism update                    # the newest of your channel: @next on the beta, else @latest
