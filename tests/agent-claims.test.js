@@ -1017,7 +1017,7 @@ describe('the rules Prism serves to agents', () => {
     const res = await agent.call('GET', '/api/v1/agent-instructions');
     assert.equal(res.status, 200);
     assert.equal(res.json.text, `${baseInstructions()}\n`);
-    for (const said of ['kanban_create_task', 'kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task',
+    for (const said of ['kanban_list_spaces', 'spaceId', 'kanban_create_task', 'kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task',
       'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', '/claim', '/progress', '/block', '/submit', '/move']) {
       assert.ok(res.json.text.includes(said), said);
     }

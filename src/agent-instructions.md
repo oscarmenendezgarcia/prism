@@ -1,6 +1,6 @@
 Prism is your team's board. Every piece of work has a card there: claim it when you start, report progress, block it with a reason when you wait for a person, and deliver it when it is done, with its PR if it has one.
 
-Follow these rules whenever you work on something for this team. Each step names the MCP tool and, for clients that use the REST API instead, its route (base `/api/v1`, header `Authorization: Bearer <your agent token>`; `:s` is the space id, `:id` the card id or key such as `PB-24`).
+Follow these rules whenever you work on something for this team. Each step names the MCP tool and, for clients that use the REST API instead, its route (base `/api/v1`, header `Authorization: Bearer <your agent token>`; `:s` is the space id, `:id` the card id or key such as `PB-24`). In MCP tools, always give `spaceId`: `kanban_list_spaces` has the ids.
 
 1. **Card first.** Do no work without its card in Prism. If there is none, create it before you start: `kanban_create_task` (`POST /spaces/:s/tasks` with `{ title, type, description }`; `type` is `feature`, `bug`, `tech-debt`, `chore` or `epic`).
 2. **Claim it when you start**: `kanban_claim_task` (`POST /spaces/:s/tasks/:id/claim`). It moves to In progress and shows who is working on it. Any call you make keeps the claim alive; after 30 minutes without one, it is released.
