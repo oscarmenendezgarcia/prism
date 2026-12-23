@@ -450,6 +450,8 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
     expect(b).toMatch(/border-block:\s*calc\(\(var\(--spacing-touch\) - var\(--touch-seen\)\) \/ 2\) solid transparent/);
     expect(b).toMatch(/margin-block:\s*calc\(\(var\(--touch-seen\) - var\(--spacing-touch\)\) \/ 2\)/);
     expect(b).toMatch(/background-clip:\s*padding-box/);
+    // El anillo de foco (ring-*) rodea lo que se ve: si no, tapa la etiqueta del campo.
+    expect(b).toMatch(/--tw-ring-inset:\s*inset/);
   });
 });
 

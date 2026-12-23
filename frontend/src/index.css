@@ -688,6 +688,7 @@ html.dark {
   border-block: calc((var(--spacing-touch) - var(--touch-seen)) / 2) solid transparent;
   margin-block: calc((var(--touch-seen) - var(--spacing-touch)) / 2);
   background-clip: padding-box;
+  --tw-ring-inset: inset; /* the focus ring goes around what is seen, not around the zone */
 }
 
 /* A filled pill with touch-pad and no side border (the type chip): its background stops at the
