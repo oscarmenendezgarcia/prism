@@ -3,6 +3,7 @@ name: Docker image
 # A tag publishes the image on GHCR: a pre-release such as v2.0.0-beta.1 as :next and its
 # version; a release such as v2.0.0 as :2, :2.0, :2.0.0 and :latest. Tags are put by hand,
 # when a release is approved. A pull request that touches the image only builds it.
+# Each platform builds on a runner of its own: under emulation, npm crashes now and then.
 on:
   push:
     tags: ['v2.*']
@@ -18,15 +19,26 @@ concurrency:
   group: docker-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/prism
+
 jobs:
-  image:
-    name: Build${{ startsWith(github.ref, 'refs/tags/') && ' and publish' || '' }}
-    runs-on: ubuntu-latest
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    outputs:
+      tags: ${{ steps.meta.outputs.tags }}
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
       - name: Sign in to GHCR
@@ -40,7 +52,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/prism
+          images: ${{ env.IMAGE }}
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
@@ -49,15 +61,19 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-') }}
             type=raw,value=next,enable=${{ startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-') }}
 
-      - uses: docker/build-push-action@v6
+      # Pushed without a tag: `publish` puts the tags on both platforms together.
+      - id: image
+        uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ startsWith(github.ref, 'refs/tags/') }}
-          tags: ${{ steps.meta.outputs.tags }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ startsWith(github.ref, 'refs/tags/') }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.arch }},mode=max
+
+      - id: digest
+        run: echo "${{ matrix.arch }}=${{ steps.image.outputs.digest }}" >> "$GITHUB_OUTPUT"
 
       - name: The image starts and answers
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -68,3 +84,23 @@ jobs:
           curl -fs http://127.0.0.1:3000/api/v1/auth/status
           docker exec prism test -s /data/setup-code
           docker exec prism prism --help >/dev/null
+
+  publish:
+    name: Publish
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: One image for both platforms, with its tags
+        env:
+          TAGS: ${{ needs.build.outputs.tags }}
+        run: |
+          docker buildx imagetools create $(printf -- '--tag %s ' $TAGS) \
+            "$IMAGE@${{ needs.build.outputs.amd64 }}" "$IMAGE@${{ needs.build.outputs.arm64 }}"
