@@ -382,8 +382,8 @@ describe('SavedFilters', () => {
   it('with nothing on, there is nothing to save, and it says how', async () => {
     render(<Saved />);
     const panel = await openPanel();
+    await waitFor(() => expect(panel.textContent).toContain('Choose some filters'));
     expect(screen.queryByTestId('save-filter')).toBeNull();
-    expect(panel.textContent).toContain('Choose some filters');
   });
 
   it('a refused name stays in the dialog, with the reason', async () => {

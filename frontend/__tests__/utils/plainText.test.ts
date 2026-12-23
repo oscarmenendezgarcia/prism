@@ -59,14 +59,10 @@ describe('plainText', () => {
     expect(plainText(markdown)).toBe('');
   });
 
-  it('only reads the start of a very long description', () => {
-    expect(plainText('word '.repeat(50000)).length).toBeLessThanOrEqual(500);
-  });
-
-  it('reads a board full of descriptions without slowing it down', () => {
-    const description = '## Problem\n\nThe **login** fails with `POST /login`.\n\n- Only on mobile\n- [link](https://x.dev)\n\n'.repeat(10);
-    const start = performance.now();
-    for (let i = 0; i < 500; i++) plainText(description + i);
-    expect(performance.now() - start).toBeLessThan(3000);
+  it('only parses the start of a very long description, so that a board full of them stays fast', () => {
+    // The parser makes a link of `[docs][1]` only if it reaches the definition, at the very end.
+    const text = plainText(`[docs][1] ${'word '.repeat(50000)}\n\n[1]: https://x.dev`);
+    expect(text).toMatch(/^\[docs\]\[1\] word/);
+    expect(text.length).toBeLessThanOrEqual(500);
   });
 });
