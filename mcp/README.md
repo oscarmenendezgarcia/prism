@@ -67,6 +67,12 @@ PRISM_TOKEN_FILE=~/.config/prism/agent.token node mcp/mcp-server.js
 
 `mcp/` keeps its own `package.json` for being installed on its own (`cd mcp && npm install`).
 
+## The tools as JSON Schema
+
+The tools are defined in `tools.js`. After changing one, run `npm run tools:export` (in `mcp/`) to
+rewrite `tools.schema.json`, which the server serves to the ⌘K bar
+(`GET /api/v1/command-bar/tools`, see `docs/command-bar-contract.md`). A test fails until you do.
+
 ## Tests
 
 ```bash

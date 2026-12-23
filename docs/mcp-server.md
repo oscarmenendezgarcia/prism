@@ -102,7 +102,7 @@ Documents of a space that issues come from (a plan, a design) or that an issue p
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_comment` | `spaceId`, `taskId`, `text` | `author` (def `'user'`) | Add a note: the only kind of comment. An agent asks in its own harness, and uses `kanban_block_task` to say it waits for a person. Returns the comment. |
+| `kanban_add_comment` | `spaceId`, `taskId`, `text` | `type` (only `'note'`), `author` (def `'user'`) | Add a note: the only kind of comment. An agent asks in its own harness, and uses `kanban_block_task` to say it waits for a person. Returns the comment. |
 
 ## Attachments
 
