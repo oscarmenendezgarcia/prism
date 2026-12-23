@@ -7,9 +7,13 @@
  * starts from the left one. The select keeps the keyboard, the native list and the focus ring.
  *
  * The horizontal padding is the component's: whatever px-/pl-/pr- the caller passes is dropped.
+ *
+ * Under a finger the select's own text is 16px and transparent, so that Safari on the iPhone does
+ * not zoom in on it (index.css, «Fields under a finger»), and the label drawn over it, in the size
+ * the caller asked for, is what is seen and what gives the control its width.
  */
 
-import { forwardRef, type SelectHTMLAttributes } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type SelectHTMLAttributes } from 'react';
 
 /** The padding on each side, in spacing units: where the text starts, and where the chevron ends. */
 export type SelectInset = 0 | 2 | 3;
@@ -32,6 +36,10 @@ const SIZE: Record<SelectIcon, string> = { xs: 'text-[15px]', sm: 'text-[18px]' 
  *  variant before it (sm:, hover:, [@media…]:, data-[…]:) and either form of !important. */
 export const PADDING_X = /(^|\s)!?(?:(?:\[[^\]\s]*\]|[\w-]+(?:-\[[^\]\s]*\])?):)*!?-?p[xlrse]-\S+/g;
 
+/** What the caller says of the text (text-xs, font-bold, text-text-primary…), for the drawn label:
+ *  only plain text-* and font-* classes, without variants (sm:text-xs would not reach it). */
+const textClasses = (className: string) => className.split(/\s+/).filter((c) => /^(text|font)-/.test(c)).join(' ');
+
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   inset: SelectInset;
   icon?: SelectIcon;
@@ -42,18 +50,34 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { inset, icon = 'sm', className = '', wrapperClassName = '', iconClassName = 'text-text-secondary', children, ...rest },
+  { inset, icon = 'sm', className = '', wrapperClassName = '', iconClassName = 'text-text-secondary', onChange, children, ...rest },
   ref,
 ) {
+  const select = useRef<HTMLSelectElement>(null);
+  useImperativeHandle(ref, () => select.current!, []);
+  // Read from the select after every render (the value, or the options, may have just changed) and
+  // on a change, which may render nothing here: once React is done with it, since it puts the old
+  // value back when the caller did not take the new one.
+  const [label, setLabel] = useState('');
+  const readLabel = () => setLabel(select.current?.selectedOptions[0]?.text ?? '');
+  useLayoutEffect(readLabel);
+
   return (
-    <span className={`relative inline-flex min-w-0 max-w-full align-middle ${wrapperClassName}`}>
+    <span data-select="" className={`relative inline-flex min-w-0 max-w-full align-middle ${wrapperClassName}`}>
       <select
-        ref={ref}
+        ref={select}
         {...rest}
+        onChange={(e) => { onChange?.(e); queueMicrotask(readLabel); }}
         className={`peer appearance-none ${className.replace(PADDING_X, ' ').trim()} ${START[inset]} ${END[inset][icon]}`}
       >
         {children}
       </select>
+      {/* The text comes from an attribute: in the document, it is said once, by the select. */}
+      <span
+        aria-hidden="true"
+        data-select-label={label}
+        className={`hidden peer-disabled:opacity-40 ${textClasses(className)} ${START[inset]} ${END[inset][icon]}`}
+      />
       <span
         aria-hidden="true"
         data-select-chevron=""

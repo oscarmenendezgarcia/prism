@@ -2,7 +2,7 @@
  * Tests for Select: the app's chevron in place of the browser's arrow.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Select, PADDING_X } from '../../src/components/shared/Select';
 
@@ -46,6 +46,38 @@ describe('Select', () => {
     expect(select.parentElement!.querySelector('[data-select-chevron]')).toHaveClass('right-3', 'text-[15px]');
   });
 
+  it('draws the label of the chosen option for the phone, said only once, and follows the value and the options', () => {
+    const { rerender } = render(
+      <Select inset={2} aria-label="Role" value="member" onChange={() => {}} className="h-6 text-xs font-bold hover:bg-border"><option value="member">Member</option></Select>,
+    );
+    const select = screen.getByRole('combobox', { name: 'Role' });
+    const drawn = select.parentElement!.querySelector('[data-select-label]')!;
+    expect(drawn).toHaveAttribute('data-select-label', 'Member');
+    expect(drawn).toHaveAttribute('aria-hidden', 'true');
+    expect(drawn).toBeEmptyDOMElement();
+    // The caller's text and the select's padding, not its box; hidden unless the pointer is a finger.
+    expect(drawn).toHaveClass('hidden', 'text-xs', 'font-bold', 'pl-2', 'pr-[23px]');
+    expect(drawn).not.toHaveClass('h-6');
+    rerender(<Select inset={2} aria-label="Role" value="admin" onChange={() => {}}><option value="admin">Admin</option><option value="member">Member</option></Select>);
+    expect(drawn).toHaveAttribute('data-select-label', 'Admin');
+    rerender(<Select inset={2} aria-label="Role" value="admin" onChange={() => {}}><option value="admin">Owner</option></Select>);
+    expect(drawn).toHaveAttribute('data-select-label', 'Owner');
+  });
+
+  it('keeps drawing the old label when the caller does not take the change', async () => {
+    renderSelect({ defaultValue: undefined, value: 'member', onChange: () => {} });
+    const select = screen.getByRole('combobox', { name: 'Role' });
+    await act(async () => { fireEvent.change(select, { target: { value: 'admin' } }); });
+    expect(select).toHaveValue('member');
+    expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Member');
+  });
+
+  it('hands its ref to the select', () => {
+    const ref = { current: null as HTMLSelectElement | null };
+    render(<Select ref={ref} inset={2} aria-label="Role"><option>One</option></Select>);
+    expect(ref.current).toBe(screen.getByRole('combobox', { name: 'Role' }));
+  });
+
   it('is still a select for the keyboard and for changes', async () => {
     const onChange = vi.fn();
     renderSelect({ onChange });
@@ -55,6 +87,8 @@ describe('Select', () => {
     fireEvent.change(select, { target: { value: 'admin' } });
     expect(onChange).toHaveBeenCalled();
     expect(select).toHaveValue('admin');
+    // It keeps its own value (defaultValue), and the drawn label follows it all the same.
+    await waitFor(() => expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Admin'));
   });
 
   it('dims the chevron with a disabled select, and takes the layout on its wrapper', () => {
