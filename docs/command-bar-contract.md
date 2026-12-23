@@ -61,7 +61,7 @@ Notas:
 - `labels` en `update_task` **reemplaza** la lista. Tu `mode` (`add|replace`) se queda en la salida del modelo; el cliente calcula la lista final con el snapshot y nunca reenvía `mode`.
 - `harness` admite: `claude-code`, `codex`, `opencode`, `pi`, `hermes`, `codync`, `cursor`, `gemini`, `other` (puede crecer; viene en la `description` del campo).
 - `required` solo nombra campos que salen: `create_task` `title`, `type`; `update_task` `id`; `move_task` `id`, `to`; `add_comment` `taskId`, `text`; `find_issues` ninguno (sin la clave). `add_comment.type` es opcional y el servidor pone `note` si falta.
-- `description` es la del MCP tal cual, aunque nombre campos que no salen (`claimable`, `spaceId`, `mode`…): no los uses.
+- `description` es la del MCP tal cual (la de `mcp/tools.js`), aunque nombre campos que no salen (`claimable`, `spaceId`, `mode`…): no los uses. La única diferencia con lo que ve un agente por MCP: a `kanban_find_issues` el servidor MCP le añade el recordatorio de leer las reglas de Prism (`kanban_agent_rules`), que es para agentes y aquí no va.
 - Borrar (`kanban_delete_task`) no sale: en la barra, borrar va por confirmación explícita, fuera del modelo.
 - Fechas: nunca en el esquema. Si el usuario dice una fecha, la resuelve `dates.py` / el cliente.
 
