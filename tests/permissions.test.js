@@ -311,8 +311,8 @@ describe('attachments cannot read the server', () => {
   });
 
   test('a space with no folder reads no files', async () => {
-    const res = await t.api('POST', '/api/v1/tasks', { cookie: t.admin.cookie, body: { title: 'x', type: 'chore', attachments: [{ name: 'f', type: 'file', content: '/etc/hostname' }] } });
-    assert.equal((await t.api('GET', `/api/v1/tasks/${res.json.id}/attachments/0`, { cookie: t.admin.cookie })).status, 403);
+    const res = await t.api('POST', '/api/v1/spaces/default/tasks', { cookie: t.admin.cookie, body: { title: 'x', type: 'chore', attachments: [{ name: 'f', type: 'file', content: '/etc/hostname' }] } });
+    assert.equal((await t.api('GET', `/api/v1/spaces/default/tasks/${res.json.id}/attachments/0`, { cookie: t.admin.cookie })).status, 403);
   });
 });
 

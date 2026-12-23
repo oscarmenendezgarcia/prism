@@ -630,22 +630,42 @@ async function runTests() {
     }
   });
 
-  await test('DELETE /api/v1/tasks clears only the default space board', async () => {
+  await test('with several spaces, creating or clearing without saying which is refused, and nothing changes', async () => {
     const { port, close } = await startTestServer();
     try {
-      const other = await post(port, '/api/v1/spaces', { name: 'Other' });
+      const kept  = (await post(port, '/api/v1/tasks', { title: 'Default 1', type: 'chore' })).body;
+      const other = (await post(port, '/api/v1/spaces', { name: 'Other' })).body;
 
-      // Create tasks in both spaces.
-      await post(port, '/api/v1/tasks', { title: 'Default 1', type: 'chore' });
-      await createTask(port, other.body.id, { title: 'Other 1' });
+      for (const res of [await post(port, '/api/v1/tasks', { title: 'Where?', type: 'chore', spaceId: other.id }), await del(port, '/api/v1/tasks')]) {
+        assert(res.status === 400, `Expected 400, got ${res.status}`);
+        assert(res.body.error.code === 'SPACE_REQUIRED', `Expected SPACE_REQUIRED, got ${res.body.error.code}`);
+        assert(res.body.error.message.includes('/api/v1/spaces/<space id>/tasks'), 'Should name the route to use');
+        assert(res.body.error.message.includes(`"${other.id}" is the space "Other" (${other.key})`), 'Should list the spaces with their ids');
+        assert(res.body.error.message.includes('"default" is the space "General"'), 'Should list the default space too');
+      }
+      assert((await totalTasksInSpace(port, 'default')) === 1, 'Default space should be as it was');
 
-      await del(port, '/api/v1/tasks');
+      // An issue is in one space only: what names it still works.
+      const moved = await put(port, `/api/v1/tasks/${kept.id}/move`, { to: 'done' });
+      assert(moved.status === 200, 'An issue of the default space can still be moved');
+      assert((await get(port, '/api/v1/tasks')).body.done.length === 1, 'The default space can still be read');
+    } finally {
+      await close();
+    }
+  });
 
-      const defaultCount = await totalTasksInSpace(port, 'default');
-      const otherCount   = await totalTasksInSpace(port, other.body.id);
+  await test('with one space only, it is that one, also when it is not the default', async () => {
+    const { port, close } = await startTestServer();
+    try {
+      const only = (await post(port, '/api/v1/spaces', { name: 'Only' })).body;
+      await del(port, '/api/v1/spaces/default');
 
-      assert(defaultCount === 0, 'Default space should be cleared');
-      assert(otherCount   === 1, 'Other space should be unaffected');
+      const created = await post(port, '/api/v1/tasks', { title: 'Here', type: 'chore' });
+      assert(created.status === 201, `Expected 201, got ${created.status}`);
+      assert((await totalTasksInSpace(port, only.id)) === 1, 'Task should be in the only space');
+
+      const cleared = await del(port, '/api/v1/tasks');
+      assert(cleared.body.deleted === 1, 'The only space should be cleared');
     } finally {
       await close();
     }

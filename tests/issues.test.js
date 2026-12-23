@@ -115,7 +115,7 @@ describe('issues over HTTP', () => {
 
       const { json: general } = await call('GET', '/spaces');
       const own = general.find((s) => s.id === 'default');
-      const task = (await call('POST', '/tasks', { title: 'legacy', type: 'bug' })).json;
+      const task = (await call('POST', '/spaces/default/tasks', { title: 'legacy', type: 'bug' })).json;
       assert.equal(task.key.split('-')[0], own.key);
       assert.equal((await call('GET', `/tasks/${task.key}`)).json.id, task.id);
     });

@@ -181,7 +181,7 @@ Response shape:
 
 ## Legacy routes
 
-`/api/v1/tasks/*` → redirected to default space (backward compat shim).
+`/api/v1/tasks/*` → the only space, or the default one when there are several (backward compat shim). With several, `POST /tasks` and `DELETE /tasks` do nothing and answer 400 `SPACE_REQUIRED`, with the id of each space: use `/spaces/:spaceId/tasks`.
 
 ## Error format
 
