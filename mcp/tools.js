@@ -32,6 +32,15 @@ const spaceIdSchema = z
   );
 
 /**
+ * The space of what creates in one or clears it: mcp-server.js does not guess it (inKnownSpace).
+ */
+const targetSpaceIdSchema = z
+  .string()
+  .optional()
+  .meta({ id: 'TargetSpaceId' })
+  .describe('Id of the space to do it in, from kanban_list_spaces. Required when there is more than one space.');
+
+/**
  * Reusable Zod schema for task IDs used across comment tools.
  * Produces $ref: '#/definitions/TaskId' wherever it is referenced.
  */
@@ -178,7 +187,7 @@ export const tools = {
       dueDate: z.string().nullable().optional().describe('Due date as YYYY-MM-DD. null clears it.'),
       estimate: z.number().nullable().optional().describe('Estimate in points. null clears it.'),
       sourceArtifactId: z.string().optional().describe('Id of the artifact of this space the issue comes from, such as the plan it is a step of (see kanban_add_artifact).'),
-      spaceId: spaceIdSchema,
+      spaceId: targetSpaceIdSchema,
     },
   },
   kanban_update_task: {
@@ -257,9 +266,9 @@ export const tools = {
   },
   kanban_clear_board: {
     description:
-      'Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks. When spaceId is omitted, clears the default space.',
+      'Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks.',
     params: {
-      spaceId: spaceIdSchema,
+      spaceId: targetSpaceIdSchema,
     },
   },
   kanban_list_spaces: {
@@ -383,7 +392,7 @@ export const tools = {
       'Kinds: .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp, .pdf; 5 MB at most. Artifacts never change: the same bytes again are the same artifact, and a new upload with the name of another one is a new artifact (the answer lists them in `sameName`). ' +
       'With taskId and as="source", the issue comes from it; with as="result", it is what the issue produced. To make issues that come from it, create them with its id as sourceArtifactId. One artifact is the result of one issue: if those bytes are already the result of another, the answer says whose in `alreadyResultOf`.',
     params: {
-      spaceId: z.string().optional().describe('Space id. Defaults to the default space.'),
+      spaceId: targetSpaceIdSchema,
       name:    z.string().optional().describe('Its name, with the extension, such as plan.html. Defaults to the name of the file at `path`.'),
       content: z.string().optional().describe('The document, as text. Use this or `path`.'),
       path:    z.string().optional().describe('A file inside your working directory. Use this or `content`.'),
@@ -404,3 +413,46 @@ export const tools = {
     },
   },
 };
+
+// ---------------------------------------------------------------------------
+// What a tool takes from an agent
+// ---------------------------------------------------------------------------
+
+/** The words of a parameter name, however it is written: spaceId and space_id are space, id. */
+const wordsOf = (name) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The parameter a name that is none of them stands for (space_id or space for spaceId), if it is clear. */
+function meantBy(unknown, names) {
+  const said = wordsOf(unknown);
+  const same = names.find((name) => wordsOf(name).join('') === said.join(''));
+  if (same) return same;
+  const near = names.filter((name) => {
+    const words = wordsOf(name);
+    return words.every((word) => said.includes(word)) || said.every((word) => words.includes(word));
+  });
+  return near.length === 1 ? near[0] : null;
+}
+
+/**
+ * The input schema of a tool for agents. A parameter it does not have is an error that names the
+ * right one: ignored, a `space_id` left the issue in another space and nobody heard of it. A tool
+ * without parameters ignores what it is sent, since some clients always send something.
+ *
+ * @param {string} toolName
+ * @returns {z.ZodObject}
+ */
+export function toolInput(toolName) {
+  const { params } = tools[toolName];
+  const names = Object.keys(params);
+  if (names.length === 0) return z.object(params);
+  return z.strictObject(params, {
+    error: ({ code, keys }) => {
+      if (code !== 'unrecognized_keys') return undefined;
+      const unknown = keys.map((key) => {
+        const meant = meantBy(key, names);
+        return `There is no parameter \`${key}\`${meant ? `: use \`${meant}\`` : ''}.`;
+      });
+      return `${unknown.join(' ')} Nothing was done. ${toolName} takes: ${names.join(', ')}.`;
+    },
+  });
+}

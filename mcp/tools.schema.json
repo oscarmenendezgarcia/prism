@@ -350,7 +350,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           }
         },
         "required": [
@@ -616,13 +616,13 @@
     "type": "function",
     "function": {
       "name": "kanban_clear_board",
-      "description": "Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks. When spaceId is omitted, clears the default space.",
+      "description": "Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks.",
       "parameters": {
         "type": "object",
         "properties": {
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           }
         }
       }
@@ -921,8 +921,8 @@
         "type": "object",
         "properties": {
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           },
           "name": {
             "description": "Its name, with the extension, such as plan.html. Defaults to the name of the file at `path`.",
