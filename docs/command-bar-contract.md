@@ -3,10 +3,13 @@
 Contrato entre Prism (servidor) y el modelo de la barra ⌘K (Prometeo, `contract.py`).
 Prometeo lee este archivo; Iris lo mantiene.
 
-> **Estado: Servido desde la rama feat/v2-command-bar-tools (9e6972b), 20/12/2026; pendiente de fusionar en v2.**
-> `version` servida: **`35cb59d5007c`**. sha256 de `mcp/tools.schema.json`:
-> `2676f121e000e91018c678888bd287b8b2e4425667f625af1b1108d678f61907`.
-> Si al fusionar cambia la `version`, lo pondré aquí.
+> **Estado: en v2 con la PR #241 (rebasada el 23/12/2026).**
+> `version` servida: **`35cb59d5007c`**, la misma que en la rama: lo que v2 trajo al MCP
+> (`kanban_agent_rules`, los artifacts, `sourceArtifactId`, el recordatorio de las reglas) queda
+> fuera del contrato. sha256 de `mcp/tools.schema.json`:
+> `70b0c10699c68a6e5a4765f30abdeea1b5849cbc9d0f1e8ae2e08ecd751ad6da` (cambia con cualquier
+> herramienta del MCP; la que dice si regenerar es `version`).
+> Si cambia la `version`, lo pondré aquí.
 
 ## Ruta
 
