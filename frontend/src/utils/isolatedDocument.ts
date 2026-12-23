@@ -18,10 +18,10 @@ const POLICY = [
 ].join('; ');
 
 /**
- * What comes before the document. Being first, none of it can be undone from inside: the parser
- * ignores a second doctype, only the first <base> counts, and a policy can only be narrowed.
- * Without the <base>, a link to a section (#risks) would resolve against the address of Prism
- * and open Prism inside the frame. It goes before the policy, which allows no other.
+ * What comes before the document. Being first, the policy is there before any script and nothing
+ * inside can widen it; the parser ignores the doctype of the document, and only the first <base>
+ * counts. Without that <base>, a link to a section (#risks) would resolve against the address of
+ * Prism and open Prism inside the frame. It goes before the policy, which allows no other.
  */
 const PREAMBLE = `<!doctype html><base href="about:srcdoc"><meta http-equiv="Content-Security-Policy" content="${POLICY}">`;
 

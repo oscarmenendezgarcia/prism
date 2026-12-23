@@ -17,6 +17,11 @@
   and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
 
 ### Fixed
+- **An HTML artifact shows over plain http too.** Its frame asked the server for the document,
+  which only knows a frame from a page of its own by `Sec-Fetch-Dest`, and browsers send that over
+  https and on localhost only: at any other http address the frame got a download and stayed blank.
+  Now the viewer reads the document and hands it to the frame, isolated as before, and
+  `GET …/artifacts/:id/content` is always a download (`?download=1` is gone, as it changes nothing).
 - **An issue its agent moved to Done stays there.** The claim outlived the move, and when it
   expired the issue went back to To do, unassigned. Moving it to Done now hands
   it in. An issue in review no longer goes back either when its agent goes quiet. (PB-39)
