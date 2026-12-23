@@ -115,6 +115,17 @@ async function handleInterpret(req, res, store, spaceManager) {
   });
 }
 
+/**
+ * How each tool that changes something is asked of the API: the route, and the arguments that go
+ * in the body. `changes` is what it replaces of the issue, which must still be what the person saw.
+ */
+const ROUTES = {
+  kanban_create_task: { method: 'POST', path: ({ spaceId }) => `/api/v1/spaces/${spaceId}/tasks`, body: ({ spaceId, ...fields }) => fields, changes: () => [] },
+  kanban_update_task: { method: 'PUT', path: ({ spaceId, id }) => `/api/v1/spaces/${spaceId}/tasks/${id}`, body: ({ spaceId, id, ...fields }) => fields, changes: ({ spaceId, id, ...fields }) => Object.keys(fields) },
+  kanban_move_task: { method: 'PUT', path: ({ spaceId, id }) => `/api/v1/spaces/${spaceId}/tasks/${id}/move`, body: ({ to }) => ({ to }), changes: () => ['statusId'] },
+  kanban_add_comment: { method: 'POST', path: ({ spaceId, taskId }) => `/api/v1/spaces/${spaceId}/tasks/${taskId}/comments`, body: ({ text, type }) => ({ text, type }), changes: () => [] },
+};
+
 async function handleVerdict(req, res, store, id) {
   const entry = store.getCommandBarEntry(id);
   if (!entry) return sendError(res, 404, 'NOT_FOUND', 'There is no such interpretation.');
@@ -139,17 +150,6 @@ async function handleVerdict(req, res, store, id) {
   return sendJSON(res, 200, { id: updated.id, verdict: updated.verdict, verdictBy: updated.verdictBy, verdictAt: updated.verdictAt });
 }
 
-/**
- * How each tool that changes something is asked of the API: the route, and the arguments that go
- * in the body. `changes` is what it replaces of the issue, which must still be what the person saw.
- */
-const ROUTES = {
-  kanban_create_task: { method: 'POST', path: ({ spaceId }) => `/api/v1/spaces/${spaceId}/tasks`, body: ({ spaceId, ...fields }) => fields, changes: () => [] },
-  kanban_update_task: { method: 'PUT', path: ({ spaceId, id }) => `/api/v1/spaces/${spaceId}/tasks/${id}`, body: ({ spaceId, id, ...fields }) => fields, changes: ({ spaceId, id, ...fields }) => Object.keys(fields) },
-  kanban_move_task: { method: 'PUT', path: ({ spaceId, id }) => `/api/v1/spaces/${spaceId}/tasks/${id}/move`, body: ({ to }) => ({ to }), changes: () => ['statusId'] },
-  kanban_add_comment: { method: 'POST', path: ({ spaceId, taskId }) => `/api/v1/spaces/${spaceId}/tasks/${taskId}/comments`, body: ({ text, type }) => ({ text, type }), changes: () => [] },
-};
-
 /** Whether the issue of a suggestion is still as the person saw it: which one it is, and what would change. */
 function isCurrent({ proposed: { tool, args }, issue }, store) {
   if (!issue) return true;
@@ -171,7 +171,7 @@ function isCurrent({ proposed: { tool, args }, issue }, store) {
  */
 async function handleAccept(req, res, store, id, run) {
   // An agent acts as its member, but the bar is for people.
-  if (!mayRequest(req.user, 'POST', INTERPRET_PATH)) return sendError(res, 403, 'FORBIDDEN', 'Only who may ask the ⌘K bar can accept what it suggests.');
+  if (!req.user || !mayRequest(req.user, 'POST', INTERPRET_PATH)) return sendError(res, 403, 'FORBIDDEN', 'Only who may ask the ⌘K bar can accept what it suggests.');
   const mismatch = () => sendError(res, 409, 'PROPOSAL_MISMATCH', 'This request is not what the ⌘K bar suggested.');
   const entry = store.getCommandBarEntry(id);
   if (!entry || entry.memberId !== memberIdOf(req)) return sendError(res, 404, 'PROPOSAL_NOT_FOUND', 'You have no such suggestion.');
@@ -192,12 +192,10 @@ async function handleAccept(req, res, store, id, run) {
   }
 
   actForCommandBar(req, { id, model: entry.model });
-  try {
-    await run();
-  } finally {
-    // Refused, so nothing was done: it can be accepted again.
-    if (!res.headersSent || res.statusCode >= 400) store.reopenCommandBarProposal(id);
-  }
+  await run();
+  // Refused, so nothing was done: it can be accepted again. After a failure of the server nobody
+  // knows, and doing it twice would be worse.
+  if (res.statusCode >= 400 && res.statusCode < 500) store.reopenCommandBarProposal(id);
 }
 
 /** Whether this server has a model for the bar: the interface offers it only then. */

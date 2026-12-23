@@ -126,8 +126,12 @@ export function useCommandBar(onDone: () => void) {
       if (asking.current === question) onDone();
     } catch (err) {
       const error = explainAcceptError(err);
-      if (asking.current !== question) return useAppStore.getState().showToast(error.message, 'error');
-      if (!error.over) open.current = suggestion.id;
+      // Still there to be rejected, unless it was done after all: then the server says no.
+      if (asking.current !== question) {
+        rejectSuggestion(suggestion.id).catch(() => {});
+        return useAppStore.getState().showToast(error.message, 'error');
+      }
+      open.current = suggestion.id;
       update({ accepting: false, error });
     }
   }, [onDone]);

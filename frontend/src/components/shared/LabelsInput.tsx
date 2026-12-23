@@ -47,7 +47,7 @@ export function LabelsInput({ labels, onChange, disabled, inputClassName = '', c
                 className={plain
                   // In the flow, so no label covers the next one's ×; a finger sees it and gets 24px.
                   ? 'relative inline-flex text-text-tertiary hover:text-error opacity-0 group-hover/label:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 after:absolute after:-inset-1.5 disabled:hidden transition-[color,opacity] duration-fast'
-                  : 'text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast'}
+                  : 'relative inline-flex text-text-tertiary hover:text-error after:absolute after:-inset-1.5 disabled:opacity-40 transition-colors duration-fast'}
               >
                 <span className="material-symbols-outlined text-xs leading-none" aria-hidden="true">close</span>
               </button>

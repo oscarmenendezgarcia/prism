@@ -13,16 +13,19 @@ import type { BarState, Suggestion } from '@/hooks/useCommandBar';
 import { useAppStore } from '@/stores/useAppStore';
 import { describeChange } from '@/utils/commandBar';
 import { PRIORITIES, TITLE_MAX, TYPES } from '@/utils/issues';
+import { isTouch } from '@/utils/platform';
 import type { BarIssue, ChangeAction, NewIssueFields, Priority, Status, TaskType } from '@/types';
 
 /** Under a finger, the buttons that decide are as tall as a thumb. */
 const DECIDE = 'pointer-coarse:h-touch max-sm:flex-1';
 const NO_STATUSES: Status[] = [];
+/** Too soon to have read it: an Enter this early was meant for the question. */
+const READING_MS = 400;
 
 /** What is left out of a new issue when it is empty, as in its usual form. */
 const EMPTY_IS_NONE = ['assigned', 'description', 'labels'] as const;
 
-/** The fields as they are sent: one that is as suggested goes as it came. */
+/** The fields as they are sent: the title trimmed, and without the optional ones left empty. */
 function readFields(fields: NewIssueFields): NewIssueFields {
   const clean = { ...fields, title: fields.title.trim() };
   for (const name of EMPTY_IS_NONE) if (!clean[name]?.length) delete clean[name];
@@ -111,13 +114,14 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
   const sentenceRef = useRef<HTMLHeadingElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const decideRef = useRef<HTMLButtonElement>(null);
+  const shownAt = useRef(0);
   const over = error?.over ?? false;
 
   // The answer takes the focus, on what comes next: the title to check, or the button. Under a
   // finger, the sentence: a field would bring its keyboard over what there is to read.
   useEffect(() => {
-    const touch = window.matchMedia('(pointer: coarse)').matches;
-    (touch ? sentenceRef.current : titleRef.current ?? decideRef.current)?.focus();
+    shownAt.current = performance.now();
+    (isTouch() ? sentenceRef.current : titleRef.current ?? decideRef.current)?.focus();
   }, [over]);
 
   const missingTitle = fields !== null && !fields.title.trim();
@@ -130,13 +134,15 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
     onAccept(suggestion, action.tool === 'kanban_create_task' && fields ? { ...action, args: { spaceId, ...readFields(fields) } } : action);
   };
 
-  // Enter held down since asking must not accept what nobody has read.
-  const ignoreHeldEnter = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
+  // Enter held down, or pressed again, since asking must not accept what nobody has read.
+  const ignoreEarlyEnter = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.repeat || performance.now() - shownAt.current < READING_MS)) e.preventDefault();
+  };
 
   const decide = over ? 'Ask again' : change.already ? 'Got it' : accepting ? 'Working…' : change.accept;
 
   return (
-    <form onSubmit={submit} onKeyDown={ignoreHeldEnter} noValidate aria-labelledby={sentenceId} className="flex flex-col min-h-0">
+    <form onSubmit={submit} onKeyDown={ignoreEarlyEnter} noValidate aria-labelledby={sentenceId} className="flex flex-col min-h-0">
       <div className="flex flex-col gap-3 px-4 pt-3 pb-4 overflow-y-auto">
         <h2 ref={sentenceRef} id={sentenceId} tabIndex={-1} className="outline-none text-base font-bold text-text-primary tracking-tight break-words">{change.already ?? change.sentence}</h2>
         {fields && <NewIssueForm fields={fields} titleRef={titleRef} onChange={(next) => setFields({ ...fields, ...next })} />}

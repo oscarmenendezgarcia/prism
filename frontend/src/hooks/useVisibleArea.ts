@@ -2,6 +2,9 @@
  * Keeps in an element, as --visible-top and --visible-height, the part of the window that the
  * phone's keyboard leaves in sight. On the iPhone the keyboard goes over the page without resizing
  * it, and only the visual viewport knows. Someone who zooms in is not a keyboard: the zoom is undone.
+ *
+ * Set on the element because only the browser knows these numbers; the classes that use them are
+ * in Modal.
  */
 
 import { useLayoutEffect, type RefObject } from 'react';

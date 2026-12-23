@@ -105,6 +105,15 @@ describe('asking', () => {
     await waitFor(() => expect(api.interpretPhrase).toHaveBeenCalledWith({ spaceId: 'web', text: 'move web-1 to done', taskId: undefined }, expect.anything()));
   });
 
+  it('Enter pressed before the search answers opens what it then finds', async () => {
+    useAppStore.setState({ loadBoard: vi.fn().mockResolvedValue(undefined), openDetailPanel: vi.fn() });
+    finds('Login page', 'Login form');
+    await type('login');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    await waitFor(() => expect(useAppStore.getState().openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ title: 'Login page' })));
+    expect(api.interpretPhrase).not.toHaveBeenCalled();
+  });
+
   it('⌘↵ asks at once, whatever the search finds', async () => {
     suggests(MOVE);
     await type('move web-1 to done');
@@ -129,7 +138,7 @@ describe('a suggestion', () => {
     const form = screen.getByRole('form', { name: 'Move WEB-1 to Done' });
     expect(within(form).getByText('Fix the login')).toBeInTheDocument();
     expect(within(form).getByText('Done').closest('p')).toHaveTextContent('To do →to Done');
-    expect(screen.getByLabelText('In')).toHaveValue('web');
+    expect(screen.getByLabelText('Space')).toHaveValue('web');
     expect(api.acceptSuggestion).not.toHaveBeenCalled();
 
     const button = within(form).getByRole('button', { name: 'Move issue' });
@@ -142,10 +151,16 @@ describe('a suggestion', () => {
     expect(api.rejectSuggestion).not.toHaveBeenCalled();
   });
 
-  it('a held Enter does not accept it', async () => {
+  it('Enter held down, or pressed again before it can be read, does not accept it', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     suggests(MOVE);
     await askFor('move web-1 to done');
-    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Move issue' }), { key: 'Enter', repeat: true })).toBe(false);
+    const press = (repeat = false) => fireEvent.keyDown(screen.getByRole('button', { name: 'Move issue' }), { key: 'Enter', repeat });
+    expect(press()).toBe(false);
+    now.mockReturnValue(2000);
+    expect(press(true)).toBe(false);
+    expect(press()).toBe(true);
+    now.mockRestore();
   });
 
   it.each<[string, BarAction, string]>([
@@ -206,7 +221,7 @@ describe('a suggestion', () => {
 
     suggests(MOVE, ISSUE, 'p3');
     await act(async () => { fireEvent.click(askOption()!); });
-    await act(async () => { fireEvent.change(screen.getByLabelText('In'), { target: { value: 'ops' } }); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('Space'), { target: { value: 'ops' } }); });
     expect(api.rejectSuggestion).toHaveBeenLastCalledWith('p3');
     expect(vi.mocked(api.interpretPhrase).mock.lastCall![0].spaceId).toBe('ops');
   });
@@ -226,6 +241,8 @@ describe('a suggestion', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('nothing was done');
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ask again' })); });
+    // Nobody accepted it: it is left rejected.
+    expect(api.rejectSuggestion).toHaveBeenCalledWith('p1');
     expect(api.interpretPhrase).toHaveBeenCalledTimes(2);
   });
 
@@ -278,6 +295,8 @@ describe('when there is nothing to accept', () => {
     answers(answer);
     await askFor('do something');
     expect(screen.getByText(title)).toBeInTheDocument();
+    // Said too, from a region that was already there.
+    expect(screen.getByRole('status')).toHaveTextContent(title);
     expect(screen.queryByRole('form')).toBeNull();
   });
 
@@ -301,6 +320,13 @@ describe('when there is nothing to accept', () => {
     expect(screen.getByRole('form')).toBeInTheDocument();
   });
 
+  it('changing the phrase takes away the issues to choose from: they were for the other one', async () => {
+    answers({ result: 'unresolved', problem: { kind: 'many_issues', said: 'login', total: 2, issues: [{ id: 't1', key: 'WEB-1', title: 'Fix the login' }] } });
+    await askFor('move login to done');
+    fireEvent.change(field(), { target: { value: 'move the header to done' } });
+    expect(screen.queryByRole('button', { name: /Fix the login/ })).toBeNull();
+  });
+
   it.each([
     [new api.ApiError('x', 504, 'COMMAND_BAR_MODEL_TIMEOUT'), 'The model is taking too long.'],
     [new api.ApiError('x', 502, 'COMMAND_BAR_MODEL_ERROR'), 'The model is not answering.'],
@@ -317,7 +343,7 @@ describe('when there is nothing to accept', () => {
   it('while it thinks, it says so, and changing the phrase stops waiting', async () => {
     vi.mocked(api.interpretPhrase).mockReturnValue(new Promise(() => {}));
     await askFor('move web-1 to done');
-    expect(screen.getByRole('status', { name: 'Prism is thinking…' })).toBeInTheDocument();
+    expect(screen.getByText('Prism is thinking…', { selector: '[role=status]' })).toBeInTheDocument();
     fireEvent.change(field(), { target: { value: 'login' } });
     expect(vi.mocked(api.interpretPhrase).mock.lastCall![1]!.aborted).toBe(true);
     expect(screen.queryByText('Thinking…')).toBeNull();

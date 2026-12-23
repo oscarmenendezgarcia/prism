@@ -267,6 +267,8 @@ function translate(raw, phrase, board) {
   return { result: 'ok', confidence, action: { tool: built.tool, args }, ...(built.issue && { issue: built.issue }) };
 }
 
+const isTexts = (value) => Array.isArray(value) && value.every((one) => typeof one === 'string');
+
 /**
  * A search. Its keys are already the tool's, and are checked like any field; the statuses and
  * people it names, as this space has them: one it does not have would find nothing, unexplained.
@@ -286,8 +288,6 @@ function findIssues(args, board) {
   }
   return { tool: 'kanban_find_issues', args };
 }
-
-const isTexts = (value) => Array.isArray(value) && value.every((one) => typeof one === 'string');
 
 /** The call for an action of the model, before it is checked. */
 function build(output, phrase, board) {

@@ -37,7 +37,7 @@ interface ModalProps {
 
 /** 12px from the edge on a phone, with as much below; an eighth of the window where there is a mouse. */
 const AT_TOP =
-  'mt-[calc(var(--visible-top,0px)+0.75rem)] max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
+  'min-w-0 mt-[calc(var(--visible-top,0px)+0.75rem)] max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
   'sm:pointer-fine:mt-[12.5vh] sm:pointer-fine:max-h-[75vh]';
 
 export function Modal({
@@ -159,7 +159,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full min-w-0 ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

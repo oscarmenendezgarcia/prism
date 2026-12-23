@@ -248,6 +248,26 @@ describe('accepting a suggestion of the ⌘K bar', () => {
     assert.equal((await t.accept(id, 'POST', t.tasksUrl, { title: 'Con título', type: 'bug' })).status, 201);
   });
 
+  test('refused by the route after the checks, it can be accepted again', async () => {
+    const statuses = (await t.api('GET', `/api/v1/spaces/${t.space.id}`, { cookie: t.admin.cookie })).json.statuses;
+    const put = (list) => t.api('PUT', `/api/v1/spaces/${t.space.id}/statuses`, { cookie: t.admin.cookie, body: { statuses: list } });
+    assert.equal((await put([...statuses, { name: 'Parked', category: 'todo' }])).status, 200);
+    const task = await t.issue('A un estado que se borra');
+    const { id, action } = await move(task, 'Parked');
+    assert.equal((await put(statuses)).status, 200);
+    const res = await t.accept(id, 'PUT', `${t.tasksUrl}/${task.id}/move`, { to: action.args.to });
+    assert.equal(res.status, 400, JSON.stringify(res.json));
+    assert.equal(t.task(task.id).statusId, 'todo');
+    assert.equal(t.store.getCommandBarEntry(id).verdict, null);
+  });
+
+  test('on a route open to anyone, with nobody signed in, it is refused', async () => {
+    const res = await t.api('GET', '/api/v1/auth/status', { headers: { 'X-Prism-Proposal': 'x' } });
+    assert.ok(res.status < 500);
+    const page = await t.api('GET', '/', { headers: { 'X-Prism-Proposal': 'x' } });
+    assert.equal(page.status, 403);
+  });
+
   test('a rejected suggestion is over; accepting one is doing it, not saying so', async () => {
     const task = await t.issue('Rechazada');
     const { id } = await move(task);

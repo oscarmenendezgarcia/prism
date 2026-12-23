@@ -25,8 +25,8 @@ import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { explainAnswer } from '@/utils/commandBar';
-import { IS_MAC } from '@/utils/platform';
-import type { SearchResult } from '@/types';
+import { IS_MAC, isTouch } from '@/utils/platform';
+import type { BarProblem, SearchResult } from '@/types';
 import { CommandBarSuggestion } from './CommandBarSuggestion';
 
 // ---------------------------------------------------------------------------
@@ -116,17 +116,31 @@ function AskItem({ id, phrase, spaceName, selected, onSelect }: { id: string; ph
   );
 }
 
+/** Why there is nothing to accept. Null while there is, or while nothing was asked. */
+function explain(state: BarState): { title: string; hint: string } | null {
+  if (state.step === 'failed') return { title: state.message, hint: 'Nothing was changed. You can still search.' };
+  return state.step === 'unclear' ? explainAnswer(state.answer) : null;
+}
+
+interface NoSuggestionProps {
+  title: string;
+  hint: string;
+  /** The ones to choose from, when the phrase matches several. */
+  issues: NonNullable<BarProblem['issues']>;
+  canRetry: boolean;
+  onAsk: (taskId?: string) => void;
+  onLeave: () => void;
+}
+
 /** Why there is no suggestion, and what to do: choose, say it another way, or try again. */
-function NoSuggestion({ state, onAsk, onLeave }: { state: BarState; onAsk: (taskId?: string) => void; onLeave: () => void }) {
-  if (state.step !== 'unclear' && state.step !== 'failed') return null;
-  const { title, hint } = state.step === 'failed'
-    ? { title: state.message, hint: 'Nothing was changed. You can still search.' }
-    : explainAnswer(state.answer);
-  const issues = state.step === 'unclear' ? state.answer.problem?.issues ?? [] : [];
+function NoSuggestion({ title, hint, issues, canRetry, onAsk, onLeave }: NoSuggestionProps) {
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  // With a keyboard the focus stays in the phrase, to correct it. Under a finger the phrase let it go.
+  useEffect(() => { if (isTouch()) titleRef.current?.focus(); }, [title]);
   return (
     <div className="flex flex-col min-h-0">
-      <div role="status" className="flex flex-col gap-1 px-4 pt-3 pb-3">
-        <p className="text-base font-bold text-text-primary tracking-tight break-words">{title}</p>
+      <div className="flex flex-col gap-1 px-4 pt-3 pb-3">
+        <p ref={titleRef} tabIndex={-1} className="outline-none text-base font-bold text-text-primary tracking-tight break-words">{title}</p>
         <p className="text-sm text-text-secondary">{hint}</p>
       </div>
       {issues.length > 0 && (
@@ -147,7 +161,7 @@ function NoSuggestion({ state, onAsk, onLeave }: { state: BarState; onAsk: (task
       )}
       <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-subtle">
         <Button type="button" variant="ghost" className="pointer-coarse:h-touch" onClick={onLeave}>Back to search</Button>
-        {state.step === 'failed' && <Button type="button" className="pointer-coarse:h-touch" onClick={() => onAsk()}>Try again</Button>}
+        {canRetry && <Button type="button" className="pointer-coarse:h-touch" onClick={() => onAsk()}>Try again</Button>}
       </div>
     </div>
   );
@@ -205,6 +219,8 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
   const firstResult = canAsk ? 1 : 0;
   const optionCount = firstResult + found.length;
   const selectedIndex = chosen ?? (found.length > 0 ? firstResult : 0);
+  const why = explain(state);
+  const choices = state.step === 'unclear' ? state.answer.problem?.issues ?? [] : [];
   /** The space the phrase is for: once asked, the one it was asked in. */
   const askedSpaceId = 'spaceId' in state ? state.spaceId : openSpace?.id;
 
@@ -242,7 +258,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
 
   const askPrism = (spaceId = askedSpaceId, taskId?: string) => {
     // On a phone the keyboard goes, and leaves the room to what Prism answers.
-    if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur();
+    if (isTouch()) inputRef.current?.blur();
     void ask(phrase, spaceId, taskId);
   };
 
@@ -256,7 +272,8 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     setEnterWaits(false);
     setChosen(null);
     // A suggestion is for the phrase it came from. A question stays in sight while it is answered.
-    if (!next.trim() || (state.step !== 'unclear' && state.step !== 'failed')) leave();
+    // But the issues to choose from were for the phrase as it was.
+    if (!next.trim() || !why || choices.length > 0) leave();
   };
 
   const activateSelected = () => {
@@ -264,6 +281,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     else if (found[selectedIndex - firstResult]) void activateResult(found[selectedIndex - firstResult]);
   };
 
+  // Only these two decide when: what it does is read from the render where the search settled.
   useEffect(() => {
     if (!enterWaits || !settled) return;
     setEnterWaits(false);
@@ -281,7 +299,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
       e.preventDefault();
       if (e.repeat || !phrase) return;
       if (canAsk && (e.metaKey || e.ctrlKey || !searching)) askPrism();
-      else if (state.step === 'unclear' || state.step === 'failed') askPrism();
+      else if (why) askPrism();
       else if (!searching) return;
       else if (settled || chosen !== null) activateSelected();
       else setEnterWaits(true);
@@ -296,6 +314,10 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
   const showLoading  = (searching && status === 'loading') || state.step === 'thinking';
   const showError    = searching && status === 'error';
   const showList     = searching || canAsk;
+  /** For whoever does not see it: a suggestion is not here, since it takes the focus. */
+  const spoken = state.step === 'thinking' ? 'Prism is thinking…'
+    : why ? `${why.title} ${why.hint}`
+      : showNoMatch ? `No matches for “${phrase}”` : '';
   const label        = hasModel ? 'Search issues in every space, or say what to do' : 'Search tasks across all spaces';
 
   return (
@@ -326,31 +348,43 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
           onChange={(e) => changeQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           aria-label={label}
-          aria-controls={listboxId}
+          aria-controls={showList ? listboxId : undefined}
           aria-activedescendant={
             optionCount > 0 ? `${listboxId}-item-${selectedIndex}` : undefined
           }
           aria-autocomplete="list"
           role="combobox"
           aria-expanded={optionCount > 0}
-          className="flex-1 min-w-0 bg-transparent text-text-primary placeholder:text-text-tertiary text-sm focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent text-text-primary placeholder:text-text-tertiary text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {showLoading && (
           <span
             className="inline-block w-4 h-4 rounded-full border-2 border-text-disabled border-t-primary animate-spin shrink-0"
             aria-label={state.step === 'thinking' ? 'Prism is thinking…' : 'Loading results…'}
-            role="status"
+            role="img"
           />
+        )}
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear"
+            onClick={() => { changeQuery(''); inputRef.current?.focus(); }}
+            className="inline-flex items-center justify-center w-6 h-6 touch-hit rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary shrink-0 press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">close</span>
+          </button>
         )}
         <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-text-disabled border border-border rounded shrink-0">
           ESC
         </kbd>
       </div>
 
+      <p role="status" className="sr-only">{spoken}</p>
+
       {/* Which space the phrase is for: always in sight, and changing it asks again there. */}
       {!searching && (
         <div className="flex items-center gap-1 px-4 pt-3 text-sm text-text-secondary">
-          <label htmlFor={spaceSelectId}>{state.step === 'space' ? 'Which space is it for?' : 'In'}</label>
+          <label htmlFor={spaceSelectId}>{state.step === 'space' ? 'Which space is it for?' : 'Space'}</label>
           <Select
             id={spaceSelectId}
             inset={2}
@@ -370,7 +404,9 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
       {state.step === 'suggested' && (
         <CommandBarSuggestion key={state.suggestion.id} state={state} onAccept={accept} onAskAgain={() => askPrism()} onCancel={backToSearch} />
       )}
-      <NoSuggestion state={state} onAsk={(taskId) => askPrism(undefined, taskId)} onLeave={backToSearch} />
+      {why && (
+        <NoSuggestion {...why} issues={choices} canRetry={state.step === 'failed'} onAsk={(taskId) => askPrism(undefined, taskId)} onLeave={backToSearch} />
+      )}
 
       {/* Results list */}
       {showList && <ul
@@ -393,30 +429,30 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
             onSelect={() => activateResult(result)}
           />
         ))}
-
-        {showNoMatch && (
-          <li className="px-4 py-8 text-center text-sm text-text-secondary" aria-live="polite">
-            No matches for{' '}
-            <span className="font-medium text-text-primary">"{phrase}"</span>
-          </li>
-        )}
-
-        {showError && (
-          <li className="px-4 py-8 text-center text-sm text-error" aria-live="assertive">
-            {error?.message ?? 'Search failed. Please try again.'}
-          </li>
-        )}
-
-        {!phrase && (
-          <li className="px-4 py-6 text-center text-xs text-text-disabled">
-            {hasModel ? 'Type to search every space, or say what to do: “move WEB-12 to Done”' : 'Type to search across all spaces'}
-          </li>
-        )}
       </ul>}
+
+      {showNoMatch && (
+        <p className="px-4 py-8 text-center text-sm text-text-secondary">
+          No matches for{' '}
+          <span className="font-medium text-text-primary">"{phrase}"</span>
+        </p>
+      )}
+
+      {showError && (
+        <p className="px-4 py-8 text-center text-sm text-error" role="alert">
+          {error?.message ?? 'Search failed. Please try again.'}
+        </p>
+      )}
+
+      {!phrase && (
+        <p className="px-4 py-6 text-center text-xs text-text-tertiary">
+          {hasModel ? 'Type to search every space, or say what to do: “move WEB-12 to Done”' : 'Type to search across all spaces'}
+        </p>
+      )}
 
       {/* Footer hint */}
       {(showResults || canAsk) && (
-        <div className="pointer-coarse:hidden flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-disabled">
+        <div className="pointer-coarse:hidden flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-tertiary">
           <span><kbd className="font-mono">↑↓</kbd> navigate</span>
           <span><kbd className="font-mono">↵</kbd> {canAsk && selectedIndex === 0 ? 'ask' : 'open'}</span>
           {canAsk && <span><kbd className="font-mono">{IS_MAC ? '⌘↵' : 'Ctrl ↵'}</kbd> ask Prism</span>}
