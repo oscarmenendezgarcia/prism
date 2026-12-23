@@ -82,17 +82,19 @@ class ModelError extends Error {
  */
 async function askModel(config, phrase) {
   let res;
+  // Read before the call: a missing file is a broken install, not a model out of reach.
+  const request = JSON.stringify({
+    model: config.model,
+    messages: [{ role: 'system', content: readSystemPrompt() }, { role: 'user', content: phrase }],
+    temperature: 0,
+    max_tokens: 512,
+    ...(config.grammar && { grammar: readGrammar() }),
+  });
   try {
     res = await fetch(`${config.url}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(config.apiKey && { Authorization: `Bearer ${config.apiKey}` }) },
-      body: JSON.stringify({
-        model: config.model,
-        messages: [{ role: 'system', content: readSystemPrompt() }, { role: 'user', content: phrase }],
-        temperature: 0,
-        max_tokens: 512,
-        ...(config.grammar && { grammar: readGrammar() }),
-      }),
+      body: request,
       signal: AbortSignal.timeout(config.timeoutMs),
     });
   } catch (err) {

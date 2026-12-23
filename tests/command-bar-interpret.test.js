@@ -59,33 +59,39 @@ describe('the grammar', () => {
     assert.equal(rules.modev, String.raw`"\"replace\""`);
     assert.equal(rules.commenttypev, String.raw`"\"note\""`);
     assert.equal(rules.label, 'string');
-    // What follows "ref", "assignee" and "to" anywhere: a free string, or a list of them.
+    // What follows "ref", "assignee", "to" and the filters "status" and "label" anywhere:
+    // a free string, or a list of them.
     const body = Object.values(rules).join('\n');
-    for (const field of ['ref', 'assignee', 'to']) {
+    assert.equal(rules.strarray, String.raw`"[" ws string ("," ws string)* "]"`);
+    assert.equal(rules.labelarray, String.raw`"[" ws (label ("," ws label)*)? "]"`);
+    for (const field of ['ref', 'assignee', 'to', 'status', 'label']) {
       const after = [...body.matchAll(new RegExp(String.raw`"\\"${field}\\"" ws ":" ws (\w+)`, 'g'))].map((m) => m[1]);
       assert.ok(after.length > 0, field);
-      for (const rule of after) assert.ok(['string', 'strarray'].includes(rule), `${field} → ${rule}`);
+      for (const rule of after) assert.ok(['string', 'strarray', 'labelarray'].includes(rule), `${field} → ${rule}`);
     }
     // No roster, statuses or label catalogue of the prompt's board.
-    assert.doesNotMatch(body, /Nerea|Óscar|Lucía|in-progress|frontend/);
+    assert.doesNotMatch(body, /Nerea|Óscar|Lucía|\bpi\b|hermes|\btodo\b|in-progress|in-review|\bdone\b|frontend|spark-dash/);
   });
 });
 
 describe('the flag', () => {
   it('is off without a URL, and takes the alias, key and timeout from the environment', () => {
     assert.equal(modelConfig({}), null);
-    for (const value of [undefined, '', 'off', 'false', '0', 'no', 'maybe']) {
-      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, false, value);
-    }
-    for (const value of ['on', ' ON ', 'true', '1', 'yes']) {
-      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, true, value);
-    }
     assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: '  ' }), null);
     assert.deepEqual(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm:4000/v1/' }), { url: 'http://llm:4000/v1', model: 'prism-2b', apiKey: null, timeoutMs: 5000, grammar: false });
     assert.deepEqual(
       modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_MODEL: 'other', PRISM_COMMAND_BAR_API_KEY: 'k', PRISM_COMMAND_BAR_TIMEOUT_MS: '1500' }),
       { url: 'http://llm', model: 'other', apiKey: 'k', timeoutMs: 1500, grammar: false },
     );
+  });
+
+  it('sends the grammar only when PRISM_COMMAND_BAR_GRAMMAR says on', () => {
+    for (const value of [undefined, '', 'off', 'false', '0', 'no', 'maybe']) {
+      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, false, value);
+    }
+    for (const value of ['on', ' ON ', 'true', '1', 'yes']) {
+      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, true, value);
+    }
   });
 });
 

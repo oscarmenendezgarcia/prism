@@ -1,0 +1,4 @@
+# Checked byte for byte by their sha256 in tests/command-bar-interpret.test.js:
+# no line-ending conversion on checkout.
+src/services/commandBar/system-prompt.txt -text
+src/services/commandBar/contract.gbnf -text
