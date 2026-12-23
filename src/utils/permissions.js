@@ -146,4 +146,21 @@ function mayRequest(user, method, urlPath) {
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 
-module.exports = { agentMayRequest, leastRole, mayRequest, runMayRequest };
+const EDITS = ['POST', 'PUT', 'PATCH'];
+
+/**
+ * When one method that sends a body is refused, the others that this user may send to the same
+ * path: a `POST …/move` from an agent is refused, and `PUT` is the one that moves. Never about
+ * DELETE, either way: nothing else stands in for it, and it stands in for nothing.
+ *
+ * @param {object} user
+ * @param {string} method - The one refused.
+ * @param {string} urlPath
+ * @returns {string[]}
+ */
+function otherWritesAllowed(user, method, urlPath) {
+  if (!EDITS.includes(method)) return [];
+  return EDITS.filter((other) => other !== method && mayRequest(user, other, urlPath));
+}
+
+module.exports = { agentMayRequest, leastRole, mayRequest, otherWritesAllowed, runMayRequest };

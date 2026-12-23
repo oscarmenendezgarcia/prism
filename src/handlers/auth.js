@@ -10,7 +10,7 @@
 const crypto = require('crypto');
 const { sendJSON, sendError, parseBody } = require('../utils/http');
 const { ROLES, normalizeEmail } = require('../services/accounts');
-const { mayRequest } = require('../utils/permissions');
+const { mayRequest, otherWritesAllowed } = require('../utils/permissions');
 const { isAgentId, isReservedName } = require('../utils/agents');
 const { harnessLabel, harnessOfAssignee, isWorkerHarness, workerHarnesses } = require('../utils/workerHarnesses');
 
@@ -197,10 +197,21 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       return false;
     }
     if (!mayRequest(req.user, req.method, urlPath)) {
-      sendError(res, 403, 'FORBIDDEN', 'Your role does not allow this.');
+      refuse(res, req.user, req.method, urlPath, 'Your role does not allow this.');
       return false;
     }
     return true;
+  }
+
+  /**
+   * A 403 that says which method would do, when another one may write here: an agent that
+   * moves an issue with POST learns that PUT is the one that moves (PB-20).
+   */
+  function refuse(res, user, method, urlPath, message) {
+    const allowed = otherWritesAllowed(user, method, urlPath);
+    if (!allowed.length) return sendError(res, 403, 'FORBIDDEN', message);
+    const who = user.viaToken ? 'it' : 'you';
+    sendError(res, 403, 'FORBIDDEN', `${message} Not ${method}. What ${who} may send here: ${allowed.join(', ')}.`, { allowed });
   }
 
   /** A token counts for the request alone. A wrong one does not fall back to a cookie. */
@@ -212,7 +223,7 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       return false;
     }
     if (!mayRequest(req.user, req.method, urlPath)) {
-      sendError(res, 403, 'FORBIDDEN', 'This token does not allow this.');
+      refuse(res, req.user, req.method, urlPath, 'This token does not allow this.');
       return false;
     }
     req.stillAllowed = () => {

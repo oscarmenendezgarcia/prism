@@ -46,6 +46,7 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 | **`kanban_block_task`** `(id, reason)` | Espera a una persona, con el motivo en una línea. No caduca. Lo quita el siguiente `kanban_report_progress` | `POST …/tasks/:id/block` | nueva |
 | **`kanban_submit_task`** `(id, prUrl, summary)` | Entrega: guarda la PR, mueve a In review, cierra el reclamo | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
 | **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
+| `kanban_move_task` `(id, to)` | Tras fusionar la PR, el agente que la entregó pasa su tarea a Done (`to: "done"`). Es **`PUT`**: un `POST` responde `403` con `allowed: ["PUT"]` y lo dice en el mensaje | `PUT …/tasks/:id/move` `{ to }` | existe |
 
 Artifacts (documentos del espacio de los que salen tareas o que una tarea produce):
 
