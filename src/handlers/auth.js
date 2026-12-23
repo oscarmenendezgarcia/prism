@@ -181,16 +181,8 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     const session = token ? accounts.sessionFor(token) : null;
     req.user = session?.user ?? null;
     if (session?.renewed) setSessionCookie(req, res, token);
-    // A body can take minutes to arrive. What it asks for is judged by who they are by then.
-    if (session) {
-      req.stillAllowed = () => {
-        const now = accounts.sessionFor(token)?.user;
-        if (!now || !mayRequest(now, req.method, urlPath)) return false;
-        req.user = now;
-        return true;
-      };
-    }
     if (!urlPath.startsWith('/api/')) return true;
+    // Anyone may: signing in or using a link does not depend on the session they already have.
     if (PUBLIC_ROUTES.some((route) => route.test(`${req.method} ${urlPath}`))) return true;
     if (!req.user) {
       sendError(res, 401, 'UNAUTHENTICATED', 'Sign in to continue.');
@@ -200,7 +192,18 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       refuse(res, req.user, req.method, urlPath, 'Your role does not allow this.');
       return false;
     }
+    recheckOnArrival(req, urlPath, () => accounts.sessionFor(token)?.user);
     return true;
+  }
+
+  /** A body can take minutes to arrive. What it asks for is judged by who they are by then. */
+  function recheckOnArrival(req, urlPath, whoNow) {
+    req.stillAllowed = () => {
+      const now = whoNow();
+      if (!now || !mayRequest(now, req.method, urlPath)) return false;
+      req.user = now;
+      return true;
+    };
   }
 
   /**
@@ -226,12 +229,7 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       refuse(res, req.user, req.method, urlPath, 'This token does not allow this.');
       return false;
     }
-    req.stillAllowed = () => {
-      const now = accounts.identityForToken(bearer);
-      if (!now || !mayRequest(now, req.method, urlPath)) return false;
-      req.user = now;
-      return true;
-    };
+    recheckOnArrival(req, urlPath, () => accounts.identityForToken(bearer));
     return true;
   }
 
