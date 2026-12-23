@@ -858,7 +858,7 @@
     "type": "function",
     "function": {
       "name": "kanban_submit_task",
-      "description": "Hand in the work: last step of the loop. Give the pull request; the issue moves to In review (if the space has it), the claim ends, and the card keeps who did it. Only for an issue you hold.",
+      "description": "Hand in the work: last step of the loop. With a pull request, give prUrl: the issue moves to In review (if the space has it). Without one, give summary: the issue moves to Done, so do it once the work is finished. Either way the claim ends and the card keeps who did it. Moving an issue you hold to done with kanban_move_task hands it in too. Only for an issue you hold.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -871,17 +871,16 @@
             "type": "string"
           },
           "prUrl": {
-            "type": "string",
-            "description": "Address of the pull request, http or https."
+            "description": "Address of the pull request, http or https. Leave it out when the work has none.",
+            "type": "string"
           },
           "summary": {
-            "description": "What you did, for whoever reviews it (max 5000 characters).",
+            "description": "What you did, for whoever reads it (max 5000 characters). Required without prUrl: what came out of the work and where it is.",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "prUrl"
+          "id"
         ]
       }
     }

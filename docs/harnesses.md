@@ -60,10 +60,10 @@ opencode mcp add prism --env PRISM_TOKEN_FILE="$HOME/.config/prism/ares.token" -
 ## Then
 
 Ask the agent to take work, for example: «Take an issue you can claim in Prism, work on it in a
-branch, and submit it with the PR. If you need me, block it with the question and ask me here.»
+branch, and submit it with the PR, or with a summary if there is none. If you need me, block it with the question and ask me here.»
 The loop it follows: `kanban_find_issues` with `claimable: true` → `kanban_claim_task` →
 `kanban_report_progress` → `kanban_block_task` with a reason when it waits for you →
-`kanban_submit_task` with the PR. Questions and answers stay in the harness; the board shows
+`kanban_submit_task` with the PR or a summary. Questions and answers stay in the harness; the board shows
 «Waiting for you» and the reason.
 
 To keep an issue for one harness, assign it to that harness («Codex»): only its agents can take it.

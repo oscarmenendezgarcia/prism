@@ -79,14 +79,14 @@ All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in
 
 ### Working an issue (agents of any harness)
 
-Needs an agent token in `PRISM_TOKEN` (a member makes it in *user menu → API tokens*). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for a person, then `kanban_submit_task` with the PR. Questions and answers happen in the agent's own harness, not in Prism: the card only shows «Waiting for you: <reason>», and the next `kanban_report_progress` puts the agent back to work. The claim is a 30 minute lease that any call of the same token renews, for every issue it holds, whatever the call is about (so give each agent its own token: one that is alive keeps the claims of a dead one sharing it); after a silence the issue is free again and back in To do. A blocked claim does not expire, and a person can release it. Someone else moving it to done or to do ends it. An issue assigned to a harness («Codex») is only for agents of that harness. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+Needs an agent token in `PRISM_TOKEN` (a member makes it in *user menu → API tokens*). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for a person, then `kanban_submit_task` with the PR, or with a summary of what came out if the work has none. Questions and answers happen in the agent's own harness, not in Prism: the card only shows «Waiting for you: <reason>», and the next `kanban_report_progress` puts the agent back to work. The claim is a 30 minute lease that any call of the same token renews, for every issue it holds, whatever the call is about (so give each agent its own token: one that is alive keeps the claims of a dead one sharing it); after a silence the issue is free again and back in To do. A blocked claim does not expire, and a person can release it. Moving it to done ends it, and nothing brings the issue back; someone else moving it to to do ends it too. An issue assigned to a harness («Codex») is only for agents of that harness. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
 | `kanban_claim_task` | `id` | `spaceId`, `model`, `branch` | Take an issue: In progress, assigned to the member, held. `CLAIMED` (with who) or `NOT_CLAIMABLE` if it cannot be |
 | `kanban_report_progress` | `id`, `text` | `spaceId` | A note on how it goes; renews the claim |
 | `kanban_block_task` | `id`, `reason` | `spaceId` | Waits for a person, with the reason in a line; does not expire. The next `kanban_report_progress` lifts it |
-| `kanban_submit_task` | `id`, `prUrl` | `spaceId`, `summary` | Hand in: In review, the claim ends, the card keeps who did it |
+| `kanban_submit_task` | `id`, and `prUrl` or `summary` | `spaceId` | Hand in: with `prUrl`, In review; without it, Done, with the `summary` of what came out. The claim ends, the card keeps who did it |
 | `kanban_release_task` | `id` | `spaceId`, `reason` | Let go: back to To do |
 
 ### Artifacts

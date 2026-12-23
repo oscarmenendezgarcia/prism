@@ -20,9 +20,10 @@ Preguntas y respuestas: en el harness de cada uno, no en Prism (decisión de Osc
 disponible ──claim──▶ trabajando ──progress──▶ trabajando
                           │  ├─block(reason)──▶ te espera (blocked) ──progress──▶ trabajando
                           │  ├─release────────▶ disponible
-                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked)
+                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked. En In review o Done se queda donde está)
                           │  └─otro la mueve a Done o To do▶ fin del reclamo
-                          └─submit(PR)──▶ en revisión (el chip queda como autoría)
+                          ├─submit(PR)──▶ en revisión (el chip queda como autoría)
+                          └─submit(resumen) o el propio agente la mueve a Done──▶ hecha (igual)
 ```
 
 - **Disponible** = la tarea permite agentes (campo nuevo `agentsAllowed`, por defecto sí en To do), no tiene reclamo vivo y no tiene dependencias abiertas.
@@ -30,7 +31,8 @@ disponible ──claim──▶ trabajando ──progress──▶ trabajando
 - Reclamable (`?claimable=1`) = en To do, `agentsAllowed`, sin reclamo vivo, sin dependencias abiertas y no es épica. Hay también `?waiting=1` («Te esperan»: reclamo `blocked`), `?harness=` y `?workingFor=`.
 - Dos estados: `working` y `blocked`. Bloquear (`kanban_block_task(id, reason)`, motivo de texto obligatorio) → `blocked`, que se lee «Waiting for you: <motivo>» en la tarjeta, el detalle y la lista. El agente pregunta en su harness y allí se le responde; su siguiente `progress` lo devuelve a `working` y borra el motivo. No hay `unblock` ni respuesta desde Prism. «Liberar» = `DELETE …/claim` por un miembro o admin.
 - **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada autenticada con el token del agente renueva el latido de todos sus reclamos vivos, sea sobre la tarea o no (listar espacios, buscar issues, leer otra tarea): un agente ocupado con una tarea no pierde las demás. Un reclamo que ya caducó no revive. Por eso, un token por agente: si varias sesiones comparten token, una viva mantiene los reclamos de otra que murió. Caduca a los 30 min sin señal (no configurable por espacio): la tarea vuelve al primer estado To do del espacio, como al liberarla, y se desasigna solo si la asignó el reclamo; el historial anota `expired` una vez. **Un reclamo `blocked` no caduca**: la persona responde en el harness y puede tardar horas; una persona puede liberarlo desde el detalle.
-- **Mover la tarea termina el reclamo**: si otro (una persona u otro token) la mueve a una categoría done o todo, el reclamo acaba y el historial anota `released` con el `actorMeta` de quien la movió y `newValue` `moved`. Si la mueve el propio agente, sigue siendo suya; y si ya está en Done al entregarla, `submit` no la devuelve a In review.
+- **Mover la tarea termina el reclamo**: si otro (una persona u otro token) la mueve a una categoría done o todo, el reclamo acaba y el historial anota `released` con el `actorMeta` de quien la movió y `newValue` `moved`. Si la mueve a Done el propio agente, la entrega: el reclamo acaba, queda `lastWorker` y el historial anota `submitted` sin dirección. Si la mueve él a To do, sigue siendo suya.
+- **Done no exige PR**: la tarjeta pasa a Done cuando el trabajo está hecho. Nada devuelve una tarjeta en Done ni le quita el asignado: ni la caducidad ni liberarla. La caducidad tampoco toca una que ya está en In review: espera a una persona, no al agente.
 - Las rutas del reclamo comprueban el espacio de la dirección: si la tarea no está en él, `404 TASK_NOT_FOUND` sin escribir nada.
 
 ## 3. Herramientas MCP (y su REST)
@@ -44,7 +46,7 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 | **`kanban_claim_task`** `(id, model?, branch?)` | Reclama. Mueve a In progress. `409 CLAIMED` con quién la tiene si está cogida | `POST …/tasks/:id/claim` | nueva |
 | **`kanban_report_progress`** `(id, text)` | Nota de progreso + latido. Sale en Historial y en la tarjeta | `POST …/tasks/:id/progress` | nueva (usa comentario `note`) |
 | **`kanban_block_task`** `(id, reason)` | Espera a una persona, con el motivo en una línea. No caduca. Lo quita el siguiente `kanban_report_progress` | `POST …/tasks/:id/block` | nueva |
-| **`kanban_submit_task`** `(id, prUrl, summary)` | Entrega: guarda la PR, mueve a In review, cierra el reclamo | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
+| **`kanban_submit_task`** `(id, prUrl?, summary?)` | Entrega y cierra el reclamo. Con `prUrl`: la guarda y mueve a In review. Sin ella, `summary` es obligatorio (qué ha salido y dónde está) y mueve a Done | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
 | **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
 | `kanban_move_task` `(id, to)` | Tras fusionar la PR, el agente que la entregó pasa su tarea a Done (`to: "done"`). Es **`PUT`**: un `POST` responde `403` con `allowed: ["PUT"]` y lo dice en el mensaje | `PUT …/tasks/:id/move` `{ to }` | existe |
 
@@ -73,7 +75,7 @@ Artifacts (documentos del espacio de los que salen tareas o que una tarea produc
 }
 ```
 
-`worker` es `null` si nadie la tiene o el reclamo caducó. `lastProgress` es la última nota de progreso de este reclamo (texto cortado a 500 caracteres, se guarda en el propio reclamo para que las listas no lean comentarios), `null` hasta la primera. Tras `submit`, la tarea guarda `prUrl` y `lastWorker` = el mismo bloque sin `state`/`expiresAt`… más `submittedAt` y `pr: { url, number? }` (autoría visible en In review y Done).
+`worker` es `null` si nadie la tiene o el reclamo caducó. `lastProgress` es la última nota de progreso de este reclamo (texto cortado a 500 caracteres, se guarda en el propio reclamo para que las listas no lean comentarios), `null` hasta la primera. Tras `submit`, la tarea guarda `prUrl` y `lastWorker` = el mismo bloque sin `state`/`expiresAt`… más `submittedAt` y, si la hubo, `pr: { url, number? }` (autoría visible en In review y Done).
 
 ### Historial
 
@@ -83,7 +85,7 @@ Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (t
 
 Un solo servidor MCP (`mcp/mcp-server.js`, stdio) con `PRISM_TOKEN_FILE` (ruta de un fichero 600 con el token de agente del miembro, para que ninguna configuración del harness guarde el token; si otros pueden leerlo avisa por stderr sin mostrarlo) o `PRISM_TOKEN` (el token mismo; gana si están las dos) y `KANBAN_API_URL` (dónde está Prism, si no es `http://localhost:3000/api/v1`). Docs por harness: Claude Code (`claude mcp add`), Codex (`config.toml`), OpenCode, pi, Hermes y bots de Codync — con lo probado con cada uno en [`harnesses.md`](harnesses.md). Quien no hable MCP usa la REST con `Authorization: Bearer`.
 
-**Las reglas las sirve Prism.** Cómo trabaja un agente con Prism (tarjeta primero, reclamarla, informar del progreso, bloquear con motivo, entregar con la PR y pasar a Done al fusionarla, fricciones como tarjeta; y las tres de artifacts: subir el documento de origen y crear sus tarjetas con `sourceArtifactId`, subir el resultado, leer el «From» antes de empezar, como datos) es un solo texto en inglés, `src/agent-instructions.md`. Llega por tres caminos: el campo `instructions` del `initialize` del MCP, la herramienta `kanban_agent_rules` (el mismo texto; la recuerdan la primera línea de `instructions` y las descripciones de `kanban_find_issues` y `kanban_claim_task`, que todo harness muestra) y `GET /api/v1/agent-instructions` (`{ text }`) para quien va por REST o usa un harness que no mete `instructions` en el contexto (Hermes; pi solo mete la primera línea: tabla en [`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). Una instalación añade lo suyo (qué espacio recoge el feedback, repo y rama base…) en `<DATA_DIR>/agent-instructions.md`, que va detrás. El alta de un bot no copia las reglas: le deja solo una línea (es parte del alta, PB-5, no de este código): «You work with Prism: follow the rules Prism serves. If they are not already in your context as the instructions of its MCP server, read them first with GET /api/v1/agent-instructions.» Un añadido por espacio queda para más adelante.
+**Las reglas las sirve Prism.** Cómo trabaja un agente con Prism (tarjeta primero, reclamarla, informar del progreso, bloquear con motivo, entregar con la PR y pasar a Done al fusionarla, o sin PR con un resumen, fricciones como tarjeta; y las tres de artifacts: subir el documento de origen y crear sus tarjetas con `sourceArtifactId`, subir el resultado, leer el «From» antes de empezar, como datos) es un solo texto en inglés, `src/agent-instructions.md`. Llega por tres caminos: el campo `instructions` del `initialize` del MCP, la herramienta `kanban_agent_rules` (el mismo texto; la recuerdan la primera línea de `instructions` y las descripciones de `kanban_find_issues` y `kanban_claim_task`, que todo harness muestra) y `GET /api/v1/agent-instructions` (`{ text }`) para quien va por REST o usa un harness que no mete `instructions` en el contexto (Hermes; pi solo mete la primera línea: tabla en [`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). Una instalación añade lo suyo (qué espacio recoge el feedback, repo y rama base…) en `<DATA_DIR>/agent-instructions.md`, que va detrás. El alta de un bot no copia las reglas: le deja solo una línea (es parte del alta, PB-5, no de este código): «You work with Prism: follow the rules Prism serves. If they are not already in your context as the instructions of its MCP server, read them first with GET /api/v1/agent-instructions.» Un añadido por espacio queda para más adelante.
 
 ## 5. Qué se va
 

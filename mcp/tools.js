@@ -359,12 +359,13 @@ export const tools = {
   },
   kanban_submit_task: {
     description:
-      'Hand in the work: last step of the loop. Give the pull request; the issue moves to In review (if the space has it), the claim ends, and the card keeps who did it. Only for an issue you hold.',
+      'Hand in the work: last step of the loop. With a pull request, give prUrl: the issue moves to In review (if the space has it). Without one, give summary: the issue moves to Done, so do it once the work is finished. ' +
+      'Either way the claim ends and the card keeps who did it. Moving an issue you hold to done with kanban_move_task hands it in too. Only for an issue you hold.',
     params: {
       id:      workIdSchema,
       spaceId: workSpaceSchema,
-      prUrl:   z.string().describe('Address of the pull request, http or https.'),
-      summary: z.string().optional().describe('What you did, for whoever reviews it (max 5000 characters).'),
+      prUrl:   z.string().optional().describe('Address of the pull request, http or https. Leave it out when the work has none.'),
+      summary: z.string().optional().describe('What you did, for whoever reads it (max 5000 characters). Required without prUrl: what came out of the work and where it is.'),
     },
   },
   kanban_release_task: {
