@@ -28,7 +28,7 @@ vi.mock('../../src/api/client', () => ({
   uploadArtifact:     vi.fn(),
   getArtifactText:    vi.fn().mockResolvedValue({ text: '# Plan', truncated: false }),
   TEXT_RENDER_LIMIT:  256 * 1024,
-  artifactContentUrl: vi.fn((spaceId: string, id: string, opts?: { download?: boolean }) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content${opts?.download ? '?download=1' : ''}`),
+  artifactContentUrl: vi.fn((spaceId: string, id: string) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content`),
 }));
 
 /** An issue with no document, which produced nothing. */

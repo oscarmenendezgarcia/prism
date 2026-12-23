@@ -174,7 +174,7 @@ export function ArtifactPage(): React.ReactElement | null {
         )}
         {shown && (
           <a
-            href={api.artifactContentUrl(spaceId, shown.id, { download: true })}
+            href={api.artifactContentUrl(spaceId, shown.id)}
             download={shown.name}
             aria-label={`Download ${shown.name}`}
             title="Download"

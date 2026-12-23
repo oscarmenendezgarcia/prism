@@ -135,26 +135,17 @@ describe('artifacts of a space', () => {
 
   test('its bytes come with every header that keeps them from acting as Prism', async () => {
     const { json } = await upload('hostil.html', `${HTML}<!-- hostil -->`);
-    for (const [part, query] of [['content', ''], ['content', '?download=1']]) {
-      const res = await api('GET', `${A}/${json.artifact.id}/${part}${query}`);
-      assert.equal(res.status, 200);
-      for (const [name, value] of Object.entries(BYTES_HEADERS)) {
-        assert.equal(res.headers[name.toLowerCase()], value, `${name} on ${part}${query}`);
-      }
-      assert.match(res.headers['content-security-policy'], /^sandbox allow-scripts;/);
-      assert.doesNotMatch(res.headers['content-security-policy'], /allow-same-origin/);
-      assert.match(res.headers['content-security-policy'], /default-src 'none'/);
-      assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
-      assert.equal(res.buffer.toString('utf8'), `${HTML}<!-- hostil -->`);
+    const res = await api('GET', `${A}/${json.artifact.id}/content`);
+    assert.equal(res.status, 200);
+    for (const [name, value] of Object.entries(BYTES_HEADERS)) {
+      assert.equal(res.headers[name.toLowerCase()], value, name);
     }
-    // In place only for the two things that show it: a frame of Prism, or an image. A client
-    // that says nothing gets a download — the safe answer does not depend on the other headers.
-    const inline = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'iframe' } });
-    assert.match(inline.headers['content-disposition'], /^inline; filename="hostil.html"/);
-    const silent = await api('GET', `${A}/${json.artifact.id}/content`);
-    assert.match(silent.headers['content-disposition'], /^attachment;/);
-    const download = await api('GET', `${A}/${json.artifact.id}/content?download=1`);
-    assert.match(download.headers['content-disposition'], /^attachment;/);
+    // No scripts, no network and no frame, should a browser show it all the same.
+    assert.match(res.headers['content-security-policy'], /^sandbox; default-src 'none';/);
+    assert.doesNotMatch(res.headers['content-security-policy'], /allow-|script-src/);
+    assert.match(res.headers['content-security-policy'], /frame-ancestors 'none'/);
+    assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
+    assert.equal(res.buffer.toString('utf8'), `${HTML}<!-- hostil -->`);
   });
 
   test('a PDF is a download, and a name that is not ASCII survives', async () => {
@@ -201,13 +192,16 @@ describe('artifacts of a space', () => {
     }
   });
 
-  test('opened as a page of its own, an artifact is a download: it never shows at Prism\'s address', async () => {
-    const { json } = await upload('pagina.html', '<p>phish</p>');
-    const page = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'document' } });
-    assert.match(page.headers['content-disposition'], /^attachment;/);
-    const framed = await api('GET', `${A}/${json.artifact.id}/content`, { headers: { 'Sec-Fetch-Dest': 'iframe' } });
-    assert.match(framed.headers['content-disposition'], /^inline;/);
-    assert.equal(framed.headers['content-security-policy'], BYTES_HEADERS['Content-Security-Policy']);
+  test('whoever asks, and also when the browser does not say, an artifact is a download: it never shows at Prism\'s address', async () => {
+    // Over plain http a browser sends no Sec-Fetch-Dest: a page of its own and a frame look the same.
+    const dests = [undefined, 'document', 'iframe', 'frame', 'embed', 'object', 'image', 'empty'];
+    for (const name of ['pagina.html', 'nota.md', 'dibujo.svg', 'foto.webp']) {
+      const { json } = await upload(name, `<p>phish ${name}</p>`);
+      for (const dest of dests) {
+        const res = await api('GET', `${A}/${json.artifact.id}/content`, { headers: dest ? { 'Sec-Fetch-Dest': dest } : {} });
+        assert.match(res.headers['content-disposition'], /^attachment;/, `${name}, Sec-Fetch-Dest: ${dest}`);
+      }
+    }
   });
 
   test('a task comes from an artifact: on creating it or later, with the history saying so', async () => {

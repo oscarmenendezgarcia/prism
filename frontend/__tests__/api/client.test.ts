@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getColumnTotals, getBoard, getChildren, getTaskForPanel, getTasksByIds, apiFetch, getSpaces, createSpace, getTasks, createTask, moveTask, deleteTask, getAttachmentContent, createComment, updateComment } from '../../src/api/client';
+import { getColumnTotals, getBoard, getChildren, getTaskForPanel, getTasksByIds, apiFetch, getSpaces, createSpace, getTasks, createTask, moveTask, deleteTask, getArtifactHtml, getAttachmentContent, createComment, updateComment } from '../../src/api/client';
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -223,6 +223,17 @@ describe('getAttachmentContent', () => {
       '/api/v1/spaces/s1/tasks/t1/attachments/0',
       expect.any(Object)
     );
+  });
+});
+
+describe('getArtifactHtml', () => {
+  it('reads the bytes of the document, and fails with their status rather than showing an error as one', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('<h1>Plan</h1>'));
+    await expect(getArtifactHtml('s 1', 'a1')).resolves.toBe('<h1>Plan</h1>');
+    expect(mockFetch).toHaveBeenCalledWith('/api/v1/spaces/s%201/artifacts/a1/content', expect.any(Object));
+
+    mockFetch.mockResolvedValueOnce(new Response('{"error":{}}', { status: 404 }));
+    await expect(getArtifactHtml('s1', 'gone')).rejects.toMatchObject({ status: 404 });
   });
 });
 

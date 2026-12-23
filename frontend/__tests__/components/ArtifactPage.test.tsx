@@ -13,6 +13,7 @@ import { CreateTaskModal } from '../../src/components/modals/CreateTaskModal';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
+import { isolatedDocument } from '../../src/utils/isolatedDocument';
 import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME } from '../helpers/artifacts';
 
 vi.mock('../../src/api/client', () => ({
@@ -29,10 +30,13 @@ vi.mock('../../src/api/client', () => ({
   listArtifacts:      vi.fn(),
   getArtifact:        vi.fn(),
   uploadArtifact:     vi.fn(),
+  getArtifactHtml:    vi.fn(),
   getArtifactText:    vi.fn().mockResolvedValue({ text: '# Informe', truncated: false }),
   TEXT_RENDER_LIMIT:  256 * 1024,
-  artifactContentUrl: vi.fn((spaceId: string, id: string, opts?: { download?: boolean }) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content${opts?.download ? '?download=1' : ''}`),
+  artifactContentUrl: vi.fn((spaceId: string, id: string) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content`),
 }));
+
+const PLAN_HTML = '<!doctype html><title>Plan</title><h1>El plan</h1>';
 
 const signIn = (role: 'viewer' | 'member') =>
   useAuthStore.setState({ status: { needsSetup: false, user: { id: 'me', name: 'Ana', email: 'a@example.com', role, active: true } }, failed: false } as never);
@@ -47,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(DETAILS[id]));
   vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [REPORT], used: 0, quota: 1 });
+  vi.mocked(api.getArtifactHtml).mockResolvedValue(PLAN_HTML);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
@@ -79,10 +84,36 @@ describe('the page of a source', () => {
     const frame = await screen.findByTestId('artifact-frame');
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
     expect(frame).toHaveAttribute('tabindex', '-1');
-    expect(frame).toHaveAttribute('src', `/api/v1/spaces/space-1/artifacts/${PLAN.id}/content`);
+    // Handed to the frame, not asked for by it: over plain http the server cannot tell a frame
+    // from a page of its own, and answers a download, which a sandboxed frame shows as nothing.
+    expect(frame).not.toHaveAttribute('src');
+    expect(frame).toHaveAttribute('srcdoc', isolatedDocument(PLAN_HTML));
     fireEvent.click(screen.getByRole('button', { name: 'Read the document' }));
     await waitFor(() => expect(document.activeElement).toBe(frame));
-    expect(screen.getByRole('link', { name: `Download ${PLAN.name}` })).toHaveAttribute('href', `/api/v1/spaces/space-1/artifacts/${PLAN.id}/content?download=1`);
+    expect(screen.getByRole('link', { name: `Download ${PLAN.name}` })).toHaveAttribute('href', `/api/v1/spaces/space-1/artifacts/${PLAN.id}/content`);
+  });
+
+  it('says so when the document cannot be read, and tries again', async () => {
+    vi.mocked(api.getArtifactHtml).mockRejectedValueOnce(new Error('HTTP 500'));
+    render(<ArtifactPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This document could not be loaded.');
+    expect(screen.queryByTestId('artifact-frame')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('artifact-frame')).toBeInTheDocument();
+  });
+
+  it('a server that never answers is an error too, not a pulse forever', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.getArtifactHtml).mockImplementationOnce((_space, _id, signal) =>
+        new Promise((_resolve, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)); }));
+      render(<ArtifactPage />);
+      await screen.findByText('Loading document');
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('alert')).toHaveTextContent('This document could not be loaded.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opened from the library, goes back to it, by its button or by Escape', async () => {

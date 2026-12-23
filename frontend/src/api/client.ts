@@ -536,9 +536,16 @@ export const uploadArtifact = (
   });
 };
 
-/** Where the bytes of an artifact are: only ever shown in a sandboxed frame, an image or a download. */
-export const artifactContentUrl = (spaceId: string, id: string, { download = false } = {}): string =>
-  `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content${download ? '?download=1' : ''}`;
+/** Where the bytes of an artifact are: for an <img> or a download. Opened as a page, they are a download too. */
+export const artifactContentUrl = (spaceId: string, id: string): string =>
+  `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content`;
+
+/** An HTML artifact, whole. It is not to be trusted: only ever shown through isolatedDocument. */
+export const getArtifactHtml = async (spaceId: string, id: string, signal?: AbortSignal): Promise<string> => {
+  const res = await fetch(artifactContentUrl(spaceId, id), { signal });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+  return res.text();
+};
 
 /**
  * What the viewer reads of a text document. A 5 MB CSV rendered whole freezes the tab for
