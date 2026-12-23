@@ -8,11 +8,10 @@ import type { IssueFilters, Status, ViewName } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
 import { useListStore } from '@/stores/useListStore';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { assigneeLabel } from '@/utils/agents';
-import { PRIORITIES, TYPES, own } from '@/utils/issues';
-import { HARNESS_NAMES } from '@/utils/workers';
+import { own } from '@/utils/issues';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
-import { FilterPanel, DUE_OPTIONS } from './FilterPanel';
+import { filterTokens, type FilterToken } from '@/utils/filterTokens';
+import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_WAITING, BAR_ICON } from './barButton';
 
@@ -24,30 +23,12 @@ const VIEWS: { id: ViewName; label: string; icon: string }[] = [
 
 const NO_STATUSES: Status[] = [];
 
-type FieldName = keyof IssueFilters;
-
 /** What each active filter reads as, in the order of the panel. */
-function useTokens(filters: IssueFilters): { field: FieldName; name: string; value: string }[] {
+function useTokens(filters: IssueFilters): FilterToken[] {
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const epics = useAppStore((s) => s.epics);
   const people = useAuthStore((s) => s.people);
-  const tokens: { field: FieldName; name: string; value: string }[] = [];
-  const add = (field: FieldName, name: string, values: string[] | undefined) => {
-    if (values && values.length > 0) tokens.push({ field, name, value: values.join(', ') });
-  };
-  if (filters.q) tokens.push({ field: 'q', name: 'Text', value: filters.q });
-  add('status', 'Status', filters.status?.map((id) => statuses.find((s) => s.id === id)?.name ?? 'Deleted status'));
-  add('assignee', 'Assignee', filters.assignee?.map((name) => (name === '' ? 'Unassigned' : assigneeLabel(name))));
-  add('type', 'Type', filters.type?.map((id) => TYPES.find((t) => t.id === id)?.label ?? id));
-  add('priority', 'Priority', filters.priority?.map((id) => PRIORITIES.find((p) => p.id === id)?.label ?? id));
-  add('epic', 'Epic', filters.epic?.map((id) => (id === '' ? 'No epic' : epics.find((e) => e.id === id)?.title ?? 'Deleted epic')));
-  add('label', 'Label', filters.label);
-  add('harness', 'Agent', filters.harness?.map((id) => HARNESS_NAMES[id] ?? id));
-  add('workingFor', 'On behalf of', filters.workingFor?.map((id) => people.find((p) => p.id === id)?.name ?? 'Former member'));
-  if (filters.waiting) tokens.push({ field: 'waiting', name: 'Agents', value: 'Waiting for you' });
-  if (filters.claimable) tokens.push({ field: 'claimable', name: 'Agents', value: 'Open to agents' });
-  if (filters.due) tokens.push({ field: 'due', name: 'Due', value: DUE_OPTIONS.find((o) => o.id === filters.due)?.label ?? filters.due });
-  return tokens;
+  return filterTokens(filters, { statuses, epics, people });
 }
 
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */

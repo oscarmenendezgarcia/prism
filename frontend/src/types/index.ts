@@ -330,6 +330,55 @@ export interface IssueFilters {
   waiting?: boolean;
 }
 
+/** What the ⌘K bar's model may suggest, as the tools of the MCP server: docs/command-bar-contract.md. */
+export type BarAction =
+  | { tool: 'kanban_create_task'; args: { spaceId: string } & NewIssueFields }
+  | { tool: 'kanban_update_task'; args: { spaceId: string; id: string; assigned?: string; labels?: string[] } }
+  | { tool: 'kanban_move_task'; args: { spaceId: string; id: string; to: string } }
+  | { tool: 'kanban_add_comment'; args: { spaceId: string; taskId: string; text: string; type: 'note' } }
+  | { tool: 'kanban_find_issues'; args: { spaceId: string; sort?: ListSortField; dir?: ListSort['dir'] } & Pick<IssueFilters, 'status' | 'assignee' | 'type' | 'priority' | 'label' | 'due' | 'q' | 'harness'> };
+
+export type FindAction = Extract<BarAction, { tool: 'kanban_find_issues' }>;
+/** The ones that change something, so a person accepts them first. */
+export type ChangeAction = Exclude<BarAction, FindAction>;
+
+/** The fields of a new issue that the ⌘K bar fills. */
+export type NewIssueFields = Pick<CreateTaskPayload, 'title' | 'type' | 'description' | 'assigned' | 'priority' | 'labels'>;
+
+/** The issue a suggestion is about, as it was when suggested. */
+export interface BarIssue {
+  id: string;
+  key: string | null;
+  title: string;
+  statusId: string;
+  assigned: string | null;
+  labels: string[];
+}
+
+/** What the phrase names and the space does not have, or has more than once. */
+export interface BarProblem {
+  kind: 'no_issue' | 'many_issues' | 'no_person' | 'no_status';
+  /** As the phrase says it. Null when only the model said it. */
+  said: string | null;
+  /** To choose from, the first ones, and how many there are. */
+  issues?: Pick<BarIssue, 'id' | 'key' | 'title'>[];
+  total?: number;
+}
+
+/** What the ⌘K bar's model made of a phrase. Nothing has been done yet. */
+export interface BarAnswer {
+  id: string;
+  result: 'ok' | 'invalid' | 'unresolved' | 'clarify' | 'none';
+  /** With result ok. */
+  action: BarAction | null;
+  /** The one it changes: none for a new issue or a search. */
+  issue: BarIssue | null;
+  /** With result clarify: what is missing. */
+  question?: string;
+  /** With result unresolved. */
+  problem?: BarProblem;
+}
+
 export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'agent' | 'signal' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
 
 export interface ListSort {

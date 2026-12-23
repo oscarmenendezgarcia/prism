@@ -9,7 +9,9 @@ import type {
   ArtifactDetail,
   ArtifactListItem,
   ArtifactUpload,
+  BarAnswer,
   BulkChanges,
+  ChangeAction,
   IssueFilters,
   IssuesPage,
   ListSort,
@@ -493,6 +495,47 @@ export const updateComment = (
 export function searchTasks(q: string, limit = 20, signal?: AbortSignal): Promise<SearchResponse> {
   const qs = new URLSearchParams({ q, limit: String(limit) });
   return apiFetch<SearchResponse>(`/tasks/search?${qs.toString()}`, { signal });
+}
+
+// ---------------------------------------------------------------------------
+// The ⌘K bar's model
+// ---------------------------------------------------------------------------
+
+/** Whether this server has a model for the bar. */
+export const getCommandBar = (): Promise<{ model: boolean }> => apiFetch<{ model: boolean }>('/command-bar');
+
+/** What the model makes of a phrase, in a space. taskId: the issue chosen when the phrase named several. */
+export const interpretPhrase = (body: { spaceId: string; text: string; taskId?: string }, signal?: AbortSignal): Promise<BarAnswer> =>
+  apiFetch<BarAnswer>('/command-bar/interpret', { method: 'POST', body: JSON.stringify(body), signal });
+
+export const rejectSuggestion = (id: string): Promise<unknown> =>
+  apiFetch(`/command-bar/interpret/${id}/verdict`, { method: 'POST', body: JSON.stringify({ verdict: 'rejected' }) });
+
+/**
+ * Do what the bar suggested: the usual request, naming the suggestion. The server refuses it if it
+ * is something else, if it was already done, or if the issue has changed since.
+ *
+ * @returns The issue, or the comment.
+ */
+export function acceptSuggestion(id: string, action: ChangeAction): Promise<Task | MoveTaskResponse | Comment> {
+  const send = (method: string, path: string, body: object) => apiFetch<Task | MoveTaskResponse | Comment>(
+    `/spaces/${action.args.spaceId}/tasks${path}`,
+    { method, body: JSON.stringify(body), headers: { 'X-Prism-Proposal': id } },
+  );
+  switch (action.tool) {
+    case 'kanban_create_task': {
+      const { spaceId: _, ...fields } = action.args;
+      return send('POST', '', fields);
+    }
+    case 'kanban_update_task': {
+      const { spaceId: _, id: taskId, ...fields } = action.args;
+      return send('PUT', `/${taskId}`, fields);
+    }
+    case 'kanban_move_task':
+      return send('PUT', `/${action.args.id}/move`, { to: action.args.to });
+    case 'kanban_add_comment':
+      return send('POST', `/${action.args.taskId}/comments`, { text: action.args.text, type: action.args.type });
+  }
 }
 
 // ---------------------------------------------------------------------------

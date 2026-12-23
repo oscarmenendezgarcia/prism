@@ -113,7 +113,8 @@ export function IssueHistory({ spaceId, taskId, version }: IssueHistoryProps) {
           <span className="min-w-0">
             {entry.actorMeta
               ? <WorkerChip worker={entry.actorMeta} compact className="align-middle" />
-              : <b className="font-medium text-text-primary">{entry.actor === me ? 'You' : entry.actor}</b>}{' '}
+              : <b className="font-medium text-text-primary">{entry.actor === me ? 'You' : entry.actor}</b>}
+            {entry.actorKind === 'command_bar' && ', with ⌘K,'}{' '}
             <HistoryLine entry={entry} />
           </span>
           <time dateTime={entry.createdAt} title={formatTimestamp(entry.createdAt)} className="ml-auto flex-shrink-0 text-xs text-text-tertiary">

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { duration } from '@/utils/motion';
+import { useVisibleArea } from '@/hooks/useVisibleArea';
 
 const ModalCloseContext = createContext<(() => void) | null>(null);
 
@@ -22,12 +23,22 @@ interface ModalProps {
    */
   instant?: boolean;
   /**
+   * Near the top and never taller than what the phone's keyboard leaves in sight, for what is
+   * typed in while its content changes below (⌘K): the field stays where it is.
+   */
+  atTop?: boolean;
+  /**
    * Tailwind max-width class applied to the content box.
    * Defaults to 'max-w-lg'. Pass '' (empty string) to remove the constraint
    * and let className control the width entirely (e.g. for MarkdownModal 85vw).
    */
   maxWidth?: string;
 }
+
+/** 12px from the edge on a phone, with as much below; an eighth of the window where there is a mouse. */
+const AT_TOP =
+  'mt-[calc(var(--visible-top,0px)+0.75rem)] max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
+  'sm:pointer-fine:mt-[12.5vh] sm:pointer-fine:max-h-[75vh]';
 
 export function Modal({
   open,
@@ -41,6 +52,7 @@ export function Modal({
   exitAnimation = 'animate-modal-out',
   maxWidth = 'max-w-lg',
   instant = false,
+  atTop = false,
 }: ModalProps) {
   // As long as the exit animation (--animate-modal-out); nothing to wait for without one.
   const exitMs = instant ? 0 : duration('--duration-exit');
@@ -62,6 +74,8 @@ export function Modal({
       return () => clearTimeout(timer);
     }
   }, [open, exitMs]);
+
+  useVisibleArea(overlayRef, open && atTop);
 
   // Prevent background scroll while modal is open.
   useEffect(() => {
@@ -137,7 +151,7 @@ export function Modal({
     <ModalCloseContext.Provider value={handleClose}>
       <div
         ref={overlayRef}
-        className={`fixed inset-0 z-[150] flex items-center justify-center bg-scrim ${backdropMotion}`}
+        className={`fixed inset-0 z-[150] flex ${atTop ? 'items-start' : 'items-center'} justify-center bg-scrim ${backdropMotion}`}
         role={role}
         aria-modal="true"
         aria-labelledby={labelId}
@@ -145,7 +159,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${boxMotion} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

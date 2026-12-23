@@ -37,6 +37,8 @@ vi.mock('../../src/api/client', () => ({
   deleteTask:  vi.fn(),
   getAttachmentContent: vi.fn(),
   searchTasks: vi.fn(),
+  // A server with no model for the bar: ⌘K only searches. With one, see CommandBar.test.tsx.
+  getCommandBar: vi.fn().mockResolvedValue({ model: false }),
 }));
 
 // ---------------------------------------------------------------------------
@@ -59,6 +61,7 @@ function idleState(overrides: Partial<GlobalSearchState> = {}): GlobalSearchStat
     results:  [],
     status:   'idle',
     error:    null,
+    settled:  true,
     ...overrides,
   };
 }

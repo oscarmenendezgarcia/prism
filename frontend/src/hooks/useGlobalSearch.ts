@@ -26,6 +26,8 @@ export interface GlobalSearchState {
   status:   SearchStatus;
   /** Non-null when status === 'error'. */
   error:    Error | null;
+  /** The results, or the error, are of the current query: nothing is on its way. */
+  settled:  boolean;
 }
 
 const DEBOUNCE_MS = 250;
@@ -40,6 +42,8 @@ export function useGlobalSearch(): GlobalSearchState {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [status,  setStatus]  = useState<SearchStatus>('idle');
   const [error,   setError]   = useState<Error | null>(null);
+  /** The query the results are of. */
+  const [searched, setSearched] = useState('');
 
   const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
 
@@ -54,6 +58,7 @@ export function useGlobalSearch(): GlobalSearchState {
       abortRef.current?.abort();
       abortRef.current = null;
       setResults([]);
+      setSearched('');
       setStatus('idle');
       setError(null);
       return;
@@ -70,6 +75,7 @@ export function useGlobalSearch(): GlobalSearchState {
     searchTasks(trimmed, 20, controller.signal)
       .then((res) => {
         setResults(res.results);
+        setSearched(trimmed);
         setStatus('idle');
       })
       .catch((err: unknown) => {
@@ -78,6 +84,7 @@ export function useGlobalSearch(): GlobalSearchState {
         const wrapped = err instanceof Error ? err : new Error(String(err));
         console.error('[useGlobalSearch] fetch error:', wrapped.message);
         setError(wrapped);
+        setSearched(trimmed);
         setStatus('error');
       });
 
@@ -93,5 +100,5 @@ export function useGlobalSearch(): GlobalSearchState {
     };
   }, []);
 
-  return { query, setQuery, results, status, error };
+  return { query, setQuery, results, status, error, settled: searched === query.trim() };
 }
