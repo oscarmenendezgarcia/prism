@@ -267,7 +267,7 @@ export function DependsOnSection({
               aria-label="Search tasks to add as dependency"
             />
             {searching && (
-              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin" aria-hidden="true">
+              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin pointer-events-none" aria-hidden="true">
                 progress_activity
               </span>
             )}

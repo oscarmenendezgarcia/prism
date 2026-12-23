@@ -651,7 +651,9 @@ html.dark {
 
 /* Where the zone may grow in height, with touch-hit or touch-hit-end, when the text beside the control
    is not its own (a tap there must not act on it): only upwards (its bottom on the control's), only
-   downwards, or not at all. A zone cut short by a neighbour is fine; one over another's text is not. */
+   downwards, or no taller than 24px. A zone cut short by a neighbour is fine; one over another's text is not. */
+/* The variables are not registered with @property inherits:false: the ::after reads them by
+   inheritance from its control. Nothing that has a zone sits inside another that has one. */
 @utility touch-hit-up {
   --touch-hit-top: 100%;
   --touch-hit-ty: -100%;
@@ -661,7 +663,7 @@ html.dark {
   --touch-hit-ty: 0%;
 }
 @utility touch-hit-flat {
-  --touch-hit-h: 0px;
+  --touch-hit-h: 1.5rem; /* 24px: the least a target may measure (WCAG 2.5.8) */
 }
 
 /* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,

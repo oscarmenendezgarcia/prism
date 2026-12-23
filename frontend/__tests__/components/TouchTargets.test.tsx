@@ -433,7 +433,7 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
   it('touch-hit-up/-down/-flat solo cambian hacia dónde crece la zona en alto', () => {
     expect(block('touch-hit-up')).toMatch(/--touch-hit-top:\s*100%;\s*--touch-hit-ty:\s*-100%/);
     expect(block('touch-hit-down')).toMatch(/--touch-hit-top:\s*0%;\s*--touch-hit-ty:\s*0%/);
-    expect(block('touch-hit-flat')).toMatch(/--touch-hit-h:\s*0px/);
+    expect(block('touch-hit-flat')).toMatch(/--touch-hit-h:\s*1\.5rem/);
   });
 
   it('touch-hit-y: lo mismo, solo en alto', () => {
