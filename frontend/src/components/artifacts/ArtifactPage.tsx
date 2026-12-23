@@ -120,7 +120,9 @@ export function ArtifactPage(): React.ReactElement | null {
     openCreateFromArtifact(shown);
   };
   const readDocument = () => {
-    main.current?.querySelector<HTMLIFrameElement>('iframe[data-testid="artifact-frame"]')?.focus();
+    // Until there is a frame, what is in its place: that it loads, or that it could not.
+    const frame = main.current?.querySelector<HTMLIFrameElement>('iframe[data-testid="artifact-frame"]');
+    (frame ?? main.current)?.focus();
   };
 
   const links = shown && (
@@ -174,7 +176,7 @@ export function ArtifactPage(): React.ReactElement | null {
         )}
         {shown && (
           <a
-            href={api.artifactContentUrl(spaceId, shown.id, { download: true })}
+            href={api.artifactContentUrl(spaceId, shown.id)}
             download={shown.name}
             aria-label={`Download ${shown.name}`}
             title="Download"
@@ -187,7 +189,7 @@ export function ArtifactPage(): React.ReactElement | null {
 
       {/* ── The document, and the issues beside it ── */}
       <div className="flex-1 min-h-0 flex">
-        <div ref={main} className="flex-1 min-w-0 min-h-0">
+        <div ref={main} tabIndex={-1} className="flex-1 min-w-0 min-h-0 outline-none">
           {failed ? (
             <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">error</span>

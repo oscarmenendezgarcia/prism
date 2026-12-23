@@ -1,24 +1,24 @@
 /**
  * Shows an artifact where it is, without letting it act as Prism.
  *
- * HTML goes in a frame sandboxed without Prism's origin, and the server serves it with a CSP
- * that cuts it off from the network too: its scripts run, but reach nothing. Markdown and text
- * go through Prism's own renderer, images in an <img>, and the rest (PDF) as a download.
+ * HTML goes in a frame sandboxed without Prism's origin, with a policy that cuts it off from the
+ * network too: its scripts run, but reach nothing. Prism reads it and hands it to the frame: the
+ * server cannot serve it to be shown, because over plain http a browser does not say whether it
+ * asks for a frame or for a page of its own. Markdown and text go through Prism's own renderer,
+ * images in an <img>, and the rest (PDF) as a download.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
-import { artifactContentUrl, getArtifactText, TEXT_RENDER_LIMIT } from '@/api/client';
+import React, { useCallback, useEffect, useState } from 'react';
+import { artifactContentUrl, getArtifactHtml, getArtifactText, TEXT_RENDER_LIMIT } from '@/api/client';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatBytes, viewOf } from '@/utils/artifacts';
+import { isolatedDocument } from '@/utils/isolatedDocument';
 import type { ArtifactRef } from '@/types';
 
 interface ArtifactViewerProps {
   spaceId: string;
   artifact: ArtifactRef;
 }
-
-/** A frame that never answers (offline, a server restarted, an artifact deleted) is an error, not a pulse forever. */
-const FRAME_TIMEOUT_MS = 10_000;
 
 const TONAL = 'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium bg-primary/[0.12] text-primary hover:bg-primary/[0.20] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press';
 
@@ -33,43 +33,55 @@ function Placeholder({ icon, children, role }: { icon: string; children: React.R
 
 function DownloadLink({ spaceId, artifact, label }: { spaceId: string; artifact: ArtifactRef; label: string }) {
   return (
-    <a href={artifactContentUrl(spaceId, artifact.id, { download: true })} download={artifact.name} className={TONAL}>
+    <a href={artifactContentUrl(spaceId, artifact.id)} download={artifact.name} className={TONAL}>
       <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">download</span>
       {label}
     </a>
   );
 }
 
-function TextArtifact({ spaceId, artifact, markdown }: ArtifactViewerProps & { markdown: boolean }) {
-  const [text, setText] = useState<string | null>(null);
-  const [truncated, setTruncated] = useState(false);
+/** Reads what an artifact holds; `retry` starts over after a failure. */
+function useArtifactContent<T>(read: (spaceId: string, id: string, signal: AbortSignal) => Promise<T>, spaceId: string, id: string) {
+  const [content, setContent] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    setText(null);
+    setContent(null);
     setFailed(false);
-    getArtifactText(spaceId, artifact.id, controller.signal)
-      .then((page) => { setText(page.text); setTruncated(page.truncated); })
+    read(spaceId, id, controller.signal)
+      .then(setContent)
       .catch((err: unknown) => { if ((err as Error).name !== 'AbortError') setFailed(true); });
     return () => controller.abort();
-  }, [spaceId, artifact.id, attempt]);
+  }, [read, spaceId, id, attempt]);
 
-  if (failed) {
-    return (
-      <Placeholder icon="error" role="alert">
-        <p>This document could not be loaded.</p>
-        <button type="button" onClick={() => setAttempt((n) => n + 1)} className={`${TONAL} mt-3`}>
-          <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">refresh</span>
-          Try again
-        </button>
-      </Placeholder>
-    );
-  }
-  if (text === null) {
-    return <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading document</span></div>;
-  }
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { content, failed, retry };
+}
+
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Placeholder icon="error" role="alert">
+      <p>This document could not be loaded.</p>
+      <button type="button" onClick={onRetry} className={`${TONAL} mt-3`}>
+        <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">refresh</span>
+        Try again
+      </button>
+    </Placeholder>
+  );
+}
+
+function Loading() {
+  return <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading document</span></div>;
+}
+
+function TextArtifact({ spaceId, artifact, markdown }: ArtifactViewerProps & { markdown: boolean }) {
+  const { content, failed, retry } = useArtifactContent(getArtifactText, spaceId, artifact.id);
+
+  if (failed) return <LoadFailed onRetry={retry} />;
+  if (content === null) return <Loading />;
+  const { text, truncated } = content;
   return (
     <div className="h-full overflow-y-auto px-6 md:px-10 py-6">
       {markdown
@@ -88,50 +100,34 @@ function TextArtifact({ spaceId, artifact, markdown }: ArtifactViewerProps & { m
 }
 
 function HtmlArtifact({ spaceId, artifact }: ArtifactViewerProps) {
-  const [loaded, setLoaded] = useState(false);
-  const [stalled, setStalled] = useState(false);
-  const frame = useRef<HTMLIFrameElement>(null);
+  const { content: html, failed, retry } = useArtifactContent(getArtifactHtml, spaceId, artifact.id);
+  const [painted, setPainted] = useState(false);
 
-  useEffect(() => {
-    setLoaded(false);
-    setStalled(false);
-    const timer = setTimeout(() => setStalled(true), FRAME_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [artifact.id, spaceId]);
-
-  if (stalled && !loaded) {
-    return (
-      <Placeholder icon="error" role="alert">
-        <p>This document is taking too long to open.</p>
-        <DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} />
-      </Placeholder>
-    );
-  }
-
+  if (failed) return <LoadFailed onRetry={retry} />;
   return (
     <div className="relative h-full bg-surface">
-      {!loaded && <div role="status" className="absolute inset-0 animate-pulse bg-surface-variant/60"><span className="sr-only">Loading document</span></div>}
-      <iframe
-        ref={frame}
-        key={artifact.id}
-        // Scripts may run, but without Prism's origin: no cookies, no API, no top window.
-        // Out of the tab order on purpose — the bar offers reading it as a deliberate step.
-        sandbox="allow-scripts"
-        tabIndex={-1}
-        referrerPolicy="no-referrer"
-        src={artifactContentUrl(spaceId, artifact.id)}
-        title={artifact.name}
-        data-testid="artifact-frame"
-        onLoad={() => setLoaded(true)}
-        className={`block w-full h-full border-0 bg-white transition-opacity duration-base ease-default ${loaded ? 'opacity-100' : 'opacity-0'}`}
-      />
+      {!painted && <div className="absolute inset-0"><Loading /></div>}
+      {html !== null && (
+        <iframe
+          // Scripts may run, but without Prism's origin: no cookies, no API, no top window.
+          // Out of the tab order on purpose — the bar offers reading it as a deliberate step.
+          sandbox="allow-scripts"
+          tabIndex={-1}
+          referrerPolicy="no-referrer"
+          srcDoc={isolatedDocument(html)}
+          title={artifact.name}
+          data-testid="artifact-frame"
+          onLoad={() => setPainted(true)}
+          className={`block w-full h-full border-0 bg-white transition-opacity duration-base ease-default ${painted ? 'opacity-100' : 'opacity-0'}`}
+        />
+      )}
     </div>
   );
 }
 
 export function ArtifactViewer({ spaceId, artifact }: ArtifactViewerProps) {
   const view = viewOf(artifact.name);
-  if (view === 'html') return <HtmlArtifact spaceId={spaceId} artifact={artifact} />;
+  if (view === 'html') return <HtmlArtifact key={artifact.id} spaceId={spaceId} artifact={artifact} />;
   if (view === 'markdown' || view === 'text') return <TextArtifact spaceId={spaceId} artifact={artifact} markdown={view === 'markdown'} />;
   if (view === 'image') {
     return (

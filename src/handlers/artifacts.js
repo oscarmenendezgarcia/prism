@@ -4,7 +4,7 @@
  *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first, each with how it is linked; with taskId, the results of that task
  *   POST   /spaces/:s/artifacts?name=&taskId=&as=source|result   upload: the body is the file
  *   GET    /spaces/:s/artifacts/:id          what it is, the tasks that came from it, and the task that produced it
- *   GET    /spaces/:s/artifacts/:id/content  its bytes, served so that nothing in them can act as Prism
+ *   GET    /spaces/:s/artifacts/:id/content  its bytes, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it
  */
@@ -15,60 +15,48 @@ const { sendJSON, sendError, readActor, readWorker } = require('../utils/http');
 const { MAX_BYTES, typeOfName } = require('../services/artifacts');
 
 /**
- * What every response with the bytes of an artifact carries. In a sandbox without the origin
- * of Prism, scripts in it run but cannot reach Prism or its cookies, nor fetch anything. CSP
- * cannot stop a document from navigating itself away, though: see bytesHeaders.
+ * What every response with the bytes of an artifact carries. Prism never shows them from here:
+ * its viewer reads an HTML document and isolates it itself (frontend/src/utils/isolatedDocument.ts).
+ * Should a browser show them all the same, they are in a sandbox where nothing runs and nothing
+ * is fetched. What it does allow is what an SVG in an <img> may hold.
  */
 const BYTES_HEADERS = Object.freeze({
   'Content-Security-Policy': [
-    'sandbox allow-scripts',
+    'sandbox',
     "default-src 'none'",
-    "script-src 'unsafe-inline'",
     "style-src 'unsafe-inline'",
-    'img-src data: blob:',
+    'img-src data:',
     'font-src data:',
-    'media-src data: blob:',
     "form-action 'none'",
     "base-uri 'none'",
-    "frame-ancestors 'self'",
+    "frame-ancestors 'none'",
   ].join('; '),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-store',
   'Cross-Origin-Resource-Policy': 'same-origin',
-  'X-Frame-Options': 'SAMEORIGIN',
+  'X-Frame-Options': 'DENY',
 });
-
-/** Shown where they are, rather than downloaded. */
-const INLINE_VIEWS = new Set(['html', 'markdown', 'text', 'image']);
-/**
- * Who is asking to see it in place: a frame of Prism's own, or an <img>. Anything else — a page
- * of its own, and a client that says nothing at all — gets a download: the safe answer is the
- * one that does not depend on the other headers holding.
- */
-const INLINE_DESTS = new Set(['iframe', 'image']);
 
 const TEXT_PAGE_DEFAULT = 32 * 1024;
 const TEXT_PAGE_MAX = 128 * 1024;
 
 /**
- * The headers of the bytes of an artifact, as a download or not. Opened as a page of its own
- * (a link, the address bar), it is always a download: shown at Prism's address, a hostile
- * document could pass for Prism and send what someone types away by navigating.
+ * The headers of the bytes of an artifact: a download, whoever asks. Shown at Prism's address, a
+ * hostile document could pass for Prism and send what someone types away by navigating, and a
+ * browser only says that it asks for a page (Sec-Fetch-Dest) over https or on localhost. An
+ * <img> takes no notice of it.
  *
  * @param {object} artifact
- * @param {{ download?: boolean, dest?: string }} [opts] - dest: the Sec-Fetch-Dest of the request.
  */
-function bytesHeaders(artifact, { download = false, dest } = {}) {
+function bytesHeaders(artifact) {
   const textual = /^text\/|^application\/json$|^image\/svg\+xml$/.test(artifact.mime);
-  const asPage = dest === 'document' || dest === 'frame' || dest === 'embed' || dest === 'object';
-  const inline = !download && !asPage && INLINE_VIEWS.has(artifact.view) && INLINE_DESTS.has(dest);
   const ascii = artifact.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return {
     ...BYTES_HEADERS,
     'Content-Type': textual ? `${artifact.mime}; charset=utf-8` : artifact.mime,
     'Content-Length': artifact.size,
-    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,
   };
 }
 
@@ -156,7 +144,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (part === 'content') {
     if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
-    res.writeHead(200, bytesHeaders(artifact, { download: query.get('download') === '1', dest: req.headers['sec-fetch-dest'] }));
+    res.writeHead(200, bytesHeaders(artifact));
     return res.end(method === 'HEAD' ? undefined : artifacts.bytes(spaceId, id));
   }
 
