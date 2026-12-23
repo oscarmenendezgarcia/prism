@@ -353,11 +353,16 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     }
   });
 
-  it('el campo de la tarjeta: 36 px a la vista con un puntero grueso, como antes, y 44 de zona en el móvil', () => {
-    const field = constant(read('components/board/TaskDetailPanel.tsx'), 'DETAIL_FIELD_BASE');
-    expect(field).toContain('max-sm:touch-pad-9');
-    expect(field).toMatch(/(^|\s)\[@media\(pointer:coarse\)\]:min-h-9/);
+  it('el campo de la tarjeta: 24 px a la vista en el móvil (44 de zona), 36 solo desde sm con un dedo, y el chip a su altura', () => {
+    const src = read('components/board/TaskDetailPanel.tsx');
+    const field = constant(src, 'DETAIL_FIELD_BASE');
+    expect(field).toContain('max-sm:touch-pad-6');
+    expect(field).toMatch(/(^|\s)sm:\[@media\(pointer:coarse\)\]:min-h-9/);
     expect(field).not.toMatch(GROWS);
+    // La fila del chip mide lo mismo que la de los demás valores: si no, el chip queda más arriba (iPhone, 23/12/2026).
+    expect(constant(src, 'FIELD_VALUE')).toMatch(/min-h-6 sm:\[@media\(pointer:coarse\)\]:min-h-9/);
+    // Nada de la tarjeta crece a la vista en el móvil por tener un dedo delante.
+    expect(src).not.toMatch(/(^|[\s'"`])\[@media\(pointer:coarse\)\]:min-h-/m);
   });
 
   it('lo que tiene fondo no cambia de tamaño a la vista: ni borde de relleno ni altura de 44', () => {
@@ -448,5 +453,30 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
     expect(b).toMatch(/border-block:\s*calc\(\(var\(--spacing-touch\) - var\(--touch-seen\)\) \/ 2\) solid transparent/);
     expect(b).toMatch(/margin-block:\s*calc\(\(var\(--touch-seen\) - var\(--spacing-touch\)\) \/ 2\)/);
     expect(b).toMatch(/background-clip:\s*padding-box/);
+  });
+});
+
+/** Safari en el iPhone hace zoom al enfocar un campo de menos de 16 px (16/14 = 14 % en el login) y no lo deshace. */
+describe('Los campos bajo un dedo miden 16 px, para que el iPhone no haga zoom', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const touch = /\n@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+
+  it('una sola regla, fuera de capas, para todos los campos de texto y los select', () => {
+    expect(css).toMatch(/--text-field-touch:\s*16px/);
+    expect(touch).toMatch(/input:not\(\[type="checkbox"\], \[type="radio"\], \[type="file"\]\),\s*textarea:not\(\[data-own-text-size\]\),\s*select \{\s*font-size: var\(--text-field-touch\)/);
+  });
+
+  it('solo se libra el título de la tarjeta, que ya es mayor', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/board/TaskDetailPanel.tsx'), 'utf8');
+    expect(src.match(/data-own-text-size/g)).toHaveLength(1);
+    const title = /<textarea\s+id="detail-title"[\s\S]*?\/>/.exec(src)![0];
+    expect(title).toContain('data-own-text-size');
+    expect(Number(/text-\[(\d+)px\]/.exec(title)![1])).toBeGreaterThanOrEqual(16);
+  });
+
+  it('la página se sigue pudiendo ampliar con los dedos', () => {
+    const viewport = /<meta name="viewport" content="([^"]*)"/.exec(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8'))![1];
+    expect(viewport).toMatch(/width=device-width, initial-scale=1/);
+    expect(viewport).not.toMatch(/maximum-scale|user-scalable/);
   });
 });

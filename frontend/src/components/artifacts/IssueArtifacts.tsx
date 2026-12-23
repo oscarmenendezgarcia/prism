@@ -126,7 +126,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
   return (
     <section className="flex flex-col gap-2" aria-labelledby="issue-source-label" data-testid="issue-source">
       <p role="status" className="sr-only">{status}</p>
-      <div className="flex items-center justify-between gap-2 min-h-7">
+      <div className={`flex items-center justify-between gap-2 min-h-7 ${source ? '' : 'max-sm:min-h-0'}`}>
         <h3 id="issue-source-label" ref={heading} tabIndex={-1} className={`${SECTION_LABEL} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs`}>Source</h3>
         {canEdit && source && (
           <div className="flex items-center gap-1">

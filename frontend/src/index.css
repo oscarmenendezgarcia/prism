@@ -29,6 +29,8 @@
   --text-xs--line-height: 1.45;
   --text-sm--line-height: 1.45;
   --text-base--line-height: 1.45;
+  /* The least a field's text may measure under a finger, or Safari on the iPhone zooms in on it. */
+  --text-field-touch: 16px;
 
   /* ── Surfaces: paper on a warm off-white ───────────────────────────────── */
   --color-background:        #FAF9F6;
@@ -378,6 +380,48 @@ html.dark {
     --spacing-filter-row:  2.75rem;   /* 44px */
     --spacing-col-tab:     2.75rem;   /* 44px */
     --spacing-filter-list: 13.75rem;  /* 220px: five rows of 44px, none cut off */
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   FIELDS UNDER A FINGER — Safari on the iPhone zooms in on a focused field whose text is under
+   16px, by 16 / its size (a 14px one, 14%), and does not zoom back out: signing in left the whole
+   app enlarged. So every text field and select is 16px where the pointer is a finger. Unlayered,
+   so that it wins over any text-* and a new field needs nothing. Never with maximum-scale in the
+   viewport: people must still be able to zoom.
+   data-own-text-size: a field that is already larger (the title of an issue).
+───────────────────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  textarea:not([data-own-text-size]),
+  select {
+    font-size: var(--text-field-touch);
+  }
+
+  /* shared/Select: the select fills the cell that its drawn label measures. */
+  [data-select] {
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto);
+  }
+  [data-select] > select {
+    grid-area: 1 / 1;
+    width: 0;
+    min-width: 100%;
+    field-sizing: content; /* or its widest option would still widen the cell in Safari */
+    color: transparent;
+  }
+  [data-select-label] {
+    display: block;
+    grid-area: 1 / 1;
+    align-self: center;
+    position: relative;
+    pointer-events: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-select-label]::before {
+    content: attr(data-select-label);
   }
 }
 
