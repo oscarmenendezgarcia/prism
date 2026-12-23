@@ -1,0 +1,47 @@
+# contract-estructural.gbnf — GBNF SOLO ESTRUCTURAL para el sirviente prism-2b
+# Derivada de out/contract.gbnf (sha 9042d1d5…) con 4 cambios (22-dic, pedido
+# del chat para el residente):
+#   1) assigneev  -> texto libre (antes fijaba el equipo del tablero de ejemplo:
+#      Óscar|Nerea|Lucía|pi|hermes — «asigna a Marta» salía Nerea)
+#   2) statusv    -> texto libre (antes fijaba todo|in-progress|in-review|done)
+#   3) label      -> texto libre (antes fijaba las 24 etiquetas del ejemplo)
+#   4) modev      -> solo "replace" (Prism rechaza mode:"add")
+# Se mantienen como enums de verdad del contrato: action, confidence, type
+# (feature/bug/tech-debt/chore/epic), priority, comment type (solo note), due,
+# sort, dir, y las CLAVES por acción (cerradas, como en la original).
+obj-create-task ::= "\"action\"" ws ":" ws "\"create_task\"" ("," ws field-create-task)*
+obj-tag-task ::= "\"action\"" ws ":" ws "\"tag_task\"" ("," ws field-tag-task)*
+obj-move-task ::= "\"action\"" ws ":" ws "\"move_task\"" ("," ws field-move-task)*
+obj-assign-task ::= "\"action\"" ws ":" ws "\"assign_task\"" ("," ws field-assign-task)*
+obj-find-issues ::= "\"action\"" ws ":" ws "\"find_issues\"" ("," ws field-find-issues)*
+obj-add-comment ::= "\"action\"" ws ":" ws "\"add_comment\"" ("," ws field-add-comment)*
+obj-clarify ::= "\"action\"" ws ":" ws "\"clarify\"" ("," ws field-clarify)*
+obj-none ::= "\"action\"" ws ":" ws "\"none\"" ("," ws field-none)*
+field-create-task ::= "\"title\"" ws ":" ws string | "\"type\"" ws ":" ws typev | "\"description\"" ws ":" ws string | "\"priority\"" ws ":" ws priorityv | "\"labels\"" ws ":" ws labelarray | "\"assignee\"" ws ":" ws string | "\"confidence\"" ws ":" ws confidence
+field-tag-task ::= "\"ref\"" ws ":" ws string | "\"labels\"" ws ":" ws labelarray | "\"mode\"" ws ":" ws modev | "\"confidence\"" ws ":" ws confidence
+field-move-task ::= "\"ref\"" ws ":" ws string | "\"to\"" ws ":" ws string | "\"confidence\"" ws ":" ws confidence
+field-assign-task ::= "\"ref\"" ws ":" ws string | "\"assignee\"" ws ":" ws string | "\"confidence\"" ws ":" ws confidence
+field-find-issues ::= "\"filters\"" ws ":" ws filterobj | "\"confidence\"" ws ":" ws confidence
+field-add-comment ::= "\"ref\"" ws ":" ws string | "\"text\"" ws ":" ws string | "\"type\"" ws ":" ws commenttypev | "\"confidence\"" ws ":" ws confidence
+field-clarify ::= "\"question\"" ws ":" ws string | "\"confidence\"" ws ":" ws confidence
+field-none ::= "\"confidence\"" ws ":" ws confidence
+root ::= "{" ws (obj-create-task | obj-tag-task | obj-move-task | obj-assign-task | obj-find-issues | obj-add-comment | obj-clarify | obj-none) "}" ws
+confidence ::= "\"high\"" | "\"medium\"" | "\"low\""
+typev ::= "\"feature\"" | "\"bug\"" | "\"tech-debt\"" | "\"chore\"" | "\"epic\""
+priorityv ::= "\"urgent\"" | "\"high\"" | "\"medium\"" | "\"low\""
+modev ::= "\"replace\""
+commenttypev ::= "\"note\""
+labelarray ::= "[" ws (label ("," ws label)*)? "]"
+label ::= string
+filterobj ::= "{" ws (filterfield ("," ws filterfield)*)? "}"
+filterfield ::= "\"status\"" ws ":" ws strarray | "\"assignee\"" ws ":" ws strarray | "\"type\"" ws ":" ws typearray | "\"priority\"" ws ":" ws priorityarray | "\"label\"" ws ":" ws labelarray | "\"due\"" ws ":" ws duev | "\"q\"" ws ":" ws string | "\"sort\"" ws ":" ws sortv | "\"dir\"" ws ":" ws dirv
+duev ::= "\"overdue\"" | "\"week\"" | "\"none\""
+sortv ::= "\"key\"" | "\"title\"" | "\"status\"" | "\"priority\"" | "\"assignee\"" | "\"type\"" | "\"epic\"" | "\"estimate\"" | "\"due\"" | "\"updated\"" | "\"created\""
+dirv ::= "\"asc\"" | "\"desc\""
+strarray ::= "[" ws string ("," ws string)* "]"
+typearray ::= "[" ws typev ("," ws typev)* "]"
+priorityarray ::= "[" ws priorityv ("," ws priorityv)* "]"
+string ::= "\"" char* "\""
+char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])
+number ::= "-"? ("0" | [1-9] [0-9]*) ("." [0-9]+)? ([eE] [-+]? [0-9]+)?
+ws ::= [ \t\n]*
