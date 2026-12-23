@@ -171,7 +171,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
-  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-hit-end|touch-hit-up|touch-hit-down|touch-hit-flat|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
+  const ZONE = /(^|[\s"'`])(max-sm:touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
   const GROWS = /max-sm:min-[hw]-touch/;
 
   /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
@@ -346,25 +346,20 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     expect(base).not.toMatch(GROWS);
   });
 
-  it('el pulgar solo entra con max-sm:, nunca sin prefijo ni con otro', () => {
+  it('la zona solo entra en el móvil (max-sm:) o, si cambia la caja del control, con un dedo (pointer-coarse:)', () => {
     for (const file of FILES) {
       const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end|-up|-down|-flat)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
-      for (const use of uses) expect(use, file).toMatch(/^max-sm:/);
+      for (const use of uses) expect(use, file).toMatch(use.includes('touch-pad') ? /^pointer-coarse:/ : /^max-sm:/);
     }
   });
 
-  it('el campo de la tarjeta: 24 px a la vista en el móvil (44 de zona), 36 solo desde sm con un dedo, y el chip a su altura', () => {
+  it('la tarjeta mide lo mismo con el dedo que con el ratón: 24 px por valor, con 44 de zona', () => {
     const src = read('components/board/TaskDetailPanel.tsx');
-    const field = constant(src, 'DETAIL_FIELD_BASE');
-    expect(field).toContain('max-sm:touch-pad-6');
-    expect(field).toMatch(/(^|\s)sm:\[@media\(pointer:coarse\)\]:min-h-9/);
-    expect(field).not.toMatch(GROWS);
-    // La fila del chip mide lo mismo que la de los demás valores: si no, el chip queda más arriba (iPhone, 23/12/2026).
-    expect(constant(src, 'FIELD_VALUE')).toMatch(/min-h-6 sm:\[@media\(pointer:coarse\)\]:min-h-9/);
+    expect(constant(src, 'DETAIL_FIELD_BASE')).toMatch(/(^|\s)h-6(\s[^]*)?\spointer-coarse:touch-pad-6(\s|$)/);
+    expect(constant(src, 'FIELD_VALUE')).toMatch(/(^|\s)min-h-6(\s|$)/);
+    expect(src).not.toMatch(/pointer:coarse\)\]:|pointer-coarse:(min-)?h-/);
     // «More details» crece hacia abajo, no sobre la fila de campos de encima; abierto, no pisa la de debajo.
     expect(/<summary className="([^"]*)"/.exec(src)![1]).toContain('max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat');
-    // Nada de la tarjeta crece a la vista en el móvil por tener un dedo delante.
-    expect(src).not.toMatch(/(^|[\s'"`])\[@media\(pointer:coarse\)\]:min-h-/m);
   });
 
   it('lo que tiene fondo no cambia de tamaño a la vista: ni borde de relleno ni altura de 44', () => {
@@ -380,15 +375,15 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     }
     // El chip del tipo: sus esquinas siguen redondas con el borde transparente (rounded-touch-pill).
     const type = controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-type"'));
-    expect(type!.classes).toContain('max-sm:rounded-touch-pill');
-    // La píldora de «Link one from this space…»: en el móvil la pinta su envoltorio y el select es transparente.
+    expect(type!.classes).toContain('pointer-coarse:rounded-touch-pill');
+    // La píldora de «Link one from this space…» la pinta su envoltorio, y el select no lleva fondo.
     const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('id="issue-source-link"'));
-    expect(link!.attrs).toMatch(/wrapperClassName="[^"]*max-sm:bg-surface-variant/);
-    expect(link!.classes).toContain('max-sm:bg-transparent!');
+    expect(link!.attrs).toMatch(/wrapperClassName="rounded-full bg-surface-variant hover:bg-border"/);
+    expect(link!.classes).not.toMatch(/(^|[\s:])bg-/);
     // Los dos <select> con fondo: el borde transparente se devuelve con margen (touch-pad-*).
     for (const [file, marker, pad] of [
-      ['components/board/TaskDetailPanel.tsx', 'id="detail-type"', 'max-sm:touch-pad-[21px]'],
-      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"', 'max-sm:touch-pad-8'],
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-type"', 'pointer-coarse:touch-pad-[21px]'],
+      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"', 'pointer-coarse:touch-pad-8'],
     ]) {
       const control = controls(file).find((c) => c.attrs.includes(marker));
       expect(control!.classes, marker).toContain(pad);
@@ -460,24 +455,34 @@ describe('Las utilidades de la zona del pulgar, en index.css', () => {
 
 /** Safari en el iPhone hace zoom al enfocar un campo de menos de 16 px (16/14 = 14 % en el login) y no lo deshace. */
 describe('Los campos bajo un dedo miden 16 px, para que el iPhone no haga zoom', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-  const touch = /\n@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+  const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+  const css = read('src/index.css');
+  const raised = /@media \(pointer: coarse\) \{\s*input, textarea \{([^}]*)\}/.exec(css)?.[1] ?? '';
 
-  it('una sola regla, fuera de capas, para todos los campos de texto y los select', () => {
-    expect(css).toMatch(/--text-field-touch:\s*16px/);
-    expect(touch).toMatch(/input:not\(\[type="checkbox"\], \[type="radio"\], \[type="file"\]\),\s*textarea:not\(\[data-own-text-size\]\),\s*select \{\s*font-size: var\(--text-field-touch\)/);
+  it('dentro de un campo, cada tamaño de letra pequeño vale lo que text-base', () => {
+    for (const size of ['xs', 'sm', 'field']) expect(raised).toContain(`--text-${size}: var(--text-base)`);
   });
 
-  it('solo se libra el título de la tarjeta, que ya es mayor', () => {
-    const src = readFileSync(resolve(process.cwd(), 'src/components/board/TaskDetailPanel.tsx'), 'utf8');
-    expect(src.match(/data-own-text-size/g)).toHaveLength(1);
-    const title = /<textarea\s+id="detail-title"[\s\S]*?\/>/.exec(src)![0];
-    expect(title).toContain('data-own-text-size');
-    expect(Number(/text-\[(\d+)px\]/.exec(title)![1])).toBeGreaterThanOrEqual(16);
+  it('ningún campo ni constante de campo se salta esos tamaños con un número propio menor de 16', () => {
+    const sources = import.meta.glob<string>('../../src/**/*.tsx', { query: '?raw', import: 'default', eager: true });
+    const own: string[] = [];
+    let seen = 0;
+    for (const [file, src] of Object.entries(sources)) {
+      const fields = [
+        ...[...src.matchAll(/<(?:input|textarea)\s[\s\S]*?\/>/g)].map((m) => m[0]),
+        ...[...src.matchAll(/const \w*(?:input|field)\w*\s*=\s*[^;]*;/gi)].map((m) => m[0]),
+      ];
+      seen += fields.length;
+      for (const field of fields) {
+        for (const [, px] of field.matchAll(/(?<![\w:-])text-\[([\d.]+)px\]/g)) if (Number(px) < 16) own.push(`${file}: text-[${px}px]`);
+      }
+    }
+    expect(own).toEqual([]);
+    expect(seen).toBeGreaterThan(30);
   });
 
   it('la página se sigue pudiendo ampliar con los dedos', () => {
-    const viewport = /<meta name="viewport" content="([^"]*)"/.exec(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8'))![1];
+    const viewport = /<meta name="viewport" content="([^"]*)"/.exec(read('index.html'))![1];
     expect(viewport).toMatch(/width=device-width, initial-scale=1/);
     expect(viewport).not.toMatch(/maximum-scale|user-scalable/);
   });

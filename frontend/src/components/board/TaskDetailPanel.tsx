@@ -54,23 +54,20 @@ import { keepFieldFocus } from '@/utils/touch';
 /** «B · Papel»: the label above its value, two to a row, on a phone and beside the document alike. */
 const FIELD = 'flex flex-col gap-[3px] min-w-0';
 const SIDE_LABEL = 'text-xs text-text-tertiary';
-/** The value and what says it at a glance (a dot, an icon), in one line of 24px; 36 on a tablet, as
- *  its fields, so that the type's pill lines up with the value beside it. */
-const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 sm:[@media(pointer:coarse)]:min-h-9 min-w-0';
+/** The value and what says it at a glance (a dot, an icon), in one line of 24px. */
+const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 
 // A value until pointed at: the column is read far more often than edited.
 // The text sits where a plain value would; pointed at, a tint spreads around it without moving it.
 const DETAIL_FIELD_BASE =
-  'h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-[13.5px] font-semibold cursor-pointer ' +
-  'placeholder:text-text-tertiary placeholder:text-[13.5px] placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
-  'focus:bg-surface focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:[@media(pointer:coarse)]:min-h-9 max-sm:touch-pad-6 max-sm:bg-clip-border! ' +
-  // On the phone the box is 44 tall (touch-pad): the tint takes its height, and spreads only sideways.
-  'max-sm:hover:shadow-[4px_0_0_var(--color-surface-variant),-4px_0_0_var(--color-surface-variant)] max-sm:focus:shadow-[4px_0_0_var(--color-surface),-4px_0_0_var(--color-surface)] ' +
+  'h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-field font-semibold cursor-pointer ' +
+  'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
+  'focus:bg-surface pointer-fine:focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:touch-pad-6 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
 // A select of the column: as wide as its value, so that its chevron follows the text. Where the
 // browser cannot size a select to its value, it stays as wide as the column.
-const DETAIL_SELECT = 'w-full max-w-full [field-sizing:content] supports-[field-sizing:content]:w-auto';
+const DETAIL_SELECT = 'w-full max-w-full field-sizing-content supports-[field-sizing:content]:w-auto';
 const DETAIL_INPUT_CLASS = `w-full ${DETAIL_FIELD_CLASS}`;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
@@ -645,7 +642,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   id="detail-type"
                   value={issue.type}
                   onChange={(e) => saveIssue({ type: e.target.value as TaskType })}
-                  className={`h-[21px] max-sm:touch-pad-[21px] max-sm:rounded-touch-pill w-auto [field-sizing:content] px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
+                  className={`h-[21px] pointer-coarse:touch-pad-[21px] pointer-coarse:rounded-touch-pill w-auto field-sizing-content px-2 rounded-full border-0 appearance-none text-[11.5px] font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed ${BADGE_CLASSES[issue.type]}`}
                 >
                   {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </Select>
@@ -949,7 +946,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   }
                 }}
                 aria-label="Issue title"
-                data-own-text-size=""
                 readOnly={!canEdit || !detailLoaded}
                 className="max-sm:block w-full bg-transparent border-b border-transparent hover:border-border focus:border-primary/50 text-[22px] font-extrabold tracking-[-0.025em] text-text-primary placeholder:text-text-tertiary/50 focus:outline-none leading-[1.2] [text-wrap:balance] pb-1 min-h-[2rem] resize-none overflow-y-hidden disabled:opacity-40 disabled:cursor-not-allowed transition-[border-color] duration-fast ease-default"
                 placeholder="Issue title"
@@ -981,7 +977,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     {keyFields}
                   </fieldset>
                   <details className="group">
-                    <summary className="inline-flex items-center gap-1 min-h-8 max-sm:min-h-6 max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat sm:[@media(pointer:coarse)]:min-h-11 rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+                    <summary className="inline-flex items-center gap-1 min-h-6 max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
                       <span className="material-symbols-outlined text-[16px] leading-none transition-transform duration-fast group-open:rotate-90" aria-hidden="true">chevron_right</span>
                       More details
                     </summary>
@@ -1031,7 +1027,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
-                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-[14px] text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-sm text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                     placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
                   />
                   </label>
