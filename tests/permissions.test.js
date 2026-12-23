@@ -374,6 +374,23 @@ describe('managing the team', () => {
     await patch(t.member.id, { role: 'member' }, t.admin);
   });
 
+  test('signing in again with a session still open gives a new one, whatever the role (PB-11)', async () => {
+    const signInAs = (email, cookie) => t.api('POST', '/api/v1/auth/login', { cookie, body: { email, password: PASSWORD } });
+    for (const [who, email] of [[t.member, 'bea@example.com'], [t.viewer, 'carlos@example.com']]) {
+      const again = await signInAs(email, who.cookie);
+      assert.equal(again.status, 200, email);
+      assert.equal(again.json.user.id, who.id);
+      assert.notEqual(again.cookie, who.cookie);
+      assert.equal((await t.api('GET', '/api/v1/spaces', { cookie: again.cookie })).status, 200);
+    }
+    // Someone else can sign in, or open their invitation, over that session.
+    assert.equal((await signInAs('carlos@example.com', t.member.cookie)).json.user.id, t.viewer.id);
+    const invite = await t.api('POST', '/api/v1/invites', { cookie: t.admin.cookie, body: { email: 'dora@example.com', role: 'viewer' } });
+    const accept = await t.api('POST', `/api/v1/auth/links/${invite.json.path.split('/').pop()}`, { cookie: t.member.cookie, body: { name: 'Dora', password: PASSWORD } });
+    assert.equal(accept.status, 200);
+    assert.equal(accept.json.user.name, 'Dora');
+  });
+
   test('turning an account off ends everything, and back on revives nothing', async () => {
     const resetLink = (await t.api('POST', `/api/v1/users/${t.viewer.id}/reset-link`, { cookie: t.admin.cookie })).json.path.split('/').pop();
     assert.equal((await patch(t.viewer.id, { active: false })).json.active, false);
