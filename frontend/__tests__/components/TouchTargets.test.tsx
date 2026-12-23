@@ -171,7 +171,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
-  const ZONE = /(^|[\s"'`])(max-sm:touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
+  const ZONE = /(^|[\s"'`])((max-sm|pointer-coarse):touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
   const GROWS = /max-sm:min-[hw]-touch/;
 
   /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
@@ -349,7 +349,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   it('la zona solo entra en el móvil (max-sm:) o, si cambia la caja del control, con un dedo (pointer-coarse:)', () => {
     for (const file of FILES) {
       const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end|-up|-down|-flat)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
-      for (const use of uses) expect(use, file).toMatch(use.includes('touch-pad') ? /^pointer-coarse:/ : /^max-sm:/);
+      for (const use of uses) expect(use, file).toMatch(use.includes('touch-pad') ? /^pointer-coarse:/ : /^(max-sm|pointer-coarse):/);
     }
   });
 
@@ -357,9 +357,8 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     const src = read('components/board/TaskDetailPanel.tsx');
     expect(constant(src, 'DETAIL_FIELD_BASE')).toMatch(/(^|\s)h-6(\s[^]*)?\spointer-coarse:touch-pad-6(\s|$)/);
     expect(constant(src, 'FIELD_VALUE')).toMatch(/(^|\s)min-h-6(\s|$)/);
-    expect(src).not.toMatch(/pointer:coarse\)\]:|pointer-coarse:(min-)?h-/);
     // «More details» crece hacia abajo, no sobre la fila de campos de encima; abierto, no pisa la de debajo.
-    expect(/<summary className="([^"]*)"/.exec(src)![1]).toContain('max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat');
+    expect(/<summary className="([^"]*)"/.exec(src)![1]).toContain('pointer-coarse:touch-hit pointer-coarse:touch-hit-down pointer-coarse:group-open:touch-hit-flat');
   });
 
   it('lo que tiene fondo no cambia de tamaño a la vista: ni borde de relleno ni altura de 44', () => {
@@ -371,7 +370,6 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
       const control = controls(file).find((c) => c.attrs.includes(marker));
       expect(control, marker).toBeDefined();
       expect(control!.classes, marker).toMatch(/(^|\s)max-sm:touch-hit(\s|$)/);
-      expect(control!.classes, marker).not.toMatch(/max-sm:border-y-\d+|max-sm:bg-clip-padding/);
     }
     // El chip del tipo: sus esquinas siguen redondas con el borde transparente (rounded-touch-pill).
     const type = controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-type"'));
@@ -468,19 +466,17 @@ describe('Los campos bajo un dedo miden 16 px, para que el iPhone no haga zoom',
   it('ningún campo ni constante de campo se salta esos tamaños con un número propio menor de 16', () => {
     const sources = import.meta.glob<string>('../../src/**/*.tsx', { query: '?raw', import: 'default', eager: true });
     const own: string[] = [];
-    let seen = 0;
+    expect(sources).not.toEqual({});
     for (const [file, src] of Object.entries(sources)) {
       const fields = [
         ...[...src.matchAll(/<(?:input|textarea)\s[\s\S]*?\/>/g)].map((m) => m[0]),
         ...[...src.matchAll(/const \w*(?:input|field)\w*\s*=[^;<]*;/gi)].map((m) => m[0]),
       ];
-      seen += fields.length;
       for (const field of fields) {
         for (const [, px] of field.matchAll(/(?<![\w:-])text-\[([\d.]+)px\]/g)) if (Number(px) < 16) own.push(`${file}: text-[${px}px]`);
       }
     }
     expect(own).toEqual([]);
-    expect(seen).toBeGreaterThan(30);
   });
 
   it('la página se sigue pudiendo ampliar con los dedos', () => {

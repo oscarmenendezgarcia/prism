@@ -36,11 +36,12 @@ const SIZE: Record<SelectIcon, string> = { xs: 'text-[15px]', sm: 'text-[18px]' 
  *  variant before it (sm:, hover:, [@media…]:, data-[…]:) and either form of !important. */
 export const PADDING_X = /(^|\s)!?(?:(?:\[[^\]\s]*\]|[\w-]+(?:-\[[^\]\s]*\])?):)*!?-?p[xlrse]-\S+/g;
 
-/** Under a finger the select fills the grid cell that the drawn label measures, 16px and unseen; its
- *  options keep their colour (Android draws the list with it). */
+/** Under a finger the select fills the grid cell that the drawn label measures, 16px and unseen; the
+ *  options keep their colour, for Android's list. max-w-0, not w-0: Safari measures a select of no
+ *  width by its widest option. */
 const WRAPPER_TOUCH = 'pointer-coarse:inline-grid pointer-coarse:grid-cols-[minmax(0,auto)]';
 const SELECT_TOUCH =
-  'pointer-coarse:col-start-1 pointer-coarse:row-start-1 pointer-coarse:w-0 pointer-coarse:min-w-full pointer-coarse:field-sizing-content ' +
+  'pointer-coarse:col-start-1 pointer-coarse:row-start-1 pointer-coarse:max-w-0 pointer-coarse:min-w-full ' +
   'pointer-coarse:text-base pointer-coarse:text-transparent pointer-coarse:*:text-text-primary';
 /** High contrast paints the select's own text whatever its colour: there the label only measures. */
 const DRAWN_LABEL =

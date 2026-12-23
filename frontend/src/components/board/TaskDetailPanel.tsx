@@ -61,7 +61,8 @@ const FIELD_VALUE = 'flex items-center gap-[7px] min-h-6 min-w-0';
 // The text sits where a plain value would; pointed at, a tint spreads around it without moving it.
 const DETAIL_FIELD_BASE =
   'h-6 px-0 rounded-sm bg-transparent border-0 appearance-none text-field font-semibold cursor-pointer ' +
-  'placeholder:text-text-tertiary placeholder:font-medium hover:bg-surface-variant hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
+  // The placeholder stays as large as the values beside it: under a finger only what is typed is 16px.
+  'placeholder:text-text-tertiary placeholder:text-[13.5px] placeholder:font-medium hover:bg-surface-variant pointer-fine:hover:shadow-[0_0_0_4px_var(--color-surface-variant)] ' +
   'focus:bg-surface pointer-fine:focus:shadow-[0_0_0_4px_var(--color-surface)] focus:cursor-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:touch-pad-6 ' +
   'disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-fast';
 const DETAIL_FIELD_CLASS = `${DETAIL_FIELD_BASE} text-text-primary`;
@@ -977,7 +978,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     {keyFields}
                   </fieldset>
                   <details className="group">
-                    <summary className="inline-flex items-center gap-1 min-h-6 max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+                    <summary className="inline-flex items-center gap-1 min-h-8 pointer-coarse:min-h-6 pointer-coarse:touch-hit pointer-coarse:touch-hit-down pointer-coarse:group-open:touch-hit-flat rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
                       <span className="material-symbols-outlined text-[16px] leading-none transition-transform duration-fast group-open:rotate-90" aria-hidden="true">chevron_right</span>
                       More details
                     </summary>

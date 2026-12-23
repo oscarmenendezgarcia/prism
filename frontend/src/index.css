@@ -177,10 +177,8 @@
   --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
   --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
                                        hints that the list scrolls; 220px on the phone (below) */
-  /* The rest of what is tapped on the phone (the open card, the library, saved filters): a thumb
-     reaches it, only below the sm breakpoint, the same 40rem frontier as the block below. It is
-     the size of the zone a finger hits, not of what is seen: `max-sm:touch-hit` and
-     `pointer-coarse:touch-pad-*` (below) leave each control's look and the layout as on the desktop. */
+  /* The size of the zone a finger hits in everything else, not of what is seen: `touch-hit` and
+     `touch-pad-*` (below) leave each control's look, and the layout, as with a mouse. */
   --spacing-touch:       2.75rem;   /* 44px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */

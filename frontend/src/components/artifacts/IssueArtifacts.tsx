@@ -132,7 +132,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="issue-source-replace">Replace the source with another artifact of this space</label>
             <Select
-              wrapperClassName="rounded-full hover:bg-surface-variant"
+              wrapperClassName="rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-variant"
               inset={2}
               icon="xs"
               id="issue-source-replace"
@@ -141,7 +141,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               onPointerDown={load}
               onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
               aria-disabled={busy !== null || undefined}
-              className="h-7 pointer-coarse:touch-pad-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold border border-transparent text-text-secondary hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-7 pointer-coarse:touch-pad-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold border border-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <option value="">Replace…</option>
               {space === null && <option value="" disabled>Loading…</option>}
