@@ -126,6 +126,7 @@ describe('asking', () => {
     suggests(MOVE);
     await askFor('move web-1 to done');
     expect(api.interpretPhrase).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Choose which space it is for.');
     await act(async () => { fireEvent.change(screen.getByLabelText('Which space is it for?'), { target: { value: 'ops' } }); });
     expect(vi.mocked(api.interpretPhrase).mock.lastCall![0].spaceId).toBe('ops');
   });
@@ -244,6 +245,23 @@ describe('a suggestion', () => {
     // Nobody accepted it: it is left rejected.
     expect(api.rejectSuggestion).toHaveBeenCalledWith('p1');
     expect(api.interpretPhrase).toHaveBeenCalledTimes(2);
+  });
+
+  it('when Prism fails while doing it, it is not offered again: it may be done', async () => {
+    suggests(MOVE);
+    vi.mocked(api.acceptSuggestion).mockRejectedValue(new api.ApiError('x', 500, 'INTERNAL_ERROR'));
+    await askFor('move web-1 to done');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move issue' })); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Look at the issue');
+    expect(screen.queryByRole('button', { name: 'Move issue' })).toBeNull();
+  });
+
+  it('a new issue nobody touched goes as it came, empty fields too', async () => {
+    const empty = { ...CREATE, args: { ...CREATE.args, labels: [], description: '' } } as BarAction;
+    suggests(empty, null);
+    await askFor('create a bug');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create issue' })); });
+    expect(api.acceptSuggestion).toHaveBeenLastCalledWith('p1', empty);
   });
 
   it('when Prism cannot be reached, it can be accepted again', async () => {

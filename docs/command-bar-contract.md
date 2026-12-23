@@ -152,7 +152,7 @@ En `find_issues`, `status` y `assignee` se resuelven como en las demás acciones
 - No se ha usado ni rechazado ya (`409 PROPOSAL_USED`): dos clics la ejecutan una vez.
 - La tarea sigue como se propuso: misma clave y título, y mismo valor en lo que cambia (`409 PROPOSAL_STALE`).
 
-Si todo vale, el veredicto queda puesto y el historial la apunta como `actorKind: command_bar`, con el `id` de la propuesta en `requestId` y su modelo en `model`. Ese actor solo sale de aquí: ninguna otra cabecera ni campo lo pone. Si la ruta la rechaza (un título vacío, por ejemplo), la propuesta queda como estaba y se puede corregir. Por eso `…/verdict` solo admite `rejected` para lo que cambia algo (`409 PROPOSAL_NOT_RUN`).
+Si todo vale, el veredicto queda puesto y el historial la apunta como `actorKind: command_bar`, con el `id` de la propuesta en `requestId` y su modelo en `model`. Ese actor solo sale de aquí: ninguna otra cabecera ni campo lo pone. Si la ruta la rechaza (4xx, como un título vacío), la propuesta queda como estaba y se puede corregir; si falla el servidor (5xx), queda usada, porque pudo llegar a escribir. Por eso `…/verdict` solo admite `rejected` para lo que cambia algo (`409 PROPOSAL_NOT_RUN`).
 
 **La barra** (`GlobalSearchModal`, `useCommandBar`): la frase va al modelo solo con la opción «Ask Prism», con Enter si la búsqueda no encuentra nada, o con ⌘↵ / Ctrl ↵. Una búsqueda enseña la lista filtrada sin preguntar y no deja veredicto; salir de una propuesta sin aceptarla la rechaza. Sin modelo, o para quien solo puede ver, ⌘K solo busca.
 

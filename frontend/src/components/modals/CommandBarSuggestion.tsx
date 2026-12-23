@@ -25,10 +25,10 @@ const READING_MS = 400;
 /** What is left out of a new issue when it is empty, as in its usual form. */
 const EMPTY_IS_NONE = ['assigned', 'description', 'labels'] as const;
 
-/** The fields as they are sent: the title trimmed, and without the optional ones left empty. */
-function readFields(fields: NewIssueFields): NewIssueFields {
+/** The fields as they are sent: the title trimmed, and without the optional ones that were emptied. */
+function readFields(fields: NewIssueFields, suggested: NewIssueFields): NewIssueFields {
   const clean = { ...fields, title: fields.title.trim() };
-  for (const name of EMPTY_IS_NONE) if (!clean[name]?.length) delete clean[name];
+  for (const name of EMPTY_IS_NONE) if (!clean[name]?.length && clean[name] !== suggested[name]) delete clean[name];
   return clean;
 }
 
@@ -131,7 +131,7 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
     if (over) return onAskAgain();
     if (change.already) return onCancel();
     if (accepting || missingTitle) return;
-    onAccept(suggestion, action.tool === 'kanban_create_task' && fields ? { ...action, args: { spaceId, ...readFields(fields) } } : action);
+    onAccept(suggestion, action.tool === 'kanban_create_task' && fields ? { ...action, args: { spaceId, ...readFields(fields, action.args) } } : action);
   };
 
   // Enter held down, or pressed again, since asking must not accept what nobody has read.

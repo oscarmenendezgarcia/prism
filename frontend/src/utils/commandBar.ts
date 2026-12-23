@@ -94,5 +94,7 @@ export function explainAcceptError(err: unknown): { message: string; /** It can 
   if (!(err instanceof ApiError)) return { message: 'Prism could not be reached. You can try again: it is never done twice.', over: false };
   if (err.code === 'PROPOSAL_STALE') return { message: 'The issue has changed since, so nothing was done. Ask again to see it as it is now.', over: true };
   if (err.code === 'PROPOSAL_USED') return { message: 'This suggestion was already used. It has not been done again.', over: true };
+  // It may have failed after writing, so the server does not take it again.
+  if (err.status >= 500) return { message: 'Prism failed while doing it. Look at the issue before asking again.', over: true };
   return { message: err.message, over: false };
 }

@@ -281,7 +281,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     else if (found[selectedIndex - firstResult]) void activateResult(found[selectedIndex - firstResult]);
   };
 
-  // Only these two decide when: what it does is read from the render where the search settled.
+  // activateSelected is left out on purpose: the one of the render where the search settles is right.
   useEffect(() => {
     if (!enterWaits || !settled) return;
     setEnterWaits(false);
@@ -316,6 +316,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
   const showList     = searching || canAsk;
   /** For whoever does not see it: a suggestion is not here, since it takes the focus. */
   const spoken = state.step === 'thinking' ? 'Prism is thinking…'
+    : state.step === 'space' ? 'Choose which space it is for.'
     : why ? `${why.title} ${why.hint}`
       : showNoMatch ? `No matches for “${phrase}”` : '';
   const label        = hasModel ? 'Search issues in every space, or say what to do' : 'Search tasks across all spaces';

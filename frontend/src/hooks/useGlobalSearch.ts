@@ -83,6 +83,8 @@ export function useGlobalSearch(): GlobalSearchState {
         if (err instanceof Error && err.name === 'AbortError') return;
         const wrapped = err instanceof Error ? err : new Error(String(err));
         console.error('[useGlobalSearch] fetch error:', wrapped.message);
+        // The ones on screen were of another query.
+        setResults([]);
         setError(wrapped);
         setSearched(trimmed);
         setStatus('error');

@@ -221,5 +221,7 @@ describe('useGlobalSearch — settled', () => {
     expect(result.current.settled).toBe(false);
     await flushAll();
     expect(result.current.settled).toBe(true);
+    // Those on screen were of the other query.
+    expect(result.current.results).toEqual([]);
   });
 });

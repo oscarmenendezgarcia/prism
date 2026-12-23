@@ -126,7 +126,7 @@ export function useCommandBar(onDone: () => void) {
       if (asking.current === question) onDone();
     } catch (err) {
       const error = explainAcceptError(err);
-      // Still there to be rejected, unless it was done after all: then the server says no.
+      // Still there to be rejected. If it was done after all, the server refuses, and that is right.
       if (asking.current !== question) {
         rejectSuggestion(suggestion.id).catch(() => {});
         return useAppStore.getState().showToast(error.message, 'error');

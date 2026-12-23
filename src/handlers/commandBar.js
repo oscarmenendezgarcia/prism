@@ -37,6 +37,7 @@ async function readBody(req, res) {
     sendError(res, 400, 'VALIDATION_ERROR', 'The body must be a JSON object.');
   } catch (err) {
     if (err.message === 'PAYLOAD_TOO_LARGE') sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'The body is too large.');
+    else if (err.message === 'ACCESS_CHANGED') sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
     else sendError(res, 400, 'INVALID_JSON', 'Request body must be valid JSON');
   }
   return null;
