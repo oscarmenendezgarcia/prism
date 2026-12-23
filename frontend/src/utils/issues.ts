@@ -5,6 +5,9 @@
 
 import type { BoardTasks, Priority, Status, Task, TaskType } from '@/types';
 
+/** The longest title the server takes. */
+export const TITLE_MAX = 200;
+
 export const PRIORITIES: { id: Priority; label: string; icon: string; className: string }[] = [
   { id: 'urgent', label: 'Urgent', icon: 'keyboard_double_arrow_up', className: 'text-error' },
   { id: 'high',   label: 'High',   icon: 'keyboard_arrow_up',        className: 'text-badge-tech-debt-text' },

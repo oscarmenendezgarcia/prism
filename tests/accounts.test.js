@@ -214,7 +214,7 @@ describe('every route needs someone', () => {
     ['GET', '/api/v1/spaces/x/task-runs'], ['PUT', '/api/v1/spaces/x/hooks'], ['PUT', '/api/v1/spaces/x/statuses'],
     ['GET', '/api/v1/runs/x/diff'], ['GET', '/api/v1/runs/x/log'], ['POST', '/api/v1/runs/x/stop'], ['POST', '/api/v1/runs/x/resume'],
     ['POST', '/api/v1/fs/validate'], ['GET', '/api/v1/tasks'], ['GET', '/api/v1/tasks/search?q=a'], ['GET', '/api/v1/issues/WEB-1'],
-    ['GET', '/api/v1/harnesses'], ['GET', '/api/v1/command-bar/tools'], ['GET', '/api/v1/users'], ['GET', '/api/v1/invites'], ['POST', '/api/v1/invites'],
+    ['GET', '/api/v1/harnesses'], ['GET', '/api/v1/command-bar'], ['GET', '/api/v1/command-bar/tools'], ['GET', '/api/v1/users'], ['GET', '/api/v1/invites'], ['POST', '/api/v1/invites'],
     ['DELETE', '/api/v1/invites/x'], ['POST', '/api/v1/users/x/reset-link'],
     ['GET', '/api/v1/nothing-here'], ['GET', '/api/v2/spaces'], ['GET', '/api/'],
   ];

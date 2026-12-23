@@ -76,11 +76,13 @@ Fuente única: el registro de herramientas de `mcp/mcp-server.js`. El backend no
 
 ## Interpretar
 
-> **Estado: en la rama feat/v2-command-bar-interpret (PR contra `v2`, depende de #241), 20/12/2026; modo sombra, sin fusionar.**
+> **Estado: en `v2` desde la PR #242. Desde el 23/12/2026 la barra ⌘K la usa: propone, y la persona acepta.**
 
 ```
-POST /api/v1/command-bar/interpret        {"spaceId": "…", "text": "frase del usuario"}
-POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edited" | "rejected"}
+GET  /api/v1/command-bar                  → {"model": true | false}: si la barra tiene modelo
+POST /api/v1/command-bar/interpret        {"spaceId": "…", "text": "frase del usuario", "taskId": "la elegida, si había varias"}
+POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "rejected"} (y "accepted" | "edited", solo si es una búsqueda)
+X-Prism-Proposal: <id>                    en la ruta que lo hace: acepta la propuesta
 ```
 
 **Flag.** Apagada por defecto. Sin `PRISM_COMMAND_BAR_MODEL_URL`, `interpret` responde `404 COMMAND_BAR_MODEL_OFF` y no llama a nada. Variables (solo entorno, nunca en el repo):
@@ -108,6 +110,8 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 | `none` | — | sin acción. |
 
 `spaceId` lo pone siempre el servidor, de la petición; si el modelo lo trae, la salida es `invalid`. `confidence` no va a la tool.
+
+En `find_issues`, `status` y `assignee` se resuelven como en las demás acciones (el estado, a su id; la persona, a su nombre; también quien ya no está y conserva tareas; vacío = sin asignar). Uno que no existe es `unresolved`, en vez de una búsqueda que no encuentra nada.
 
 **Resolución** contra la BD del espacio:
 - `ref` con forma de clave: la `ref` recortada, o la `ref` sin coletillas (paso 1 de abajo, p. ej. «la WEB-12»), cumple `/^[A-Za-z][A-Za-z0-9]{1,9}-\d+$/`. Solo vale **si la frase la dice** (sin mayúsculas: `(^|[^A-Za-z0-9])CLAVE($|[^0-9])`, así WEB-12 no es WEB-120), y debe existir en el espacio. El modelo se entrenó con el tablero de ejemplo del system prompt y en el gold *todas* las `ref` son claves de ese tablero (870/870), aunque la frase diga un título: en un tablero real esa clave sería otra tarea. Si la frase no la dice → `unresolved`.
@@ -137,9 +141,20 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 
 **Validación**: tras traducir, solo contra `ALLOWED` de `src/services/commandBarTools.js` (nombre de tool, campos permitidos, `required`, y tipos/enums del esquema servido por la ruta tools, que es el recorte de `ALLOWED`). Nunca contra el `mcp/tools.schema.json` completo. Otra tool (`kanban_delete_task`, `kanban_clear_board`…) o campo → `invalid`. La salida del modelo también se valida antes: acción conocida, `confidence` válida, solo los campos de su acción, `mode` solo `replace`.
 
-**Respuesta** `200`: `{ id, result, action, confidence, question?, reason?, latencyMs }`, con `result` ∈ `ok | invalid | unresolved | clarify | none` y `action` = `{ tool, args }` solo si `ok`. **No ejecuta nada**: aplicar al confirmar es el paso 3 (decide Oscar). Errores del modelo: `504 COMMAND_BAR_MODEL_TIMEOUT`, `502 COMMAND_BAR_MODEL_ERROR` (con `id` del registro).
+**Respuesta** `200`: `{ id, result, action, issue, confidence, question?, reason?, problem?, latencyMs }`, con `result` ∈ `ok | invalid | unresolved | clarify | none` y `action` = `{ tool, args }` solo si `ok`. `issue` es la tarea de la que trata, como está al proponer (`id`, `key`, `title`, `statusId`, `assigned`, `labels`), o `null`. `problem`, solo con `unresolved`, es lo que se le dice a la persona: `{ kind, said, issues?, total? }`, con `kind` ∈ `no_issue | many_issues | no_person | no_status`, `said` = como lo dice la frase (`null` si solo lo dijo el modelo) y, si casan varias, las 8 primeras para elegir; la elegida vuelve en `taskId`, que decide la `ref`. **No ejecuta nada.** Errores del modelo: `504 COMMAND_BAR_MODEL_TIMEOUT`, `502 COMMAND_BAR_MODEL_ERROR` (con `id` del registro).
 
-**Registro (modo sombra)**: tabla `command_bar_proposals` — `created_at`, `actor` (sesión, `readActor`), `member_id`, `request_id` (`X-Prism-Request-Id`), `space_id`, `phrase`, `model`, `raw_output`, `latency_ms`, `result` (+ `model_error`), `reason`, `confidence`, `proposed` (JSON), y `verdict` / `verdict_by` / `verdict_at` que marca `…/verdict` (su autor o un admin; solo si hubo sugerencia, `result: ok`; si no, `409 NO_SUGGESTION`).
+**Registro**: tabla `command_bar_proposals` — `created_at`, `actor` (sesión, `readActor`), `member_id`, `request_id` (`X-Prism-Request-Id`), `space_id`, `phrase`, `model`, `raw_output`, `latency_ms`, `result` (+ `model_error`), `reason`, `confidence`, `proposed` e `issue` (JSON), y `verdict` / `verdict_by` / `verdict_at` que marca `…/verdict` (su autor o un admin; solo si hubo sugerencia, `result: ok`; si no, `409 NO_SUGGESTION`).
+
+**Aceptar.** Es la petición de siempre a la ruta de siempre (crear, `PUT` de la tarea, `/move`, `/comments`), con los permisos de la persona, y la cabecera `X-Prism-Proposal: <id>`. Lo comprueba `handleAccept` (`src/handlers/commandBar.js`) antes de pasarla:
+
+- La propuesta es suya (`404 PROPOSAL_NOT_FOUND`) y es una persona con permiso para usar la barra, no un agente suyo (`403`).
+- La ruta y el cuerpo son lo propuesto (`409 PROPOSAL_MISMATCH`). Solo al crear puede cambiar el cuerpo, y solo en los campos de `ALLOWED`: entonces el veredicto es `edited`.
+- No se ha usado ni rechazado ya (`409 PROPOSAL_USED`): dos clics la ejecutan una vez.
+- La tarea sigue como se propuso: misma clave y título, y mismo valor en lo que cambia (`409 PROPOSAL_STALE`).
+
+Si todo vale, el veredicto queda puesto y el historial la apunta como `actorKind: command_bar`, con el `id` de la propuesta en `requestId` y su modelo en `model`. Ese actor solo sale de aquí: ninguna otra cabecera ni campo lo pone. Si la ruta la rechaza (4xx, como un título vacío), la propuesta queda como estaba y se puede corregir; si falla el servidor (5xx), queda usada, porque pudo llegar a escribir. Por eso `…/verdict` solo admite `rejected` para lo que cambia algo (`409 PROPOSAL_NOT_RUN`).
+
+**La barra** (`GlobalSearchModal`, `useCommandBar`): la frase va al modelo solo con la opción «Ask Prism», con Enter si la búsqueda no encuentra nada, o con ⌘↵ / Ctrl ↵. Una búsqueda enseña la lista filtrada sin preguntar y no deja veredicto; salir de una propuesta sin aceptarla la rechaza. Sin modelo, o para quien solo puede ver, ⌘K solo busca.
 
 **Permisos**: `member` y `admin` (quien edita tareas). Ni lectores, ni tokens de agente, ni tokens de ejecución, ni tokens de solo lectura.
 

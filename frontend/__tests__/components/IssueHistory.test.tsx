@@ -56,6 +56,10 @@ describe('IssueHistory — actor', () => {
     expect(await lineFor(entry('created', null, null, 'user'))).toMatch(/^You /);
   });
 
+  it('says when a person did it through the ⌘K bar', async () => {
+    expect(await lineFor({ ...entry('status', 'Todo', 'Done'), actorKind: 'command_bar' })).toBe('You, with ⌘K, changed status Todo → Done');
+  });
+
   it('names anyone else', async () => {
     expect(await lineFor(entry('created', null, null, 'Claude'))).toBe('Claude created it');
   });

@@ -11,12 +11,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { AGENT_IDS, AGENT_NAMES } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
-
-export const DUE_OPTIONS: { id: NonNullable<IssueFilters['due']>; label: string }[] = [
-  { id: 'overdue', label: 'Overdue' },
-  { id: 'week', label: 'Next 7 days' },
-  { id: 'none', label: 'No date' },
-];
+import { DUE_OPTIONS } from '@/utils/filterTokens';
 
 const NO_STATUSES: Status[] = [];
 

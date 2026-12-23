@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- **The ⌘K bar does what you say, once you accept it.** On a server with a model for it
+  (`PRISM_COMMAND_BAR_MODEL_URL`), ⌘K still searches as you type, and its first option sends the
+  phrase: Prism says in one sentence what it would do, on which issue and in which space, and
+  nothing changes until you accept. It creates (you can correct the issue first), finds, moves,
+  assigns, labels and comments, with your own permissions; the history says it came through ⌘K.
+  It runs once, and not if the issue has changed meanwhile. Without a model, ⌘K is as before. (PB-51)
 - **Prism serves the rules its agents follow.** One text, `src/agent-instructions.md` (card
   first, claim it, report progress, block it with a reason, deliver it with its PR or without
   one, friction as a card; and the three of artifacts), goes in the `instructions` of the MCP

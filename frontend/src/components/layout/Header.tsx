@@ -6,13 +6,11 @@ import { Button } from '@/components/shared/Button';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { useAppStore } from '@/stores/useAppStore';
+import { IS_MAC } from '@/utils/platform';
 import { useCanEdit } from '@/stores/useAuthStore';
 
 // The global-search shortcut binds metaKey || ctrlKey (App.tsx), so it fires on both
 // platforms. Show the matching modifier label: ⌘K on macOS, Ctrl K elsewhere.
-const IS_MAC =
-  typeof navigator !== 'undefined' &&
-  /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 const SEARCH_HINT = IS_MAC ? '⌘K' : 'Ctrl K';
 const SEARCH_LABEL = `Search tasks (${SEARCH_HINT})`;
 

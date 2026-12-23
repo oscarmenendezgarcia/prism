@@ -85,8 +85,17 @@ function stripLeads(ref) {
 /** The words of a text, folded, split on what is neither letter nor digit. */
 const wordsOf = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** When several issues match, the most that are offered to choose from. */
+const MAX_CANDIDATES = 8;
+
 const invalid = (reason) => ({ result: 'invalid', reason });
-const unresolved = (reason) => ({ result: 'unresolved', reason });
+/** What the space does not have, for the log (reason) and for whoever tells the person (problem). */
+const unresolved = ({ reason, problem }) => ({ result: 'unresolved', reason, problem });
+
+const noPerson = (said) => ({ reason: `«${said}» is not on the team.`, problem: { kind: 'no_person', said } });
+const noStatus = (said) => ({ reason: `This space has no status «${said}».`, problem: { kind: 'no_status', said } });
+/** Without `said` when it is the model that named it: the person would not know what it is. */
+const noIssue = (reason, said = null) => ({ reason, problem: { kind: 'no_issue', said } });
 
 /**
  * Read the model's answer: one JSON object of the vocabulary above, nothing else.
@@ -165,7 +174,7 @@ function checkAllowed(tool, args) {
  * board of example, and gives its keys for titles it recognises there, which here would be
  * another task.
  *
- * @returns {{ task: object } | { reason: string }}
+ * @returns {{ task: object } | { reason: string, problem: { kind: string, said: string|null, issues?: object[], total?: number } }}
  */
 function resolveRef(ref, phrase, tasks) {
   const said = fold(ref);
@@ -175,9 +184,9 @@ function resolveRef(ref, phrase, tasks) {
   if (asKey) {
     const key = asKey.toUpperCase();
     const inPhrase = new RegExp(`(^|[^A-Za-z0-9])${key.replace('-', '\\-')}($|[^0-9])`, 'i').test(phrase);
-    if (!inPhrase) return { reason: `The model named ${key}, which the phrase does not say.` };
+    if (!inPhrase) return noIssue(`The model named ${key}, which the phrase does not say.`);
     const task = tasks.find((t) => t.key && t.key.toUpperCase() === key);
-    return task ? { task } : { reason: `There is no ${key} in this space.` };
+    return task ? { task } : noIssue(`There is no ${key} in this space.`, key);
   }
   // The whole title, as said or without what goes before it.
   const exact = tasks.filter((t) => [said, wanted].includes(fold(t.title)));
@@ -191,8 +200,9 @@ function resolveRef(ref, phrase, tasks) {
   // Its words, all of them in the title, in any order and with others between.
   if (!found.length) found = byWords(wanted, tasks);
   if (found.length === 1) return { task: found[0] };
-  if (!found.length) return { reason: `No task of this space matches «${ref}».` };
-  return { reason: `${found.length} tasks match «${ref}».` };
+  if (!found.length) return noIssue(`No task of this space matches «${ref}».`, ref);
+  const issues = found.slice(0, MAX_CANDIDATES).map(({ id, key, title }) => ({ id, key, title }));
+  return { reason: `${found.length} tasks match «${ref}».`, problem: { kind: 'many_issues', said: ref, issues, total: found.length } };
 }
 
 /** Whether `run` is in `words`, one after another. */
@@ -231,9 +241,12 @@ function resolveStatus(to, statuses) {
  * @param {string} raw - What the model answered.
  * @param {string} phrase - What the person typed.
  * @param {{ spaceId: string, tasks: Array<{ id: string, key: string|null, title: string, labels: string[] }>,
- *           statuses: Array<{ id: string, name: string }>, roster: string[] }} board
+ *           statuses: Array<{ id: string, name: string }>, roster: string[], assignees?: string[], chosen?: object }} board
+ *   roster: who issues may be assigned to. assignees: whoever has issues, who may have left, to
+ *   find theirs. chosen: the task the person picked when the phrase matched several.
  * @returns {{ result: 'ok'|'invalid'|'unresolved'|'clarify'|'none', confidence?: string,
- *             action?: { tool: string, args: object }, question?: string, reason?: string }}
+ *             action?: { tool: string, args: object }, issue?: object, question?: string, reason?: string, problem?: object }}
+ *   issue: the task the action is about, as it is now.
  */
 function translate(raw, phrase, board) {
   const parsed = parseModelOutput(raw);
@@ -251,12 +264,34 @@ function translate(raw, phrase, board) {
   const args = { ...built.args, spaceId: board.spaceId };
   const problem = checkAllowed(built.tool, args);
   if (problem) return { ...invalid(problem), confidence };
-  return { result: 'ok', confidence, action: { tool: built.tool, args } };
+  return { result: 'ok', confidence, action: { tool: built.tool, args }, ...(built.issue && { issue: built.issue }) };
+}
+
+const isTexts = (value) => Array.isArray(value) && value.every((one) => typeof one === 'string');
+
+/**
+ * A search. Its keys are already the tool's, and are checked like any field; the statuses and
+ * people it names, as this space has them: one it does not have would find nothing, unexplained.
+ */
+function findIssues(args, board) {
+  if (isTexts(args.status)) {
+    const statuses = args.status.map((said) => resolveStatus(said, board.statuses));
+    if (statuses.includes(null)) return unresolved(noStatus(args.status[statuses.indexOf(null)]));
+    args.status = statuses.map((status) => status.id);
+  }
+  if (isTexts(args.assignee)) {
+    const known = [...new Set([...board.roster, ...(board.assignees ?? [])])];
+    // An empty one is nobody: the issues with no assignee.
+    const people = args.assignee.map((said) => (said === '' ? '' : resolveAssignee(said, known)));
+    if (people.includes(null)) return unresolved(noPerson(args.assignee[people.indexOf(null)]));
+    args.assignee = people;
+  }
+  return { tool: 'kanban_find_issues', args };
 }
 
 /** The call for an action of the model, before it is checked. */
 function build(output, phrase, board) {
-  const refOf = () => resolveRef(output.ref, phrase, board.tasks);
+  const refOf = () => (board.chosen ? { task: board.chosen } : resolveRef(output.ref, phrase, board.tasks));
 
   switch (output.action) {
     case 'clarify': return { question: output.question };
@@ -267,7 +302,7 @@ function build(output, phrase, board) {
       for (const field of ['description', 'priority', 'labels']) if (output[field] !== undefined) args[field] = output[field];
       if (output.assignee !== undefined) {
         const assigned = resolveAssignee(output.assignee, board.roster);
-        if (!assigned) return unresolved(`«${output.assignee}» is not on the team.`);
+        if (!assigned) return unresolved(noPerson(output.assignee));
         args.assigned = assigned;
       }
       return { tool: 'kanban_create_task', args };
@@ -275,36 +310,35 @@ function build(output, phrase, board) {
 
     case 'tag_task': {
       const ref = refOf();
-      if (!ref.task) return unresolved(ref.reason);
+      if (!ref.task) return unresolved(ref);
       // update_task replaces the labels: without mode, the model means to add them.
       const labels = [...new Set(output.mode === 'replace' ? output.labels : [...ref.task.labels, ...output.labels])];
-      return { tool: 'kanban_update_task', args: { id: ref.task.id, labels } };
+      return { tool: 'kanban_update_task', args: { id: ref.task.id, labels }, issue: ref.task };
     }
 
     case 'assign_task': {
       const ref = refOf();
-      if (!ref.task) return unresolved(ref.reason);
+      if (!ref.task) return unresolved(ref);
       const assigned = resolveAssignee(output.assignee, board.roster);
-      if (!assigned) return unresolved(`«${output.assignee}» is not on the team.`);
-      return { tool: 'kanban_update_task', args: { id: ref.task.id, assigned } };
+      if (!assigned) return unresolved(noPerson(output.assignee));
+      return { tool: 'kanban_update_task', args: { id: ref.task.id, assigned }, issue: ref.task };
     }
 
     case 'move_task': {
       const ref = refOf();
-      if (!ref.task) return unresolved(ref.reason);
+      if (!ref.task) return unresolved(ref);
       const status = resolveStatus(output.to, board.statuses);
-      if (!status) return unresolved(`This space has no status «${output.to}».`);
-      return { tool: 'kanban_move_task', args: { id: ref.task.id, to: status.id } };
+      if (!status) return unresolved(noStatus(output.to));
+      return { tool: 'kanban_move_task', args: { id: ref.task.id, to: status.id }, issue: ref.task };
     }
 
     case 'find_issues':
-      // Its keys are already the tool's: flattened as they are, and checked like any field.
-      return { tool: 'kanban_find_issues', args: { ...output.filters } };
+      return findIssues({ ...output.filters }, board);
 
     case 'add_comment': {
       const ref = refOf();
-      if (!ref.task) return unresolved(ref.reason);
-      return { tool: 'kanban_add_comment', args: { taskId: ref.task.id, text: output.text, type: output.type ?? 'note' } };
+      if (!ref.task) return unresolved(ref);
+      return { tool: 'kanban_add_comment', args: { taskId: ref.task.id, text: output.text, type: output.type ?? 'note' }, issue: ref.task };
     }
 
     default: return invalid(`Unknown action: ${output.action}.`);

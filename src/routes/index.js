@@ -21,7 +21,7 @@ const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { agentInstructions }             = require('../utils/agentInstructions');
 const { onlySpaceId, spaceRequired }    = require('../utils/missingSpace');
 const { commandBarTools }                = require('../services/commandBarTools');
-const { handleInterpret, handleVerdict } = require('../handlers/commandBar');
+const { handleAccept, handleInterpret, handleStatus, handleVerdict } = require('../handlers/commandBar');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
@@ -70,6 +70,7 @@ const SEARCH_ROUTE          = /^\/api\/v1\/tasks\/search(\?|$)/;
 const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
 const WORKER_HARNESSES_ROUTE = /^\/api\/v1\/worker-harnesses$/;
+const COMMAND_BAR_ROUTE       = /^\/api\/v1\/command-bar$/;
 const COMMAND_BAR_TOOLS_ROUTE = /^\/api\/v1\/command-bar\/tools$/;
 const COMMAND_BAR_INTERPRET_ROUTE = /^\/api\/v1\/command-bar\/interpret$/;
 const COMMAND_BAR_VERDICT_ROUTE = /^\/api\/v1\/command-bar\/interpret\/([^/]+)\/verdict$/;
@@ -103,7 +104,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
   /** The space of the legacy routes, which do not name one. */
   const legacySpaceId = (user) => onlySpaceId(spacesInReach(user)) ?? 'default';
 
-  return async function mainRouter(req, res) {
+  async function route(req, res) {
     const { method } = req;
     let urlPath      = req.url.split('?')[0];
 
@@ -435,6 +436,11 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
 
+    if (COMMAND_BAR_ROUTE.test(urlPath)) {
+      if (method === 'GET') return handleStatus(res);
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
     // What the ⌘K bar's model may call, in OpenAI's tools format: docs/command-bar-contract.md.
     if (COMMAND_BAR_TOOLS_ROUTE.test(urlPath)) {
       if (method === 'GET') return sendJSON(res, 200, commandBarTools());
@@ -526,6 +532,12 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     }
 
     sendError(res, 404, 'NOT_FOUND', `Route '${method} ${urlPath}' not found`);
+  }
+
+  return async function mainRouter(req, res) {
+    // What the ⌘K bar suggested and its person accepts goes through the usual routes, once checked.
+    const proposalId = req.headers['x-prism-proposal'];
+    return proposalId === undefined ? route(req, res) : handleAccept(req, res, store, proposalId, () => route(req, res));
   };
 }
 

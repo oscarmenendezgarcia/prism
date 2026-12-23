@@ -21,6 +21,17 @@ const SYSTEM_ACTOR = Object.freeze({ kind: 'system', memberId: null, harness: nu
 
 const ON_ITS_OWN = Object.freeze({ system: true });
 
+/** Requests that carry out a suggestion of the ⌘K bar, once the server has checked it. */
+const proposals = new WeakMap();
+
+/**
+ * From here on, what this request changes was suggested by the command bar and accepted by its
+ * person. Only for handlers/commandBar.js, which checks that it is so.
+ *
+ * @param {{ id: string, model: string|null }} proposal
+ */
+const actForCommandBar = (req, proposal) => { proposals.set(req, proposal); };
+
 /** Run fn with req as the request of whatever it calls. */
 const withRequest = (req, fn) => requests.run(req, fn);
 
@@ -40,7 +51,9 @@ function requestIdOf(req) {
  * Who acts now. Without a request it is Prism: a timer, a start-up. On a server without
  * accounts nobody is known for sure, so what is recorded there is not to be trusted.
  *
- * @returns {{ kind: string, memberId: string|null, harness: string|null, requestId: string|null, trusted: boolean }}
+ * What the command bar suggested carries the id of the suggestion as its requestId, and its model.
+ *
+ * @returns {{ kind: string, memberId: string|null, harness: string|null, requestId: string|null, trusted: boolean, model?: string|null }}
  */
 function currentActor() {
   const req = requests.getStore();
@@ -48,6 +61,10 @@ function currentActor() {
   const user = req.user;
   // A request nobody is behind yet (sign-up, a public route) changes nothing of issues.
   if (!user) return { kind: 'member', memberId: null, harness: null, requestId: null, trusted: false };
+  const proposal = proposals.get(req);
+  if (proposal) {
+    return { kind: 'command_bar', memberId: user.unverified ? null : user.id, harness: null, requestId: proposal.id, trusted: !user.unverified, model: proposal.model };
+  }
   const requestId = requestIdOf(req);
   if (user.unverified) return { kind: 'member', memberId: null, harness: null, requestId, trusted: false };
   if (user.agent) return { kind: 'agent', memberId: user.id, harness: user.agent.harness, requestId, trusted: true };
@@ -56,4 +73,4 @@ function currentActor() {
   return { kind: 'member', memberId: user.id, harness: null, requestId, trusted: true };
 }
 
-module.exports = { ACTOR_KINDS, SYSTEM_ACTOR, asSystem, currentActor, withRequest };
+module.exports = { ACTOR_KINDS, SYSTEM_ACTOR, actForCommandBar, asSystem, currentActor, withRequest };

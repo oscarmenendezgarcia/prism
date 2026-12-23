@@ -525,7 +525,7 @@ function addAgentSchema(db) {
   addColumns('task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
 }
 
-/** What the ⌘K bar's model made of each phrase, kept to learn from (shadow mode). */
+/** What the ⌘K bar's model made of each phrase, and what the person did with it. */
 const COMMAND_BAR_RESULTS = ['ok', 'invalid', 'unresolved', 'clarify', 'none', 'model_error'];
 const COMMAND_BAR_VERDICTS = ['accepted', 'edited', 'rejected'];
 
@@ -546,12 +546,17 @@ function addCommandBarSchema(db) {
       reason      TEXT,
       confidence  TEXT,
       proposed    TEXT,
+      issue       TEXT,
       verdict     TEXT CHECK (verdict IN (${COMMAND_BAR_VERDICTS.map((v) => `'${v}'`).join(', ')})),
       verdict_by  TEXT,
       verdict_at  TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_command_bar_proposals_created ON command_bar_proposals(created_at);
   `);
+  // Databases from before the issue was kept.
+  if (!db.pragma('table_info(command_bar_proposals)').some((column) => column.name === 'issue')) {
+    db.exec('ALTER TABLE command_bar_proposals ADD COLUMN issue TEXT');
+  }
 }
 
 /** Assignees were free text. Those that meant an agent now say which one, the same way. */
@@ -1346,7 +1351,7 @@ function createStore(dataDir) {
       // Without accounts the member is only what the client said.
       kind, memberId: who.trusted ? who.memberId ?? snapshot?.member.id ?? null : null, harness: snapshot?.harness ?? who.harness,
       // An agent's edits carry the model it claimed the issue with.
-      model: snapshot?.model ?? (kind === 'agent' ? stmts.claimModel.get(taskId, who.memberId, who.harness)?.model ?? null : null),
+      model: snapshot?.model ?? who.model ?? (kind === 'agent' ? stmts.claimModel.get(taskId, who.memberId, who.harness)?.model ?? null : null),
       requestId: who.requestId, trusted: who.trusted ? 1 : 0, correctsId,
     });
   }
@@ -2343,15 +2348,17 @@ function createStore(dataDir) {
       .run(JSON.stringify(to), new Date().toISOString(), JSON.stringify(from)).changes;
   }
 
-  /** The issues of a space as a phrase can name them: by key or by title. */
+  /** The issues of a space as a phrase can name them, by key or by title, with what the ⌘K bar may change of each. */
   function listTaskRefs(spaceId) {
-    return db.prepare('SELECT t.id, t.number, s.key AS space_key, t.title, t.labels FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ?')
+    return db.prepare('SELECT t.id, t.number, s.key AS space_key, t.title, t.labels, t.status_id, t.assigned FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ?')
       .all(spaceId)
       .map((row) => ({
         id: row.id,
         key: row.space_key && row.number != null ? `${row.space_key}-${row.number}` : null,
         title: row.title,
         labels: fromJson(row.labels) ?? [],
+        statusId: row.status_id,
+        assigned: fromJson(row.assigned) ?? null,
       }));
   }
 
@@ -2363,11 +2370,11 @@ function createStore(dataDir) {
   function logCommandBar(entry) {
     const id = crypto.randomUUID();
     db.prepare(`INSERT INTO command_bar_proposals
-      (id, created_at, actor, member_id, request_id, space_id, phrase, model, raw_output, latency_ms, result, reason, confidence, proposed)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      (id, created_at, actor, member_id, request_id, space_id, phrase, model, raw_output, latency_ms, result, reason, confidence, proposed, issue)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, new Date().toISOString(), entry.actor, entry.memberId ?? null, entry.requestId ?? null, entry.spaceId, entry.phrase,
       entry.model ?? null, entry.rawOutput ?? null, entry.latencyMs ?? null, entry.result,
-      entry.reason ?? null, entry.confidence ?? null, entry.proposed ? JSON.stringify(entry.proposed) : null,
+      entry.reason ?? null, entry.confidence ?? null, toJson(entry.proposed), toJson(entry.issue),
     );
     return id;
   }
@@ -2378,7 +2385,7 @@ function createStore(dataDir) {
       id: row.id, createdAt: row.created_at, actor: row.actor, memberId: row.member_id, requestId: row.request_id, spaceId: row.space_id,
       phrase: row.phrase, model: row.model, rawOutput: row.raw_output, latencyMs: row.latency_ms,
       result: row.result, reason: row.reason, confidence: row.confidence,
-      proposed: row.proposed ? JSON.parse(row.proposed) : null,
+      proposed: fromJson(row.proposed) ?? null, issue: fromJson(row.issue) ?? null,
       verdict: row.verdict, verdictBy: row.verdict_by, verdictAt: row.verdict_at,
     };
   }
@@ -2387,7 +2394,21 @@ function createStore(dataDir) {
     return rowToCommandBarEntry(db.prepare('SELECT * FROM command_bar_proposals WHERE id = ?').get(id));
   }
 
-  /** What the person did with a suggestion: accepted, edited or rejected. */
+  /**
+   * Settle a suggestion that changes something, which can be done once: whoever comes second,
+   * as with two clicks, gets false.
+   */
+  function settleCommandBarProposal(id, verdict, by) {
+    return db.prepare('UPDATE command_bar_proposals SET verdict = ?, verdict_by = ?, verdict_at = ? WHERE id = ? AND verdict IS NULL')
+      .run(verdict, by, new Date().toISOString(), id).changes === 1;
+  }
+
+  /** Leave a suggestion as it was: what would carry it out was refused. */
+  function reopenCommandBarProposal(id) {
+    db.prepare('UPDATE command_bar_proposals SET verdict = NULL, verdict_by = NULL, verdict_at = NULL WHERE id = ?').run(id);
+  }
+
+  /** What the person did with a suggestion that changes nothing: accepted, edited or rejected. */
   function setCommandBarVerdict(id, verdict, by) {
     db.prepare('UPDATE command_bar_proposals SET verdict = ?, verdict_by = ?, verdict_at = ? WHERE id = ?')
       .run(verdict, by, new Date().toISOString(), id);
@@ -2481,6 +2502,8 @@ function createStore(dataDir) {
     logCommandBar,
     getCommandBarEntry,
     setCommandBarVerdict,
+    settleCommandBarProposal,
+    reopenCommandBarProposal,
     dataDir,
     // Lifecycle
     close,

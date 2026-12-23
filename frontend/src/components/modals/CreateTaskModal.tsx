@@ -9,18 +9,16 @@ import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
+import { FIELD, FIELD_LABEL } from '@/components/shared/fieldClasses';
 import { useAppStore } from '@/stores/useAppStore';
-import { PRIORITIES, TYPES } from '@/utils/issues';
+import { PRIORITIES, TITLE_MAX, TYPES } from '@/utils/issues';
 import { artifactIcon } from '@/utils/artifacts';
 import type { CreateTaskPayload, Priority, TaskType } from '@/types';
-
-const TITLE_MAX = 200;
 
 const TITLE_ID = 'create-task-modal-title';
 
 const errorClass = 'text-xs text-error mt-1';
 const hintClass = 'text-xs text-text-secondary mt-1';
-const labelClass = 'block text-sm font-medium text-text-primary mb-1.5';
 
 export function CreateTaskModal() {
   const open = useAppStore((s) => s.createModalOpen);
@@ -113,9 +111,6 @@ export function CreateTaskModal() {
     }
   }
 
-  const baseInputClass =
-    'w-full bg-surface border border-border rounded-lg px-3 py-2 text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-ui duration-fast text-sm';
-
   return (
     <Modal open={open} onClose={closeModal} labelId={TITLE_ID}>
       <form onSubmit={handleSubmit} noValidate>
@@ -134,13 +129,13 @@ export function CreateTaskModal() {
 
           {/* Title */}
           <div>
-            <label htmlFor="input-title" className={labelClass}>
+            <label htmlFor="input-title" className={FIELD_LABEL}>
               Title <span className="text-error">*</span>
             </label>
             <input
               id="input-title"
               ref={titleRef}
-              className={`${baseInputClass} ${titleError ? 'border-error ring-1 ring-error focus:ring-error/50' : ''}`}
+              className={`${FIELD} ${titleError ? 'border-error ring-1 ring-error focus:ring-error/50' : ''}`}
               type="text"
               maxLength={TITLE_MAX}
               placeholder="What needs to be done?"
@@ -161,12 +156,12 @@ export function CreateTaskModal() {
 
           {/* Description */}
           <div>
-            <label htmlFor="input-description" className={labelClass}>
+            <label htmlFor="input-description" className={FIELD_LABEL}>
               Description
             </label>
             <textarea
               id="input-description"
-              className={`${baseInputClass} min-h-[72px] resize-none`}
+              className={`${FIELD} min-h-[72px] resize-none`}
               rows={3}
               placeholder="Add a description…"
               value={description}
@@ -176,7 +171,7 @@ export function CreateTaskModal() {
 
           {/* Type — chip group per wireframe S-05 */}
           <div>
-            <span className={labelClass}>
+            <span className={FIELD_LABEL}>
               Type <span className="text-error">*</span>
             </span>
             <div
@@ -209,12 +204,12 @@ export function CreateTaskModal() {
           {/* Priority, epic and due date */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="input-priority" className={labelClass}>Priority</label>
+              <label htmlFor="input-priority" className={FIELD_LABEL}>Priority</label>
               <Select
                 inset={3}
                 wrapperClassName="w-full"
                 id="input-priority"
-                className={baseInputClass}
+                className={FIELD}
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as Priority)}
               >
@@ -222,12 +217,12 @@ export function CreateTaskModal() {
               </Select>
             </div>
             <div>
-              <label htmlFor="input-epic" className={labelClass}>Epic</label>
+              <label htmlFor="input-epic" className={FIELD_LABEL}>Epic</label>
               <Select
                 inset={3}
                 wrapperClassName="w-full"
                 id="input-epic"
-                className={baseInputClass}
+                className={FIELD}
                 value={type === 'epic' ? '' : epicId}
                 disabled={type === 'epic'}
                 onChange={(e) => setEpicId(e.target.value)}
@@ -237,10 +232,10 @@ export function CreateTaskModal() {
               </Select>
             </div>
             <div>
-              <label htmlFor="input-due" className={labelClass}>Due date</label>
+              <label htmlFor="input-due" className={FIELD_LABEL}>Due date</label>
               <input
                 id="input-due"
-                className={baseInputClass}
+                className={FIELD}
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
@@ -251,14 +246,14 @@ export function CreateTaskModal() {
           {/* Assignee and labels */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <div>
-              <label htmlFor="input-assigned" className={labelClass}>
+              <label htmlFor="input-assigned" className={FIELD_LABEL}>
                 Assignee
               </label>
-              <AssigneeSelect id="input-assigned" inset={3} wrapperClassName="w-full" className={baseInputClass} value={assigned} onChange={setAssigned} />
+              <AssigneeSelect id="input-assigned" inset={3} wrapperClassName="w-full" className={FIELD} value={assigned} onChange={setAssigned} />
             </div>
             <div>
-              <label htmlFor="input-labels" className={labelClass}>Labels</label>
-              <LabelsInput id="input-labels" labels={labels} onChange={setLabels} inputClassName={baseInputClass} />
+              <label htmlFor="input-labels" className={FIELD_LABEL}>Labels</label>
+              <LabelsInput id="input-labels" labels={labels} onChange={setLabels} inputClassName={FIELD} />
             </div>
           </div>
         </ModalBody>

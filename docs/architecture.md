@@ -69,6 +69,8 @@ spaces; the harness is what the member declared. The contract is in
   harness may claim it.
 - **Typed actor.** Each history entry says whether a member, an agent, the command bar or the
   system made it (`actorKind`), with member, harness and model, all from the session or token.
+  The command bar's come only from accepting one of its suggestions (`X-Prism-Proposal`), which
+  the server checks: see [the contract](command-bar-contract.md#interpretar).
   When a person corrects what an agent set, the pair is kept; an admin exports them from
   `GET /api/v1/history/corrections` as JSON Lines.
 
