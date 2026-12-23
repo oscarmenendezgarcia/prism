@@ -53,17 +53,25 @@ An agent that uses the REST API reads them with `GET /api/v1/agent-instructions`
 
 All tool names are prefixed `kanban_` and available as `mcp__prism__kanban_*` in Claude Code.
 
+**`spaceId`.** `kanban_create_task`, `kanban_add_artifact` and `kanban_clear_board` need it when there
+is more than one space: without it they do nothing and answer `SPACE_REQUIRED`, with the id of each
+space. With a single space they use that one. The other tools use the default space without it, and
+`kanban_get_task` looks in all of them.
+
+**Unknown parameters.** A parameter the tool does not have is an error that names the right one
+(`space_id` → `spaceId`), and nothing is done. Tools without parameters ignore what they are sent.
+
 ### Task tools
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
 | `kanban_list_tasks` | — | `column`, `assigned`, `limit` (def 50, max 200), `cursor`, `spaceId` | List tasks with pagination. Returns `{ <status id>: [...], total, nextCursor }` |
 | `kanban_get_task` | `id` | `spaceId` | Get a single issue by ID or key (`WEB-142`) |
-| `kanban_create_task` | `title`, `type` | `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `spaceId` | Create an issue in the first to-do status. `type` is `feature`, `bug`, `tech-debt`, `chore` or `epic`. `dependsOn` = task IDs this one waits on (max 20); an issue that waits on open ones cannot be claimed |
+| `kanban_create_task` | `title`, `type`, and `spaceId` with several spaces | `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn` | Create an issue in the first to-do status. `type` is `feature`, `bug`, `tech-debt`, `chore` or `epic`. `dependsOn` = task IDs this one waits on (max 20); an issue that waits on open ones cannot be claimed |
 | `kanban_update_task` | `id` | `title`, `type`, `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `attachments`, `mode`, `spaceId` | Update fields and/or attachments. `mode` defaults to `merge`; pass `mode:'replace'` to overwrite the entire array |
 | `kanban_move_task` | `id`, `to` | `spaceId` | Move to a status of the space, by id. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | `kanban_delete_task` | `id` | `spaceId` | Delete a task |
-| `kanban_clear_board` | — | `spaceId` | Delete all tasks in a space |
+| `kanban_clear_board` | `spaceId` with several spaces | — | Delete all tasks in a space |
 | `kanban_agent_rules` | — | — | Prism's rules for agents, the same text as `GET /api/v1/agent-instructions`. Call it once before the first task of a session when the harness did not put the `instructions` in the context (Hermes, pi) |
 | `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `claimable`, `waiting`, `harness`, `workingFor`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
 | `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Full-text search (FTS5/BM25) across **all spaces** — title + description. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
@@ -95,7 +103,7 @@ Documents of a space that issues come from (a plan, a design) or that an issue p
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_artifact` | `content` or `path` | `spaceId`, `name`, `taskId`, `as` (`source`\|`result`) | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…) |
+| `kanban_add_artifact` | `content` or `path`, and `spaceId` with several spaces | `name`, `taskId`, `as` (`source`\|`result`) | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…) |
 | `kanban_read_artifact` | `id` | `spaceId`, `offset`, `limit` (def 32768), `raw` | Its text by pages (HTML as words unless `raw`), inside `<untrusted>` with the rule for it, and the issues that came from it |
 
 ### Comment tools

@@ -19,6 +19,7 @@ const { handleStatic }                   = require('../handlers/static');
 const { handleGetHarnesses }             = require('../handlers/harnesses');
 const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { agentInstructions }             = require('../utils/agentInstructions');
+const { onlySpaceId, spaceRequired }    = require('../utils/missingSpace');
 const { commandBarTools }                = require('../services/commandBarTools');
 const { handleInterpret, handleVerdict } = require('../handlers/commandBar');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
@@ -98,6 +99,10 @@ function spaceIsInReach(user, spaceId) {
  * @returns {Function} `async (req, res) => void`
  */
 function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
+  const spacesInReach = (user) => spaceManager.listSpaces().filter((space) => spaceIsInReach(user, space.id));
+  /** The space of the legacy routes, which do not name one. */
+  const legacySpaceId = (user) => onlySpaceId(spacesInReach(user)) ?? 'default';
+
   return async function mainRouter(req, res) {
     const { method } = req;
     let urlPath      = req.url.split('?')[0];
@@ -106,7 +111,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     const issueKeyMatch = ISSUE_KEY_IN_PATH.exec(urlPath);
     if (issueKeyMatch) {
       const found = store.getTaskByKey(issueKeyMatch[2]);
-      if (found && found.spaceId === (issueKeyMatch[1] ?? 'default')) {
+      if (found && found.spaceId === (issueKeyMatch[1] ?? legacySpaceId(req.user))) {
         urlPath = urlPath.replace(issueKeyMatch[2], found.task.id);
       }
     }
@@ -302,8 +307,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     if (SPACES_LIST_ROUTE.test(urlPath)) {
       if (method === 'GET') {
         // The token of a run knows of its own space, and no others.
-        const spaces = spaceManager.listSpaces();
-        return sendJSON(res, 200, spaces.filter((space) => spaceIsInReach(req.user, space.id)));
+        return sendJSON(res, 200, spacesInReach(req.user));
       }
 
       if (method === 'POST') {
@@ -490,16 +494,24 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     }
 
     // -------------------------------------------------------------------------
-    // Legacy backward-compatibility shim: /api/v1/tasks/* → default space
-    // ADR-1 §D2: internally rewrite to spaceId='default', no branching in
-    // task-level business logic.
+    // Legacy backward-compatibility shim: /api/v1/tasks/* → the only space, or the default one.
+    // ADR-1 §D2: internally rewrite to a space, no branching in task-level business logic.
+    // With several spaces, creating a task or clearing the board has to say in which.
     // -------------------------------------------------------------------------
     const legacyMatch = LEGACY_TASKS_ROUTE.exec(urlPath);
     if (legacyMatch) {
       const taskPath = legacyMatch[1];
-      console.log(`[router] route.legacy=true — rewriting '${urlPath}' → default space`);
+      if (taskPath === '/tasks' && (method === 'POST' || method === 'DELETE')) {
+        const spaces = spacesInReach(req.user);
+        if (!onlySpaceId(spaces)) {
+          const { code, message } = spaceRequired(spaces, `Use ${method} /api/v1/spaces/<space id>/tasks.`);
+          return sendError(res, 400, code, message);
+        }
+      }
+      const spaceId = legacySpaceId(req.user);
+      console.log(`[router] route.legacy=true — rewriting '${urlPath}' → space '${spaceId}'`);
 
-      const app     = getApp('default');
+      const app     = getApp(spaceId);
       const handled = await app.router(req, res, taskPath);
       if (handled !== null) return;
 

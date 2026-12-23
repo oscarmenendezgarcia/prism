@@ -92,7 +92,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         }
       }
@@ -225,7 +225,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         }
       }
@@ -245,7 +245,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         },
         "required": [
@@ -350,7 +350,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id (not the name) of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           }
         },
         "required": [
@@ -552,7 +552,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         },
         "required": [
@@ -579,7 +579,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         },
         "required": [
@@ -603,7 +603,7 @@
           },
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           }
         },
         "required": [
@@ -616,13 +616,13 @@
     "type": "function",
     "function": {
       "name": "kanban_clear_board",
-      "description": "Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks. When spaceId is omitted, clears the default space.",
+      "description": "Delete all tasks from the board, clearing all columns (todo, in-progress, done) of the specified space. Returns the count of deleted tasks.",
       "parameters": {
         "type": "object",
         "properties": {
           "spaceId": {
             "type": "string",
-            "description": "Optional space ID. When provided, the operation targets that space. When omitted, the legacy default space ('default') is used."
+            "description": "Id (not the name) of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           }
         }
       }
@@ -780,8 +780,8 @@
             "description": "The issue id (UUID) or its key, such as WEB-142."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "model": {
             "description": "The model you run on, to show on the card, such as gpt-5.3-codex.",
@@ -811,8 +811,8 @@
             "description": "The issue id (UUID) or its key, such as WEB-142."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "text": {
             "type": "string",
@@ -839,8 +839,8 @@
             "description": "The issue id (UUID) or its key, such as WEB-142."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "reason": {
             "type": "string",
@@ -867,8 +867,8 @@
             "description": "The issue id (UUID) or its key, such as WEB-142."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "prUrl": {
             "description": "Address of the pull request, http or https. Leave it out when the work has none.",
@@ -898,8 +898,8 @@
             "description": "The issue id (UUID) or its key, such as WEB-142."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "reason": {
             "description": "Why you let go (max 1000 characters).",
@@ -921,8 +921,8 @@
         "type": "object",
         "properties": {
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id (not the name) of the space to do it in, from kanban_list_spaces. Required when there is more than one space."
           },
           "name": {
             "description": "Its name, with the extension, such as plan.html. Defaults to the name of the file at `path`.",
@@ -965,8 +965,8 @@
             "description": "The artifact id, such as the sourceArtifactId of an issue."
           },
           "spaceId": {
-            "description": "Space id. Defaults to the default space.",
-            "type": "string"
+            "type": "string",
+            "description": "Id of the space, from kanban_list_spaces. Without it, the default space, which may not be yours."
           },
           "offset": {
             "description": "Where to start, from nextOffset of the previous page.",

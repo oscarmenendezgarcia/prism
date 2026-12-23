@@ -17,6 +17,11 @@
   and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
 
 ### Fixed
+- **An issue made without saying its space no longer lands in General unseen.** With several spaces,
+  `kanban_create_task`, `kanban_add_artifact`, `kanban_clear_board` and `POST`/`DELETE /api/v1/tasks`
+  without one do nothing and answer `SPACE_REQUIRED`, with the ids to choose from; with one space
+  they use it, even if it is not the default. And the MCP tools no longer ignore a parameter they do
+  not have: they name the right one (`space_id` → `spaceId`). (PB-50)
 - **An HTML artifact shows over plain http too.** Its frame asked the server for the document,
   which only knows a frame from a page of its own by `Sec-Fetch-Dest`, and browsers send that over
   https and on localhost only: at any other http address the frame got a download and stayed blank.

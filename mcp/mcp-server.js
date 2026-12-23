@@ -29,7 +29,7 @@ import { basename, relative, resolve, sep } from 'node:path';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { tools } from './tools.js';
+import { tools, toolInput } from './tools.js';
 
 import {
   listTasks,
@@ -63,6 +63,7 @@ import { readAgentToken } from './agent-token.js';
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
+const { onlySpaceId, spaceRequired } = createRequire(import.meta.url)('../src/utils/missingSpace.js');
 // The rules every agent follows with Prism, the same text the server serves.
 const { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 
@@ -129,6 +130,24 @@ function withTiming(toolName, fn) {
   };
 }
 
+/**
+ * For the tools that create in a space or clear it: gives the handler the space it was told or,
+ * when it was not told, the only one there is. With several, it asks which instead of using the
+ * default one.
+ * @param {Function} fn
+ * @returns {Function}
+ */
+function inKnownSpace(fn) {
+  return async (args) => {
+    if (args.spaceId) return fn(args);
+    const spaces = await listSpaces();
+    if (spaces.error) return spaces;
+    const spaceId = onlySpaceId(spaces);
+    if (!spaceId) return { error: true, ...spaceRequired(spaces, 'Call it again with `spaceId`, inside its arguments, set to the id of the space your work belongs to.') };
+    return fn({ ...args, spaceId });
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Server setup
 // ---------------------------------------------------------------------------
@@ -165,14 +184,24 @@ const server = new McpServer({
 // Its first line sends the agents whose harness shows no more of it to kanban_agent_rules.
 }, { instructions: `${RULES_FIRST_LINE}\n\n${RULES}` });
 
+/**
+ * Registers a tool of tools.js. `note` ends its description for agents only: in tools.js it would
+ * reach the ⌘K bar's model too.
+ * @param {string} name
+ * @param {Function} handler
+ * @param {string} [note]
+ */
+function registerTool(name, handler, note) {
+  const { description } = tools[name];
+  server.registerTool(name, { description: note ? `${description} ${note}` : description, inputSchema: toolInput(name) }, handler);
+}
+
 // ---------------------------------------------------------------------------
 // Tool: kanban_agent_rules — the rules, for harnesses that leave `instructions` out
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   RULES_TOOL,
-  tools[RULES_TOOL].description,
-  tools[RULES_TOOL].params,
   async () => {
     // As Prism serves them now; the ones this server started with if it does not answer.
     const now = await getAgentInstructions();
@@ -186,10 +215,8 @@ server.tool(
 // Tool: kanban_list_tasks (updated — optional spaceId)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_list_tasks',
-  tools.kanban_list_tasks.description,
-  tools.kanban_list_tasks.params,
   withTiming('kanban_list_tasks', async ({ column, assigned, filters, limit, cursor, spaceId }) => {
     // Legacy flat params take precedence; fall back to structured `filters`.
     const effectiveColumn   = column   ?? filters?.column;
@@ -202,35 +229,30 @@ server.tool(
 // Tool: kanban_find_issues
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_find_issues',
-  `${tools.kanban_find_issues.description} ${RULES_REMINDER}`,
-  tools.kanban_find_issues.params,
-  withTiming('kanban_find_issues', async (query) => findIssues(query))
+  withTiming('kanban_find_issues', async (query) => findIssues(query)),
+  RULES_REMINDER
 );
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_get_task (updated — optional spaceId)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_get_task',
-  tools.kanban_get_task.description,
-  tools.kanban_get_task.params,
   withTiming('kanban_get_task', async ({ id, spaceId }) => {
     return getTask(id, spaceId);
   })
 );
 
 // ---------------------------------------------------------------------------
-// Tool: kanban_create_task (updated — optional spaceId)
+// Tool: kanban_create_task
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_create_task',
-  tools.kanban_create_task.description,
-  tools.kanban_create_task.params,
-  withTiming('kanban_create_task', async ({ title, type, description, assigned, priority, labels, parentId, dueDate, estimate, dependsOn, sourceArtifactId, spaceId }) => {
+  withTiming('kanban_create_task', inKnownSpace(async ({ title, type, description, assigned, priority, labels, parentId, dueDate, estimate, dependsOn, sourceArtifactId, spaceId }) => {
     return createTask({
       title, type, description, assigned,
       ...(priority !== undefined && { priority }),
@@ -241,17 +263,15 @@ server.tool(
       ...(dependsOn !== undefined && { dependsOn }),
       ...(sourceArtifactId !== undefined && { sourceArtifactId }),
     }, spaceId);
-  })
+  }))
 );
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_update_task (updated — optional spaceId)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_update_task',
-  tools.kanban_update_task.description,
-  tools.kanban_update_task.params,
   withTiming('kanban_update_task', async ({ id, title, type, description, assigned, priority, labels, parentId, dueDate, estimate, dependsOn, sourceArtifactId, attachments, mode, spaceId }) => {
     const fields = {};
     if (title       !== undefined) fields.title       = title;
@@ -288,49 +308,42 @@ server.tool(
 // Tool: kanban_move_task (updated — optional spaceId)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_move_task',
-  `${tools.kanban_move_task.description} Moving an issue you hold to done ends your claim: kanban_submit_task does it too and leaves word of what came out.`,
-  tools.kanban_move_task.params,
   withTiming('kanban_move_task', async ({ id, to, spaceId }) => {
     return moveTask(id, to, spaceId);
-  })
+  }),
+  'Moving an issue you hold to done ends your claim: kanban_submit_task does it too and leaves word of what came out.'
 );
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_delete_task (updated — optional spaceId)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_delete_task',
-  tools.kanban_delete_task.description,
-  tools.kanban_delete_task.params,
   withTiming('kanban_delete_task', async ({ id, spaceId }) => {
     return deleteTask(id, spaceId);
   })
 );
 
 // ---------------------------------------------------------------------------
-// Tool: kanban_clear_board (updated — optional spaceId)
+// Tool: kanban_clear_board
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_clear_board',
-  tools.kanban_clear_board.description,
-  tools.kanban_clear_board.params,
-  withTiming('kanban_clear_board', async ({ spaceId }) => {
+  withTiming('kanban_clear_board', inKnownSpace(async ({ spaceId }) => {
     return clearBoard(spaceId);
-  })
+  }))
 );
 
 // ---------------------------------------------------------------------------
 // Tool: kanban_list_spaces (new)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_list_spaces',
-  tools.kanban_list_spaces.description,
-  tools.kanban_list_spaces.params,
   withTiming('kanban_list_spaces', async () => {
     return listSpaces();
   })
@@ -340,10 +353,8 @@ server.tool(
 // Tool: kanban_create_space (new)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_create_space',
-  tools.kanban_create_space.description,
-  tools.kanban_create_space.params,
   withTiming('kanban_create_space', async ({ name }) => {
     return createSpace(name);
   })
@@ -353,10 +364,8 @@ server.tool(
 // Tool: kanban_rename_space (new)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_rename_space',
-  tools.kanban_rename_space.description,
-  tools.kanban_rename_space.params,
   withTiming('kanban_rename_space', async ({ id, name }) => {
     return renameSpace(id, name);
   })
@@ -366,10 +375,8 @@ server.tool(
 // Tool: kanban_delete_space (new)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_delete_space',
-  tools.kanban_delete_space.description,
-  tools.kanban_delete_space.params,
   withTiming('kanban_delete_space', async ({ id }) => {
     return deleteSpace(id);
   })
@@ -379,10 +386,8 @@ server.tool(
 // Tool: kanban_search_tasks (new — cross-space FTS)
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_search_tasks',
-  tools.kanban_search_tasks.description,
-  tools.kanban_search_tasks.params,
   withTiming('kanban_search_tasks', async ({ q, limit }) => {
     return searchTasks({ q, limit });
   })
@@ -392,10 +397,8 @@ server.tool(
 // Tool: kanban_add_comment
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_add_comment',
-  tools.kanban_add_comment.description,
-  tools.kanban_add_comment.params,
   withTiming('kanban_add_comment', async ({ spaceId, taskId, text, type, author }) => {
     return addComment({ spaceId, taskId, text, type: type ?? 'note', author: author ?? 'user' });
   }),
@@ -408,38 +411,29 @@ server.tool(
 //   claim for 30 minutes more; a blocked claim does not expire.
 // ---------------------------------------------------------------------------
 
-server.tool(
+registerTool(
   'kanban_claim_task',
-  `${tools.kanban_claim_task.description} ${RULES_REMINDER}`,
-  tools.kanban_claim_task.params,
-  withTiming('kanban_claim_task', async ({ id, spaceId, model, branch }) => claimTask({ id, spaceId, model, branch }))
+  withTiming('kanban_claim_task', async ({ id, spaceId, model, branch }) => claimTask({ id, spaceId, model, branch })),
+  RULES_REMINDER
 );
 
-server.tool(
+registerTool(
   'kanban_report_progress',
-  tools.kanban_report_progress.description,
-  tools.kanban_report_progress.params,
   withTiming('kanban_report_progress', async ({ id, spaceId, text }) => reportProgress({ id, spaceId, text }))
 );
 
-server.tool(
+registerTool(
   'kanban_block_task',
-  tools.kanban_block_task.description,
-  tools.kanban_block_task.params,
   withTiming('kanban_block_task', async ({ id, spaceId, reason }) => blockTask({ id, spaceId, reason }))
 );
 
-server.tool(
+registerTool(
   'kanban_submit_task',
-  tools.kanban_submit_task.description,
-  tools.kanban_submit_task.params,
   withTiming('kanban_submit_task', async ({ id, spaceId, prUrl, summary }) => submitTask({ id, spaceId, prUrl, summary }))
 );
 
-server.tool(
+registerTool(
   'kanban_release_task',
-  tools.kanban_release_task.description,
-  tools.kanban_release_task.params,
   withTiming('kanban_release_task', async ({ id, spaceId, reason }) => releaseTask({ id, spaceId, reason }))
 );
 
@@ -502,11 +496,9 @@ function readUploadable(path) {
   }
 }
 
-server.tool(
+registerTool(
   'kanban_add_artifact',
-  tools.kanban_add_artifact.description,
-  tools.kanban_add_artifact.params,
-  withTiming('kanban_add_artifact', async ({ spaceId, name, content, path, taskId, as }) => {
+  withTiming('kanban_add_artifact', inKnownSpace(async ({ spaceId, name, content, path, taskId, as }) => {
     if ((content === undefined) === (path === undefined)) {
       return { error: true, code: 'VALIDATION_ERROR', message: 'Give either content or path, not both.' };
     }
@@ -521,13 +513,11 @@ server.tool(
     const artifactName = name ?? (path !== undefined ? basename(path) : undefined);
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
     return addArtifact({ spaceId, name: artifactName, bytes, taskId, as });
-  })
+  }))
 );
 
-server.tool(
+registerTool(
   'kanban_read_artifact',
-  tools.kanban_read_artifact.description,
-  tools.kanban_read_artifact.params,
   async ({ id, spaceId, offset, limit, raw }) => {
     const page = await readArtifactText({ spaceId, id, offset, limit, raw });
     if (page.error) return errorResponse(page.code, page.message);
