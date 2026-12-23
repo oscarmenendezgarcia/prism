@@ -61,7 +61,7 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-') }}
             type=raw,value=next,enable=${{ startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-') }}
 
-      # Pushed without a tag: `publish` puts the tags on both platforms together.
+      # Pushed by digest, with no tag: `publish` puts the tags on both platforms together.
       - id: image
         uses: docker/build-push-action@v6
         with:
@@ -101,6 +101,6 @@ jobs:
       - name: One image for both platforms, with its tags
         env:
           TAGS: ${{ needs.build.outputs.tags }}
-        run: |
-          docker buildx imagetools create $(printf -- '--tag %s ' $TAGS) \
-            "$IMAGE@${{ needs.build.outputs.amd64 }}" "$IMAGE@${{ needs.build.outputs.arm64 }}"
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: docker buildx imagetools create $(printf -- '--tag %s ' $TAGS) "$IMAGE@$AMD64" "$IMAGE@$ARM64"
