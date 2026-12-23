@@ -56,7 +56,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const select = useRef<HTMLSelectElement>(null);
   useImperativeHandle(ref, () => select.current!, []);
   // Read from the select after every render (the value, or the options, may have just changed) and
-  // on a change, which renders nothing here when the select keeps its own value.
+  // on a change, which may render nothing here: once React is done with it, since it puts the old
+  // value back when the caller did not take the new one.
   const [label, setLabel] = useState('');
   const readLabel = () => setLabel(select.current?.selectedOptions[0]?.text ?? '');
   useLayoutEffect(readLabel);
@@ -66,7 +67,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       <select
         ref={select}
         {...rest}
-        onChange={(e) => { readLabel(); onChange?.(e); }}
+        onChange={(e) => { onChange?.(e); queueMicrotask(readLabel); }}
         className={`peer appearance-none ${className.replace(PADDING_X, ' ').trim()} ${START[inset]} ${END[inset][icon]}`}
       >
         {children}

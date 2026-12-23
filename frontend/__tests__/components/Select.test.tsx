@@ -2,7 +2,7 @@
  * Tests for Select: the app's chevron in place of the browser's arrow.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Select, PADDING_X } from '../../src/components/shared/Select';
 
@@ -64,6 +64,14 @@ describe('Select', () => {
     expect(drawn).toHaveAttribute('data-select-label', 'Owner');
   });
 
+  it('keeps drawing the old label when the caller does not take the change', async () => {
+    renderSelect({ defaultValue: undefined, value: 'member', onChange: () => {} });
+    const select = screen.getByRole('combobox', { name: 'Role' });
+    await act(async () => { fireEvent.change(select, { target: { value: 'admin' } }); });
+    expect(select).toHaveValue('member');
+    expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Member');
+  });
+
   it('hands its ref to the select', () => {
     const ref = { current: null as HTMLSelectElement | null };
     render(<Select ref={ref} inset={2} aria-label="Role"><option>One</option></Select>);
@@ -80,7 +88,7 @@ describe('Select', () => {
     expect(onChange).toHaveBeenCalled();
     expect(select).toHaveValue('admin');
     // It keeps its own value (defaultValue), and the drawn label follows it all the same.
-    expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Admin');
+    await waitFor(() => expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Admin'));
   });
 
   it('dims the chevron with a disabled select, and takes the layout on its wrapper', () => {
