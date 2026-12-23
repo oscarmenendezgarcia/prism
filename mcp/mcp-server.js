@@ -63,7 +63,7 @@ import { readAgentToken } from './agent-token.js';
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
-const { onlySpaceId, spaceRequired } = createRequire(import.meta.url)('../src/utils/unsaidSpace.js');
+const { onlySpaceId, spaceRequired } = createRequire(import.meta.url)('../src/utils/missingSpace.js');
 // The rules every agent follows with Prism, the same text the server serves.
 const { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 

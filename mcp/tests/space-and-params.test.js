@@ -89,7 +89,7 @@ describe('with several spaces', () => {
 
   it('a parameter it does not have is refused, with the right name', async () => {
     const { error } = await call('kanban_create_task', { title: 'Lost', type: 'chore', space_id: infra.id });
-    assert.match(error, /There is no parameter `space_id`: use `spaceId`\. Nothing was done\. kanban_create_task takes: title, type, .*spaceId\.$/);
+    assert.match(error, /There is no parameter `space_id`: use `spaceId` \(Id \(not the name\) of the space .*\)\. Nothing was done\. kanban_create_task takes: title, type, .*spaceId\.$/);
     assert.deepEqual(await issuesOf('default'), ['Of General']);
   });
 
@@ -97,9 +97,10 @@ describe('with several spaces', () => {
     for (const [name, args, meant] of [
       ['kanban_find_issues', { space: 'Infra' }, 'use `spaceId`'],
       ['kanban_list_tasks', { space_id: infra.id }, 'use `spaceId`'],
-      ['kanban_claim_task', { task_id: 'INF-1', space_id: infra.id }, '`task_id`: use `id`. There is no parameter `space_id`: use `spaceId`'],
+      ['kanban_claim_task', { task_id: 'INF-1', spaceId: infra.id }, 'use `id`'],
       ['kanban_submit_task', { id: 'INF-1', spaceid: infra.id, summary: 'x' }, 'use `spaceId`'],
       ['kanban_add_artifact', { task_id: 'INF-1', name: 'a.md', content: 'x' }, 'use `taskId`'],
+      ['kanban_find_issues', { labels: ['ui'], Label: ['ui'] }, '`Label`: use `label`.'],
     ]) {
       const { error } = await call(name, args);
       assert.ok(error?.includes(meant), `${name}: ${error}`);

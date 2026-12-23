@@ -19,7 +19,7 @@ const { handleStatic }                   = require('../handlers/static');
 const { handleGetHarnesses }             = require('../handlers/harnesses');
 const { workerHarnesses }               = require('../utils/workerHarnesses');
 const { agentInstructions }             = require('../utils/agentInstructions');
-const { onlySpaceId, spaceRequired }    = require('../utils/unsaidSpace');
+const { onlySpaceId, spaceRequired }    = require('../utils/missingSpace');
 const { commandBarTools }                = require('../services/commandBarTools');
 const { handleInterpret, handleVerdict } = require('../handlers/commandBar');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
@@ -100,6 +100,8 @@ function spaceIsInReach(user, spaceId) {
  */
 function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
   const spacesInReach = (user) => spaceManager.listSpaces().filter((space) => spaceIsInReach(user, space.id));
+  /** The space of the legacy routes, which do not name one. */
+  const legacySpaceId = (user) => onlySpaceId(spacesInReach(user)) ?? 'default';
 
   return async function mainRouter(req, res) {
     const { method } = req;
@@ -109,7 +111,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     const issueKeyMatch = ISSUE_KEY_IN_PATH.exec(urlPath);
     if (issueKeyMatch) {
       const found = store.getTaskByKey(issueKeyMatch[2]);
-      if (found && found.spaceId === (issueKeyMatch[1] ?? 'default')) {
+      if (found && found.spaceId === (issueKeyMatch[1] ?? legacySpaceId(req.user))) {
         urlPath = urlPath.replace(issueKeyMatch[2], found.task.id);
       }
     }
@@ -500,12 +502,11 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     if (legacyMatch) {
       const taskPath = legacyMatch[1];
       const spaces   = spacesInReach(req.user);
-      const only     = onlySpaceId(spaces);
-      if (!only && taskPath === '/tasks' && (method === 'POST' || method === 'DELETE')) {
+      if (!onlySpaceId(spaces) && taskPath === '/tasks' && (method === 'POST' || method === 'DELETE')) {
         const { code, message } = spaceRequired(spaces, `Use ${method} /api/v1/spaces/<space id>/tasks.`);
         return sendError(res, 400, code, message);
       }
-      const spaceId = only ?? 'default';
+      const spaceId = legacySpaceId(req.user);
       console.log(`[router] route.legacy=true — rewriting '${urlPath}' → space '${spaceId}'`);
 
       const app     = getApp(spaceId);

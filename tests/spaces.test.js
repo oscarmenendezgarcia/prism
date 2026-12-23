@@ -663,6 +663,8 @@ async function runTests() {
       const created = await post(port, '/api/v1/tasks', { title: 'Here', type: 'chore' });
       assert(created.status === 201, `Expected 201, got ${created.status}`);
       assert((await totalTasksInSpace(port, only.id)) === 1, 'Task should be in the only space');
+      const byKey = await put(port, `/api/v1/tasks/${created.body.key}/move`, { to: 'done' });
+      assert(byKey.status === 200, `Its key should find it, got ${byKey.status}`);
 
       const cleared = await del(port, '/api/v1/tasks');
       assert(cleared.body.deleted === 1, 'The only space should be cleared');
