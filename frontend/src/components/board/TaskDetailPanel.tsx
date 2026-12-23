@@ -981,7 +981,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     {keyFields}
                   </fieldset>
                   <details className="group">
-                    <summary className="inline-flex items-center gap-1 min-h-8 max-sm:min-h-6 max-sm:touch-hit sm:[@media(pointer:coarse)]:min-h-11 rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+                    <summary className="inline-flex items-center gap-1 min-h-8 max-sm:min-h-6 max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat sm:[@media(pointer:coarse)]:min-h-11 rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
                       <span className="material-symbols-outlined text-[16px] leading-none transition-transform duration-fast group-open:rotate-90" aria-hidden="true">chevron_right</span>
                       More details
                     </summary>

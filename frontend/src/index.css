@@ -410,6 +410,10 @@ html.dark {
     field-sizing: content; /* or its widest option would still widen the cell in Safari */
     color: transparent;
   }
+  /* The list of options is not see-through (Android draws it with the select's colour). */
+  [data-select] > select :is(option, optgroup) {
+    color: var(--color-text-primary);
+  }
   [data-select-label] {
     display: block;
     grid-area: 1 / 1;
@@ -422,6 +426,12 @@ html.dark {
   }
   [data-select-label]::before {
     content: attr(data-select-label);
+  }
+}
+/* High contrast paints the select's own text whatever its colour: the drawn one only measures. */
+@media (pointer: coarse) and (forced-colors: active) {
+  [data-select-label] {
+    visibility: hidden;
   }
 }
 

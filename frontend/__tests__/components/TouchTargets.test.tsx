@@ -361,6 +361,8 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     expect(field).not.toMatch(GROWS);
     // La fila del chip mide lo mismo que la de los demás valores: si no, el chip queda más arriba (iPhone, 23/12/2026).
     expect(constant(src, 'FIELD_VALUE')).toMatch(/min-h-6 sm:\[@media\(pointer:coarse\)\]:min-h-9/);
+    // «More details» crece hacia abajo, no sobre la fila de campos de encima; abierto, no pisa la de debajo.
+    expect(/<summary className="([^"]*)"/.exec(src)![1]).toContain('max-sm:touch-hit max-sm:touch-hit-down max-sm:group-open:touch-hit-flat');
     // Nada de la tarjeta crece a la vista en el móvil por tener un dedo delante.
     expect(src).not.toMatch(/(^|[\s'"`])\[@media\(pointer:coarse\)\]:min-h-/m);
   });

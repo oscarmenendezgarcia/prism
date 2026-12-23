@@ -79,6 +79,8 @@ describe('Select', () => {
     fireEvent.change(select, { target: { value: 'admin' } });
     expect(onChange).toHaveBeenCalled();
     expect(select).toHaveValue('admin');
+    // It keeps its own value (defaultValue), and the drawn label follows it all the same.
+    expect(select.parentElement!.querySelector('[data-select-label]')).toHaveAttribute('data-select-label', 'Admin');
   });
 
   it('dims the chevron with a disabled select, and takes the layout on its wrapper', () => {
