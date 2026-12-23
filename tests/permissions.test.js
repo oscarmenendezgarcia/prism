@@ -101,6 +101,7 @@ describe('every route, with every role', () => {
     ['GET', '/api/v1/tasks/y', 'viewer'], ['PUT', '/api/v1/tasks/y/move', 'member'],
     ['GET', '/api/v1/tasks/search?q=a', 'viewer'], ['GET', '/api/v1/issues/WEB-1', 'viewer'], ['GET', '/api/v1/harnesses', 'viewer'],
     ['GET', '/api/v1/command-bar/tools', 'viewer'], ['POST', '/api/v1/command-bar/tools', 'admin'],
+    ['POST', '/api/v1/command-bar/interpret', 'member'], ['POST', '/api/v1/command-bar/interpret/i/verdict', 'member'],
     ['POST', '/api/v1/fs/validate', 'admin'],
     ['GET', '/api/v1/users', 'viewer'], ['PATCH', '/api/v1/users/u', 'admin'], ['POST', '/api/v1/users/u/reset-link', 'admin'],
     ['GET', '/api/v1/assignees/unlinked', 'admin'], ['POST', '/api/v1/users/u/claim-assignee', 'admin'],
@@ -711,5 +712,48 @@ describe('artifacts, with real accounts', () => {
     assert.equal(runMayRequest(run, 'GET', '/api/v1/spaces/o/artifacts/a/content'), false);
     assert.equal(runMayRequest(run, 'POST', '/api/v1/spaces/s/artifacts'), false);
     assert.equal(runMayRequest(run, 'DELETE', '/api/v1/spaces/s/artifacts/a'), false);
+  });
+});
+
+describe('the ⌘K bar\'s log', () => {
+  let t, model, saved;
+  before(async () => {
+    t = await team();
+    saved = process.env.PRISM_COMMAND_BAR_MODEL_URL;
+    model = http.createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: '{"action": "find_issues", "confidence": "high"}' } }] }));
+      });
+    });
+    await new Promise((resolve) => model.listen(0, '127.0.0.1', resolve));
+    process.env.PRISM_COMMAND_BAR_MODEL_URL = `http://127.0.0.1:${model.address().port}`;
+  });
+  after(async () => {
+    if (saved === undefined) delete process.env.PRISM_COMMAND_BAR_MODEL_URL;
+    else process.env.PRISM_COMMAND_BAR_MODEL_URL = saved;
+    model.close();
+    await t.close();
+  });
+
+  test('signs with the session, whatever the client says, and only its author or an admin marks it', async () => {
+    const res = await t.api('POST', '/api/v1/command-bar/interpret', {
+      cookie: t.member.cookie, headers: { 'X-Prism-Actor': 'Someone else' }, body: { spaceId: t.space.id, text: 'hola' },
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    const entry = t.server._store.getCommandBarEntry(res.json.id);
+    assert.equal(entry.actor, 'Bea');
+    assert.equal(entry.memberId, t.member.id);
+
+    const viewer = await t.api('POST', '/api/v1/command-bar/interpret', { cookie: t.viewer.cookie, body: { spaceId: t.space.id, text: 'hola' } });
+    assert.equal(viewer.status, 403);
+
+    const other = await t.join('Dani', 'member');
+    const verdict = (who, value) => t.api('POST', `/api/v1/command-bar/interpret/${res.json.id}/verdict`, { cookie: who.cookie, body: { verdict: value } });
+    assert.equal((await verdict(other, 'accepted')).status, 403);
+    assert.equal((await verdict(t.member, 'rejected')).json.verdictBy, 'Bea');
+    assert.equal((await verdict(t.admin, 'accepted')).status, 200);
+    assert.equal(t.server._store.getCommandBarEntry(res.json.id).verdict, 'accepted');
   });
 });

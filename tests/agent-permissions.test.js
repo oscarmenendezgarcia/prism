@@ -73,6 +73,14 @@ describe('agentMayRequest', () => {
     ]) assert.equal(agentMayRequest(user, method, path), false, `${method} ${path}`);
   });
 
+  test('nothing of the ⌘K bar: its model and its log are for people', () => {
+    for (const path of ['/api/v1/command-bar/interpret', '/api/v1/command-bar/interpret/i/verdict']) {
+      assert.equal(agentMayRequest(agent(), 'POST', path), false, path);
+      assert.equal(mayRequest({ id: 'u1', role: 'admin', run: { spaceId: 'web', taskId: 'abc', taskKey: null } }, 'POST', path), false, path);
+      assert.equal(mayRequest({ id: 'u1', role: 'member', viaToken: true, readOnly: true }, 'POST', path), false, path);
+    }
+  });
+
   test('nothing about accounts, settings or the filters of the team', () => {
     const user = agent();
     for (const [method, path] of [
