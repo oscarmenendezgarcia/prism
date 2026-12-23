@@ -470,7 +470,7 @@ describe('Los campos bajo un dedo miden 16 px, para que el iPhone no haga zoom',
     for (const [file, src] of Object.entries(sources)) {
       const fields = [
         ...[...src.matchAll(/<(?:input|textarea)\s[\s\S]*?\/>/g)].map((m) => m[0]),
-        ...[...src.matchAll(/const \w*(?:input|field)\w*\s*=\s*[^;]*;/gi)].map((m) => m[0]),
+        ...[...src.matchAll(/const \w*(?:input|field)\w*\s*=[^;<]*;/gi)].map((m) => m[0]),
       ];
       seen += fields.length;
       for (const field of fields) {
