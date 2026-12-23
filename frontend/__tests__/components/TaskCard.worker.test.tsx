@@ -109,6 +109,15 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-pr')).toHaveTextContent('PR #231');
   });
 
+  it('should_underline_the_text_of_the_pr_link_and_not_its_icon', () => {
+    const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
+    card({ ...TASK, worker: null, lastWorker });
+    // An underline on the link would be drawn under each child, at the baseline of each.
+    expect(screen.getByTestId('worker-pr').className).not.toMatch(/underline/);
+    expect(screen.getByText('call_merge').className).not.toMatch(/underline/);
+    expect(screen.getByText('PR #231')).toHaveClass('group-hover/pr:underline');
+  });
+
   describe('after an agent delivered', () => {
     const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
 

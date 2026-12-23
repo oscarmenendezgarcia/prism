@@ -103,10 +103,10 @@ export function WorkerLine({ task }: { task: Task }) {
             rel="noopener noreferrer"
             data-testid="worker-pr"
             onClick={(e) => e.stopPropagation()}
-            className="ml-auto inline-flex items-center gap-0.5 flex-shrink-0 text-[12.5px] font-bold text-on-primary-container whitespace-nowrap hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+            className="group/pr ml-auto inline-flex items-center gap-0.5 flex-shrink-0 text-[12.5px] font-bold text-on-primary-container whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
           >
             <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">call_merge</span>
-            {lastWorker.pr?.number ? `PR #${lastWorker.pr.number}` : 'Pull request'}
+            <span className="group-hover/pr:underline underline-offset-2">{lastWorker.pr?.number ? `PR #${lastWorker.pr.number}` : 'Pull request'}</span>
           </a>
         )}
       </div>
