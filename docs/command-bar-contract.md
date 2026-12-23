@@ -91,8 +91,14 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 | `PRISM_COMMAND_BAR_MODEL` | Alias del modelo | `prism-2b` |
 | `PRISM_COMMAND_BAR_API_KEY` | Clave de LiteLLM, si la pide (`Authorization: Bearer`) | — |
 | `PRISM_COMMAND_BAR_TIMEOUT_MS` | Espera máxima a la respuesta | `5000` |
+| `PRISM_COMMAND_BAR_GRAMMAR` | `on` \| `off`: manda la GBNF (abajo) en el campo `grammar`. `off`, `false`, `0` o `no` la quitan; cualquier otro valor, o ninguno, la deja | `on` |
 
-**Prompt.** `system` = `src/services/commandBar/system-prompt.txt`, el `messages[0].content` de `phase1/out/ds_v3/train.jsonl` byte a byte (sha256 `1fdf6c4747e7e1ce3f5f223da4bf57fd17d2cfbc5e2a85e1360ce729f5872804`, comprobado por test). `user` = **solo la frase**, recortada de espacios, sin estado del tablero (opción a, 20/12). No pasa por `untrusted()`: esa función la envuelve en etiquetas `<untrusted …>` que el modelo no vio al entrenar; como la salida no ejecuta nada y se valida contra `ALLOWED`, se prefiere no alterar el formato de entrenamiento. `temperature: 0`, `max_tokens: 512`. **GBNF pendiente**: hoy no se envía gramática; la salida se valida después.
+**Prompt.** `system` = `src/services/commandBar/system-prompt.txt`, el `messages[0].content` de `phase1/out/ds_v3/train.jsonl` byte a byte (sha256 `1fdf6c4747e7e1ce3f5f223da4bf57fd17d2cfbc5e2a85e1360ce729f5872804`, comprobado por test). `user` = **solo la frase**, recortada de espacios, sin estado del tablero (opción a, 20/12). No pasa por `untrusted()`: esa función la envuelve en etiquetas `<untrusted …>` que el modelo no vio al entrenar; como la salida no ejecuta nada y se valida contra `ALLOWED`, se prefiere no alterar el formato de entrenamiento. `temperature: 0`, `max_tokens: 512`.
+
+**Gramática (GBNF).** Con `PRISM_COMMAND_BAR_GRAMMAR` en `on` (por defecto), el cuerpo lleva `grammar` = `src/services/commandBar/contract.gbnf`, la `phase1/serve/contract-estructural.gbnf` de Prometeo byte a byte (sha256 `09d4549f074b653c67c0d0ad33126b6025094f306ecd2182242fa7b39c3cb0ad`, comprobado por test, 22/12). Es **solo estructural**: claves cerradas por acción y enums de verdad (`action`, `confidence`, `type`, `priority`, `type` del comentario = `note`, `due`, `sort`, `dir`, `mode` = solo `replace`), pero `ref`, `assignee`, `to`, `labels` y los filtros `status`/`assignee`/`label` son cadenas libres: el resolvedor sigue pudiendo decir «no está en el equipo», «no existe» o «no hay ese estado». No obliga a los campos requeridos ni impide repetirlos: eso lo sigue parando la validación de después, que no cambia. Un test comprueba también que no trae el equipo, los estados ni las etiquetas del tablero de ejemplo.
+- `grammar` es un campo de **llama.cpp** (`llama-server`), no de la API de OpenAI. Contra otra API que rechace campos que no conoce, ponla en `off`: si no, cada frase acaba en `502 COMMAND_BAR_MODEL_ERROR`.
+- **Por LiteLLM**: con un modelo `openai/…` (como el alias `prism-2b` de la Spark), LiteLLM mete los campos que no son de OpenAI en `extra_body` y se los manda al servidor (`add_provider_specific_params_to_optional_params` en `litellm/utils.py`, v1.108.33); `drop_params: true` no los quita. Visto en el código, **no probado** de punta a punta (la prueba del 23/12 fue directa a llama.cpp). Otros proveedores de LiteLLM pueden descartarlo o rechazarlo: compruébalo en el log de `llama-server` antes de fiarte.
+- Al reentrenar el modelo con otro contrato, la GBNF se cambia a la vez que `system-prompt.txt`, con su sha en el test.
 
 **Traducción** (tabla de Prometeo v1, 20/12):
 
@@ -145,7 +151,7 @@ POST /api/v1/command-bar/interpret/:id/verdict   {"verdict": "accepted" | "edite
 
 ## Vacíos de §8.4, respondidos el 12/12
 
-- El modelo usa su propio vocabulario; una tabla fija del cliente lo traduce a `kanban_*`. El array servido valida **después** de traducir; no se pasa como function-calling a prism-2b: manda la GBNF.
+- El modelo usa su propio vocabulario; una tabla fija del cliente lo traduce a `kanban_*`. El array servido valida **después** de traducir; no se pasa como function-calling a prism-2b: manda la GBNF (la estructural, ver «Gramática (GBNF)» arriba).
 - Etiquetar y asignar van a `kanban_update_task`.
 - `filters` lo aplana el cliente.
 - `clarify` y `none` son solo del modelo, no herramientas del servidor.
