@@ -100,6 +100,7 @@ describe('every route, with every role', () => {
     ['GET', '/api/v1/tasks', 'viewer'], ['POST', '/api/v1/tasks', 'member'], ['DELETE', '/api/v1/tasks', 'admin'],
     ['GET', '/api/v1/tasks/y', 'viewer'], ['PUT', '/api/v1/tasks/y/move', 'member'],
     ['GET', '/api/v1/tasks/search?q=a', 'viewer'], ['GET', '/api/v1/issues/WEB-1', 'viewer'], ['GET', '/api/v1/harnesses', 'viewer'],
+    ['GET', '/api/v1/command-bar', 'viewer'], ['POST', '/api/v1/command-bar', 'admin'],
     ['GET', '/api/v1/command-bar/tools', 'viewer'], ['POST', '/api/v1/command-bar/tools', 'admin'],
     ['POST', '/api/v1/command-bar/interpret', 'member'], ['POST', '/api/v1/command-bar/interpret/i/verdict', 'member'],
     ['POST', '/api/v1/fs/validate', 'admin'],

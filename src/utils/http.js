@@ -130,13 +130,18 @@ function readWorker(req, claimed = {}) {
   };
 }
 
+/** Bodies already asked for: a request can only be read once. */
+const bodies = new WeakMap();
+
 /**
- * Parse an incoming request body as JSON.
+ * Parse an incoming request body as JSON. Whoever asks again for that of the same request gets
+ * the same one: what checks a request before its handler reads it too.
  * Hard limit: 512 KB.
  * Rejects with Error('PAYLOAD_TOO_LARGE') or Error('INVALID_JSON').
  */
 function parseBody(req) {
-  return parseBodyWithLimit(req, 512 * 1024);
+  if (!bodies.has(req)) bodies.set(req, parseBodyWithLimit(req, 512 * 1024));
+  return bodies.get(req);
 }
 
 /**
