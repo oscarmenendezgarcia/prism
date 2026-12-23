@@ -748,15 +748,22 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
                   Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
                 </label>
-                <input
-                  id="detail-due"
-                  type="date"
-                  value={localDueDate}
-                  onChange={(e) => setLocalDueDate(e.target.value)}
-                  onBlur={handleDueDateBlur}
-                  className={`w-full ${DETAIL_FIELD_BASE} ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'}`}
-                  title={isOverdue(issue) ? 'Overdue' : undefined}
-                />
+                {/* A date has no placeholder: empty, browsers show its format or nothing. Its format
+                    comes back with the focus, to type over it. */}
+                <div className={`relative ${FIELD_VALUE}`}>
+                  <input
+                    id="detail-due"
+                    type="date"
+                    value={localDueDate}
+                    onChange={(e) => setLocalDueDate(e.target.value)}
+                    onBlur={handleDueDateBlur}
+                    className={`peer w-full ${DETAIL_FIELD_BASE} ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'} ${localDueDate ? '' : 'not-focus:text-transparent'}`}
+                    title={isOverdue(issue) ? 'Overdue' : undefined}
+                  />
+                  {!localDueDate && (
+                    <span aria-hidden="true" className="absolute pointer-events-none text-field font-medium text-text-tertiary peer-focus:hidden peer-disabled:opacity-40 forced-colors:hidden">None</span>
+                  )}
+                </div>
               </div>
 
               {/* Estimate */}

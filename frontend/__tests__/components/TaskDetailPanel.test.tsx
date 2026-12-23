@@ -480,6 +480,19 @@ describe('TaskDetailPanel — issue fields', () => {
     delete (HTMLTextAreaElement.prototype as unknown as Record<string, unknown>).scrollHeight;
   });
 
+  it('says None while there is no due date, as the other empty fields', () => {
+    open({ ...TASK, dueDate: null });
+    const due = screen.getByLabelText('Due date');
+    const none = due.nextElementSibling;
+    expect(none).toHaveTextContent('None');
+    expect(none).toHaveClass('peer-focus:hidden');
+    expect(due.parentElement).toHaveClass('relative'); // or it stays behind when the card scrolls
+    expect(due).toHaveClass('not-focus:text-transparent');
+    fireEvent.change(due, { target: { value: '2030-01-02' } });
+    expect(due.nextElementSibling).toBeNull();
+    expect(due).not.toHaveClass('not-focus:text-transparent');
+  });
+
   it('says when it is overdue', () => {
     const late = { ...TASK, dueDate: '2020-01-02' };
     open(late, { todo: [late] });
