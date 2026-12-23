@@ -52,7 +52,7 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
    harness reads it for that agent alone ([`docs/harnesses.md`](docs/harnesses.md)).
 3. Ask the agent to take work. The loop: `kanban_find_issues` with `claimable: true` →
    `kanban_claim_task` → `kanban_report_progress` → `kanban_block_task` with a reason when it
-   waits for a person → `kanban_submit_task` with the PR. `kanban_release_task` lets go.
+   waits for a person → `kanban_submit_task` with the PR, or a summary without one. `kanban_release_task` lets go.
 
 A harness without MCP uses the REST API with `Authorization: Bearer <token>`. The contract:
 [`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md). Each harness: [`docs/harnesses.md`](docs/harnesses.md).

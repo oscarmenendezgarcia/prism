@@ -574,6 +574,17 @@ describe('working an issue', () => {
     assert.match(refused.error, /VALIDATION_ERROR/);
   });
 
+  it('kanban_submit_task without a PR needs a summary, and leaves the issue done', async () => {
+    const { id } = (await call('kanban_create_task', { title: 'No pull request', type: 'chore' }, 942)).data;
+    await call('kanban_claim_task', { id }, 943);
+    assert.match((await call('kanban_submit_task', { id }, 944)).error, /summary is required/);
+    const { data, error } = await call('kanban_submit_task', { id, summary: 'The report is attached.' }, 945);
+    assert.equal(error, undefined);
+    assert.equal(data.statusId, 'done');
+    assert.equal(data.worker, null);
+    assert.equal(data.comments.at(-1).text, 'The report is attached.');
+  });
+
   it('kanban_release_task lets go, and says why it fails when it cannot', async () => {
     assert.equal((await call('kanban_claim_task', { id: second.id }, 950)).data.worker.harness, 'other');
     const released = await call('kanban_release_task', { id: second.id, reason: 'Cannot' }, 951);

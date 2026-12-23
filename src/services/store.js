@@ -1117,14 +1117,15 @@ function createStore(dataDir) {
           id = statusSlug(status.name, (candidate) => used.has(candidate));
           used.add(id);
         }
+        stmts.upsertStatus.run(spaceId, id, status.name, status.category, position);
+        stmts.setCategoryOfStatus.run(status.category, spaceId, id);
         const previous = before.find((s) => s.id === id);
         if (previous && previous.category !== status.category) {
           for (const row of stmts.getTasksByStatus.all(spaceId, id)) {
             recordHistory(row.id, actor, 'category', previous.category, status.category);
+            claims.endClaimOnMove(row.id, status.category, { actor });
           }
         }
-        stmts.upsertStatus.run(spaceId, id, status.name, status.category, position);
-        stmts.setCategoryOfStatus.run(status.category, spaceId, id);
       });
 
       const kept = new Set(statuses.map((s) => s.id).filter(Boolean));
@@ -1498,7 +1499,7 @@ function createStore(dataDir) {
 
   /**
    * Move a task to another status, last in it. Moving it where it already is does nothing.
-   * Moving it to done or to do ends the claim of an agent, unless that agent moved it.
+   * Moving it to done or to do may end the claim of an agent: see endClaimOnMove.
    * Returns the updated task object, or null if not found.
    */
   function moveTask(spaceId, taskId, statusId, { actor, actorMeta } = {}) {

@@ -6,7 +6,11 @@
  * removed the next time someone looks, the issue is to do again, and the history says so.
  * Nothing runs on a timer. A blocked claim does not expire: the agent waits for a person, who
  * answers it in the agent's own harness and may take hours; a person can still release it.
- * Its next progress note puts it back to work. Someone else moving the issue to done or to do ends the claim too.
+ * Its next progress note puts it back to work.
+ *
+ * Moving the issue to done ends the claim too: by its agent, the work is handed in, with a pull
+ * request or without. Someone else moving it to done or to do ends it as well. What is done
+ * stays done, however the claim on it ends.
  *
  * Every call answers `{ task }` or `{ error: { code, message, worker? } }`.
  */
@@ -60,7 +64,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     progressed: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, last_progress_text = ?, last_progress_at = ?,
       last_seen_at = ?, expires_at = ? WHERE task_id = ?`),
     openDeps: db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE column != 'done' AND id IN (SELECT value FROM json_each(?))`),
-    setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = ?, updated_at = ? WHERE id = ?'),
+    setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = COALESCE(?, pr_url), updated_at = ? WHERE id = ?'),
     inSpace:  db.prepare('SELECT 1 FROM tasks WHERE space_id = ? AND id = ?'),
   };
 
@@ -89,29 +93,30 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     return null;
   }
 
-  /** Back to the first to do status of its space, as an issue nobody works on. */
+  /** Back to the first to do status of its space, as an issue nobody works on. What is done stays done. */
   function returnToTodo(spaceId, task, by) {
     const todo = getStatuses(spaceId).find((s) => s.category === 'todo');
-    if (todo && task.category !== 'todo') moveTask(spaceId, task.id, todo.id, by);
+    if (todo && task.category === 'in-progress') moveTask(spaceId, task.id, todo.id, by);
   }
 
   /**
    * A claim that went quiet ends: the issue is to do again, and unassigned if the claim had
-   * assigned it and nobody changed that. `moveToTodo` false when the issue is being moved anyway.
+   * assigned it and nobody changed that. One already done or in review waits for no agent: it
+   * stays as it is.
    */
-  function expire(claim, options) {
-    asSystem(() => expireNow(claim, options));
+  function expire(claim) {
+    asSystem(() => expireNow(claim));
   }
 
-  function expireNow(claim, { moveToTodo = true } = {}) {
+  function expireNow(claim) {
     if (stmts.drop.run(claim.task_id).changes === 0) return;
     recordHistory(claim.task_id, 'Prism', 'expired', `${harnessLabel(claim.harness)} · ${claim.member_name}`, null, workerOfClaim(claim));
     const task = getTask(claim.space_id, claim.task_id);
-    if (!task) return;
+    if (!task || isWorkOver(task, getStatuses(claim.space_id))) return;
     if (claim.auto_assigned === 1 && task.assigned === claim.member_name) {
       updateTask(claim.space_id, claim.task_id, { assigned: undefined, updatedAt: new Date().toISOString() }, { actor: 'Prism' });
     }
-    if (moveToTodo) returnToTodo(claim.space_id, task, { actor: 'Prism' });
+    returnToTodo(claim.space_id, task, { actor: 'Prism' });
   }
 
   /** Remove every claim that went quiet. Cheap enough to run before a list is read. */
@@ -123,20 +128,24 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   }
 
   /**
-   * The issue was moved to done or to do. Unless the agent that holds it did that, its claim
-   * ends: whoever moved it decided it is finished, or not to be worked on now.
+   * The issue was moved to done or to do. Whoever moved it decided it is finished, or not to be
+   * worked on now, so the claim ends. The agent that holds it hands it in by moving it to done,
+   * and keeps it when it moves it to to do.
    *
-   * @param {{ actor?: string, actorMeta?: { tokenId?: string }|null }} by - Who moved it.
+   * @param {{ actor?: string, actorMeta?: object|null }} by - Who moved it, with the worker if it was an agent.
    */
   function endClaimOnMove(taskId, category, { actor, actorMeta } = {}) {
     if (category !== 'done' && category !== 'todo') return;
     const held = stmts.get.get(taskId);
     if (!held) return;
     if (!isAlive(held)) {
-      expire(held, { moveToTodo: false });
+      expire(held);
       return;
     }
-    if (actorMeta?.tokenId === held.token_id) return;
+    if (actorMeta?.tokenId === held.token_id) {
+      if (category === 'done') handIn(held, { actor, meta: withMeta(held, actorMeta) });
+      return;
+    }
     stmts.drop.run(taskId);
     recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, 'moved', actorMeta);
   }
@@ -154,7 +163,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   /** The claim of the worker, or what to answer if there is none for it. */
   function ownClaim(taskId, worker) {
     const claim = liveClaim(taskId);
-    if (!claim) return { error: fail('NOT_CLAIMED', 'Nobody has this issue. Claim it first: it may have expired for lack of signs of life.').error };
+    if (!claim) return { error: fail('NOT_CLAIMED', 'Nobody has this issue. Claim it first: a claim ends when the issue is handed in or moved to done, or for lack of signs of life.').error };
     if (claim.token_id !== worker.tokenId) {
       return { error: fail('CLAIMED', `${harnessLabel(claim.harness)} · ${claim.member_name} has this issue.`, { worker: workerOfClaim(claim) }).error };
     }
@@ -166,12 +175,15 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   const reviewStatusOf = (statuses) => statuses.find((s) => s.id === 'in-review')
     ?? statuses.find((s) => s.category === 'in-progress' && /review|revisi/i.test(s.name));
 
+  /** Whether an issue waits for no agent: it is done, or in review. */
+  const isWorkOver = (task, statuses) => task.category === 'done' || task.statusId === reviewStatusOf(statuses)?.id;
+
   function claimProblem(task, statuses, worker) {
     if (task.type === 'epic') return 'An epic is not worked on: claim one of its issues.';
     if (task.agentsAllowed === false) return 'Agents are not allowed on this issue.';
     const forHarness = harnessOfIssue(task.assigned);
     if (forHarness && forHarness.id !== worker.harness) return `This issue is for ${forHarness.label}.`;
-    if (task.category === 'done' || task.statusId === reviewStatusOf(statuses)?.id) return 'This issue is no longer open for work.';
+    if (isWorkOver(task, statuses)) return 'This issue is no longer open for work.';
     if ((task.dependsOn ?? []).length > 0 && stmts.openDeps.get(JSON.stringify(task.dependsOn)).n > 0) return 'This issue waits for others that are not done.';
     return null;
   }
@@ -252,9 +264,23 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     })();
   }
 
+  /** The claim ends with its work done: who did it stays with the issue, and the pull request if there is one. */
+  function handIn(claim, { actor, meta, prUrl = null }) {
+    const now = new Date().toISOString();
+    const last = {
+      ...meta, ...(claim.branch && { branch: claim.branch }), claimedAt: claim.claimed_at, submittedAt: now,
+      ...(prUrl && { pr: pullRequestOf(prUrl) }),
+    };
+    stmts.setLast.run(JSON.stringify(last), prUrl, now, claim.task_id);
+    stmts.drop.run(claim.task_id);
+    recordHistory(claim.task_id, actor, 'submitted', null, prUrl, meta);
+  }
+
   /**
-   * Hand in the work: its pull request is kept, the issue goes to review if the space has
-   * such a status, and the claim ends. Who did it stays with the issue.
+   * Hand in the work. With a pull request, the issue goes to review if the space has such a
+   * status; without one there is nothing to merge, and it is done.
+   *
+   * @param {{ prUrl?: string, summary?: string }} work
    */
   function submit(spaceId, taskId, worker, { prUrl, summary }) {
     return db.transaction(() => {
@@ -264,22 +290,18 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const meta = withMeta(own.claim, worker);
       const actor = worker.member.name;
-      const now = new Date().toISOString();
       if (summary) note(spaceId, taskId, worker, own.claim, summary);
-      recordHistory(taskId, actor, 'submitted', null, prUrl, meta);
-      const review = reviewStatusOf(getStatuses(spaceId));
-      // Its agent may have moved it to done itself: it is not taken back to review.
-      if (review && getTask(spaceId, taskId).category !== 'done') moveTask(spaceId, taskId, review.id, { actor, actorMeta: meta });
-      const last = { ...meta, ...(own.claim.branch && { branch: own.claim.branch }), claimedAt: own.claim.claimed_at, submittedAt: now, pr: pullRequestOf(prUrl) };
-      stmts.setLast.run(JSON.stringify(last), prUrl, now, taskId);
-      stmts.drop.run(taskId);
+      handIn(own.claim, { actor, meta, prUrl });
+      const statuses = getStatuses(spaceId);
+      const next = prUrl ? reviewStatusOf(statuses) : statuses.find((s) => s.category === 'done');
+      if (next && getTask(spaceId, taskId).category !== 'done') moveTask(spaceId, taskId, next.id, { actor, actorMeta: meta });
       return { task: getTask(spaceId, taskId) };
     })();
   }
 
   /**
-   * Let go of an issue without handing it in: it is to do again. By the agent that holds it,
-   * or by a person, who may free one that nobody answers.
+   * Let go of an issue without handing it in: it is to do again, unless it is done. By the
+   * agent that holds it, or by a person, who may free one that nobody answers.
    */
   function release(spaceId, taskId, { actor, worker = null, reason = null }) {
     return db.transaction(() => {

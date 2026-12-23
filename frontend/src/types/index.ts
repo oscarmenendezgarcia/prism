@@ -125,7 +125,8 @@ export interface LastWorker extends WorkerIdentity {
   branch?: string;
   claimedAt: string;
   submittedAt: string;
-  pr: { url: string; number?: number };
+  /** None when the work had no pull request. */
+  pr?: { url: string; number?: number };
 }
 
 /** A Kanban task. */

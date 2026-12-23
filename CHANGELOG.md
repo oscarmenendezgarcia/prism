@@ -4,8 +4,8 @@
 
 ### Added
 - **Prism serves the rules its agents follow.** One text, `src/agent-instructions.md` (card
-  first, claim it, report progress, block it with a reason, deliver with the PR and move it to
-  Done, friction as a card; and the three of artifacts), goes in the `instructions` of the MCP
+  first, claim it, report progress, block it with a reason, deliver it with its PR or without
+  one, friction as a card; and the three of artifacts), goes in the `instructions` of the MCP
   server's `initialize` and in `GET /api/v1/agent-instructions` for agents on the REST API. An
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
@@ -13,8 +13,13 @@
 - **A claim lives while its agent does.** Any request of an agent token renews every claim it
   holds, whatever the request is about: an agent busy compiling or reviewing for one issue no
   longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
+- **Work without a pull request is handed in too.** `prUrl` is optional in `kanban_submit_task`
+  and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
 
 ### Fixed
+- **An issue its agent moved to Done stays there.** The claim outlived the move, and when it
+  expired the issue went back to To do, unassigned. Moving it to Done now hands
+  it in. An issue in review no longer goes back either when its agent goes quiet. (PB-39)
 - **The MCP server says the right version.** `serverInfo.version` comes from the package, not
   a number written in the code (it said 2.3.0 in 2.0.0-beta.1). (PB-12)
 

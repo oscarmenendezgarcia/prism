@@ -8,7 +8,7 @@
  *   POST   …/tasks/:id/claim     { model?, branch? }
  *   POST   …/tasks/:id/progress  { text }
  *   POST   …/tasks/:id/block     { reason }
- *   POST   …/tasks/:id/submit    { prUrl, summary? }
+ *   POST   …/tasks/:id/submit    { prUrl?, summary? }: one of them at least
  *   DELETE …/tasks/:id/claim     { reason? }
  *
  * Each answers with the issue. A server without accounts, which tests start, takes the
@@ -79,7 +79,7 @@ function createClaimHandlers({ store, spaceId, present }) {
     const body = await readBody(req, res);
     if (!body) return null;
     const problems = checks.map(([name, max, required]) => textProblem(name, body[name], max, required)).filter(Boolean);
-    if (!problems.length && checks.some(([name]) => name === 'prUrl')) problems.push(prUrlProblem(body.prUrl.trim()));
+    if (!problems.length && body.prUrl != null && checks.some(([name]) => name === 'prUrl')) problems.push(prUrlProblem(body.prUrl.trim()));
     const problem = problems.filter(Boolean).join('; ');
     if (problem) {
       sendError(res, 400, 'VALIDATION_ERROR', problem);
@@ -109,10 +109,15 @@ function createClaimHandlers({ store, spaceId, present }) {
   }
 
   async function handleSubmit(req, res, taskId) {
-    const asked = await prepare(req, res, [['prUrl', URL_MAX, true], ['summary', TEXT_MAX]]);
+    const asked = await prepare(req, res, [['prUrl', URL_MAX], ['summary', TEXT_MAX]]);
     if (!asked) return;
     const { body, worker } = asked;
-    reply(res, store.submitClaim(spaceId, taskId, worker, { prUrl: body.prUrl.trim(), summary: body.summary?.trim() || undefined }));
+    const prUrl = body.prUrl?.trim();
+    const summary = body.summary?.trim();
+    if (!prUrl && !summary) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Without a prUrl, summary is required: say what came out of the work and where it is');
+    }
+    reply(res, store.submitClaim(spaceId, taskId, worker, { prUrl, summary }));
   }
 
   /** The agent that holds the issue, or a member or an admin who frees it. */
