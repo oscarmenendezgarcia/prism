@@ -418,7 +418,10 @@ export const tools = {
 /** The words of a parameter name, however it is written: spaceId and space_id are space, id. */
 const wordsOf = (name) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-/** The parameter a name that is none of them stands for (space_id or space for spaceId), if it is clear. */
+/**
+ * The parameter a name that is none of them stands for: the same words (space_id for spaceId) or,
+ * if only one fits, some of them (space for spaceId, taskId for id).
+ */
 function meantBy(unknown, names) {
   const said = wordsOf(unknown);
   const same = names.find((name) => wordsOf(name).join('') === said.join(''));

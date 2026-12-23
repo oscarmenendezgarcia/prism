@@ -501,10 +501,12 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     const legacyMatch = LEGACY_TASKS_ROUTE.exec(urlPath);
     if (legacyMatch) {
       const taskPath = legacyMatch[1];
-      const spaces   = spacesInReach(req.user);
-      if (!onlySpaceId(spaces) && taskPath === '/tasks' && (method === 'POST' || method === 'DELETE')) {
-        const { code, message } = spaceRequired(spaces, `Use ${method} /api/v1/spaces/<space id>/tasks.`);
-        return sendError(res, 400, code, message);
+      if (taskPath === '/tasks' && (method === 'POST' || method === 'DELETE')) {
+        const spaces = spacesInReach(req.user);
+        if (!onlySpaceId(spaces)) {
+          const { code, message } = spaceRequired(spaces, `Use ${method} /api/v1/spaces/<space id>/tasks.`);
+          return sendError(res, 400, code, message);
+        }
       }
       const spaceId = legacySpaceId(req.user);
       console.log(`[router] route.legacy=true — rewriting '${urlPath}' → space '${spaceId}'`);

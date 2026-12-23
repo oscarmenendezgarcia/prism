@@ -636,6 +636,7 @@ async function runTests() {
       const kept  = (await post(port, '/api/v1/tasks', { title: 'Default 1', type: 'chore' })).body;
       const other = (await post(port, '/api/v1/spaces', { name: 'Other' })).body;
 
+      // This route does not read a space in the body.
       for (const res of [await post(port, '/api/v1/tasks', { title: 'Where?', type: 'chore', spaceId: other.id }), await del(port, '/api/v1/tasks')]) {
         assert(res.status === 400, `Expected 400, got ${res.status}`);
         assert(res.body.error.code === 'SPACE_REQUIRED', `Expected SPACE_REQUIRED, got ${res.body.error.code}`);

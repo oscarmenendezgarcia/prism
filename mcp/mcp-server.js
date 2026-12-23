@@ -247,7 +247,7 @@ registerTool(
 );
 
 // ---------------------------------------------------------------------------
-// Tool: kanban_create_task (updated — optional spaceId)
+// Tool: kanban_create_task
 // ---------------------------------------------------------------------------
 
 registerTool(
@@ -328,7 +328,7 @@ registerTool(
 );
 
 // ---------------------------------------------------------------------------
-// Tool: kanban_clear_board (updated — optional spaceId)
+// Tool: kanban_clear_board
 // ---------------------------------------------------------------------------
 
 registerTool(
