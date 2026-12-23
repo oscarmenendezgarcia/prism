@@ -159,7 +159,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full min-w-0 ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

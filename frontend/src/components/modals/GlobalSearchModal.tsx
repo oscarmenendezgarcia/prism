@@ -416,7 +416,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
 
       {/* Footer hint */}
       {(showResults || canAsk) && (
-        <div className="flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-disabled">
+        <div className="pointer-coarse:hidden flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-disabled">
           <span><kbd className="font-mono">↑↓</kbd> navigate</span>
           <span><kbd className="font-mono">↵</kbd> {canAsk && selectedIndex === 0 ? 'ask' : 'open'}</span>
           {canAsk && <span><kbd className="font-mono">{IS_MAC ? '⌘↵' : 'Ctrl ↵'}</kbd> ask Prism</span>}

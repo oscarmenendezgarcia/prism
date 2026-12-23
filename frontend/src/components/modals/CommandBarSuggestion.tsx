@@ -108,15 +108,16 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
     return suggested;
   });
   const sentenceId = useId();
+  const sentenceRef = useRef<HTMLHeadingElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const decideRef = useRef<HTMLButtonElement>(null);
   const over = error?.over ?? false;
 
   // The answer takes the focus, on what comes next: the title to check, or the button. Under a
-  // finger never a field: its keyboard would cover what there is to read.
+  // finger, the sentence: a field would bring its keyboard over what there is to read.
   useEffect(() => {
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    (touch ? decideRef.current : titleRef.current ?? decideRef.current)?.focus();
+    (touch ? sentenceRef.current : titleRef.current ?? decideRef.current)?.focus();
   }, [over]);
 
   const missingTitle = fields !== null && !fields.title.trim();
@@ -137,7 +138,7 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
   return (
     <form onSubmit={submit} onKeyDown={ignoreHeldEnter} noValidate aria-labelledby={sentenceId} className="flex flex-col min-h-0">
       <div className="flex flex-col gap-3 px-4 pt-3 pb-4 overflow-y-auto">
-        <h2 id={sentenceId} className="text-base font-bold text-text-primary tracking-tight break-words">{change.already ?? change.sentence}</h2>
+        <h2 ref={sentenceRef} id={sentenceId} tabIndex={-1} className="outline-none text-base font-bold text-text-primary tracking-tight break-words">{change.already ?? change.sentence}</h2>
         {fields && <NewIssueForm fields={fields} titleRef={titleRef} onChange={(next) => setFields({ ...fields, ...next })} />}
         {issue && (
           <IssueBefore issue={issue}>
