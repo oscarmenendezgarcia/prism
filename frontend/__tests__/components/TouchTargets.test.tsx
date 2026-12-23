@@ -18,6 +18,7 @@ import { Board } from '../../src/components/board/Board';
 import { FilterPanel } from '../../src/components/layout/FilterPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useDragStore } from '../../src/stores/useDragStore';
+import { keepFieldFocus } from '../../src/utils/touch';
 import type { Status } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -152,18 +153,26 @@ describe('Los tokens del móvil', () => {
 
 /**
  * El resto de lo que se toca en el móvil (la tarjeta abierta, sus documentos, la Biblioteca, la
- * página de un documento y los filtros guardados): al menos 44 px solo por debajo de sm (`max-sm:`,
- * la misma frontera de 40rem que el bloque de arriba); en el escritorio cada control conserva su
- * tamaño. Se barren todos los controles de esos ficheros, así que uno nuevo sin el pulgar falla
- * aquí. Los tamaños de verdad se miden en el navegador (workspace/emil/tactil-beta.cjs).
+ * página de un documento, los filtros guardados, la barra del tablero, las acciones de una tarjeta
+ * y la cabecera) llega a un pulgar solo por debajo de sm (`max-sm:`). 44 px es la zona que se toca,
+ * no el tamaño que se ve (Oscar, 22/12/2026): `touch-hit` pone una zona invisible de 44 centrada y
+ * fuera del layout, `touch-hit-y` lo mismo solo en alto para los que van pegados (segmentos, la fila
+ * de acciones), `touch-pad-*` lo hace en un <select> con borde transparente devuelto con margen, y
+ * un campo de texto la recibe de su <label>. Solo las filas de una lista de opciones (como las del
+ * panel de filtros de #260) se ven de 44. Se barren todos los controles de esos ficheros, así que
+ * uno nuevo sin zona falla aquí; los píxeles los mide workspace/emil/touch-hit.cjs (elementFromPoint).
  */
-describe('Lo que se toca en el móvil mide al menos un pulgar', () => {
+describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a la vista', () => {
   const FILES = [
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
-    'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
+    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/ThemeToggle.tsx',
+    'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
+  const ZONE = /(^|[\s"'`])max-sm:(touch-hit|touch-hit-y|touch-hit-end|touch-hit-up|touch-hit-down|touch-hit-flat|touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
+  const GROWS = /max-sm:min-[hw]-touch/;
 
   /** Las cadenas de una constante del fichero, juntas (aunque se escriba en varias líneas con +). */
   function constant(src: string, name: string): string {
@@ -171,113 +180,273 @@ describe('Lo que se toca en el móvil mide al menos un pulgar', () => {
     if (!found) return '';
     const alias = /^\s*([A-Z_]+)\s*$/.exec(found[1]);
     if (alias) return constant(src, alias[1]);
-    // Sus cadenas, y las constantes que mete con ${…}.
     const strings = [...found[1].matchAll(/'([^']*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2]).join(' ');
     const inner = [...found[1].matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => constant(src, m[1])).join(' ');
     return `${strings} ${inner}`;
   }
 
-  /** Cada control del fichero: su línea, su etiqueta y sus clases, con las constantes que usa ya resueltas. */
+  /** Cada control del fichero: su línea, su etiqueta, sus clases y las de la <label> que lo envuelve. */
   function controls(file: string) {
     const src = read(file);
-    const out: Array<{ at: string; tag: string; attrs: string; classes: string }> = [];
+    const out: Array<{ at: string; tag: string; attrs: string; classes: string; label: string }> = [];
     for (const m of src.matchAll(/<(button|select|input|textarea|a|Button|Select)\b(?=[\s>])/g)) {
-      // Lo que nombra una etiqueta en un comentario no es un control.
       const line = src.slice(src.lastIndexOf('\n', m.index!) + 1, m.index!);
       if (/^\s*(\/\/|\*|\/\*)/.test(line) || line.includes('{/*')) continue;
-      // La etiqueta llega hasta la siguiente que se abre en otra línea.
       const rest = src.slice(m.index! + 1, m.index! + 1200);
       const next = /\n\s*<[A-Za-z/{]/.exec(rest);
       const attrs = src.slice(m.index!, m.index! + 1 + (next ? next.index : rest.length));
       const literal = /className=\{?[`"']([^`"']*)/.exec(attrs)?.[1] ?? '';
       const named = [...attrs.matchAll(/className=\{([A-Z_]+)\}|\$\{([A-Z_]+)\}/g)].map((n) => constant(src, n[1] ?? n[2])).join(' ');
-      out.push({ at: `${file}:${src.slice(0, m.index).split('\n').length}`, tag: m[1], attrs, classes: `${literal} ${named}` });
+      // La <label> abierta que lo envuelve, si la hay.
+      const before = src.slice(0, m.index);
+      const open = before.lastIndexOf('<label');
+      const label = open >= 0 && before.lastIndexOf('</label>') < open ? src.slice(open, src.indexOf('>', open)) : '';
+      out.push({ at: `${file}:${before.split('\n').length}`, tag: m[1], attrs, classes: `${literal} ${named}`, label });
     }
     return out;
   }
 
-  /** Lo que no tiene que llegar a 44 px por sí mismo, y por qué. */
-  function exempt(c: { attrs: string; classes: string }): string | null {
+  /** Lo que no lleva la zona en sus propias clases, y por qué. */
+  function exempt(c: { attrs: string; classes: string; label: string }): string | null {
     if (/type="file"/.test(c.attrs) && /className="hidden"/.test(c.attrs)) return 'input de fichero oculto: se abre desde un botón';
-    if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>, que sí mide 44';
-    if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra del tablero: fuera de este cambio';
+    if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>';
+    if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra: la zona va en barButton.ts (abajo)';
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
+    if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
+    if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
+    if (/data-testid="saved-filter-name"/.test(c.attrs) && /max-sm:pb-1 max-sm:-mb-1/.test(c.label)) return 'campo de 36 con su nombre encima en la misma <label>: con 4 px más debajo, la etiqueta llega a 44';
+    if (/^(textarea|input)$/.test(c.tag) && ZONE.test(c.label)) return 'campo de texto: la zona es la de su <label>, que lo enfoca';
     return null;
   }
 
-  it('cada control de esas pantallas lleva max-sm:min-h-touch, salvo los exentos con su motivo', () => {
+  // Filas de una lista de opciones: se ven de 44, como las del panel de filtros que Oscar aprobó (#260).
+  const ROWS: Array<[string, string]> = [
+    ['components/layout/SavedFilters.tsx', 'setAppliedId(one.id)'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Rename ${one.name}`}'],
+    ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
+    ['components/layout/SavedFilters.tsx', 'data-testid="save-filter"'],
+    ['components/board/DependsOnSection.tsx', 'data-testid="search-result-item"'],
+  ];
+  const isRow = (file: string, attrs: string) => ROWS.some(([f, marker]) => f === file && attrs.includes(marker));
+
+  it('cada control de esas pantallas tiene la zona del pulgar, salvo los exentos con su motivo', () => {
     const missing: string[] = [];
     let seen = 0;
     for (const file of FILES) {
       for (const c of controls(file)) {
         if (exempt(c)) continue;
         seen++;
-        if (!c.classes.includes('max-sm:min-h-touch')) missing.push(`${c.at} <${c.tag}>`);
+        const ok = ZONE.test(c.classes) || (isRow(file, c.attrs) && GROWS.test(c.classes));
+        if (!ok) missing.push(`${c.at} <${c.tag}>`);
       }
     }
     expect(missing).toEqual([]);
-    expect(seen).toBeGreaterThan(40);
+    expect(seen).toBeGreaterThan(50);
   });
 
-  it('las casillas exentas están dentro de una etiqueta de 44 px', () => {
+  it('ningún control crece a la vista en el móvil, salvo las filas de una lista de opciones', () => {
+    const grown: string[] = [];
+    for (const file of FILES) {
+      for (const c of controls(file)) if (GROWS.test(c.classes) && !isRow(file, c.attrs)) grown.push(`${c.at} <${c.tag}>`);
+    }
+    expect(grown).toEqual([]);
+  });
+
+  it('el layout del móvil no cambia: ni huecos propios del móvil ni un control pequeño al final de su fila sobre su texto', () => {
+    for (const file of FILES) expect(read(file), file).not.toMatch(/max-sm:(gap|space)-/);
+    for (const [file, marker] of [
+      ['components/board/DependsOnSection.tsx', 'data-testid="remove-dep-btn"'],
+      ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"'],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c!.classes, marker).toMatch(/(^|\s)max-sm:touch-hit-end(\s|$)/);
+    }
+  });
+
+  it('una zona no tapa texto que no es del control: crece solo hacia donde no lo hay', () => {
+    for (const [file, marker, dir] of [
+      ['components/board/TaskDetailPanel.tsx', 'data-testid="edit-description"', 'max-sm:touch-hit-up'],
+      ['components/board/DependsOnSection.tsx', 'aria-label="Add dependency"', 'max-sm:touch-hit-up'],
+      ['components/artifacts/IssueArtifacts.tsx', 'See the other', 'max-sm:touch-hit-down'],
+      ['components/board/DependsOnSection.tsx', 'data-testid="remove-dep-btn"', 'max-sm:touch-hit-flat'],
+      ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"', 'max-sm:touch-hit-flat'],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c, marker).toBeDefined();
+      expect(c!.classes, marker).toContain(dir);
+    }
+  });
+
+  it('una <label> que da la zona a su campo no le quita el foco al tocar su banda', () => {
+    for (const [file, marker] of [
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-title"'],
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-description"'],
+      ['components/board/CommentsSection.tsx', 'aria-label="Write a comment"'],
+      ['components/board/DependsOnSection.tsx', 'ref={searchRef}'],
+      ['components/board/ChildIssues.tsx', "aria-label={isEpic ? 'New issue title' : 'New sub-task title'}"],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c!.label, marker).toContain('onMouseDown={keepFieldFocus}');
+    }
+  });
+
+  it('las filas de opciones que se ven de 44 siguen ahí', () => {
+    for (const [file, marker] of ROWS) {
+      const control = controls(file).find((c) => c.attrs.includes(marker));
+      expect(control, marker).toBeDefined();
+      expect(control!.classes, marker).toMatch(GROWS);
+    }
+  });
+
+  it('las casillas y radios están dentro de una etiqueta que llega al pulgar', () => {
     for (const [file, input] of [
       ['components/board/TaskDetailPanel.tsx', 'id="detail-agents-allowed"'],
       ['components/layout/SavedFilters.tsx', 'checked={!shared}'],
       ['components/layout/SavedFilters.tsx', 'checked={shared}'],
     ]) {
-      const src = read(file);
-      const label = src.lastIndexOf('<label', src.indexOf(input));
-      expect(src.slice(label, src.indexOf('>', label)), `${file} ${input}`).toContain('max-sm:min-h-touch');
+      const c = controls(file).find((x) => x.attrs.includes(input));
+      expect(c, `${file} ${input}`).toBeDefined();
+      expect(c!.label, `${file} ${input}`).toMatch(/max-sm:(touch-hit|min-h-touch)/);
     }
   });
 
-  const SQUARE: Array<[string, string]> = [
-    ['components/board/TaskDetailPanel.tsx', 'aria-label="Close issue detail"'],
-    ['components/board/TaskDetailPanel.tsx', 'aria-label="Copy link to this issue"'],
-    ['components/board/TaskDetailPanel.tsx', 'aria-label="Make it an issue of its own"'],
-    ['components/board/CommentsSection.tsx', "aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}"],
-    ['components/board/DependsOnSection.tsx', 'aria-label="Add dependency"'],
-    ['components/board/DependsOnSection.tsx', 'onClick={() => handleRemove(depId)}'],
-    ['components/artifacts/ArtifactPage.tsx', 'aria-label="Read the document"'],
-    ['components/layout/SavedFilters.tsx', 'aria-label={`Rename ${one.name}`}'],
-    ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
-  ];
+  it('los campos de texto de la tarjeta reciben la zona de su <label>, sin crecer', () => {
+    for (const [file, marker] of [
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-title"'],
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-description"'],
+      ['components/board/CommentsSection.tsx', 'aria-label="Write a comment"'],
+      ['components/board/DependsOnSection.tsx', 'ref={searchRef}'],
+      ['components/board/ChildIssues.tsx', "aria-label={isEpic ? 'New issue title' : 'New sub-task title'}"],
+    ]) {
+      const c = controls(file).find((x) => x.attrs.includes(marker));
+      expect(c, marker).toBeDefined();
+      expect(c!.label, marker).toMatch(ZONE);
+      expect(c!.classes, marker).not.toMatch(GROWS);
+    }
+  });
 
-  it.each(SQUARE)('%s — %s: un icono solo, 44 × 44 px en el móvil', (file, marker) => {
-    const control = controls(file).find((c) => c.attrs.includes(marker));
-    expect(control, marker).toBeDefined();
-    expect(control!.classes).toContain('max-sm:min-h-touch');
-    expect(control!.classes).toContain('max-sm:min-w-touch');
+  it('el título y la descripción conservan su nombre accesible dentro de la <label>', () => {
+    const src = read('components/board/TaskDetailPanel.tsx');
+    expect(controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-title"'))!.attrs).toContain('aria-label="Issue title"');
+    expect(controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-description"'))!.attrs).toContain('aria-labelledby="detail-description-label"');
+    expect(src).toContain('htmlFor="detail-description"');
+  });
+
+  it('lo que va pegado a su vecino (segmentos de View, acciones de una tarjeta) solo crece en alto', () => {
+    const action = constant(read('components/board/CardActionMenu.tsx'), 'ACTION');
+    expect(action).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
+    const view = controls('components/layout/FilterBar.tsx').find((c) => c.attrs.includes('aria-pressed') || c.classes.includes('h-[30px]'));
+    expect(view?.classes).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
+  });
+
+  it('los botones de la barra del tablero llevan la zona entera', () => {
+    const bar = readFileSync(resolve(process.cwd(), 'src/components/layout/barButton.ts'), 'utf8');
+    const base = /export const BAR_BUTTON =([^;]*);/.exec(bar)?.[1] ?? '';
+    expect(base).toMatch(/(^|[\s'])max-sm:touch-hit(\s|')/);
+    expect(base).not.toMatch(GROWS);
   });
 
   it('el pulgar solo entra con max-sm:, nunca sin prefijo ni con otro', () => {
     for (const file of FILES) {
-      const uses = read(file).match(/[\w:[\]()-]*(?:min-[hw]|size|[hw])-touch\b/g) ?? [];
-      for (const use of uses) expect(use, file).toMatch(/^max-sm:min-[hw]-touch$/);
+      const uses = read(file).match(/[\w:[\]()-]*(?:touch-hit(?:-y|-end|-up|-down|-flat)?|touch-pad-[\w[\]]+|min-[hw]-touch)\b/g) ?? [];
+      for (const use of uses) expect(use, file).toMatch(/^max-sm:/);
     }
   });
 
-  it('el campo de la tarjeta: en el móvil 44 px; los 36 px de un puntero grueso, solo desde sm', () => {
+  it('el campo de la tarjeta: 36 px a la vista con un puntero grueso, como antes, y 44 de zona en el móvil', () => {
     const field = constant(read('components/board/TaskDetailPanel.tsx'), 'DETAIL_FIELD_BASE');
-    expect(field).toContain('max-sm:min-h-touch');
-    expect(field).toContain('sm:[@media(pointer:coarse)]:min-h-9');
-    expect(field).not.toMatch(/(?<!sm:)\[@media\(pointer:coarse\)\]:min-h-9/);
+    expect(field).toContain('max-sm:touch-pad-9');
+    expect(field).toMatch(/(^|\s)\[@media\(pointer:coarse\)\]:min-h-9/);
+    expect(field).not.toMatch(GROWS);
   });
 
-  it('lo que tiene fondo conserva su tamaño a la vista: el resto de los 44 px es borde transparente', () => {
-    const filled: Array<[string, string]> = [
+  it('lo que tiene fondo no cambia de tamaño a la vista: ni borde de relleno ni altura de 44', () => {
+    for (const [file, marker] of [
       ['components/board/TaskDetailPanel.tsx', 'data-testid="detail-key"'],
-      ['components/board/TaskDetailPanel.tsx', 'id="detail-type"'],
       ['components/board/TaskDetailPanel.tsx', 'data-testid={`activity-tab-${tab}`}'],
       ['components/artifacts/ArtifactsView.tsx', 'data-testid={`artifacts-filter-${id}`}'],
-      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"'],
-    ];
-    for (const [file, marker] of filled) {
+    ]) {
       const control = controls(file).find((c) => c.attrs.includes(marker));
       expect(control, marker).toBeDefined();
-      expect(control!.classes, marker).toContain('max-sm:bg-clip-padding');
-      expect(control!.classes, marker).toMatch(/max-sm:border-y-\d+/);
-      expect(control!.classes, marker).toMatch(/border-transparent/);
+      expect(control!.classes, marker).toMatch(/(^|\s)max-sm:touch-hit(\s|$)/);
+      expect(control!.classes, marker).not.toMatch(/max-sm:border-y-\d+|max-sm:bg-clip-padding/);
     }
+    // El chip del tipo: sus esquinas siguen redondas con el borde transparente (rounded-touch-pill).
+    const type = controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-type"'));
+    expect(type!.classes).toContain('max-sm:rounded-touch-pill');
+    // La píldora de «Link one from this space…»: en el móvil la pinta su envoltorio y el select es transparente.
+    const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('id="issue-source-link"'));
+    expect(link!.attrs).toMatch(/wrapperClassName="[^"]*max-sm:bg-surface-variant/);
+    expect(link!.classes).toContain('max-sm:bg-transparent!');
+    // Los dos <select> con fondo: el borde transparente se devuelve con margen (touch-pad-*).
+    for (const [file, marker, pad] of [
+      ['components/board/TaskDetailPanel.tsx', 'id="detail-type"', 'max-sm:touch-pad-[21px]'],
+      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"', 'max-sm:touch-pad-8'],
+    ]) {
+      const control = controls(file).find((c) => c.attrs.includes(marker));
+      expect(control!.classes, marker).toContain(pad);
+    }
+  });
+});
+
+describe('keepFieldFocus', () => {
+  it('en la banda de la etiqueta no deja que el campo pierda el foco; en el campo, no hace nada', () => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    label.appendChild(input);
+    const onBand = { target: label, currentTarget: label, preventDefault: vi.fn() };
+    keepFieldFocus(onBand as never);
+    expect(onBand.preventDefault).toHaveBeenCalled();
+    const onField = { target: input, currentTarget: label, preventDefault: vi.fn() };
+    keepFieldFocus(onField as never);
+    expect(onField.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe('Las utilidades de la zona del pulgar, en index.css', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const block = (name: string) => new RegExp(`@utility ${name.replace(/[*-]/g, '\\$&')} \\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1] ?? '';
+
+  it('touch-hit: un ::after absoluto, centrado, de al menos --spacing-touch, debajo del contenido', () => {
+    const b = block('touch-hit');
+    expect(b).toMatch(/&::after\s*\{/);
+    expect(b).toMatch(/position:\s*absolute/);
+    expect(b).toMatch(/width:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
+    expect(b).toMatch(/height:\s*max\(100%,\s*var\(--touch-hit-h,\s*var\(--spacing-touch\)\)\)/);
+    expect(b).toMatch(/translate:\s*-50% var\(--touch-hit-ty,\s*-50%\)/);
+    expect(b).toMatch(/z-index:\s*-1/);
+    expect(b).toMatch(/isolation:\s*isolate/);
+    // Nada que mueva el layout: ni tamaño, ni margen, ni relleno en el propio control.
+    const own = b.slice(0, b.indexOf('&::after'));
+    expect(own).not.toMatch(/(^|\s)(width|height|min-|margin|padding|border)/);
+  });
+
+  it('touch-hit-end: crece hacia el final, nunca sobre el texto de su fila', () => {
+    const b = block('touch-hit-end');
+    expect(b).toMatch(/inset-inline-start:\s*0/);
+    expect(b).toMatch(/width:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
+    expect(b).toMatch(/translate:\s*0 var\(--touch-hit-ty,\s*-50%\)/);
+    const rm = readFileSync(resolve(process.cwd(), 'src/components/board/DependsOnSection.tsx'), 'utf8');
+    expect(rm).toMatch(/max-sm:touch-hit-end[^"]*"\s*\n\s*data-testid="remove-dep-btn"/);
+  });
+
+  it('touch-hit-up/-down/-flat solo cambian hacia dónde crece la zona en alto', () => {
+    expect(block('touch-hit-up')).toMatch(/--touch-hit-top:\s*100%;\s*--touch-hit-ty:\s*-100%/);
+    expect(block('touch-hit-down')).toMatch(/--touch-hit-top:\s*0%;\s*--touch-hit-ty:\s*0%/);
+    expect(block('touch-hit-flat')).toMatch(/--touch-hit-h:\s*1\.5rem/);
+  });
+
+  it('touch-hit-y: lo mismo, solo en alto', () => {
+    const b = block('touch-hit-y');
+    expect(b).toMatch(/width:\s*100%/);
+    expect(b).toMatch(/height:\s*max\(100%,\s*var\(--spacing-touch\)\)/);
+    expect(b).toMatch(/left:\s*0/);
+  });
+
+  it('touch-pad-*: el borde transparente que llega a 44 se devuelve con margen negativo', () => {
+    const b = block('touch-pad-*');
+    expect(b).toMatch(/border-block:\s*calc\(\(var\(--spacing-touch\) - var\(--touch-seen\)\) \/ 2\) solid transparent/);
+    expect(b).toMatch(/margin-block:\s*calc\(\(var\(--touch-seen\) - var\(--spacing-touch\)\) \/ 2\)/);
+    expect(b).toMatch(/background-clip:\s*padding-box/);
   });
 });

@@ -19,7 +19,7 @@ import { countByStatus, publishedLine } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactDetail, ArtifactOrigin } from '@/types';
 
 // 36px to the thumb on a phone, 32px on a desktop.
-const ICON_BUTTON = 'h-9 w-9 md:h-8 md:w-8 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0';
+const ICON_BUTTON = 'h-9 w-9 md:h-8 md:w-8 max-sm:touch-hit flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0';
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -132,7 +132,7 @@ export function ArtifactPage(): React.ReactElement | null {
     />
   );
   const newIssueButton = canEdit && shown && (
-    <Button variant="secondary" size="sm" className="max-sm:min-h-touch" onClick={newIssue} data-testid="artifact-new-issue">
+    <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={newIssue} data-testid="artifact-new-issue">
       <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">add</span>
       New issue from this document
     </Button>
@@ -156,7 +156,7 @@ export function ArtifactPage(): React.ReactElement | null {
           type="button"
           onClick={closeArtifact}
           data-testid="artifact-back"
-          className="inline-flex items-center gap-1.5 h-9 max-sm:min-h-touch px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 max-sm:touch-hit px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
         >
           <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">arrow_back</span>
           <span className={page.origin.kind === 'issue' ? 'tabular-nums' : ''}><span className="sr-only">Back to </span>{backLabel(page.origin)}</span>
@@ -192,7 +192,7 @@ export function ArtifactPage(): React.ReactElement | null {
             <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">error</span>
               <p className="text-sm text-text-secondary">This artifact could not be opened. It may have been deleted.</p>
-              <Button variant="secondary" size="sm" className="max-sm:min-h-touch" onClick={() => setReload((n) => n + 1)}>Try again</Button>
+              <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => setReload((n) => n + 1)}>Try again</Button>
             </div>
           ) : shown ? (
             <ArtifactViewer spaceId={spaceId} artifact={shown} />
@@ -217,7 +217,7 @@ export function ArtifactPage(): React.ReactElement | null {
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
           data-testid="artifact-links-bar"
-          className="lg:hidden flex items-center gap-3 max-sm:min-h-touch px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          className="lg:hidden flex items-center gap-3 max-sm:touch-hit px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
           {shown.cards.total === 0 && shown.producer && <StatusDot statusId={shown.producer.statusId} category={shown.producer.category} />}
           <span className="min-w-0 flex-1">

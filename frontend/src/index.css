@@ -176,9 +176,10 @@
   --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
   --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
                                        hints that the list scrolls; 220px on the phone (below) */
-  /* The rest of what is tapped on the phone (the open card, the library, saved filters): at least
-     a thumb, only below the sm breakpoint (`max-sm:min-h-touch`, `max-sm:min-w-touch`), the same
-     40rem frontier as the block below. Desktop keeps each control's own size. */
+  /* The rest of what is tapped on the phone (the open card, the library, saved filters): a thumb
+     reaches it, only below the sm breakpoint, the same 40rem frontier as the block below. It is
+     the size of the zone a finger hits, not of what is seen: `max-sm:touch-hit` and
+     `max-sm:touch-pad-*` (below) leave each control's look and the layout as on the desktop. */
   --spacing-touch:       2.75rem;   /* 44px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
@@ -588,6 +589,100 @@ html.dark {
   &:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
   }
+}
+
+/* 44px for the thumb is a zone to hit, not a size to see (Oscar, 22/12/2026): growing the box
+   pushed the open card apart on the iPhone. `touch-hit` gives a control an invisible zone of at
+   least --spacing-touch each way, centred on it, out of the layout: what is seen, and where
+   everything sits, does not change. Used as `max-sm:touch-hit`.
+   <select>, <input> and <textarea> draw no pseudo-elements: a text field goes inside a <label>
+   that has the zone (tapping a label focuses its field), and a select uses touch-pad-*.
+   The zone sits under the control's own content (its own layer, z-index -1), so a tap on the
+   field inside a label still lands on the field, where the caret goes. */
+@utility touch-hit {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: var(--touch-hit-top, 50%);
+    left: 50%;
+    width: max(100%, var(--spacing-touch));
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: -50% var(--touch-hit-ty, -50%);
+  }
+}
+
+/* The same, only upwards and downwards: for controls that sit side by side with no gap (the
+   segments of the View switch, a card's row of actions on the board). Each keeps its own width,
+   so that its zone never covers its neighbour; together they fill the row, with no dead space. */
+@utility touch-hit-y {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--spacing-touch));
+    translate: 0 -50%;
+  }
+}
+
+/* The same, growing only towards the end: for a small icon at the end of a row of text (remove a
+   dependency), so that the zone takes the empty side and never the text of its row. */
+@utility touch-hit-end {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: var(--touch-hit-top, 50%);
+    inset-inline-start: 0;
+    width: max(100%, var(--spacing-touch));
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: 0 var(--touch-hit-ty, -50%);
+  }
+}
+
+/* Where the zone may grow in height, with touch-hit or touch-hit-end, when the text beside the control
+   is not its own (a tap there must not act on it): only upwards (its bottom on the control's), only
+   downwards, or no taller than 24px. A zone cut short by a neighbour is fine; one over another's text is not. */
+/* The variables are not registered with @property inherits:false: the ::after reads them by
+   inheritance from its control. Nothing that has a zone sits inside another that has one. */
+@utility touch-hit-up {
+  --touch-hit-top: 100%;
+  --touch-hit-ty: -100%;
+}
+@utility touch-hit-down {
+  --touch-hit-top: 0%;
+  --touch-hit-ty: 0%;
+}
+@utility touch-hit-flat {
+  --touch-hit-h: 1.5rem; /* 24px: the least a target may measure (WCAG 2.5.8) */
+}
+
+/* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,
+   `touch-pad-[21px]`): a transparent border takes it to --spacing-touch, the background stays
+   inside it, and a negative margin gives the space back, so the row keeps its height. */
+@utility touch-pad-* {
+  --touch-seen: --spacing(--value(number));
+  --touch-seen: --value([length]);
+  height: var(--spacing-touch);
+  min-height: 0;
+  border-block: calc((var(--spacing-touch) - var(--touch-seen)) / 2) solid transparent;
+  margin-block: calc((var(--touch-seen) - var(--spacing-touch)) / 2);
+  background-clip: padding-box;
+}
+
+/* A filled pill with touch-pad and no side border (the type chip): its background stops at the
+   padding box, so the outer corners must be taller than wide for the inner ones to stay round. */
+@utility rounded-touch-pill {
+  border-radius: calc(var(--touch-seen) / 2) / calc(var(--spacing-touch) / 2);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

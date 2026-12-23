@@ -36,7 +36,7 @@ export function Header() {
           type="button"
           onClick={openGlobalSearch}
           aria-label={SEARCH_LABEL}
-          className="md:hidden w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0
+          className="md:hidden w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full flex-shrink-0
             text-text-secondary hover:text-text-primary hover:bg-surface-variant
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press"
         >
@@ -76,7 +76,7 @@ export function Header() {
             variant="primary"
             onClick={openCreateModal}
             aria-label="Add new issue"
-            className="w-11 px-0! sm:w-auto sm:pl-3! sm:pr-4!"
+            className="w-11 px-0! sm:w-auto sm:pl-3! sm:pr-4! max-sm:touch-hit"
           >
             <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
               add

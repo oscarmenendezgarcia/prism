@@ -13,6 +13,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/stores/useAppStore';
 import { apiFetch, getTasksByIds, updateTask } from '@/api/client';
 import type { Status, StatusCategory, Task } from '@/types';
+import { keepFieldFocus } from '@/utils/touch';
 
 // Column pill styles
 const COLUMN_PILL_CLASS: Record<StatusCategory, string> = {
@@ -195,7 +196,7 @@ export function DependsOnSection({
             onClick={() => setSearchOpen(true)}
             aria-label="Add dependency"
             title="Add dependency"
-            className="p-2.5 -m-1 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
+            className="p-2.5 -m-1 max-sm:touch-hit max-sm:touch-hit-up flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
           >
             <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">add</span>
           </button>
@@ -237,7 +238,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 max-sm:min-h-touch max-sm:min-w-touch flex items-center justify-center text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -252,7 +253,8 @@ export function DependsOnSection({
       {/* Search input */}
       {searchOpen && !disabled && (
         <div className="flex flex-col gap-1 mt-1" data-testid="dep-search">
-          <div className="relative">
+          {/* A label, so that its thumb's zone on the phone focuses the field. */}
+          <label className="relative block max-sm:touch-hit" onMouseDown={keepFieldFocus}>
             <input
               ref={searchRef}
               data-escape-local
@@ -261,15 +263,15 @@ export function DependsOnSection({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); setQuery(''); } }}
               placeholder="Search tasks to add…"
-              className="w-full max-sm:min-h-touch px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
+              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
               aria-label="Search tasks to add as dependency"
             />
             {searching && (
-              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin" aria-hidden="true">
+              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin pointer-events-none" aria-hidden="true">
                 progress_activity
               </span>
             )}
-          </div>
+          </label>
 
           {results.length > 0 && (
             <ul className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" role="listbox" aria-label="Search results">
@@ -305,7 +307,7 @@ export function DependsOnSection({
           <button
             type="button"
             onClick={() => { setSearchOpen(false); setQuery(''); }}
-            className="text-[11px] max-sm:min-h-touch text-text-secondary hover:text-text-primary self-start transition-colors"
+            className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors"
           >
             Cancel
           </button>
