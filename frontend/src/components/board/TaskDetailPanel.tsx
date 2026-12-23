@@ -748,8 +748,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
                   Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
                 </label>
-                {/* A date has no placeholder: empty, browsers show its format or nothing. Its format
-                    comes back with the focus, to type over it. */}
+                {/* A date takes no placeholder, so None is drawn over it, as Estimate's. With the focus
+                    its own format comes back, to type over it; high contrast always shows that one. */}
                 <div className={`relative ${FIELD_VALUE}`}>
                   <input
                     id="detail-due"

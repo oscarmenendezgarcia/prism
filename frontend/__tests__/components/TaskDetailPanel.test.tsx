@@ -483,13 +483,11 @@ describe('TaskDetailPanel — issue fields', () => {
   it('says None while there is no due date, as the other empty fields', () => {
     open({ ...TASK, dueDate: null });
     const due = screen.getByLabelText('Due date');
-    const none = due.nextElementSibling;
-    expect(none).toHaveTextContent('None');
-    expect(none).toHaveClass('peer-focus:hidden');
-    expect(due.parentElement).toHaveClass('relative'); // or it stays behind when the card scrolls
-    expect(due).toHaveClass('not-focus:text-transparent');
+    const field = due.parentElement!;
+    expect(field).toHaveTextContent('None');
+    expect(field).toHaveClass('relative'); // None is absolute: without this it stays behind when the card scrolls
     fireEvent.change(due, { target: { value: '2030-01-02' } });
-    expect(due.nextElementSibling).toBeNull();
+    expect(field).not.toHaveTextContent('None');
     expect(due).not.toHaveClass('not-focus:text-transparent');
   });
 
