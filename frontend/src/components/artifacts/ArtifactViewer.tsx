@@ -40,9 +40,6 @@ function DownloadLink({ spaceId, artifact, label }: { spaceId: string; artifact:
   );
 }
 
-/** A server that never answers (a phone whose VPN dropped) is an error, not a pulse forever. */
-const READ_TIMEOUT_MS = 10_000;
-
 /** Reads what an artifact holds; `retry` starts over after a failure. */
 function useArtifactContent<T>(read: (spaceId: string, id: string, signal: AbortSignal) => Promise<T>, spaceId: string, id: string) {
   const [content, setContent] = useState<T | null>(null);
@@ -53,12 +50,10 @@ function useArtifactContent<T>(read: (spaceId: string, id: string, signal: Abort
     const controller = new AbortController();
     setContent(null);
     setFailed(false);
-    const timer = setTimeout(() => controller.abort(new DOMException('No answer', 'TimeoutError')), READ_TIMEOUT_MS);
     read(spaceId, id, controller.signal)
       .then(setContent)
-      .catch((err: unknown) => { if ((err as Error).name !== 'AbortError') setFailed(true); })
-      .finally(() => clearTimeout(timer));
-    return () => { clearTimeout(timer); controller.abort(); };
+      .catch((err: unknown) => { if ((err as Error).name !== 'AbortError') setFailed(true); });
+    return () => controller.abort();
   }, [read, spaceId, id, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -109,20 +104,24 @@ function HtmlArtifact({ spaceId, artifact }: ArtifactViewerProps) {
   const [painted, setPainted] = useState(false);
 
   if (failed) return <LoadFailed onRetry={retry} />;
-  if (html === null) return <Loading />;
   return (
-    <iframe
-      // Scripts may run, but without Prism's origin: no cookies, no API, no top window.
-      // Out of the tab order on purpose — the bar offers reading it as a deliberate step.
-      sandbox="allow-scripts"
-      tabIndex={-1}
-      referrerPolicy="no-referrer"
-      srcDoc={isolatedDocument(html)}
-      title={artifact.name}
-      data-testid="artifact-frame"
-      onLoad={() => setPainted(true)}
-      className={`block w-full h-full border-0 bg-white transition-opacity duration-base ease-default ${painted ? 'opacity-100' : 'opacity-0'}`}
-    />
+    <div className="relative h-full bg-surface">
+      {!painted && <div className="absolute inset-0"><Loading /></div>}
+      {html !== null && (
+        <iframe
+          // Scripts may run, but without Prism's origin: no cookies, no API, no top window.
+          // Out of the tab order on purpose — the bar offers reading it as a deliberate step.
+          sandbox="allow-scripts"
+          tabIndex={-1}
+          referrerPolicy="no-referrer"
+          srcDoc={isolatedDocument(html)}
+          title={artifact.name}
+          data-testid="artifact-frame"
+          onLoad={() => setPainted(true)}
+          className={`block w-full h-full border-0 bg-white transition-opacity duration-base ease-default ${painted ? 'opacity-100' : 'opacity-0'}`}
+        />
+      )}
+    </div>
   );
 }
 

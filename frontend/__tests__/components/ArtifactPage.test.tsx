@@ -102,18 +102,28 @@ describe('the page of a source', () => {
     expect(await screen.findByTestId('artifact-frame')).toBeInTheDocument();
   });
 
-  it('a server that never answers is an error too, not a pulse forever', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      vi.mocked(api.getArtifactHtml).mockImplementationOnce((_space, _id, signal) =>
-        new Promise((_resolve, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)); }));
-      render(<ArtifactPage />);
-      await screen.findByText('Loading document');
-      await act(() => vi.advanceTimersByTimeAsync(10_000));
-      expect(screen.getByRole('alert')).toHaveTextContent('This document could not be loaded.');
-    } finally {
-      vi.useRealTimers();
-    }
+  it('says it is loading until the document has painted, and Read the document goes there meanwhile', async () => {
+    let answer!: (html: string) => void;
+    vi.mocked(api.getArtifactHtml).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    render(<ArtifactPage />);
+    const loading = await screen.findByText('Loading document');
+    fireEvent.click(screen.getByRole('button', { name: 'Read the document' }));
+    expect(document.activeElement).toContainElement(loading);
+    await act(async () => answer(PLAN_HTML));
+    expect(await screen.findByTestId('artifact-frame')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Loading document')).not.toBeInTheDocument());
+  });
+
+  it('opening another document drops the one still on its way, which is no error', async () => {
+    vi.mocked(api.getArtifactHtml).mockImplementationOnce((_space, _id, signal) =>
+      new Promise((_resolve, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)); }));
+    render(<ArtifactPage />);
+    await screen.findByText('Loading document');
+    const signal = vi.mocked(api.getArtifactHtml).mock.calls[0][2]!;
+    act(() => useAppStore.getState().openArtifact(REPORT.id, { kind: 'artifacts' }));
+    expect(await screen.findByText('Informe')).toBeInTheDocument();
+    expect(signal.aborted).toBe(true);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opened from the library, goes back to it, by its button or by Escape', async () => {

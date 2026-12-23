@@ -17,7 +17,7 @@ describe('isolatedDocument', () => {
     const doc = parse(HOSTILE);
     const [policy] = policies(doc);
     expect(policy.parentElement).toBe(doc.head);
-    expect([...doc.head.children].slice(0, 2).map((el) => el.tagName)).toEqual(['BASE', 'META']);
+    expect([...doc.head.children].slice(0, 3).map((el) => el.tagName)).toEqual(['BASE', 'META', 'META']);
     expect(policy.compareDocumentPosition(doc.querySelector('script')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -32,6 +32,10 @@ describe('isolatedDocument', () => {
 
   it('resolves the links to a section inside the document, not against the address of Prism', () => {
     expect(parse(HOSTILE).querySelector('base')?.getAttribute('href')).toBe('about:srcdoc');
+  });
+
+  it('does not say where Prism is to what a link of the document opens', () => {
+    expect(parse(HOSTILE).querySelector<HTMLMetaElement>('meta[name="referrer"]')?.content).toBe('no-referrer');
   });
 
   it('leaves the document as it was: standards mode, its language, its classes and its content', () => {
