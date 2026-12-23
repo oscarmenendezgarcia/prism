@@ -29,8 +29,7 @@
   --text-xs--line-height: 1.45;
   --text-sm--line-height: 1.45;
   --text-base--line-height: 1.45;
-  /* The least a field's text may measure under a finger, or Safari on the iPhone zooms in on it. */
-  --text-field-touch: 16px;
+  --text-field: 13.5px;  /* what is written in an issue: the value of a detail, a comment */
 
   /* ── Surfaces: paper on a warm off-white ───────────────────────────────── */
   --color-background:        #FAF9F6;
@@ -178,10 +177,8 @@
   --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
   --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
                                        hints that the list scrolls; 220px on the phone (below) */
-  /* The rest of what is tapped on the phone (the open card, the library, saved filters): a thumb
-     reaches it, only below the sm breakpoint, the same 40rem frontier as the block below. It is
-     the size of the zone a finger hits, not of what is seen: `max-sm:touch-hit` and
-     `max-sm:touch-pad-*` (below) leave each control's look and the layout as on the desktop. */
+  /* The size of the zone a finger hits in everything else, not of what is seen: `touch-hit` and
+     `touch-pad-*` (below) leave each control's look, and the layout, as with a mouse. */
   --spacing-touch:       2.75rem;   /* 44px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
@@ -384,58 +381,6 @@ html.dark {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   FIELDS UNDER A FINGER — Safari on the iPhone zooms in on a focused field whose text is under
-   16px, by 16 / its size (a 14px one, 14%), and does not zoom back out: signing in left the whole
-   app enlarged. So every text field and select is 16px where the pointer is a finger. Unlayered,
-   so that it wins over any text-* and a new field needs nothing. Never with maximum-scale in the
-   viewport: people must still be able to zoom.
-   data-own-text-size: a field that is already larger (the title of an issue).
-───────────────────────────────────────────────────────────────────────────── */
-@media (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="file"]),
-  textarea:not([data-own-text-size]),
-  select {
-    font-size: var(--text-field-touch);
-  }
-
-  /* shared/Select: the select fills the cell that its drawn label measures. */
-  [data-select] {
-    display: inline-grid;
-    grid-template-columns: minmax(0, auto);
-  }
-  [data-select] > select {
-    grid-area: 1 / 1;
-    width: 0;
-    min-width: 100%;
-    field-sizing: content; /* or its widest option would still widen the cell in Safari */
-    color: transparent;
-  }
-  /* The list of options is not see-through (Android draws it with the select's colour). */
-  [data-select] > select :is(option, optgroup) {
-    color: var(--color-text-primary);
-  }
-  [data-select-label] {
-    display: block;
-    grid-area: 1 / 1;
-    align-self: center;
-    position: relative;
-    pointer-events: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  [data-select-label]::before {
-    content: attr(data-select-label);
-  }
-}
-/* High contrast paints the select's own text whatever its colour: the drawn one only measures. */
-@media (pointer: coarse) and (forced-colors: active) {
-  [data-select-label] {
-    visibility: hidden;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
    BASE
 ───────────────────────────────────────────────────────────────────────────── */
 
@@ -459,6 +404,16 @@ html.dark {
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Under a finger, the small text sizes are 16px inside a field: Safari on the iPhone zooms in on
+     a focused field with less, and stays zoomed. Never maximum-scale: people must be able to zoom. */
+  @media (pointer: coarse) {
+    input, textarea {
+      --text-xs: var(--text-base);
+      --text-field: var(--text-base);
+      --text-sm: var(--text-base);
+    }
   }
 
   /* Native controls (date icon, select lists) follow the theme. */
@@ -720,7 +675,7 @@ html.dark {
   --touch-hit-h: 1.5rem; /* 24px: the least a target may measure (WCAG 2.5.8) */
 }
 
-/* The same for a select whose visible height is the value (`max-sm:touch-pad-8` for a 32px pill,
+/* The same for a select whose visible height is the value (`pointer-coarse:touch-pad-8` for a 32px pill,
    `touch-pad-[21px]`): a transparent border takes it to --spacing-touch, the background stays
    inside it, and a negative margin gives the space back, so the row keeps its height. */
 @utility touch-pad-* {
@@ -731,6 +686,7 @@ html.dark {
   border-block: calc((var(--spacing-touch) - var(--touch-seen)) / 2) solid transparent;
   margin-block: calc((var(--touch-seen) - var(--spacing-touch)) / 2);
   background-clip: padding-box;
+  --tw-ring-inset: inset; /* the focus ring goes around what is seen, not around the zone */
 }
 
 /* A filled pill with touch-pad and no side border (the type chip): its background stops at the

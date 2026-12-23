@@ -9,8 +9,8 @@
  * The horizontal padding is the component's: whatever px-/pl-/pr- the caller passes is dropped.
  *
  * Under a finger the select's own text is 16px and transparent, so that Safari on the iPhone does
- * not zoom in on it (index.css, «Fields under a finger»), and the label drawn over it, in the size
- * the caller asked for, is what is seen and what gives the control its width.
+ * not zoom in on it, and the label drawn over it, in the size the caller asked for, is what is seen
+ * and what gives the control its width.
  */
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type SelectHTMLAttributes } from 'react';
@@ -35,6 +35,18 @@ const SIZE: Record<SelectIcon, string> = { xs: 'text-[15px]', sm: 'text-[18px]' 
 /** The select owns its horizontal padding: drop the caller's (px, pl, pr, ps, pe), with any
  *  variant before it (sm:, hover:, [@media…]:, data-[…]:) and either form of !important. */
 export const PADDING_X = /(^|\s)!?(?:(?:\[[^\]\s]*\]|[\w-]+(?:-\[[^\]\s]*\])?):)*!?-?p[xlrse]-\S+/g;
+
+/** Under a finger the select fills the grid cell that the drawn label measures, 16px and unseen; the
+ *  options keep their colour, for Android's list. max-w-0, not w-0: Safari measures a select of no
+ *  width by its widest option. */
+const WRAPPER_TOUCH = 'pointer-coarse:inline-grid pointer-coarse:grid-cols-[minmax(0,auto)]';
+const SELECT_TOUCH =
+  'pointer-coarse:col-start-1 pointer-coarse:row-start-1 pointer-coarse:max-w-0 pointer-coarse:min-w-full ' +
+  'pointer-coarse:text-base pointer-coarse:text-transparent pointer-coarse:*:text-text-primary';
+/** High contrast paints the select's own text whatever its colour: there the label only measures. */
+const DRAWN_LABEL =
+  'hidden pointer-coarse:block col-start-1 row-start-1 self-center relative pointer-events-none truncate ' +
+  'before:content-[attr(data-select-label)] forced-colors:invisible peer-disabled:opacity-40';
 
 /** What the caller says of the text (text-xs, font-bold, text-text-primary…), for the drawn label:
  *  only plain text-* and font-* classes, without variants (sm:text-xs would not reach it). */
@@ -63,12 +75,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   useLayoutEffect(readLabel);
 
   return (
-    <span data-select="" className={`relative inline-flex min-w-0 max-w-full align-middle ${wrapperClassName}`}>
+    <span className={`relative inline-flex ${WRAPPER_TOUCH} min-w-0 max-w-full align-middle ${wrapperClassName}`}>
       <select
         ref={select}
         {...rest}
         onChange={(e) => { onChange?.(e); queueMicrotask(readLabel); }}
-        className={`peer appearance-none ${className.replace(PADDING_X, ' ').trim()} ${START[inset]} ${END[inset][icon]}`}
+        className={`peer appearance-none ${SELECT_TOUCH} ${className.replace(PADDING_X, ' ').trim()} ${START[inset]} ${END[inset][icon]}`}
       >
         {children}
       </select>
@@ -76,7 +88,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       <span
         aria-hidden="true"
         data-select-label={label}
-        className={`hidden peer-disabled:opacity-40 ${textClasses(className)} ${START[inset]} ${END[inset][icon]}`}
+        className={`${DRAWN_LABEL} ${textClasses(className)} ${START[inset]} ${END[inset][icon]}`}
       />
       <span
         aria-hidden="true"
