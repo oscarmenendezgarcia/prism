@@ -6,14 +6,15 @@
  *   PRISM_COMMAND_BAR_MODEL       - The model's alias (default: prism-2b).
  *   PRISM_COMMAND_BAR_API_KEY     - Key for the API, if it asks for one.
  *   PRISM_COMMAND_BAR_TIMEOUT_MS  - How long to wait for an answer (default: 5000).
- *   PRISM_COMMAND_BAR_GRAMMAR     - on|off (default: on). Sends contract.gbnf as `grammar`.
+ *   PRISM_COMMAND_BAR_GRAMMAR     - on|off (default: off). With on, sends contract.gbnf as `grammar`.
  *
  * The model was trained with one system prompt and the user's phrase alone (Prometeo's ds_v3):
- * it gets exactly that. Its answer is held to the contract's shape by a grammar (GBNF) that
+ * it gets exactly that. Its answer can be held to the contract's shape by a grammar (GBNF) that
  * llama.cpp reads from the request's `grammar` field: keys per action and the closed enums,
  * but task refs, people, statuses and labels as free strings, so that the resolver can still
- * say a name is not on the team or a task does not exist. An API that refuses the field
- * (one that is not llama.cpp) needs PRISM_COMMAND_BAR_GRAMMAR=off.
+ * say a name is not on the team or a task does not exist. Off by default: measured on 33
+ * phrases (23/12) it fixed nothing, and it turned one answer Prism refuses (a field outside
+ * the contract) into a valid but wrong suggestion. Only for llama.cpp, which knows the field.
  */
 
 'use strict';
@@ -41,9 +42,9 @@ function readGrammar() {
   return grammar;
 }
 
-/** PRISM_COMMAND_BAR_GRAMMAR: on unless it says off (off, false, 0, no). */
+/** PRISM_COMMAND_BAR_GRAMMAR: off unless it says on (on, true, 1, yes). */
 function grammarOn(value) {
-  return !['off', 'false', '0', 'no'].includes(String(value ?? '').trim().toLowerCase());
+  return ['on', 'true', '1', 'yes'].includes(String(value ?? '').trim().toLowerCase());
 }
 
 /**
