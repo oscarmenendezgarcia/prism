@@ -470,9 +470,13 @@ describe('the loop of an agent', () => {
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
     const task = await t.issue('Done by its agent');
     await agent.call('POST', t.url(task, '/claim'), { body: { model: 'gpt-5.3-codex', branch: 'bea/web-2' } });
+    await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Is it finished?' } });
     assert.equal((await agent.call('PUT', t.url(task, '/move'), { body: { to: 'done' } })).json.task.worker, null);
 
-    assert.equal((await agent.call('DELETE', t.url(task, '/claim'), { body: {} })).json.error.code, 'NOT_CLAIMED');
+    // Handed in already: what comes after is refused, and changes nothing.
+    for (const [method, rest, body] of [['DELETE', '/claim', {}], ['POST', '/submit', { prUrl: 'https://github.com/acme/web/pull/9' }]]) {
+      assert.equal((await agent.call(method, t.url(task, rest), { body })).json.error.code, 'NOT_CLAIMED', rest);
+    }
     const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
     assert.equal(seen.statusId, 'done');
     assert.equal(seen.assigned, 'Bea');
@@ -511,7 +515,7 @@ describe('the loop of an agent', () => {
     assert.match(silent.json.error.message, /summary is required/);
     assert.equal((await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json.worker.harness, 'codex', 'and it still has it');
 
-    const { status, json } = await agent.call('POST', t.url(task, '/submit'), { body: { summary: 'Compared three hosts: the report is attached.' } });
+    const { status, json } = await agent.call('POST', t.url(task, '/submit'), { body: { prUrl: '', summary: 'Compared three hosts: the report is attached.' } });
     assert.equal(status, 200, JSON.stringify(json));
     assert.equal(json.statusId, 'done');
     assert.equal(json.assigned, 'Bea');

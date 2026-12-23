@@ -44,7 +44,6 @@ function textProblem(name, value, max, required) {
 
 /** @returns {string|null} Why this is not an address of a pull request. */
 function prUrlProblem(value) {
-  if (typeof value !== 'string' || value.length > URL_MAX) return `prUrl must be an address of up to ${URL_MAX} characters`;
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol) ? null : 'prUrl must start with http:// or https://';
   } catch {
@@ -78,9 +77,7 @@ function createClaimHandlers({ store, spaceId, present }) {
   async function prepare(req, res, checks) {
     const body = await readBody(req, res);
     if (!body) return null;
-    const problems = checks.map(([name, max, required]) => textProblem(name, body[name], max, required)).filter(Boolean);
-    if (!problems.length && body.prUrl != null && checks.some(([name]) => name === 'prUrl')) problems.push(prUrlProblem(body.prUrl.trim()));
-    const problem = problems.filter(Boolean).join('; ');
+    const problem = checks.map(([name, max, required]) => textProblem(name, body[name], max, required)).filter(Boolean).join('; ');
     if (problem) {
       sendError(res, 400, 'VALIDATION_ERROR', problem);
       return null;
@@ -112,11 +109,13 @@ function createClaimHandlers({ store, spaceId, present }) {
     const asked = await prepare(req, res, [['prUrl', URL_MAX], ['summary', TEXT_MAX]]);
     if (!asked) return;
     const { body, worker } = asked;
-    const prUrl = body.prUrl?.trim();
-    const summary = body.summary?.trim();
+    const prUrl = body.prUrl?.trim() || undefined;
+    const summary = body.summary?.trim() || undefined;
     if (!prUrl && !summary) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Without a prUrl, summary is required: say what came out of the work and where it is');
     }
+    const problem = prUrl && prUrlProblem(prUrl);
+    if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
     reply(res, store.submitClaim(spaceId, taskId, worker, { prUrl, summary }));
   }
 

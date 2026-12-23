@@ -20,7 +20,7 @@ Preguntas y respuestas: en el harness de cada uno, no en Prism (decisión de Osc
 disponible ──claim──▶ trabajando ──progress──▶ trabajando
                           │  ├─block(reason)──▶ te espera (blocked) ──progress──▶ trabajando
                           │  ├─release────────▶ disponible
-                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked)
+                          │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked. En In review o Done se queda donde está)
                           │  └─otro la mueve a Done o To do▶ fin del reclamo
                           ├─submit(PR)──▶ en revisión (el chip queda como autoría)
                           └─submit(resumen) o el propio agente la mueve a Done──▶ hecha (igual)

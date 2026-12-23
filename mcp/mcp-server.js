@@ -290,7 +290,7 @@ server.tool(
 
 server.tool(
   'kanban_move_task',
-  tools.kanban_move_task.description,
+  `${tools.kanban_move_task.description} Moving an issue you hold to done ends your claim: kanban_submit_task does it too and leaves word of what came out.`,
   tools.kanban_move_task.params,
   withTiming('kanban_move_task', async ({ id, to, spaceId }) => {
     return moveTask(id, to, spaceId);
@@ -404,8 +404,8 @@ server.tool(
 // ---------------------------------------------------------------------------
 // Working an issue. The loop of an agent, from any harness:
 //   find (kanban_find_issues claimable) -> claim -> report progress -> block when it waits
-//   for a person -> submit with the pull request. Any of these calls keeps the claim for 30
-//   minutes more; a blocked claim does not expire.
+//   for a person -> submit, with the pull request or a summary. Any of these calls keeps the
+//   claim for 30 minutes more; a blocked claim does not expire.
 // ---------------------------------------------------------------------------
 
 server.tool(
