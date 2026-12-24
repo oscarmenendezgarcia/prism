@@ -494,7 +494,7 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     // -------------------------------------------------------------------------
     if (SEARCH_ROUTE.test(urlPath)) {
       if (method === 'GET') {
-        return handleSearchTasks(req, res, store, spaceManager);
+        return handleSearchTasks(req, res, store, spacesInReach(req.user));
       }
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }

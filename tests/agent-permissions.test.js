@@ -98,8 +98,10 @@ describe('agentMayRequest', () => {
     assert.equal(agentMayRequest(user, 'POST', `${T}/claim`), true);
     assert.equal(agentMayRequest(user, 'GET', '/api/v1/spaces/ops/board'), false);
     assert.equal(agentMayRequest(user, 'POST', '/api/v1/spaces/ops/tasks/abc/claim'), false);
-    assert.equal(agentMayRequest(user, 'GET', '/api/v1/tasks/search'), false);
-    assert.equal(agentMayRequest(agent(), 'GET', '/api/v1/tasks/search'), true);
+    // The search answers with what is in them (tests/agent-claims.test.js).
+    assert.equal(agentMayRequest(user, 'GET', '/api/v1/tasks/search'), true);
+    assert.equal(agentMayRequest(user, 'POST', '/api/v1/tasks/search'), false);
+    assert.equal(agentMayRequest(user, 'GET', '/api/v1/spaces/ops/tasks/search'), false);
   });
 
   test('the token of a viewer only reads', () => {
