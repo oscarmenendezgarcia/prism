@@ -50,10 +50,10 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
       void useWaitingStore.getState().refresh();
       onAnswered();
     } catch (err) {
+      // Only now: once answered there is nothing to press again.
+      setBusy(false);
       showToast(err instanceof Error ? err.message : 'It could not be answered', 'error');
       requestAnimationFrame(() => { if (pressed instanceof HTMLElement) pressed.focus(); });
-    } finally {
-      setBusy(false);
     }
   };
 

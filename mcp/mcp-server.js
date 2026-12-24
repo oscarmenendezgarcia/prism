@@ -457,7 +457,7 @@ registerTool(
 const NEXT_STEP = {
   review:   'Read the issue with kanban_get_task (its comments, prUrl and artifacts) and check the work. Then call kanban_answer_task with approved: true, or approved: false and what has to change in text.',
   question: 'Answer it: kanban_answer_task with your answer in text.',
-  answered: 'Your question has its answer, in text: go on, and call kanban_report_progress.',
+  answered: 'Your question has its answer, in text. If you hold the issue, go on and call kanban_report_progress; if not, leave it.',
   returned: 'Your work was sent back, with the reason in text: kanban_claim_task, read all its comments, fix it and submit it again.',
 };
 

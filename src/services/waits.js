@@ -30,8 +30,8 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
 
 /**
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
- * them may have changed: no question without its blocked claim, nothing to review or fix in an
- * issue that is done, and a question for each claim blocked meanwhile.
+ * them may have changed: no question without its blocked claim, no review outside the work in
+ * progress, nothing sent back that is not to do, and a question for each claim blocked meanwhile.
  */
 function addWaitsSchema(db) {
   db.exec(`
@@ -48,8 +48,10 @@ function addWaitsSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_task_waits_member ON task_waits(member_id);
     DELETE FROM task_waits WHERE kind IN ('question', 'answered')
       AND task_id NOT IN (SELECT task_id FROM task_claims WHERE state = 'blocked');
-    DELETE FROM task_waits WHERE kind IN ('review', 'returned')
-      AND task_id IN (SELECT id FROM tasks WHERE column = 'done');
+    DELETE FROM task_waits WHERE kind = 'review'
+      AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'in-progress');
+    DELETE FROM task_waits WHERE kind = 'returned'
+      AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'todo');
     INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, text, created_at)
       SELECT task_id, 'question', member_id, member_name, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
   `);
