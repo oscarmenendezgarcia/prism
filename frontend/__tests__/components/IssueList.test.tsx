@@ -192,6 +192,14 @@ describe('IssueList', () => {
 });
 
 describe('FilterBar', () => {
+  it('the three views follow one rule: icon and word show or hide alike', () => {
+    render(<FilterBar />);
+    const looks = ['board', 'list', 'artifacts'].map((id) => [...screen.getByTestId(`view-${id}`).children].map((c) => c.className));
+    expect(looks[1]).toEqual(looks[0]);
+    expect(looks[2]).toEqual(looks[0]);
+    expect(looks[0][1]).toContain('min-[375px]:not-sr-only');
+  });
+
   it('switches the view', () => {
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('view-board'));

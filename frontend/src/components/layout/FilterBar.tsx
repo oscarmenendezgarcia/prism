@@ -88,9 +88,9 @@ export function FilterBar() {
             data-testid={`view-${id}`}
             className={`${segment(view === id)} gap-1 sm:gap-1.5 px-2 sm:px-3.5`}
           >
-            <span className={SEGMENT_ICON} aria-hidden="true">{icon}</span>
-            {/* On a phone the views the board leads to keep their word; the library, its icon. */}
-            <span className={id === 'artifacts' ? 'sr-only lg:not-sr-only' : 'sr-only min-[360px]:not-sr-only'}>{label}</span>
+            {/* The three alike, whatever fits: icon and word; on a narrower phone the word; on the narrowest, the icon. */}
+            <span className={`${SEGMENT_ICON} min-[375px]:max-[440px]:hidden`} aria-hidden="true">{icon}</span>
+            <span className="sr-only min-[375px]:not-sr-only">{label}</span>
           </button>
         ))}
       </div>
