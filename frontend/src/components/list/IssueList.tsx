@@ -5,9 +5,9 @@
 
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ListSortField, Status, Task } from '@/types';
+import type { IssueWait, ListSortField, Status, Task } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit } from '@/stores/useAuthStore';
+import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { BULK_MAX, useListStore } from '@/stores/useListStore';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { getGradient, getInitial } from '@/utils/avatar';
@@ -16,7 +16,8 @@ import { hasFilters } from '@/utils/issueFilters';
 import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
-import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerView } from '@/utils/workers';
+import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
+import { isYours, waitLeadTone, waitLine } from '@/utils/waits';
 import { BulkBar } from './BulkBar';
 
 /** Must match the h-11 of a row. */
@@ -65,28 +66,33 @@ function Agent({ task }: { task: Task }) {
   const who = task.worker ?? task.lastWorker;
   if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
   const details = task.worker
-    ? [task.worker.state === 'blocked' && task.worker.blockReason ? task.worker.blockReason : `Last signal ${formatRelativeTime(task.worker.lastSeenAt, now)}`]
+    ? [`Last signal ${formatRelativeTime(task.worker.lastSeenAt, now)}`]
     : undefined;
   return <WorkerChip worker={who} view={task.worker ? workerView(task.worker, now) : undefined} details={details} compact />;
 }
 
-/** When the agent last gave a sign, with its state in words; why it waits for a person, if it does. */
+/** Whom the issue waits for, and for what. */
+function WaitText({ wait }: { wait: IssueWait }) {
+  const me = useAuthStore((s) => s.status?.user);
+  const line = waitLine(wait, me);
+  return <span className={`truncate ${waitLeadTone(isYours(wait, me))}`} title={line} data-testid="row-wait">{line}</span>;
+}
+
+/** Whom it waits for and since when; else, when its agent last gave a sign, with its state in words. */
 function Signal({ task }: { task: Task }) {
-  const now = useNow(60_000, Boolean(task.worker));
-  if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
-  const view = workerView(task.worker, now);
-  if (view === 'blocked') {
-    const line = workerStateLine(task.worker, view);
+  const now = useNow(60_000, Boolean(task.worker || task.waitingFor));
+  if (task.waitingFor) {
     return (
-      <span className={`flex min-w-0 text-xs ${WORKER_STATE_TONE.blocked}`} title={line}>
-        <span className="truncate">{line}</span>
-        <span className="flex-shrink-0 whitespace-pre"> · {formatRelativeTime(task.worker.lastSeenAt, now)}</span>
+      <span className="flex min-w-0 text-xs">
+        <WaitText wait={task.waitingFor} />
+        <span className="flex-shrink-0 whitespace-pre text-text-secondary"> · {formatRelativeTime(task.waitingFor.since, now)}</span>
       </span>
     );
   }
+  if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
-      {WORKER_STATE_TEXT[view]} · {formatRelativeTime(task.worker.lastSeenAt, now)}
+      {WORKER_STATE_TEXT[workerView(task.worker, now)]} · {formatRelativeTime(task.worker.lastSeenAt, now)}
     </span>
   );
 }
@@ -133,13 +139,15 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
         >
           {task.title}
         </button>
-        <span className={`${hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
-          <span className="sm:hidden flex items-center gap-1.5 min-w-0">
+        {/* What the columns hidden at this width would say: Status (sm), Agent (lg), Last signal (2xl). */}
+        <span className={`${task.waitingFor ? '2xl:hidden' : hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
+          <span className={`sm:hidden flex items-center gap-1.5 ${task.waitingFor ? 'flex-shrink-0' : 'min-w-0'}`}>
             <span className="tabular-nums">{task.key}</span>
             {status && <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
             <span className="truncate">{status?.name}</span>
           </span>
-          {hasAgent && <span className="flex min-w-0 shrink" data-testid="row-agent"><Agent task={task} /></span>}
+          {task.waitingFor ? <WaitText wait={task.waitingFor} />
+            : hasAgent && <span className="flex min-w-0 shrink" data-testid="row-agent"><Agent task={task} /></span>}
         </span>
       </td>
       <td className="hidden sm:table-cell px-2 text-xs text-text-primary">

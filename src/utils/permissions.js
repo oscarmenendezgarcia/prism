@@ -33,8 +33,8 @@ const RULES = [
   ['POST',           new RegExp(`^${ISSUE}/comments$`), 'member'],
   ['PATCH',          new RegExp(`^${ISSUE}/comments/[^/]+$`), 'member'],
   ['POST',           new RegExp(`^${ISSUE}/(run|request-changes|close|pr)$`), 'member'],
-  // What an agent does on an issue it takes, which a member may also do for it.
-  ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|submit)$`), 'member'],
+  // What an agent does on an issue it takes, and the answer of whoever an issue waits for.
+  ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|submit|answer)$`), 'member'],
   ['DELETE',         new RegExp(`^${ISSUE}/claim$`), 'member'],
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
   // Uploading a document to a space. Deleting one stays an admin's.
@@ -81,7 +81,7 @@ const AGENT_READS = [
   new RegExp(`^${AGENT_SPACE}/tasks(?:/.*)?$`),
   new RegExp(`^${AGENT_SPACE}/artifacts(?:/[^/]+(?:/(?:content|text))?)?$`),
   /^\/api\/v1\/issues\/[^/]+$/,
-  /^\/api\/v1\/(?:worker-harnesses|auth\/status|agent-instructions)$/,
+  /^\/api\/v1\/(?:worker-harnesses|auth\/status|agent-instructions|waiting)$/,
 ];
 const AGENT_WRITES = [
   ['POST',      new RegExp(`^${AGENT_SPACE}/tasks$`)],
@@ -89,7 +89,7 @@ const AGENT_WRITES = [
   ['PUT PATCH', new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/attachments$`)],
   ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments$`)],
   ['PATCH',     new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/comments/[^/]+$`)],
-  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|submit)$`)],
+  ['POST',      new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/(?:claim|progress|block|submit|answer)$`)],
   ['DELETE',    new RegExp(`^${AGENT_SPACE}/tasks/[^/]+/claim$`)],
   ['POST',      new RegExp(`^${AGENT_SPACE}/artifacts$`)],
 ];

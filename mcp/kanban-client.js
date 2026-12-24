@@ -429,12 +429,21 @@ export function reportProgress({ id, spaceId, text }) {
   return request('POST', `${taskPath(spaceId, id)}/progress`, { text });
 }
 
-export function blockTask({ id, spaceId, reason }) {
-  return request('POST', `${taskPath(spaceId, id)}/block`, { reason });
+export function blockTask({ id, spaceId, reason, waitsFor }) {
+  return request('POST', `${taskPath(spaceId, id)}/block`, { reason, ...(waitsFor && { waitsFor }) });
 }
 
-export function submitTask({ id, spaceId, prUrl, summary }) {
-  return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }) });
+export function submitTask({ id, spaceId, prUrl, summary, reviewer }) {
+  return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }), ...(reviewer && { reviewer }) });
+}
+
+export function answerTask({ id, spaceId, approved, text }) {
+  return request('POST', `${taskPath(spaceId, id)}/answer`, { approved, text });
+}
+
+/** All that waits for whoever the token is of, in every space it reaches. */
+export function listWaiting() {
+  return request('GET', '/waiting');
 }
 
 export function releaseTask({ id, spaceId, reason }) {

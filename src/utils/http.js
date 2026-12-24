@@ -130,6 +130,20 @@ function readWorker(req, claimed = {}) {
   };
 }
 
+/**
+ * Who asks, as whom an issue can wait for: a member, in person or through an agent (`worker`),
+ * which never has the rights of an admin.
+ *
+ * @param {import('http').IncomingMessage} req
+ * @param {{ harness?: string }} [claimed] - What a client without accounts says: with a harness, it is an agent.
+ * @returns {{ id: string, name: string, isAdmin: boolean, worker: object|null }}
+ */
+function readMember(req, claimed = {}) {
+  const name = readActor(req);
+  const worker = req.user?.agent || (req.user?.unverified && claimed.harness) ? readWorker(req, claimed) : null;
+  return { id: req.user?.unverified ? `local:${name}` : req.user.id, name, isAdmin: !worker && req.user.role === 'admin', worker };
+}
+
 /** Bodies already asked for: a request can only be read once. */
 const bodies = new WeakMap();
 
@@ -184,4 +198,4 @@ function parseBodyWithLimit(req, maxBytes) {
 }
 
 module.exports = {
-  readActor, readWorker, sendJSON, sendJSONWithETag, sendError, acceptsGzip, parseBody, parseBodyWithLimit };
+  readActor, readMember, readWorker, sendJSON, sendJSONWithETag, sendError, acceptsGzip, parseBody, parseBodyWithLimit };

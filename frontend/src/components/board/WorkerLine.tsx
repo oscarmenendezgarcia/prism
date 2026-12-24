@@ -1,7 +1,7 @@
 /**
  * The agent of a card («B · Papel»): one row with a dot for its state, the monogram of its
- * harness, «Codex · Pam» and how long ago it gave a sign; under it, its last note in one line, or
- * the question it waits on in an amber box (the person answers it in its own harness).
+ * harness, «Codex · Pam» and how long ago it gave a sign; under it, its last note in one line.
+ * Whom the issue waits for, and for what, is WaitNote's.
  * After it delivers: who did, in grey, and the pull request. The state is also in words, never in
  * the colour alone.
  */
@@ -10,14 +10,7 @@ import type { Task, WorkerIdentity } from '@/types';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerTitle, workerView, type WorkerView } from '@/utils/workers';
-
-/** The tone of the line around a card an agent holds: green while it works, amber while it waits. */
-export function agentTone(task: Pick<Task, 'worker'>, now = Date.now()): 'working' | 'waiting' | null {
-  if (!task.worker) return null;
-  const view = workerView(task.worker, now);
-  return view === 'working' ? 'working' : view === 'blocked' ? 'waiting' : null;
-}
+import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerTitle, workerView, type WorkerView } from '@/utils/workers';
 
 const DOT: Record<WorkerView, string> = {
   working: 'bg-success-dot motion-safe:animate-run-pulse',
@@ -59,16 +52,7 @@ export function WorkerLine({ task }: { task: Task }) {
           <span className="sr-only">{`${worker.harnessLabel} · ${worker.member.name}, ${state}`}</span>
           <time data-testid="worker-time" dateTime={worker.lastSeenAt} className="ml-auto pl-1.5 flex-shrink-0 text-xs text-text-tertiary whitespace-nowrap">{seen}</time>
         </div>
-        {view === 'blocked' ? (
-          <p
-            data-testid="worker-status"
-            className="mt-[7px] px-2.5 py-[7px] rounded-note bg-warning-container text-warning-ink text-[12.5px] leading-[1.4] line-clamp-2"
-            title={workerStateLine(worker, view)}
-          >
-            <b className={`font-bold ${WORKER_STATE_TONE.blocked}`}>{WORKER_STATE_TEXT.blocked}{worker.blockReason ? ':' : ''}</b>
-            {worker.blockReason ? ` ${worker.blockReason}` : ''}
-          </p>
-        ) : progress ? (
+        {progress ? (
           <p data-testid="worker-status" className={`min-w-0 mt-[3px] text-[12.5px] leading-[1.4] line-clamp-1 break-words ${WORKER_STATE_TONE.working}`}>
             <span data-testid="worker-progress" title={progress}>{progress}</span>
           </p>
@@ -113,29 +97,4 @@ export function WorkerLine({ task }: { task: Task }) {
     );
   }
   return null;
-}
-
-/**
- * The chip and, under it, its state, for the top of a detail on mobile. The chip keeps its own
- * line so it never shrinks; the state below takes two lines at most.
- */
-export function WorkerLineCompact({ task }: { task: Task }) {
-  const now = useNow(60_000, Boolean(task.worker));
-  const who = task.worker ?? task.lastWorker;
-  if (!who) return null;
-  const view = task.worker ? workerView(task.worker, now) : undefined;
-  const seen = task.worker ? formatRelativeTime(task.worker.lastSeenAt, now) : '';
-  const state = view === 'blocked'
-    ? `${workerStateLine(task.worker!, view)} · ${seen}`
-    : view ? `${WORKER_STATE_TEXT[view]} · ${seen}` : `Delivered ${formatRelativeTime(task.lastWorker!.submittedAt, now)}`;
-  return (
-    <span className="flex flex-col items-start gap-1 min-w-0 text-left" data-testid="worker-line-compact">
-      <span data-testid="worker-chip" data-state={view ?? 'authorship'} className="flex items-center gap-[7px] flex-shrink-0 max-w-full">
-        {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />}
-        <WorkerMark worker={who} />
-        <AgentName who={who} quiet={!view} />
-      </span>
-      <span data-testid="worker-line-compact-state" className={`line-clamp-2 text-xs leading-snug ${view ? WORKER_STATE_TONE[view] : 'text-text-secondary'}`}>{state}</span>
-    </span>
-  );
 }

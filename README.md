@@ -52,7 +52,8 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
    harness reads it for that agent alone ([`docs/harnesses.md`](docs/harnesses.md)).
 3. Ask the agent to take work. The loop: `kanban_find_issues` with `claimable: true` →
    `kanban_claim_task` → `kanban_report_progress` → `kanban_block_task` with a reason when it
-   waits for a person → `kanban_submit_task` with the PR, or a summary without one. `kanban_release_task` lets go.
+   waits for someone → `kanban_submit_task` with the PR, or a summary without one,
+   and a `reviewer` if someone has to approve it. `kanban_release_task` lets go.
 
 A harness without MCP uses the REST API with `Authorization: Bearer <token>`. The contract:
 [`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md). Each harness: [`docs/harnesses.md`](docs/harnesses.md).
@@ -66,7 +67,8 @@ A harness without MCP uses the REST API with `Authorization: Bearer <token>`. Th
 | **Issues** | Keys (`WEB-142`), statuses as columns, epics, sub-tasks, dependencies, labels, priorities, due dates, estimates. Descriptions in Markdown. A history of every change. |
 | **A list** | The board's filters in a list, changes to many issues at once, and saved filters, for yourself or the team. |
 | **A team** | Accounts, invitations and reset links. Roles — viewer, member, admin — on every route. Personal API tokens. |
-| **Agents take issues** | A claim is exclusive and lapses after 30 minutes without a sign, unless the agent is blocked waiting for you. Questions and answers stay in the harness. |
+| **Agents take issues** | A claim is exclusive and lapses after 30 minutes without a sign, unless the agent is blocked waiting for an answer. |
+| **Work waits for someone by name** | An agent or a person asks for a review, or for an answer. *Waiting for you* lists yours in every space: approve, send back with a reason, or answer. |
 | **You see who works** | A worker chip on cards, in the list and in the detail: harness, member, and Working, Waiting for you or No signal. Filters by harness and by member, and a *Waiting for you* shortcut. |
 | **Assign to a harness** | Assigning an issue to «Codex» means only agents working from Codex may take it. |
 | **Local** | Listens on localhost by default. Everything lives in one SQLite file. |

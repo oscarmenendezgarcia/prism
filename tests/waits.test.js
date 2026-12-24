@@ -1,0 +1,413 @@
+'use strict';
+
+/**
+ * Whom an issue waits for, on a server with real accounts: a review asked for on handing in, a
+ * block that names someone, and the one list where each finds what waits for them.
+ * Run with: node --test tests/waits.test.js
+ */
+
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs   = require('fs');
+const os   = require('os');
+const path = require('path');
+const Database = require('better-sqlite3');
+
+const { startServer } = require('../server');
+
+const PASSWORD = 'correct horse battery';
+
+/** Ana is the admin; Iris and Hefesto work through agents, Bea in person; Carlos only looks. */
+async function team() {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-waits-'));
+  const server = startServer({ port: 0, dataDir, silent: true });
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+
+  async function send(method, url, body, headers) {
+    const res = await fetch(`${base}${url}`, {
+      method, headers: { ...headers, ...(body && { 'Content-Type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, json: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
+  }
+  /** Who calls: `ok` gives the answer, and fails if it is not a good one. */
+  const caller = (name, id, headers) => {
+    const call = (method, url, body) => send(method, url, body, headers);
+    const ok = async (method, url, body) => {
+      const res = await call(method, url, body);
+      assert.ok(res.status < 300, `${name}: ${method} ${url} → ${res.status} ${JSON.stringify(res.json)}`);
+      return res.json;
+    };
+    return { name, id, call, ok, waiting: async () => (await ok('GET', '/waiting')).waiting };
+  };
+
+  const setupCode = fs.readFileSync(path.join(dataDir, 'setup-code'), 'utf8').trim();
+  const setup = await send('POST', '/auth/setup', { name: 'Ana', email: 'ana@example.com', password: PASSWORD, setupCode });
+  const ana = caller('Ana', setup.json.user.id, { Cookie: setup.cookie });
+  const join = async (name, role = 'member') => {
+    const invite = await ana.ok('POST', '/invites', { email: `${name.normalize('NFD').replace(/\W/g, '')}@example.com`, role });
+    const res = await send('POST', `/auth/links/${invite.path.split('/').pop()}`, { name, password: PASSWORD });
+    return caller(name, res.json.user.id, { Cookie: res.cookie });
+  };
+  const agentOf = async (person, options = {}) => {
+    const { secret } = await person.ok('POST', '/tokens', { kind: 'agent', harness: 'codex', ...options });
+    return caller(person.name, person.id, { Authorization: `Bearer ${secret}` });
+  };
+  const space = await ana.ok('POST', '/spaces', { name: 'Web', key: 'WEB' });
+  const ops = await ana.ok('POST', '/spaces', { name: 'Ops', key: 'OPS' });
+  const [iris, hefesto, bea, carlos] = [await join('Iris'), await join('Hefesto'), await join('Bea'), await join('Carlos', 'viewer')];
+
+  const at = (issue, rest = '') => `/spaces/${issue.spaceId ?? space.id}/tasks/${issue.id}${rest}`;
+  const issue = (title, fields) => ana.ok('POST', `/spaces/${space.id}/tasks`, { title, type: 'chore', ...fields });
+  const see = (one) => ana.ok('GET', at(one));
+  return {
+    server, dataDir, ana, bea, carlos, join, agentOf, space, ops, at, issue, see,
+    people: { iris, hefesto },
+    iris: await agentOf(iris), hefesto: await agentOf(hefesto),
+    /** An issue Iris has taken. */
+    async taken(title) {
+      const one = await issue(title);
+      await this.iris.ok('POST', at(one, '/claim'), {});
+      return one;
+    },
+    async inReview(title, reviewer = 'Hefesto') {
+      const one = await this.taken(title);
+      return this.iris.ok('POST', at(one, '/submit'), { summary: `${title}, ready`, reviewer });
+    },
+    history: async (one) => (await ana.ok('GET', at(one, '/history'))).history.map((h) => [h.actor, h.field, h.oldValue, h.newValue]),
+    async close() {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      server._store.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
+describe('handing in for a review', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(() => t.close());
+
+  test('there and back: sent back with the reason, handed in again, approved', async () => {
+    const card = await t.taken('Plan');
+    const handed = await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'Plan in plan.md', reviewer: 'Hefesto' });
+    assert.equal(handed.statusId, 'in-review');
+    assert.equal(handed.worker, null);
+    assert.equal(handed.lastWorker.member.name, 'Iris', 'who did it is not lost');
+    assert.equal(handed.assigned, 'Iris');
+    assert.deepEqual([handed.waitingFor.kind, handed.waitingFor.member.name, handed.waitingFor.from.name, handed.waitingFor.text], ['review', 'Hefesto', 'Iris', 'Plan in plan.md']);
+
+    const [found] = await t.hefesto.waiting();
+    assert.deepEqual([found.key, found.spaceId, found.kind, found.from.name], [card.key, t.space.id, 'review', 'Iris']);
+    assert.deepEqual(await t.iris.waiting(), []);
+
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { approved: false })).json.error.message, 'text is required to send the work back: what has to change.');
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Fine' })).json.error.message, 'approved is required: true approves the work, false sends it back.');
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { approved: 'yes' })).status, 400);
+    assert.equal((await t.see(card)).statusId, 'in-review', 'none of those did anything');
+
+    const back = await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: false, text: 'The rollback is missing' });
+    assert.equal(back.category, 'todo');
+    assert.equal(back.assigned, 'Iris');
+    assert.deepEqual(await t.hefesto.waiting(), []);
+    const [returned] = await t.iris.waiting();
+    assert.deepEqual([returned.kind, returned.from.name, returned.text], ['returned', 'Hefesto', 'The rollback is missing']);
+
+    assert.equal((await t.iris.ok('POST', t.at(card, '/claim'), {})).waitingFor, undefined, 'on it again');
+    await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'With a rollback', reviewer: 'Hefesto' });
+    const done = await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: true, text: 'Signed' });
+    assert.equal(done.category, 'done');
+    assert.equal(done.waitingFor, undefined);
+    assert.equal(done.lastWorker.member.name, 'Iris');
+    assert.deepEqual(done.comments.map((c) => [c.author, c.text]), [['Iris', 'Plan in plan.md'], ['Hefesto', 'The rollback is missing'], ['Iris', 'With a rollback'], ['Hefesto', 'Signed']]);
+    const history = await t.history(card);
+    assert.ok(history.some(([who, what, whose, why]) => who === 'Hefesto' && what === 'returned' && whose === 'Iris' && why === 'The rollback is missing'));
+    assert.ok(history.some(([who, what, whose]) => who === 'Hefesto' && what === 'approved' && whose === 'Iris'));
+    assert.deepEqual([...await t.iris.waiting(), ...await t.hefesto.waiting()], []);
+  });
+
+  test('without a reviewer nothing changes: done, or in review with a pull request', async () => {
+    const plain = await t.taken('Plain');
+    assert.equal((await t.iris.ok('POST', t.at(plain, '/submit'), { summary: 'Done' })).category, 'done');
+    const pr = await t.taken('With a PR');
+    const handed = await t.iris.ok('POST', t.at(pr, '/submit'), { prUrl: 'https://github.com/a/b/pull/1' });
+    assert.equal(handed.statusId, 'in-review');
+    assert.equal(handed.waitingFor, undefined);
+    assert.equal((await t.iris.ok('PUT', t.at(pr, '/move'), { to: 'done' })).task.category, 'done', 'its own agent still closes it once merged');
+  });
+
+  test('with a reviewer it still says what came out, and keeps the pull request', async () => {
+    const card = await t.taken('Both');
+    assert.equal((await t.iris.call('POST', t.at(card, '/submit'), { reviewer: 'Hefesto' })).status, 400);
+    const handed = await t.iris.ok('POST', t.at(card, '/submit'), { reviewer: 'Hefesto', prUrl: 'https://github.com/a/b/pull/2' });
+    assert.equal(handed.prUrl, 'https://github.com/a/b/pull/2');
+    assert.equal(handed.waitingFor.kind, 'review');
+  });
+
+  test('a name nobody has is an error with the ones there are, and nothing is handed in', async () => {
+    const card = await t.taken('Misspelt');
+    for (const [reviewer, why] of [['Hefasto', "'Hefasto' is not on the team"], ['Carlos', 'Carlos cannot work on this space'], ['codex', "'codex' is not on the team"]]) {
+      const res = await t.iris.call('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer });
+      assert.equal(res.status, 400);
+      assert.equal(res.json.error.code, 'UNKNOWN_TEAMMATE');
+      assert.equal(res.json.error.message, `${why}. Nothing was done. Use one of: Ana, Bea, Hefesto, Iris.`);
+    }
+    const same = await t.see(card);
+    assert.equal(same.worker.member.name, 'Iris');
+    assert.equal(same.comments, undefined);
+    assert.equal((await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: ' hefesto ' })).waitingFor.member.name, 'Hefesto', 'case does not matter');
+  });
+
+  test('accents do not matter; agents that cannot see the space, and accounts turned off, do', async () => {
+    const pigmalion = await t.join('Pigmalión');
+    await t.agentOf(pigmalion, { spaceIds: [t.ops.id] });
+    const card = await t.taken('For Pigmalión');
+    const res = await t.iris.call('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Pigmalion' });
+    assert.match(res.json.error.message, /^Pigmalión cannot work on this space\. .* Use one of: Ana, Bea, Hefesto, Iris\.$/);
+    await t.agentOf(pigmalion, { spaceIds: [t.space.id] });
+    assert.equal((await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Pigmalion' })).waitingFor.member.name, 'Pigmalión');
+    await t.ana.ok('PATCH', `/users/${pigmalion.id}`, { active: false });
+    const other = await t.taken('Too late');
+    assert.equal((await t.iris.call('POST', t.at(other, '/submit'), { summary: 'Ready', reviewer: 'Pigmalión' })).status, 400);
+    assert.equal((await t.ana.ok('POST', t.at(card, '/answer'), { approved: true })).category, 'done', 'an admin answers for who is gone');
+  });
+
+  test('only the reviewer or an admin approves, by answering or by moving it to done', async () => {
+    const card = await t.inReview('Signed by one');
+    for (const [who, status, code] of [[t.iris, 403, 'OWN_WORK'], [t.people.iris, 403, 'NOT_YOURS_TO_ANSWER'], [t.bea, 403, 'NOT_YOURS_TO_ANSWER'], [t.carlos, 403, 'FORBIDDEN']]) {
+      const res = await who.call('POST', t.at(card, '/answer'), { approved: true });
+      assert.deepEqual([res.status, res.json.error.code], [status, code], who.name);
+    }
+    for (const who of [t.iris, t.bea]) {
+      const res = await who.call('PUT', t.at(card, '/move'), { to: 'done' });
+      assert.deepEqual([res.status, res.json.error.code], [409, 'REVIEW_PENDING']);
+    }
+    const bulk = await t.bea.call('PATCH', `/spaces/${t.space.id}/tasks/bulk`, { ids: [card.id], changes: { statusId: 'done' } });
+    assert.deepEqual([bulk.status, bulk.json.error.code], [409, 'REVIEW_PENDING']);
+    assert.equal((await t.see(card)).statusId, 'in-review');
+
+    await t.hefesto.ok('PUT', t.at(card, '/move'), { to: 'done' });
+    assert.ok((await t.history(card)).some(([who, what]) => who === 'Hefesto' && what === 'approved'), 'moving it is approving it, and says so');
+    const byAdmin = await t.inReview('Signed by the admin');
+    await t.ana.ok('PATCH', `/spaces/${t.space.id}/tasks/bulk`, { ids: [byAdmin.id], changes: { statusId: 'done' } });
+    assert.ok((await t.history(byAdmin)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Iris'));
+    assert.ok(!(await t.hefesto.waiting()).some((w) => [card.key, byAdmin.key].includes(w.key)));
+  });
+
+  test('an agent never approves for its own member, who can do it in person, and the history shows it', async () => {
+    const agent = await t.agentOf(t.ana);
+    const card = await t.issue('Of my own agent');
+    await agent.ok('POST', t.at(card, '/claim'), {});
+    await agent.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Ana' });
+    assert.deepEqual(await agent.waiting(), [], 'it is not told of what it cannot answer');
+    assert.equal((await t.ana.waiting())[0].key, card.key);
+    const res = await agent.call('POST', t.at(card, '/answer'), { approved: true });
+    assert.deepEqual([res.status, res.json.error.message], [403, 'This is your own work: a person has to approve it.']);
+    await t.ana.ok('POST', t.at(card, '/answer'), { approved: true });
+    const approved = (await t.history(card)).find(([, what]) => what === 'approved');
+    assert.deepEqual(approved, ['Ana', 'approved', 'Ana', null]);
+  });
+
+  test('in review nobody claims it, and taking it back ends the review and says so', async () => {
+    const card = await t.inReview('Taken back');
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/claim'), {})).json.error.code, 'NOT_CLAIMABLE');
+    await t.iris.ok('PUT', t.at(card, '/move'), { to: 'todo' });
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    assert.ok((await t.history(card)).some(([who, what, whom]) => who === 'Iris' && what === 'review-dropped' && whom === 'Hefesto'));
+    assert.ok(!(await t.hefesto.waiting()).some((w) => w.key === card.key));
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { approved: true })).json.error.code, 'NOT_WAITING');
+  });
+
+  test('a person asks for a review too, of their work or of what an agent delivered', async () => {
+    const card = await t.issue('By hand');
+    const asked = await t.bea.ok('POST', t.at(card, '/submit'), { reviewer: 'Hefesto', summary: 'Have a look' });
+    assert.deepEqual([asked.statusId, asked.waitingFor.from.name, asked.waitingFor.text], ['in-review', 'Bea', 'Have a look']);
+    await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: false, text: 'Not yet' });
+    assert.equal((await t.bea.waiting()).find((w) => w.key === card.key).kind, 'returned');
+
+    const delivered = await t.taken('Delivered with a PR');
+    await t.iris.ok('POST', t.at(delivered, '/submit'), { prUrl: 'https://github.com/a/b/pull/3' });
+    const given = await t.ana.ok('POST', t.at(delivered, '/submit'), { reviewer: 'Bea' });
+    assert.equal(given.waitingFor.from.name, 'Iris', 'it goes back to who did it');
+    assert.equal((await t.ana.ok('POST', t.at(delivered, '/submit'), { reviewer: 'Hefesto' })).waitingFor.member.name, 'Hefesto', 'and can be given to another');
+
+    const taken = await t.bea.call('POST', t.at(delivered, '/submit'), { reviewer: 'Bea' });
+    assert.deepEqual([taken.status, taken.json.error.code], [403, 'NOT_YOURS_TO_ANSWER'], 'nobody takes the review of another to approve it');
+
+    const held = await t.taken('Still at it');
+    assert.equal((await t.ana.call('POST', t.at(held, '/submit'), { reviewer: 'Bea' })).json.error.code, 'CLAIMED');
+    const epic = await t.issue('Epic', { type: 'epic' });
+    assert.equal((await t.ana.call('POST', t.at(epic, '/submit'), { reviewer: 'Bea' })).json.error.code, 'NOT_REVIEWABLE');
+    assert.equal((await t.bea.call('POST', t.at(held, '/submit'), { summary: 'x' })).status, 403, 'without a reviewer it is for agents, as before');
+  });
+
+  test('a status that becomes done approves what was in review there', async () => {
+    const { statuses } = (await t.ana.ok('GET', '/spaces')).find((s) => s.id === t.space.id);
+    const card = await t.inReview('In a status that changes');
+    const as = (category) => t.ana.ok('PUT', `/spaces/${t.space.id}/statuses`, { statuses: statuses.map((s) => (s.id === 'in-review' ? { ...s, category } : s)) });
+    await as('done');
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    assert.ok((await t.history(card)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Iris'));
+    await as('in-progress');
+  });
+
+  test('a space without a review status keeps it in progress, and nobody claims it meanwhile', async () => {
+    const { statuses } = (await t.ana.ok('GET', '/spaces')).find((s) => s.id === t.ops.id);
+    await t.ana.ok('PUT', `/spaces/${t.ops.id}/statuses`, { statuses: statuses.filter((s) => s.id !== 'in-review') });
+    const card = { ...await t.ana.ok('POST', `/spaces/${t.ops.id}/tasks`, { title: 'Ops', type: 'chore' }), spaceId: t.ops.id };
+    await t.iris.ok('POST', t.at(card, '/claim'), {});
+    const handed = await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Hefesto' });
+    assert.deepEqual([handed.statusId, handed.waitingFor.kind], ['in-progress', 'review']);
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/claim'), {})).json.error.code, 'NOT_CLAIMABLE');
+    assert.equal((await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: true })).category, 'done');
+  });
+});
+
+describe('waiting for an answer', () => {
+  let t;
+  before(async () => { t = await team(); });
+  after(() => t.close());
+
+  test('a block names who it waits for; the answer goes back to who asked', async () => {
+    const card = await t.taken('Needs a sign-off');
+    const blocked = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which port is free?', waitsFor: 'Hefesto' });
+    assert.deepEqual([blocked.worker.state, blocked.worker.blockReason], ['blocked', 'Which port is free?'], 'as before');
+    assert.deepEqual([blocked.waitingFor.kind, blocked.waitingFor.member.name], ['question', 'Hefesto']);
+    assert.deepEqual((await t.hefesto.waiting()).map((w) => [w.key, w.kind, w.text]), [[card.key, 'question', 'Which port is free?']]);
+    assert.deepEqual(await t.bea.waiting(), [], 'it is not for any person');
+
+    assert.equal((await t.iris.call('POST', t.at(card, '/answer'), { text: 'Mine' })).json.error.code, 'OWN_WORK');
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), {})).json.error.message, 'text is required: your answer.');
+    const answered = await t.hefesto.ok('POST', t.at(card, '/answer'), { text: '8901' });
+    assert.equal(answered.worker.member.name, 'Iris', 'the agent that asked keeps it');
+    assert.deepEqual((await t.iris.waiting()).map((w) => [w.kind, w.from.name, w.text]), [['answered', 'Hefesto', '8901']]);
+    assert.deepEqual(await t.hefesto.waiting(), []);
+    assert.match((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Again' })).json.error.message, /now it is Iris's turn/);
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Hefesto,answered,Iris,8901'));
+
+    const on = await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Using 8901' });
+    assert.deepEqual([on.worker.state, on.waitingFor], ['working', undefined]);
+    assert.deepEqual(await t.iris.waiting(), []);
+  });
+
+  test('without a name it waits for any person, not for agents', async () => {
+    const card = await t.taken('For whoever');
+    const blocked = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });
+    assert.equal(blocked.waitingFor.member, null);
+    assert.deepEqual((await t.bea.waiting()).map((w) => w.key), [card.key]);
+    assert.deepEqual(await t.hefesto.waiting(), []);
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Blue' })).json.error.code, 'NOT_YOURS_TO_ANSWER');
+    await t.bea.ok('POST', t.at(card, '/answer'), { text: 'Green' });
+    assert.equal((await t.iris.waiting())[0].text, 'Green');
+  });
+
+  test('a wrong name does not block, and letting go ends the question', async () => {
+    const card = await t.taken('Let go');
+    assert.equal((await t.iris.call('POST', t.at(card, '/block'), { reason: 'Hm', waitsFor: 'Nobody' })).json.error.code, 'UNKNOWN_TEAMMATE');
+    assert.equal((await t.see(card)).worker.state, 'working');
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Hm', waitsFor: 'Hefesto' });
+    await t.ana.ok('DELETE', t.at(card, '/claim'), {});
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    assert.deepEqual(await t.hefesto.waiting(), []);
+  });
+
+  test('the list only has the spaces a token sees, the longest wait first, and counts them all', async () => {
+    const first = await t.inReview('First');
+    const second = await t.inReview('Second');
+    const { total, waiting } = await t.hefesto.ok('GET', '/waiting?limit=1');
+    assert.deepEqual([total, waiting.map((w) => w.key)], [2, [first.key]]);
+    assert.equal((await t.hefesto.call('GET', '/waiting?limit=0')).status, 400);
+    const limited = await t.agentOf(t.people.hefesto, { spaceIds: [t.ops.id] });
+    assert.deepEqual(await limited.ok('GET', '/waiting'), { total: 0, waiting: [] });
+    await t.ana.ok('DELETE', t.at(second));
+    assert.equal((await t.hefesto.ok('GET', '/waiting')).total, 1);
+    assert.equal((await fetch(`http://127.0.0.1:${t.server.address().port}/api/v1/waiting`)).status, 401);
+  });
+});
+
+describe('what waits does not come loose', () => {
+  let t;
+  const lease = process.env.PRISM_CLAIM_LEASE_MS;
+  before(async () => { process.env.PRISM_CLAIM_LEASE_MS = '40'; t = await team(); });
+  after(async () => {
+    if (lease === undefined) delete process.env.PRISM_CLAIM_LEASE_MS; else process.env.PRISM_CLAIM_LEASE_MS = lease;
+    await t.close();
+  });
+
+  test('past the lease, a review, a question and its answer stay where they were', async () => {
+    const review = await t.inReview('Review');
+    const question = await t.taken('Question');
+    await t.iris.ok('POST', t.at(question, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    const answered = await t.taken('Answered');
+    await t.iris.ok('POST', t.at(answered, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    await t.hefesto.ok('POST', t.at(answered, '/answer'), { text: 'That one' });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await t.ana.ok('GET', `/spaces/${t.space.id}/board`);
+    assert.deepEqual([(await t.see(review)).statusId, (await t.see(question)).statusId, (await t.see(answered)).statusId], ['in-review', 'in-progress', 'in-progress']);
+    assert.deepEqual((await t.hefesto.waiting()).map((w) => w.kind), ['review', 'question']);
+    assert.deepEqual((await t.iris.waiting()).map((w) => w.kind), ['answered']);
+  });
+
+  test('a claim that ends takes its question with it', async () => {
+    const card = await t.taken('Went on and went quiet');
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Never mind' });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const seen = await t.see(card);
+    assert.deepEqual([seen.category, seen.waitingFor], ['todo', undefined]);
+  });
+
+  test('what waits for someone by name is not idle; what was sent back to do is', async () => {
+    const idle = async () => (await t.ana.ok('GET', `/spaces/${t.space.id}/issues?idleDays=3&sort=key&dir=asc`)).tasks.map((x) => x.title);
+    const back = await t.inReview('Sent back');
+    await t.hefesto.ok('POST', t.at(back, '/answer'), { approved: false, text: 'No' });
+    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    db.exec("UPDATE tasks SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE task_history SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE comments SET created_at = '2026-01-01T00:00:00.000Z'");
+    db.close();
+    const found = await idle();
+    assert.ok(found.includes('Sent back'));
+    assert.ok(!found.includes('Review') && !found.includes('Question'), found.join());
+  });
+});
+
+describe('data from before', () => {
+  test('what an older version changed meanwhile leaves no wait behind', async () => {
+    const t = await team();
+    const [review, question, kept] = [await t.inReview('Review'), await t.taken('Question'), await t.inReview('Kept')];
+    await t.iris.ok('POST', t.at(question, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    db.prepare("UPDATE tasks SET column = 'done', status_id = 'done' WHERE id = ?").run(review.id);
+    db.prepare('DELETE FROM task_claims WHERE task_id = ?').run(question.id);
+    require('../src/services/waits').addWaitsSchema(db);
+    assert.deepEqual(db.prepare('SELECT task_id FROM task_waits').pluck().all(), [kept.id]);
+    db.close();
+    await t.close();
+  });
+
+  test('claims already blocked get their question, once, and nothing else changes', async () => {
+    const t = await team();
+    const card = await t.taken('Old block');
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which key?' });
+    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    db.exec('DROP TABLE task_waits');
+    const before = db.prepare('SELECT id, status_id, column, assigned, updated_at FROM tasks').all();
+    db.close();
+    t.server.closeAllConnections();
+    await new Promise((resolve) => t.server.close(resolve));
+    t.server._store.close();
+
+    const { createStore } = require('../src/services/store');
+    for (const run of [1, 2]) {
+      const store = createStore(t.dataDir);
+      const { waitingFor } = store.getTask(t.space.id, card.id);
+      assert.deepEqual([waitingFor.kind, waitingFor.member, waitingFor.from.name, waitingFor.text], ['question', null, 'Iris', 'Which key?'], `start ${run}`);
+      store.close();
+    }
+    const again = new Database(path.join(t.dataDir, 'prism.db'));
+    assert.deepEqual(again.prepare('SELECT id, status_id, column, assigned, updated_at FROM tasks').all(), before);
+    assert.equal(again.prepare('SELECT COUNT(*) AS n FROM task_waits').get().n, 1);
+    again.close();
+    fs.rmSync(t.dataDir, { recursive: true, force: true });
+  });
+});

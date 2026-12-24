@@ -26,6 +26,7 @@ const { handleCreateComment, handleUpdateComment } = require('../handlers/commen
 const { handleValidate }                 = require('../handlers/fs');
 const { handleSearchTasks }              = require('../handlers/search');
 const { handleArtifacts }                = require('../handlers/artifacts');
+const { handleGetWaiting }               = require('../handlers/waiting');
 const {
   handleStartTaskRun,
   handleListTaskRuns,
@@ -70,6 +71,7 @@ const SEARCH_ROUTE          = /^\/api\/v1\/tasks\/search(\?|$)/;
 const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
 const WORKER_HARNESSES_ROUTE = /^\/api\/v1\/worker-harnesses$/;
+const WAITING_ROUTE         = /^\/api\/v1\/waiting$/;
 const COMMAND_BAR_ROUTE       = /^\/api\/v1\/command-bar$/;
 const COMMAND_BAR_TOOLS_ROUTE = /^\/api\/v1\/command-bar\/tools$/;
 const COMMAND_BAR_INTERPRET_ROUTE = /^\/api\/v1\/command-bar\/interpret$/;
@@ -423,6 +425,11 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     }
 
     // -------------------------------------------------------------------------
+    if (WAITING_ROUTE.test(urlPath)) {
+      if (method === 'GET') return handleGetWaiting(req, res, store, spacesInReach(req.user));
+      return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+    }
+
     // The harnesses an agent token can be made for, and what the board calls them.
     if (WORKER_HARNESSES_ROUTE.test(urlPath)) {
       if (method === 'GET') return sendJSON(res, 200, { harnesses: workerHarnesses(), executor: taskRunner.isEnabled() });

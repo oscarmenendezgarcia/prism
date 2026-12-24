@@ -1205,7 +1205,7 @@ describe('TaskDetailPanel — agents', () => {
     expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
   });
 
-  it('on a phone the agent that has the issue shows in the one column, with why it is waiting', () => {
+  it('on a phone the agent that has the issue shows in the one column, with its state', () => {
     const worker = {
       harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
       branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
@@ -1215,7 +1215,7 @@ describe('TaskDetailPanel — agents', () => {
     // No shortcut to another tab: on a phone the agent is in the Details block, where the reader already is.
     const panel = within(screen.getByTestId('detail-details')).getByTestId('worker-panel');
     expect(within(panel).getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    expect(within(panel).getByTestId('worker-state')).toHaveTextContent('Waiting for you: Which database?');
+    expect(within(panel).getByTestId('worker-state')).toHaveTextContent('Waiting for an answer');
     expect(panel).toHaveTextContent('Codex · Pam');
   });
 

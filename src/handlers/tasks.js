@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { CATEGORIES }                       = require('../constants');
-const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor, readWorker } = require('../utils/http');
+const { sendJSON, sendJSONWithETag, sendError, parseBody, readActor, readMember, readWorker } = require('../utils/http');
 const { createClaimHandlers } = require('./claims');
 const { agentIsOn, harnessOfIssue, isExecutorAgent } = require('../utils/agents');
 
@@ -63,7 +63,7 @@ const TASK_RANK_ROUTE               = /^\/tasks\/([^/]+)\/rank$/;
 const TASK_ATTACHMENTS_ROUTE        = /^\/tasks\/([^/]+)\/attachments$/;
 const TASK_ATTACHMENT_CONTENT_ROUTE = /^\/tasks\/([^/]+)\/attachments\/(\d+)$/;
 const TASK_HISTORY_ROUTE            = /^\/tasks\/([^/]+)\/history$/;
-const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|submit)$/;
+const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|submit|answer)$/;
 const TASK_SINGLE_ROUTE             = /^\/tasks\/([^/]+)$/;
 
 // ---------------------------------------------------------------------------
@@ -619,6 +619,8 @@ function createApp(spaceId, store) {
         if (guarded && issue.statusId !== target.id && taskRunner.hasActiveRun(issue.id)) {
           return sendError(res, 409, 'TASK_RUN_ACTIVE', `An agent is running ${name}. Stop it before moving the card.`);
         }
+        const unapproved = target?.category === 'done' && store.approvalProblem(issue.id, readMember(req));
+        if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `${name} waits for a review, and moving it to done approves it. ${unapproved.message}`);
         if (clean.addLabels && nextLabels(issue.labels, clean).length > LABELS_MAX_COUNT) {
           return sendError(res, 400, 'VALIDATION_ERROR', `${name} would have more than ${LABELS_MAX_COUNT} labels`);
         }
@@ -852,6 +854,10 @@ function createApp(spaceId, store) {
         return sendError(res, 409, 'TASK_RUN_ACTIVE',
           'An agent is running this task. Stop it before moving the card.');
       }
+
+      // Moving it to done approves its review, which not everyone may do.
+      const unapproved = target.category === 'done' && store.approvalProblem(taskId, readMember(req, body));
+      if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `This issue waits for a review, and moving it to done approves it. ${unapproved.message}`);
 
       // Atomic single-UPDATE move.
       const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req), actorMeta: readWorker(req) });
@@ -1521,7 +1527,7 @@ function createApp(spaceId, store) {
     if (method === 'POST' && claimMatch) {
       const handlers = claimHandlers();
       return { claim: handlers.handleClaim, progress: handlers.handleProgress, block: handlers.handleBlock,
-        submit: handlers.handleSubmit }[claimMatch[2]](req, res, claimMatch[1]);
+        submit: handlers.handleSubmit, answer: handlers.handleAnswer }[claimMatch[2]](req, res, claimMatch[1]);
     }
     const releaseMatch = /^\/tasks\/([^/]+)\/claim$/.exec(taskPath);
     if (method === 'DELETE' && releaseMatch) return claimHandlers().handleRelease(req, res, releaseMatch[1]);

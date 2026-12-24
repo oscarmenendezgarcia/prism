@@ -3,6 +3,7 @@
  * and how a status or a date reads.
  */
 
+import { isOpen } from './waits';
 import type { BoardTasks, Priority, Status, Task, TaskType } from '@/types';
 
 /** The longest title the server takes. */
@@ -126,10 +127,12 @@ export const IDLE_SIGNAL_DAYS = 7;
 
 /**
  * How many whole days an open issue has gone without activity, by the same rule as the filter of
- * the server (idleDays). None for an epic: what moves is what it holds.
+ * the server (idleDays). None for an epic: what moves is what it holds; nor for what waits for the
+ * review or the answer of someone by name, which says so.
  */
 export function daysIdle(task: Task): number {
   if (!task.lastActivityAt || task.category === 'done' || task.type === 'epic') return 0;
+  if (task.waitingFor?.member && isOpen(task.waitingFor)) return 0;
   return Math.floor((Date.now() - Date.parse(task.lastActivityAt)) / 86_400_000);
 }
 

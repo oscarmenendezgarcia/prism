@@ -38,6 +38,7 @@ import type {
   Invite,
   Role,
   User,
+  WaitingIssue,
 } from '@/types';
 
 const API_BASE = '/api/v1';
@@ -151,6 +152,17 @@ export const getWorkerHarnesses = (): Promise<{ harnesses: Array<{ id: WorkerHar
 /** Free an issue an agent holds («Liberar»): it goes back to To do. */
 export const releaseClaim = (spaceId: string, taskId: string, reason?: string): Promise<Task> =>
   apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/claim`, { method: 'DELETE', body: JSON.stringify(reason ? { reason } : {}) });
+
+/** Ask someone to review an issue no agent holds. It goes to review. */
+export const askReview = (spaceId: string, taskId: string, reviewer: string): Promise<Task> =>
+  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/submit`, { method: 'POST', body: JSON.stringify({ reviewer }) });
+
+/** Answer what an issue waits for: its review, approved or not, or a question, with a text. */
+export const answerWait = (spaceId: string, taskId: string, answer: { approved?: boolean; text?: string }): Promise<Task> =>
+  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) });
+
+/** All that waits for whoever is signed in, the longest wait first. */
+export const getWaiting = (): Promise<{ total: number; waiting: WaitingIssue[] }> => apiFetch('/waiting');
 
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });

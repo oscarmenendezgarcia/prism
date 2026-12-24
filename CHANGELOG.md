@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- **An issue says whom it waits for.** Work can be handed in for a review (`reviewer` in
+  `kanban_submit_task`, *Reviewer* on the card): it stays in In review until that person or bot
+  approves it, or sends it back with the reason to whoever did it. A block can name who has to
+  answer (`waitsFor` in `kanban_block_task`). *Waiting for you*, beside the filters, lists what
+  waits for you in every space; a bot has the same in one call, `kanban_waiting_for_me`, and
+  answers with `kanban_answer_task`. Only the reviewer or an admin approves, never an agent its
+  own work, and the history says who did. Without a reviewer nothing changes. (PB-54, PB-55)
 - **A document has versions.** An upload can say which artifact it replaces (`replaces` in
   `kanban_add_artifact` and the API, *New version* on the page of the document) and becomes its
   next version. Artifacts still never change: the library, the issues and the cards show the last

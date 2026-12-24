@@ -4,7 +4,7 @@ import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { STALE_AFTER_MS } from '../../src/utils/workers';
-import type { Task, Worker, LastWorker } from '../../src/types';
+import type { IssueWait, Task, Worker, LastWorker } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({ getTaskForPanel: vi.fn().mockResolvedValue(null) }));
 
@@ -16,6 +16,8 @@ const WORKER: Worker = {
   state: 'working', blockReason: null, branch: 'pam/x', claimedAt: ago(30), lastSeenAt: ago(1), expiresAt: ago(-29), lastProgress: null,
 };
 const TASK: Task = { id: 't1', title: 'Idempotency keys', type: 'feature', assigned: 'Oscar', createdAt: '', updatedAt: '' };
+/** The question of a blocked agent, for any person. */
+const asks = (text: string | null): IssueWait => ({ kind: 'question', member: null, from: WORKER.member, text, since: WORKER.lastSeenAt });
 
 beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 's1', spaces: [SPACE], mutatingTaskIds: new Set<string>(), openDetailPanel: vi.fn() } as never);
@@ -79,9 +81,9 @@ describe('TaskCard with an agent', () => {
   });
 
   it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {
-    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
+    card({ ...TASK, waitingFor: asks('Client or webhook?'), worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    const status = screen.getByTestId('worker-status');
+    const status = screen.getByTestId('wait-note');
     // The question in an amber box under the row; the time stays at the end of the row, so a long
     // reason never cuts it.
     expect(status).toHaveTextContent('Waiting for you: Client or webhook?');
@@ -94,9 +96,9 @@ describe('TaskCard with an agent', () => {
   });
 
   it('should_say_it_waits_for_you_even_without_a_reason', () => {
-    card({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
+    card({ ...TASK, waitingFor: asks(null), worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Waiting for you$/);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent(/^Waiting for you$/);
     expect(screen.getByTestId('worker-time')).toHaveTextContent('2h ago');
   });
 

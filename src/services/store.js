@@ -20,6 +20,7 @@ const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
+const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { agentFromOldName } = require('../utils/agents');
 const { currentActor } = require('../utils/requestActor');
@@ -282,11 +283,11 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
   sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
   (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count,
-  ${LAST_ACTIVITY} AS last_activity_at`;
+  ${LAST_ACTIVITY} AS last_activity_at, ${WAIT_COLUMNS}`;
 // The artifact a task came from goes with it too, how many it produced and when something last
 // happened to it, for the card to say so.
 const SOURCE_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')}`;
-const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${SOURCE_JOIN}`;
+const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${SOURCE_JOIN}`;
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
 function workerOf(row) {
@@ -338,6 +339,8 @@ function rowToTask(row) {
   task.agentsAllowed = row.agents_allowed !== 0;
   task.worker = workerOf(row);
   task.lastWorker = fromJson(row.last_worker) ?? null;
+  const wait = waitOf(row);
+  if (wait) task.waitingFor = wait;
   task.prUrl = row.pr_url ?? null;
   task.sourceArtifactId = row.source_artifact_id ?? null;
   if (row.source_artifact_id && row.source_name != null) {
@@ -799,6 +802,7 @@ function createStore(dataDir) {
   db.exec(API_TOKENS_SQL);
   addAccountColumns(db);
   addAgentSchema(db);
+  addWaitsSchema(db);
   addArtifactSchema(db);
   addCommandBarSchema(db);
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) {
@@ -1146,6 +1150,7 @@ function createStore(dataDir) {
           for (const row of stmts.getTasksByStatus.all(spaceId, id)) {
             recordHistory(row.id, actor, 'category', previous.category, status.category);
             claims.endClaimOnMove(row.id, status.category, { actor });
+            waits.endOnMove(row.id, status.category, { actor });
           }
         }
       });
@@ -1520,7 +1525,7 @@ function createStore(dataDir) {
 
   /**
    * Move a task to another status, last in it. Moving it where it already is does nothing.
-   * Moving it to done or to do may end the claim of an agent: see endClaimOnMove.
+   * Moving it may end the claim of an agent (endClaimOnMove) and what it waits for (waits.endOnMove).
    * Returns the updated task object, or null if not found.
    */
   function moveTask(spaceId, taskId, statusId, { actor, actorMeta } = {}) {
@@ -1542,6 +1547,7 @@ function createStore(dataDir) {
       const from = statuses.find((s) => s.id === row.status_id);
       recordHistory(taskId, actor, 'status', from?.name ?? row.status_id, target.name, actorMeta);
       claims.endClaimOnMove(taskId, target.category, { actor, actorMeta });
+      waits.endOnMove(taskId, target.category, { actor, actorMeta });
       return getTask(spaceId, taskId);
     });
     return move();
@@ -2420,7 +2426,8 @@ function createStore(dataDir) {
   }
 
   const artifacts = createArtifacts({ db, getTask, recordHistory });
-  const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory });
+  const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory });
+  const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory, waits });
 
   return {
     // Space
@@ -2490,9 +2497,14 @@ function createStore(dataDir) {
     reportProgress: claims.progress,
     blockClaim: claims.block,
     submitClaim: claims.submit,
+    askReview: claims.askReview,
     releaseClaim: claims.release,
     renewClaims: claims.renewClaims,
     expireClaims: claims.expireClaims,
+    // Whom an issue waits for
+    answerWait: waits.answer,
+    approvalProblem: waits.approvalProblem,
+    listWaitingFor: waits.listFor,
     // People
     accounts,
     assignees,

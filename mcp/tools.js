@@ -91,7 +91,7 @@ export const tools = {
   // Registered under RULES_TOOL (src/utils/agentInstructions.js), which is this name.
   kanban_agent_rules: {
     description:
-      "Prism's rules for agents: how to work with Prism (card first, claim it, report progress, block it with a reason, deliver with the PR, documents). " +
+      "Prism's rules for agents: how to work with Prism (card first, claim it, report progress, block it with a reason, deliver with the PR, reviews, documents). " +
       'The same text as GET /api/v1/agent-instructions, with what this installation adds. ' +
       'Call it once before your first Prism task in a session, unless these rules are already in your context, and follow them.',
     params: {},
@@ -144,7 +144,7 @@ export const tools = {
       claimable: z.boolean().optional().describe('true: only issues an agent can take now: to do, agents allowed, nobody has them, nothing open they wait for. Start here to find work.'),
       harness:   z.array(z.string()).optional().describe('Issues worked, or delivered, from these harnesses: claude-code, codex, opencode, pi, hermes, codync, cursor, gemini, other.'),
       workingFor: z.array(z.string()).optional().describe('Ids of the members whose agents are working on them now.'),
-      waiting:   z.boolean().optional().describe('true: only issues where an agent waits for a person: it is blocked, with its reason.'),
+      waiting:   z.boolean().optional().describe('true: only issues where an agent is blocked and waits for an answer.'),
       sort:     z.enum(['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created']).optional().describe('Defaults to key.'),
       dir:      z.enum(['asc', 'desc']).optional().describe('Defaults to desc.'),
       offset:   z.number().int().min(0).optional(),
@@ -356,23 +356,41 @@ export const tools = {
   },
   kanban_block_task: {
     description:
-      'Say that you cannot go on without a person, and why: the card shows "Waiting for you" with your reason. Ask your question in your own harness, where the person answers you; Prism does not carry it. ' +
+      'Say that you cannot go on until someone answers, and why. With `waitsFor`, that person or bot finds your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. ' +
       'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
     params: {
       id:     workIdSchema,
       spaceId: spaceIdSchema,
       reason: z.string().describe('What you wait for, in a line (max 1000 characters).'),
+      waitsFor: z.string().optional().describe('Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can.'),
     },
   },
   kanban_submit_task: {
     description:
       'Hand in the work: last step of the loop. With a pull request, give prUrl: the issue moves to In review (if the space has it). Without one, give summary: the issue moves to Done, so do it once the work is finished. ' +
+      'Only when someone has to approve the work, give `reviewer` too: the issue waits for them in In review, and they approve it (Done) or send it back to you with the reason. ' +
       'Either way the claim ends and the card keeps who did it. Moving an issue you hold to done with kanban_move_task hands it in too. Only for an issue you hold.',
     params: {
       id:      workIdSchema,
       spaceId: spaceIdSchema,
       prUrl:   z.string().optional().describe('Address of the pull request, http or https. Leave it out when the work has none.'),
       summary: z.string().optional().describe('What you did, for whoever reads it (max 5000 characters). Required without prUrl: what came out of the work and where it is.'),
+      reviewer: z.string().optional().describe('Name of the person or bot of the team who has to approve it, such as Hefesto. Not yourself. Leave it out when nobody has to.'),
+    },
+  },
+  kanban_waiting_for_me: {
+    description:
+      'What waits for you, in every space: work to review, questions to answer, answers to your questions and work sent back to you. Each says what to do in `next`. Call it when you start a session, and when you are asked whether something is pending.',
+    params: {},
+  },
+  kanban_answer_task: {
+    description:
+      'Answer an issue that waits for you (kanban_waiting_for_me). Work to review: `approved` true moves it to Done; false sends it back to whoever did it, with what has to change in `text`. A question: your answer in `text`.',
+    params: {
+      id:       workIdSchema,
+      spaceId:  spaceIdSchema,
+      approved: z.boolean().optional().describe('Only for work to review, where it is required: true approves it, false sends it back.'),
+      text:     z.string().optional().describe('Your answer, or what has to change (max 5000 characters). Optional when you approve.'),
     },
   },
   kanban_release_task: {

@@ -7,14 +7,16 @@
  *
  * Of agents: harness (those that work on an issue now, or delivered it), workingFor (members
  * whose agents work on it now), claimable (an agent could take it now) and waiting (an agent
- * waits for a person: it is blocked).
+ * waits for an answer: it is blocked).
  *
  * idleDays: open issues where nothing has happened for that many days (LAST_ACTIVITY). An epic
- * is not one: what moves is what it holds.
+ * is not one: what moves is what it holds. Nor is what waits for the review or the answer of
+ * someone by name, who finds it in their list (waits.js).
  */
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
 const { AGENT_IDS, executorIsOn } = require('./agents');
+const { WAIT_JOIN, WAITS_FOR_SOMEONE } = require('../services/waits');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
 const FLAG_FIELDS = ['claimable', 'waiting'];
@@ -129,7 +131,8 @@ function isFiltering(filters = {}) {
 }
 
 /** The tables the conditions below read: t is the issue, p its parent and g the parent of that. */
-const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id';
+const FILTER_JOINS = `LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id
+  LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN}`;
 
 /**
  * When something last happened to an issue: the last thing a person or an agent did that its
@@ -189,7 +192,7 @@ function issueConditions(filters = {}, spaceKey = null) {
     params.fWorkingFor = JSON.stringify(filters.workingFor);
     conditions.push(`(${live} AND tc.member_id IN (SELECT value FROM json_each(@fWorkingFor)))`);
   }
-  if (filters.waiting) conditions.push(`(tc.task_id IS NOT NULL AND tc.state = 'blocked')`);
+  if (filters.waiting) conditions.push(`tw.kind = 'question'`);
   if (filters.claimable) {
     // An issue assigned to a harness is for agents of that harness only: the rule of
     // harnessOfIssue, by id or name in any case, but not an agent Prism runs.
@@ -220,7 +223,8 @@ function issueConditions(filters = {}, spaceKey = null) {
   }
   if (filters.idleDays) {
     params.fIdleSince = new Date(Date.now() - filters.idleDays * DAY_MS).toISOString();
-    conditions.push(`(t.column != 'done' AND t.type != 'epic' AND ${LAST_ACTIVITY} <= @fIdleSince)`);
+    conditions.push(`(t.column != 'done' AND t.type != 'epic' AND ${LAST_ACTIVITY} <= @fIdleSince
+      AND NOT ${WAITS_FOR_SOMEONE})`);
   }
   if (filters.q) {
     params.fText = `%${filters.q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;

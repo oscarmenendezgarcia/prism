@@ -13,7 +13,8 @@ import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { filterTokens, type FilterToken } from '@/utils/filterTokens';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
-import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_WAITING, BAR_ICON } from './barButton';
+import { WaitingInbox } from './WaitingInbox';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
@@ -60,7 +61,7 @@ export function FilterBar() {
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const listTotal = useListStore((s) => s.total);
   // One at a time, by mouse or by keyboard: they take the same place on a phone.
-  const [open, setOpen] = useState<'filter' | 'saved' | null>(null);
+  const [open, setOpen] = useState<'filter' | 'saved' | 'waiting' | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const tokens = useTokens(filters);
@@ -104,7 +105,7 @@ export function FilterBar() {
           aria-haspopup="dialog"
           aria-label={count > 0 ? `Filter · ${count}` : 'Filter'}
           data-testid="filter-button"
-          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} w-auto! px-2.5!` : BAR_BUTTON_IDLE}`}
+          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} ${BAR_BUTTON_COUNT}` : `${BAR_BUTTON_IDLE} ${BAR_BUTTON_ICON}`}`}
         >
           <span className={`${BAR_ICON} ${count > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">filter_list</span>
           <span className="hidden sm:inline">Filter</span>{count > 0 && <span><span className="hidden sm:inline"> · </span>{count}</span>}
@@ -114,19 +115,11 @@ export function FilterBar() {
 
       <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
 
-      <button
-        type="button"
-        onClick={() => setFilters({ ...filters, waiting: filters.waiting ? undefined : true })}
-        aria-pressed={filters.waiting === true}
-        aria-label="Waiting for you"
-        title="Issues where an agent waits for you"
-        data-testid="filter-waiting"
-        className={`${BAR_BUTTON} ${filters.waiting ? BAR_BUTTON_WAITING : BAR_BUTTON_IDLE}`}
-      >
-        <span className={`${BAR_ICON} ${filters.waiting ? '' : 'text-text-secondary'}`} aria-hidden="true">hourglass_top</span>
-        <span className="hidden sm:inline">Waiting for you</span>
-      </button>
+      </>}
 
+      <WaitingInbox open={open === 'waiting'} onOpenChange={(now) => setOpen(now ? 'waiting' : null)} />
+
+      {view !== 'artifacts' && <>
       <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (
           <span

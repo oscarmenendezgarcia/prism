@@ -109,7 +109,7 @@ export interface WorkerIdentity {
 
 /** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
 export interface Worker extends WorkerIdentity {
-  /** blocked: it waits for a person, who answers it in its own harness. It does not expire then. */
+  /** blocked: it waits for an answer (IssueWait). It does not expire then. */
   state: 'working' | 'blocked';
   blockReason: string | null;
   branch: string | null;
@@ -118,6 +118,29 @@ export interface Worker extends WorkerIdentity {
   expiresAt: string;
   /** The latest progress note of this claim, cut to 500 characters. Null until it reports one. */
   lastProgress: { text: string; at: string } | null;
+}
+
+/**
+ * Whom an issue waits for, and who passed it on: to review it, to answer a question, to go on now
+ * that it has the answer, or to fix what was sent back.
+ */
+export interface IssueWait {
+  kind: 'review' | 'question' | 'answered' | 'returned';
+  /** Null for a question to any person. */
+  member: { id: string; name: string } | null;
+  from: { id: string; name: string };
+  /** What came out of the work, the question, the answer or what has to change. */
+  text: string | null;
+  since: string;
+}
+
+/** An issue that waits for whoever is signed in, in any space. */
+export interface WaitingIssue extends IssueWait {
+  id: string;
+  key: string;
+  title: string;
+  spaceId: string;
+  spaceName: string;
 }
 
 /** Who delivered an issue, kept when the claim ends with a PR. */
@@ -135,6 +158,7 @@ export interface Task {
   agentsAllowed?: boolean;
   worker?: Worker | null;
   lastWorker?: LastWorker | null;
+  waitingFor?: IssueWait;
   /** The pull request an agent handed in. */
   prUrl?: string | null;
   /** Id of the account that created it. */
@@ -352,7 +376,7 @@ export interface IssueFilters {
   workingFor?: string[];
   /** An agent could take it now. */
   claimable?: boolean;
-  /** An agent is blocked and waits for a person. */
+  /** An agent is blocked and waits for an answer. */
   waiting?: boolean;
 }
 

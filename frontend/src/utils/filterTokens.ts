@@ -40,7 +40,7 @@ export function filterTokens(
   add('label', 'Label', filters.label);
   add('harness', 'Agent', filters.harness?.map((id) => HARNESS_NAMES[id] ?? id));
   add('workingFor', 'On behalf of', filters.workingFor?.map((id) => people.find((p) => p.id === id)?.name ?? 'Former member'));
-  if (filters.waiting) tokens.push({ field: 'waiting', name: 'Agents', value: 'Waiting for you' });
+  if (filters.waiting) tokens.push({ field: 'waiting', name: 'Agents', value: 'Waiting for an answer' });
   if (filters.claimable) tokens.push({ field: 'claimable', name: 'Agents', value: 'Open to agents' });
   if (filters.due) tokens.push({ field: 'due', name: 'Due', value: DUE_OPTIONS.find((o) => o.id === filters.due)?.label ?? filters.due });
   if (filters.idleDays) tokens.push({ field: 'idleDays', name: 'Idle for', value: idleDaysLabel(filters.idleDays) });
