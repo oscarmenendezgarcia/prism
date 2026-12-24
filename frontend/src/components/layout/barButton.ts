@@ -11,6 +11,9 @@ export const BAR_BUTTON_IDLE = 'text-text-primary hover:bg-surface-variant';
 export const BAR_BUTTON_ON = 'bg-primary-container text-on-primary-container';
 export const BAR_BUTTON_WAITING = 'bg-warning-container text-warning-on';
 
+/** With a number beside its icon, on a phone too. */
+export const BAR_BUTTON_COUNT = 'w-auto! px-2.5!';
+
 /** The icon of one of those buttons. */
 export const BAR_ICON = 'material-symbols-outlined text-[17px] leading-none';
 

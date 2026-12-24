@@ -31,6 +31,8 @@ import { BADGE_CLASSES, BADGE_TEXT } from '@/components/shared/Badge';
 import { Select } from '@/components/shared/Select';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
+import { WaitPanel } from '@/components/board/WaitPanel';
+import { ReviewerSelect } from '@/components/board/ReviewerSelect';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -595,7 +597,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 task={detailTask}
                 spaceId={activeSpaceId}
                 canEdit={canEdit && detailLoaded}
-                onChanged={() => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); }}
+                onChanged={refreshIssue}
               />
   );
   const keyFields = (
@@ -672,6 +674,21 @@ export function TaskDetailPanel(): React.ReactElement | null {
   );
   const moreFields = (
     <>
+              {/* Who has to approve it */}
+              {!isEpic && (
+                <div className={fieldClass}>
+                  <label htmlFor="detail-reviewer" className={SIDE_LABEL}>Reviewer</label>
+                  <ReviewerSelect
+                    id="detail-reviewer"
+                    task={detailTask}
+                    spaceId={activeSpaceId}
+                    className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
+                    emptyClassName={`${DETAIL_FIELD_BASE} text-text-tertiary font-medium! ${DETAIL_SELECT}`}
+                    onChanged={refreshIssue}
+                  />
+                </div>
+              )}
+
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
@@ -968,6 +985,17 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </p>
               )}
               </div>
+
+              {detailTask.waitingFor && (
+                <WaitPanel
+                  key={detailTask.waitingFor.since}
+                  wait={detailTask.waitingFor}
+                  spaceId={activeSpaceId}
+                  taskId={issue.id}
+                  // What had the focus goes with the answer.
+                  onAnswered={() => { refreshIssue(); panelRef.current?.focus(); }}
+                />
+              )}
 
               {/* Where it came from, above what it says */}
               <IssueSource

@@ -43,13 +43,12 @@ describe('WorkerPanel', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
-  it('should_say_a_blocked_agent_waits_for_you_with_the_reason_kept_and_releasable', () => {
+  it('should_say_a_blocked_agent_waits_and_keeps_the_issue_and_can_be_released', () => {
     renderPanel({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'No SMTP key', lastSeenAt: ago(90), expiresAt: ago(60) } });
     const state = screen.getByTestId('worker-state');
-    expect(state).toHaveTextContent('Waiting for you: No SMTP key · 1h ago');
+    expect(state).toHaveTextContent('Waiting for an answer · last signal 1h ago');
     expect(state).toHaveClass('text-warning-on');
-    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits for you');
-    expect(screen.queryByRole('button', { name: /unblock|answer/i })).toBeNull();
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits');
     expect(screen.getByTestId('worker-release')).toBeInTheDocument();
   });
 

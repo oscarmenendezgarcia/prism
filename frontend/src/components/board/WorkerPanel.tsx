@@ -1,7 +1,7 @@
 /**
  * The agent of an issue, in the sidebar of its detail: who works on it now and how, with a way
  * to free it; after it delivers, who did and the pull request. Also whether agents may take
- * the issue at all. An agent that waits for a person is answered in its own harness, not here.
+ * the issue at all. Whom it waits for is WaitPanel's.
  */
 
 import { useId, useState } from 'react';
@@ -14,7 +14,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { formatRelativeTime, formatTimeUntil } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerStateLine, workerView } from '@/utils/workers';
+import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerView } from '@/utils/workers';
 
 // What only the detail says about the agent, under the block the card shares.
 const FACTS = 'grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0 mt-3 pt-3 border-t border-border-subtle';
@@ -101,16 +101,14 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
       <dl className={FACTS}>
         <dt className="text-text-tertiary">State</dt>
         <dd data-testid="worker-state" className={`m-0 min-w-0 break-words ${WORKER_STATE_TONE[view]} ${view === 'blocked' ? 'font-semibold' : ''}`}>
-          {view === 'blocked'
-            ? `${workerStateLine(live, view)} · ${sinceSign}`
-            : `${WORKER_STATE_TEXT[view]}${view === 'stale' ? ` for ${sinceSign.replace(' ago', '')}` : ` · last signal ${sinceSign}`}`}
+          {`${WORKER_STATE_TEXT[view]}${view === 'stale' ? ` for ${sinceSign.replace(' ago', '')}` : ` · last signal ${sinceSign}`}`}
         </dd>
         {live.label && <Fact term="Agent">{live.label}</Fact>}
         {live.model && <Fact term="Model">{live.model}</Fact>}
         <Fact term="Since"><time dateTime={live.claimedAt} title={formatTimestamp(live.claimedAt)}>{formatRelativeTime(live.claimedAt, now)}</time></Fact>
         <Fact term="Claim">
           {live.state === 'blocked'
-            ? <span data-testid="worker-expires">Kept while it waits for you</span>
+            ? <span data-testid="worker-expires">Kept while it waits</span>
             : <span data-testid="worker-expires" title={formatTimestamp(live.expiresAt)}>{`Ends ${formatTimeUntil(live.expiresAt, now)} if the agent stays quiet`}</span>}
         </Fact>
         {live.branch && <Fact term="Branch"><span className="font-mono">{live.branch}</span></Fact>}

@@ -233,7 +233,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
         />
         <fieldset className="min-w-0">
           <legend className="mb-1 text-[11px] font-medium text-text-secondary">Agents</legend>
-          {([['waiting', 'Waiting for you'], ['claimable', 'Open to agents']] as const).map(([field, label]) => (
+          {([['waiting', 'Waiting for an answer'], ['claimable', 'Open to agents']] as const).map(([field, label]) => (
             <label key={field} className="flex items-center gap-2 min-h-filter-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
               <input type="checkbox" checked={filters[field] === true} onChange={(e) => update({ [field]: e.target.checked || undefined })} className="accent-primary flex-shrink-0" />
               {label}

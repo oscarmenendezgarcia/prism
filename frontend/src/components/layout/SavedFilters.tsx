@@ -9,6 +9,7 @@ import { Button } from '@/components/shared/Button';
 import { Modal, ModalTitle } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
+import { useDismiss } from '@/hooks/useDismiss';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from './barButton';
 
@@ -121,23 +122,9 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
   useEffect(() => { setSaved([]); setLoadState('loading'); setAppliedId(null); void load(); }, [activeSpaceId, load]);
 
   useEffect(() => {
-    if (!open) return;
-    void load();
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) onOpenChange(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      onOpenChange(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, load, onOpenChange]);
+    if (open) void load();
+  }, [open, load]);
+  useDismiss(open, () => onOpenChange(false), rootRef, buttonRef);
 
   const closeDialog = () => {
     setDialog(null);

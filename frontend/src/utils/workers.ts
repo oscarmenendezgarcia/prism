@@ -10,10 +10,10 @@ export const STALE_AFTER_MS = 10 * 60_000;
 
 export type WorkerView = 'working' | 'blocked' | 'stale';
 
-/** Words for each state: the chip never tells it by colour alone. A blocked agent waits for a person. */
+/** Words for each state: the chip never tells it by colour alone. Whom a blocked agent waits for is in waits.ts. */
 export const WORKER_STATE_TEXT: Record<WorkerView, string> = {
   working: 'Working',
-  blocked: 'Waiting for you',
+  blocked: 'Waiting for an answer',
   stale: 'No signal',
 };
 
@@ -24,11 +24,7 @@ export const WORKER_STATE_TONE: Record<WorkerView, string> = {
   stale: 'text-text-tertiary',
 };
 
-/** «Waiting for you: <reason>» for a blocked agent, else the state in words. */
-export const workerStateLine = (worker: Pick<Worker, 'blockReason'>, view: WorkerView) =>
-  view === 'blocked' && worker.blockReason ? `${WORKER_STATE_TEXT.blocked}: ${worker.blockReason}` : WORKER_STATE_TEXT[view];
-
-/** The state to show. Only a working agent can be quiet: one that waits for a person is expected to be. */
+/** The state to show. Only a working agent can be quiet: one that waits for an answer is expected to be. */
 export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, now = Date.now()): WorkerView {
   if (worker.state !== 'working') return worker.state;
   const seen = Date.parse(worker.lastSeenAt);

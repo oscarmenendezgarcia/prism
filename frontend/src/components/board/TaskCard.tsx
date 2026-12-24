@@ -15,7 +15,7 @@ import React, { memo, useMemo } from 'react';
 import type { Task, Column } from '@/types';
 import { CardActionMenu } from '@/components/board/CardActionMenu';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanDelete, useCanEdit } from '@/stores/useAuthStore';
+import { useAuthStore, useCanDelete, useCanEdit } from '@/stores/useAuthStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
 import { IDLE_SIGNAL_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
@@ -25,7 +25,10 @@ import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
 import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
-import { WorkerLine, agentTone } from '@/components/board/WorkerLine';
+import { WorkerLine } from '@/components/board/WorkerLine';
+import { WaitNote } from '@/components/board/WaitNote';
+import { workerView } from '@/utils/workers';
+import { isYours } from '@/utils/waits';
 import { useNow } from '@/hooks/useNow';
 import { artifactDisplayName } from '@/utils/artifacts';
 import * as api from '@/api/client';
@@ -176,7 +179,10 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const handleMoveUp   = canMoveUp   ? () => onKeyboardReorder!(task.id, column, 'up')   : undefined;
   const handleMoveDown = canMoveDown ? () => onKeyboardReorder!(task.id, column, 'down') : undefined;
 
-  const tone = agentTone(task, now);
+  // Amber while it waits for whoever is looking, green while an agent works.
+  const me = useAuthStore((s) => s.status?.user);
+  const wait = task.waitingFor;
+  const tone = wait && isYours(wait, me) ? 'waiting' : task.worker && workerView(task.worker, now) === 'working' ? 'working' : null;
   // What the foot of the card says of the assignee: a round avatar for a person, nothing for
   // nobody («Unassigned» is not written). A harness alone gets its own row, as an agent would.
   const harnessOnly = !workerReplacesAssignee && assignedHarness;
@@ -263,7 +269,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         )}
 
         {/* ── The agent: «Codex · Pam», its state and its last note ── */}
-        {hasWorker && <div className="mt-3 min-w-0"><WorkerLine task={task} /></div>}
+        {(hasWorker || wait) && (
+          <div className="mt-3 min-w-0">
+            <WorkerLine task={task} />
+            {wait && <WaitNote wait={wait} />}
+          </div>
+        )}
         {harnessOnly && (
           <div className="mt-3 flex items-center gap-[7px] min-w-0" data-testid="harness-assignee">
             <span data-testid="harness-avatar"><HarnessMark harness={assignedHarness.id} /></span>

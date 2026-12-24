@@ -57,16 +57,17 @@ describe('IssueList', () => {
       harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
       branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 12 * 60_000).toISOString(), expiresAt: '',
     } as never;
-    answer([issue(1, { worker }), issue(2)]);
+    const waitingFor = { kind: 'question', member: null, from: { id: 'm1', name: 'Pam' }, text: 'Which database?', since: new Date(Date.now() - 12 * 60_000).toISOString() } as const;
+    answer([issue(1, { worker, waitingFor }), issue(2)]);
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');
     expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
     expect(rows[0].querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Waiting for you: Which database? · 12 min ago');
     expect(rows[1].querySelector('[data-testid="worker-chip"]')).toBeNull();
-    // Narrow screens hide the Agent column: the chip goes under the title instead.
-    expect(rows[0].querySelector('[data-testid="row-agent"] [data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
+    // Narrower screens hide that column: it goes under the title instead.
+    expect(rows[0].querySelectorAll('[data-testid="row-wait"]')).toHaveLength(2);
     expect(rows[1].querySelector('[data-testid="row-agent"]')).toBeNull();
-    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for you\nWhich database?');
+    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for an answer\nLast signal 12 min ago');
     fireEvent.click(screen.getByTestId('sort-agent'));
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
@@ -547,23 +548,12 @@ describe('agent filters in the bar', () => {
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
   });
 
-  it('has a shortcut for what waits for you', () => {
-    render(<FilterBar />);
-    const shortcut = screen.getByTestId('filter-waiting');
-    expect(shortcut).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(shortcut);
-    expect(useAppStore.getState().filters).toEqual({ waiting: true });
-    expect(screen.getByTestId('filter-token-waiting').textContent).toContain('Waiting for you');
-    fireEvent.click(screen.getByTestId('filter-waiting'));
-    expect(useAppStore.getState().filters.waiting).toBeUndefined();
-  });
-
   it('tells apart the tokens of the agent filters to remove them', () => {
     useAppStore.setState({ filters: { waiting: true, claimable: true } });
     render(<FilterBar />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Open to agents' }));
     expect(useAppStore.getState().filters).toEqual({ waiting: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Waiting for you' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Waiting for an answer' }));
     expect(useAppStore.getState().filters).toEqual({});
   });
 
