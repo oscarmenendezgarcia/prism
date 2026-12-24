@@ -120,6 +120,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
+- ~~**PB-60, los bots enlazan las tarjetas con el documento del que salen**~~ [pedido por Oscar el 24/12: «empezamos por esto y probamos»] · S — hecho 24/12: PR #282 fusionada en `v2` (ba6d290) y en la beta. Falta verlo con el uso real.
 - ~~**PB-62, campana de notificaciones en la cabecera y tema en Settings**~~ [pedido por Oscar el 24/12] · S — hecho 24/12: PR #283 fusionada en `v2` (640cc25) y en la beta.
 - ~~**PB-54, entregar para revisión, y PB-55, esperar a otro bot**~~ [aprobadas por Oscar el 24/12] · M — hecho 24/12: PR #281 fusionada en `v2` (4add2e6) y en la beta.
 - ~~**PB-56, versiones de un documento**~~ [autónomo; aprobada por Oscar el 24/12] · M — hecho 24/12: PR #280 fusionada en `v2` (696bf67) y en la beta.
@@ -220,6 +221,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Más adelante
 
+- **Aparcadas por Oscar el 24/12, por si PB-60 se queda corta:** «Propuesta» (el bot manda la lista de tareas y se revisa junto al plan antes de crearlas) · L · y el botón que saca las tareas de un documento con el Qwen de la Spark · M. No construir sin que lo pida.
 - **2.1**: webhooks y avisos al agente y a las personas (Entrega 5, decisión E) · L · borrar el código del ejecutor (C) · M · ⌘K si no llega a la beta (J)
 - Modelo pequeño propio detrás de la barra ⌘K · M — lo estudia Prometeo; si llega con herramientas recortadas, solo cambia el modelo tras la ruta LiteLLM. Si pide los esquemas del MCP, se los paso. Reglas para la barra de comandos (Prometeo, informe `…/e8cb886f-…/workspace/prism-tiny/INFORME-crear-tarea.md`): las fechas relativas («antes del viernes») las resuelve un módulo determinista con la fecha de hoy, no el modelo; el asignado se valida contra el equipo y los harness activos y, si no existe, se pregunta en vez de fallar
 - Varios agentes en la misma tarea (subtareas por agente) · M
@@ -232,6 +234,9 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 24/12 (12:50): **Los bots enlazan las tarjetas con su documento (PB-60, #282 → ba6d290), en beta.** Beta `v2-ba6d290`, volver atrás `v2-640cc25`, copia `pre-v2-ba6d290-20261224-125054`; MCP de los bots en `mcp-v2-ba6d290`, volver atrás `bin/prism-mcp.prev-ba6d290`.
+  - Al subir una página o un Markdown, Prism contesta cómo enlazar las tareas que salgan de él o, si ya tiene, cuáles son, para no repetirlas. Una tarjeta dice ahora qué documentos produjo, con su id.
+  - Probado con sesiones reales (Qwen y Opus): escribir, subir y repartir un plan de una vez ya enlazaba antes (8 de 8); lo que no se podía era partir del plan que subió otro bot (0 de 2 → 4 de 4). Sin tarjetas de más ni repetidas en las pruebas.
 - 24/12 (12:25): **Campana en la cabecera y tema en Settings (PB-62, #283 → 640cc25), en beta.** Beta `v2-640cc25`, volver atrás `v2-4add2e6`, copia `pre-v2-640cc25-20261224-122528`; solo interfaz, el MCP de los bots sigue en `mcp-v2-4add2e6`.
   - Lo que espera por ti deja la barra de filtros y pasa a una campana, a la izquierda de la cuenta. El tema se elige en Settings, en el menú de la cuenta.
 - 24/12 (11:49): **Una tarjeta dice a quién espera (PB-54 y PB-55, #281 → 4add2e6), en beta.** Beta `v2-4add2e6`, volver atrás `v2-696bf67`, copia `pre-v2-4add2e6-20261224-114920`; MCP de los bots en `mcp-v2-4add2e6`, volver atrás `bin/prism-mcp.prev-4add2e6`.
