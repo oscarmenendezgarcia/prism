@@ -53,7 +53,7 @@ Twenty-two, in five groups. Working an issue is the second and third:
 
 A claim is a 30-minute lease that any call of the same token renews, whatever it is about, for
 every issue it holds; a blocked claim does not expire. Questions and answers happen in the harness, not in Prism: `kanban_block_task` only says
-that the agent waits for a person, and why.
+that the agent waits, for a person or for something to finish, and why.
 
 ## Running it from a checkout
 

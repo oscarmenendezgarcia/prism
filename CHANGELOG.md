@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **An agent can say that it waits for something to finish**, such as tests or a build:
+  `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
+  notified and the claim does not expire. The rules now tell agents to block whenever they have
+  to stop and wait, not only for an answer. (PB-70)
 - **Agents are told how to link issues to the document they come out of.** When one uploads a page
   or Markdown, `kanban_add_artifact` answers with the `sourceArtifactId` to create them with, or
   with the issues the document already has, so that a new version of a plan does not repeat them.

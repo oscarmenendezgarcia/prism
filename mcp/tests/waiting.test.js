@@ -121,4 +121,13 @@ describe('two bots', () => {
     assert.equal((await later('kanban_report_progress', { id, spaceId, text: 'On 8901' })).data.waitingFor, undefined);
     assert.equal((await later('kanban_submit_task', { id, spaceId, summary: 'Served on 8901' })).data.category, 'done', 'without a reviewer, done as before');
   });
+
+  it('a process: nobody is asked, and the next progress note goes on', async () => {
+    const iris = await session('Iris');
+    const { data: { key: id } } = await iris('kanban_create_task', { title: 'Long tests', type: 'chore', spaceId });
+    await iris('kanban_claim_task', { id, spaceId });
+    assert.equal((await iris('kanban_block_task', { id, spaceId, reason: 'The tests to finish', waitsFor: 'process' })).data.waitingFor.kind, 'process');
+    assert.deepEqual((await (await session('Hefesto'))('kanban_waiting_for_me')).data, { total: 0, waiting: [] });
+    assert.equal((await iris('kanban_report_progress', { id, spaceId, text: 'They passed' })).data.waitingFor, undefined);
+  });
 });

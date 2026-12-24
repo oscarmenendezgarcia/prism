@@ -356,13 +356,14 @@ export const tools = {
   },
   kanban_block_task: {
     description:
-      'Say that you cannot go on until someone answers, and why. With `waitsFor`, that person or bot finds your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. ' +
+      'Say that you have to stop and wait, and what for. For an answer, give the name of that person or bot in `waitsFor`: they find your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. ' +
+      'Only for something to finish, such as tests, a build or a download, give `waitsFor: "process"`: nobody is asked. ' +
       'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
     params: {
       id:     workIdSchema,
       spaceId: spaceIdSchema,
       reason: z.string().describe('What you wait for, in a line (max 1000 characters).'),
-      waitsFor: z.string().optional().describe('Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can.'),
+      waitsFor: z.string().optional().describe('Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can. "process" when something has to finish and nobody has to answer.'),
     },
   },
   kanban_submit_task: {
