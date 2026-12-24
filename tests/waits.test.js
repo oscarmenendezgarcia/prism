@@ -309,7 +309,11 @@ describe('waiting for an answer', () => {
     for (const who of [t.ana, t.bea, t.hefesto]) assert.deepEqual(await who.waiting(), [], who.name);
     const filtered = async () => (await t.ana.ok('GET', `/spaces/${t.space.id}/issues?waiting=1`)).tasks.map((x) => x.key);
     assert.ok(!(await filtered()).includes(card.key), 'it waits for no answer');
-    assert.ok((await t.history(card)).some((h) => h.join() === 'Iris,blocked,,The tests to finish'));
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Iris,blocked,process,The tests to finish'));
+    // An older Prism reads it as a question to any person: more than needed, never less.
+    const db = new Database(path.join(t.dataDir, 'prism.db'), { readonly: true });
+    assert.deepEqual(db.prepare('SELECT kind, member_id, member_name FROM task_waits WHERE task_id = ?').raw().get(card.id), ['question', null, 'process']);
+    db.close();
 
     const on = await t.iris.ok('POST', t.at(card, '/progress'), { text: 'They passed' });
     assert.deepEqual([on.worker.state, on.waitingFor], ['working', undefined]);

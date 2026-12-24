@@ -4,13 +4,13 @@
 
 'use strict';
 
-/** What an agent writes in place of a name when it waits for something to finish, not for an answer. Nobody can be called so. */
-const PROCESS = 'process';
+/** Nobody: what an agent waits for, in place of a member, when something has to finish. No member can be called so. */
+const PROCESS = Object.freeze({ id: null, name: 'process' });
 
 /** A name as it is compared: «pigmalion» is Pigmalión. */
 const plain = (name) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
-const isProcess = (name) => plain(name) === PROCESS;
+const isProcess = (name) => plain(name) === PROCESS.name;
 
 /**
  * Whether what waits for someone in this space reaches them: they can change issues, and, if

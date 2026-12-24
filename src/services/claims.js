@@ -263,11 +263,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
 
   /**
    * The agent cannot go on without someone: whom it names, or any person, who can also answer it
-   * in the agent's own harness. Or, with `forProcess`, until something finishes.
+   * in the agent's own harness. Or, for PROCESS (teammates.js), until something finishes.
    *
-   * @param {{ reason: string, waitsFor?: { id: string, name: string }|null, forProcess?: boolean }} wait
+   * @param {{ reason: string, waitsFor?: { id: string|null, name: string }|null }} question
    */
-  function block(spaceId, taskId, worker, { reason, waitsFor = null, forProcess = false }) {
+  function block(spaceId, taskId, worker, { reason, waitsFor = null }) {
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
@@ -275,7 +275,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
-      waits.set(taskId, forProcess ? 'process' : 'question', { member: waitsFor, from: worker.member, text: reason });
+      waits.set(taskId, 'question', { member: waitsFor, from: worker.member, text: reason });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();

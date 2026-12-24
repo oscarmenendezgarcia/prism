@@ -19,7 +19,7 @@
  */
 
 const { sendJSON, sendError, parseBody, readActor, readMember, readWorker } = require('../utils/http');
-const { isProcess, findTeammate } = require('../utils/teammates');
+const { PROCESS, isProcess, findTeammate } = require('../utils/teammates');
 
 const TEXT_MAX = 5000;
 const REASON_MAX = 1000;
@@ -130,9 +130,8 @@ function createClaimHandlers({ store, spaceId, present }) {
   async function handleBlock(req, res, taskId) {
     const asked = await prepare(req, res, [['reason', REASON_MAX, true], ['waitsFor', SHORT_MAX]]);
     if (!asked) return;
-    const forProcess = isProcess(asked.body.waitsFor ?? '');
-    const waitsFor = forProcess ? undefined : teammate(req, res, asked.body.waitsFor);
-    if (waitsFor !== null) reply(res, store.blockClaim(spaceId, taskId, asked.worker, { reason: asked.body.reason.trim(), waitsFor, forProcess }));
+    const waitsFor = isProcess(asked.body.waitsFor ?? '') ? PROCESS : teammate(req, res, asked.body.waitsFor);
+    if (waitsFor !== null) reply(res, store.blockClaim(spaceId, taskId, asked.worker, { reason: asked.body.reason.trim(), waitsFor }));
   }
 
   async function handleSubmit(req, res, taskId) {

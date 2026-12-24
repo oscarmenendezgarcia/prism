@@ -46,7 +46,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
   switch (field) {
     case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
     case 'progress': return <>reported{said(newValue)}</>;
-    case 'blocked': return <>is blocked{oldValue && <>, waiting for {whom(oldValue)}</>}{newValue && <>: {plainText(newValue)}</>}</>;
+    case 'blocked': return <>is blocked{oldValue && <>, waiting for {oldValue === 'process' ? 'something to finish' : whom(oldValue)}</>}{newValue && <>: {plainText(newValue)}</>}</>;
     case 'released': {
       // A claim ends by a move of the issue, or with the reason of whoever ended it.
       const why = newValue === 'moved' ? <> by moving it</> : said(newValue);

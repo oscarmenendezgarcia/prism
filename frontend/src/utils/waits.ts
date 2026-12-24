@@ -13,7 +13,7 @@ export const isYours = (wait: IssueWait, me: Me) => (wait.member === null ? wait
 /** Whether it takes a review or an answer: what is answered or sent back is for whoever asked to go on. */
 export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind !== 'returned';
 
-/** Whether whoever is looking may answer: the rule of the server (services/waits.js). */
+/** Whether whoever is looking may answer: the rule of the server (services/waits.js). What waits for no one by name, any person. */
 export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (wait.member === null || isYours(wait, me) || me?.role === 'admin');
 
 /** «Waiting for Hefesto to review», without what it says. */

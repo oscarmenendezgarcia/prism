@@ -65,10 +65,11 @@ const WAIT_COLUMNS = `tw.kind AS w_kind, tw.member_id AS w_member_id, tw.member_
   tw.from_id AS w_from_id, tw.from_name AS w_from_name, tw.text AS w_text, tw.created_at AS w_created_at`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
 /**
- * How the table keeps a wait for a process: a question to any person, with PROCESS as the name of
- * nobody. The kinds of the table stay as they were, and an older Prism shows it as a question.
+ * A wait for a process is kept as a question to PROCESS, who is nobody: the kinds of the table stay
+ * as they were, and an older Prism shows it as a question to any person. IS, and not =, because
+ * such a question has no name, and NOT of a null is not true.
  */
-const FOR_PROCESS = `(tw.member_id IS NULL AND tw.member_name IS '${PROCESS}')`;
+const FOR_PROCESS = `(tw.member_id IS NULL AND tw.member_name IS '${PROCESS.name}')`;
 /** Over WAIT_JOIN: whether an agent waits for an answer. */
 const WAITS_FOR_ANSWER = `(tw.kind = 'question' AND NOT ${FOR_PROCESS})`;
 /** Over WAIT_JOIN: whether someone, by name, has to review the issue or answer. */
@@ -77,7 +78,7 @@ const WAITS_FOR_SOMEONE = "(tw.member_id IS NOT NULL AND tw.kind IN ('review', '
 /** @returns {object|null} What an issue says of its wait. */
 function waitOf(row) {
   if (row.w_kind == null) return null;
-  const forProcess = row.w_member_id == null && row.w_member_name === PROCESS;
+  const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
   return {
     kind: forProcess ? 'process' : row.w_kind,
     member: row.w_member_id == null ? null : { id: row.w_member_id, name: row.w_member_name },
@@ -114,13 +115,12 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /**
    * @param {string} taskId
-   * @param {'review'|'question'|'process'|'answered'|'returned'} kind
+   * @param {'review'|'question'|'answered'|'returned'} kind
    * @param {{ member: {id: string, name: string}|null, from: {id: string, name: string}, text?: string|null }} wait
    */
   function set(taskId, kind, { member, from, text }) {
-    const forProcess = kind === 'process';
     stmts.set.run({
-      taskId, kind: forProcess ? 'question' : kind, memberId: member?.id ?? null, memberName: forProcess ? PROCESS : member?.name ?? null,
+      taskId, kind, memberId: member?.id ?? null, memberName: member?.name ?? null,
       fromId: from.id, fromName: from.name, text: text ? short(text) : null, now: new Date().toISOString(),
     });
   }
@@ -161,7 +161,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
         : { code: 'OWN_WORK', message: 'This is your own question: to go on without an answer, report progress.' };
     }
     if (who.isAdmin || (wait.member ? wait.member.id === who.id : !who.worker)) return null;
-    return { code: 'NOT_YOURS_TO_ANSWER', message: wait.member ? `This issue waits for ${wait.member.name}: only ${wait.member.name} or an admin can answer.` : 'This issue waits for a person.' };
+    return { code: 'NOT_YOURS_TO_ANSWER', message: wait.member ? `This issue waits for ${wait.member.name}: only ${wait.member.name} or an admin can answer.` : 'Only a person can answer this issue.' };
   }
 
   /** Why someone may not move this issue to done: it waits for the review of someone else. */
