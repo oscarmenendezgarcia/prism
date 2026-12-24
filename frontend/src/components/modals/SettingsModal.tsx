@@ -19,14 +19,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       </ModalHeader>
       <ModalBody>
         <h3 id={themeId} className="mb-2 text-sm font-semibold text-text-primary">Theme</h3>
-        <div role="group" aria-labelledby={themeId} className={`grid grid-cols-3 ${SEGMENTS}`}>
+        <div role="group" aria-labelledby={themeId} className={`flex ${SEGMENTS}`}>
           {THEMES.map(({ id, label, icon }) => (
             <button
               key={id}
               type="button"
               aria-pressed={theme === id}
               onClick={() => setTheme(id)}
-              className={`${segment(theme === id)} justify-center`}
+              className={`${segment(theme === id)} flex-auto justify-center`}
             >
               <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">{icon}</span>
               {label}

@@ -74,7 +74,7 @@ export function Notifications() {
           {total > 0 && (
             <span
               data-testid="notifications-badge"
-              className="absolute -top-1.5 left-1/2 min-w-4 h-4 px-1 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
+              className="absolute -top-2 left-2.5 min-w-4 h-4 px-1 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
             >
               {total > BADGE_MAX ? `${BADGE_MAX}+` : total}
             </span>
