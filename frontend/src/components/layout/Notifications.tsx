@@ -11,7 +11,7 @@ import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { waitLead } from '@/utils/waits';
+import { waitLead, waitPreview } from '@/utils/waits';
 import { PANEL } from '@/components/shared/panel';
 
 /** The most the badge has room for. */
@@ -110,7 +110,7 @@ export function Notifications() {
                       <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
                     </span>
                     <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
-                    {issue.text && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{issue.text}</span>}
+                    {issue.text && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{waitPreview(issue)}</span>}
                     <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
                   </button>
                 </li>

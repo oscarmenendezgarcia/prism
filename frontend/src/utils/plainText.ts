@@ -1,14 +1,14 @@
 /**
- * A Markdown description as one line of plain text, for the preview on a card. It reads the
- * Markdown with the same parser as the panel, so that both agree on what is a symbol and what
- * is text, as in `__init__.py`.
+ * What someone wrote in Markdown as one line of plain text, for where only its start shows: a
+ * card, a row, a notification. It reads the Markdown with the same parser as MarkdownViewer, so
+ * that both agree on what is a symbol and what is text, as in `__init__.py`.
  */
 
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-interface MarkdownNode {
+export interface MarkdownNode {
   type: string;
   value?: string;
   alt?: string;
@@ -17,7 +17,7 @@ interface MarkdownNode {
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-/** A card shows two lines: this is plenty, and the rest would only slow down the board. */
+/** A preview shows two lines, and the history the 500 the server keeps: the rest would only slow down the board. */
 const MAX_CHARS = 500;
 
 const CONTAINERS = new Set(['root', 'blockquote', 'list', 'listItem', 'table']);

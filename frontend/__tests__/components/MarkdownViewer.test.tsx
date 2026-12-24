@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MarkdownViewer } from '../../src/components/shared/MarkdownViewer';
+import { MARKDOWN_COMMENT, SYMBOLS } from '../helpers/markdownComment';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -316,5 +317,65 @@ const token = sign(payload, secret);
     expect(screen.getByText('Accepted')).toBeInTheDocument();
     expect(screen.getByText('secure')).toBeInTheDocument();
     expect(screen.getByText('Option A: JWT')).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A comment
+// ---------------------------------------------------------------------------
+
+describe('MarkdownViewer — a comment', () => {
+  const comment = (content: string) => render(<MarkdownViewer content={content} variant="comment" />).container;
+  /** Its text, with a line for each <br>. */
+  const lines = (element: Element) => element.innerHTML.split('<br>').map((line) => line.replace(/<[^>]+>/g, '').trim());
+
+  it('shows the bold, the code and the table of the comment of PB-61, and none of their symbols', () => {
+    const container = comment(MARKDOWN_COMMENT);
+    expect(container.textContent).not.toMatch(SYMBOLS);
+    expect(screen.getByText('De la persona').tagName).toBe('STRONG');
+    expect(screen.getByText('v2').tagName).toBe('CODE');
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Opción', 'Hoy', 'Recomendación', 'Razón']);
+    expect(screen.getAllByRole('row')).toHaveLength(6);
+  });
+
+  it('a table scrolls inside its box, with columns wide enough to read', () => {
+    comment(MARKDOWN_COMMENT);
+    expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto');
+    expect(screen.getAllByRole('cell')[0]).toHaveClass('min-w-28');
+  });
+
+  it.each([
+    ['of a text', 'Hola\nqué tal\r\nadiós', 'p', ['Hola', 'qué tal', 'adiós']],
+    ['of a step of a list', '- uno\n  y medio\n- dos', 'li', ['uno', 'y medio']],
+    ['within bold', '**a\nb**', 'strong', ['a', 'b']],
+    ['of HTML, which is text', '<div>\n  <b>x</b>\n</div>', 'p', ['&lt;div&gt;', '&lt;b&gt;x&lt;/b&gt;', '&lt;/div&gt;']],
+  ])('keeps the lines %s', (_, content, selector, expected) => {
+    expect(lines(comment(content).querySelector(selector)!)).toEqual(expected);
+  });
+
+  it('keeps the lines of code as they are', () => {
+    expect(comment('```\na\n  b\n```').querySelector('pre')!.textContent).toBe('a\n  b\n');
+  });
+
+  it('a heading weighs less than the title of the issue, and goes under its sections', () => {
+    comment('# Uno\n\n## Dos\n\n### Tres');
+    expect(screen.getByRole('heading', { name: 'Uno', level: 4 })).toHaveClass('text-base');
+    expect(screen.getByRole('heading', { name: 'Dos', level: 5 })).toHaveClass('text-sm');
+    expect(screen.getByRole('heading', { name: 'Tres', level: 6 })).toBeInTheDocument();
+  });
+
+  it('a list goes on from the number it was given', () => {
+    expect(comment('3. tres\n4. cuatro').querySelector('ol')).toHaveAttribute('start', '3');
+  });
+
+  it('runs and fetches nothing of what others write', () => {
+    const container = comment([
+      '<script>window.hacked = true</script>', '<img src=x onerror="window.hacked = true">', '<iframe src="https://evil.example"></iframe>',
+      '![pixel](https://evil.example/p.png)', '[run](javascript:alert(1))', '[data](data:text/html,<script>alert(1)</script>)', '[ok](https://prism.example)',
+    ].join('\n\n'));
+    expect(container.querySelector('script, img, iframe, style, [onerror], [style]')).toBeNull();
+    expect(container).toHaveTextContent('<script>window.hacked = true</script>');
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://evil.example/p.png', '', '', 'https://prism.example']);
+    container.querySelectorAll('a').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'));
   });
 });

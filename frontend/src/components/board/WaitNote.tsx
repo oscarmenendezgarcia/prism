@@ -5,11 +5,12 @@
 
 import type { IssueWait } from '@/types';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { isYours, waitBoxTone, waitLead, waitLeadTone, waitLine } from '@/utils/waits';
+import { isYours, waitBoxTone, waitLead, waitLeadTone, waitLine, waitPreview } from '@/utils/waits';
 
 export function WaitNote({ wait }: { wait: IssueWait }) {
   const me = useAuthStore((s) => s.status?.user);
   const yours = isYours(wait, me);
+  const text = waitPreview(wait);
   return (
     <div
       data-testid="wait-note"
@@ -19,8 +20,8 @@ export function WaitNote({ wait }: { wait: IssueWait }) {
     >
       {/* Apart from the padding, where a third line would show. */}
       <p className="line-clamp-2 break-words">
-        <b className={`font-bold ${waitLeadTone(yours)}`}>{waitLead(wait, me)}{wait.text ? ':' : ''}</b>
-        {wait.text ? ` ${wait.text}` : ''}
+        <b className={`font-bold ${waitLeadTone(yours)}`}>{waitLead(wait, me)}{text ? ':' : ''}</b>
+        {text ? ` ${text}` : ''}
       </p>
     </div>
   );

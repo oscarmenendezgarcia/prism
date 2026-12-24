@@ -8,12 +8,14 @@
  * Usage:
  *   <MarkdownViewer content="# Hello\n\nWorld" />
  *   <MarkdownViewer content={md} className="max-h-96 overflow-y-auto" />
+ *   <MarkdownViewer content={comment.text} variant="comment" />
  */
 
-import React, { Component, createContext, useContext } from 'react';
+import React, { Component, createContext, memo, useContext } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
+import { keepLines } from '@/utils/keepLines';
 
 interface MarkdownViewerProps {
   /** The raw markdown string to render. */
@@ -24,8 +26,10 @@ interface MarkdownViewerProps {
    * Rendering variant:
    * - "default": compact styles (text-sm, leading-relaxed) — for previews/panels.
    * - "prose": comfortable reading styles (text-base, leading-[1.7]) — for the document reader.
+   * - "comment": what people and agents write on an issue. It takes the colour of the text around
+   *   it, keeps every line, and shows no images, whatever `allowImages` says.
    */
-  variant?: 'default' | 'prose';
+  variant?: 'default' | 'prose' | 'comment';
   /**
    * When false, Markdown images render as a link to the image (its alt text, or
    * the URL) and nothing is fetched: for untrusted text, where an image could
@@ -282,6 +286,46 @@ const proseComponents: Components = {
   ),
 };
 
+/** A heading in a comment: smaller than the title of the issue (22px), and under its sections, which are h3. */
+const COMMENT_HEADING = 'mt-3 mb-1 first:mt-0 font-bold';
+
+/**
+ * Element-level renderers for a comment: tight, with the colours of the text around it, since that
+ * may be a box in amber. A cell of a table is wide enough to read, and a table wider than the
+ * comment scrolls inside its box.
+ */
+const commentComponents: Components = {
+  ...components,
+
+  h1: ({ children }) => <h4 className={`${COMMENT_HEADING} text-base`}>{children}</h4>,
+  h2: ({ children }) => <h5 className={`${COMMENT_HEADING} text-sm`}>{children}</h5>,
+  h3: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
+  h4: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
+  h5: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
+  h6: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
+
+  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="list-disc pl-5 mb-2 last:mb-0 space-y-0.5">{children}</ul>,
+  ol: ({ children, start }) => <ol start={start} className="list-decimal pl-5 mb-2 last:mb-0 space-y-0.5">{children}</ol>,
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  blockquote: ({ children }) => <blockquote className="mb-2 last:mb-0 pl-3 border-l border-border">{children}</blockquote>,
+
+  table: ({ children }) => (
+    <div className="mb-2 last:mb-0 overflow-x-auto overscroll-x-contain rounded-note border border-border">
+      <table className="w-full text-[13px] border-collapse">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => <th className="min-w-28 px-2.5 py-1.5 text-left align-top font-semibold border-r border-border last:border-r-0">{children}</th>,
+  td: ({ children }) => <td className="min-w-28 px-2.5 py-1.5 align-top border-r border-border last:border-r-0">{children}</td>,
+
+  strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+  em: ({ children }) => <em className="italic">{children}</em>,
+  del: ({ children }) => <del className="line-through">{children}</del>,
+  img: ImageAsLink,
+};
+
+const VARIANTS = { default: components, prose: proseComponents, comment: commentComponents };
+
 /** What cannot be read as Markdown, such as thousands of nested quotes, shows as it was written. */
 class AsWritten extends Component<{ content: string; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -295,14 +339,15 @@ class AsWritten extends Component<{ content: string; children: React.ReactNode }
   }
 }
 
-export function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
-  const variantComponents = variant === 'prose' ? proseComponents : components;
-  const resolvedComponents = allowImages ? variantComponents : { ...variantComponents, img: ImageAsLink };
+/** Reading Markdown takes a while, and an issue has up to 200 comments: only what changes is read again. */
+export const MarkdownViewer = memo(function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
+  const isComment = variant === 'comment';
+  const resolvedComponents = allowImages ? VARIANTS[variant] : { ...VARIANTS[variant], img: ImageAsLink };
   return (
-    <div className={`markdown-viewer ${className}`}>
+    <div className={`markdown-viewer ${isComment ? 'text-field leading-normal break-words' : ''} ${className}`}>
       <AsWritten key={content} content={content}>
         <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
+          remarkPlugins={isComment ? [remarkGfm, keepLines] : [remarkGfm]}
           components={resolvedComponents}
         >
           {content}
@@ -310,4 +355,4 @@ export function MarkdownViewer({ content, className = '', variant = 'default', a
       </AsWritten>
     </div>
   );
-}
+});

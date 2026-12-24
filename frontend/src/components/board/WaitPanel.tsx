@@ -7,6 +7,7 @@ import { useId, useRef, useState } from 'react';
 import type { IssueWait } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -69,7 +70,7 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
           <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>
           <time dateTime={wait.since} title={formatTimestamp(wait.since)} className="ml-auto flex-shrink-0 text-xs">{formatRelativeTime(wait.since, now)}</time>
         </p>
-        {wait.text && <p className="text-[13.5px] leading-[1.5] whitespace-pre-wrap break-words">{wait.text}</p>}
+        {wait.text && <MarkdownViewer content={wait.text} variant="comment" />}
         {isReview && <p className="text-xs break-words">{wait.from.id === me?.id ? 'This is your own work: the history will say that you approved it.' : `Done by ${wait.from.name}`}</p>}
       </div>
 
