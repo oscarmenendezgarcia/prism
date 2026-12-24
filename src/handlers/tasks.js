@@ -1182,7 +1182,7 @@ function createApp(spaceId, store) {
         id: child.id, key: child.key, title: child.title, type: child.type,
         statusId: child.statusId, category: child.category,
       }));
-      // The id of each, which is what it takes to read them or to create issues from them.
+      // With their ids: the count alone leaves whoever comes later without a way to read them.
       const results = store.artifacts.resultsOf(spaceId, task.id);
       sendJSON(res, 200, { ...task, ...(children.length > 0 && { children }), ...(results.length > 0 && { results }) });
     } catch (err) {

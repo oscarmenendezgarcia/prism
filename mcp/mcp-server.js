@@ -582,7 +582,7 @@ registerTool(
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
     const added = await addArtifact({ spaceId, name: artifactName, bytes, taskId, as, replaces });
     if (added.error) return added;
-    // Maybe a version of another document: its issues are told once that is settled.
+    // With the name of another, first it has to be known whether it is its next version.
     if (replaces || !added.sameName?.length) return { ...added, ...(await issuesHint(spaceId, added.artifact)) };
     return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
   }))

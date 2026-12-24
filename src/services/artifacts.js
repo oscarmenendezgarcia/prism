@@ -349,7 +349,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
   }
 
   /** What a task produced: the last version it made of each document. */
-  const resultsOf = (spaceId, taskId) => stmts.resultsOfTask.all(spaceId, taskId).map(({ id, name }) => ({ id, name }));
+  const resultsOf = (spaceId, taskId) => stmts.resultsOfTask.all(spaceId, taskId);
 
   /**
    * The task that produced an artifact, if one did, with what else it produced and the last

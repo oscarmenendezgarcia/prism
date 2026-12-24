@@ -406,7 +406,7 @@ export const tools = {
     description:
       'Upload a document to a space as an artifact: a plan, a design, a report. Give `content` (text) or `path` (a file inside your working directory; hidden files such as .env are refused). ' +
       'Kinds: .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp, .pdf; 5 MB at most. Artifacts never change: the same bytes again are the same artifact. To correct or update one, upload the new document with `replaces`: it becomes its next version, and Prism shows that one. Without `replaces` it is another document, also with the same name (the answer lists those in `sameName`). ' +
-      'With taskId and as="source", the issue comes from it; with as="result", it is what the issue produced. To make issues that come from it, create them with its id as sourceArtifactId, also when it is the result of another. One artifact is the result of one issue: if those bytes are already the result of another, the answer says whose in `alreadyResultOf`.',
+      'With taskId and as="source", the issue comes from it; with as="result", it is what the issue produced. To make issues that come from it, create them with its id as sourceArtifactId, also when it is the result of another; the `hint` of the answer says how, and `issuesFromIt` which it already has. One artifact is the result of one issue: if those bytes are already the result of another, the answer says whose in `alreadyResultOf`.',
     params: {
       spaceId: targetSpaceIdSchema,
       name:    z.string().optional().describe('Its name, with the extension, such as plan.html. Defaults to the name of the file at `path`.'),
