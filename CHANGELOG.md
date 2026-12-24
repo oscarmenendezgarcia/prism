@@ -16,6 +16,10 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **The rules for agents say how to go on with delivered work.** What fixes or completes it goes on
+  the same card, back in To do; something new, on a card that depends on it. They also say when to
+  use `dependsOn`, `parentId` and `dueDate`, what to do when someone else has to approve the work,
+  and that the summary is written once, on the card. Their length is the same. (PB-53)
 - **A claim lives while its agent does.** Any request of an agent token renews every claim it
   holds, whatever the request is about: an agent busy compiling or reviewing for one issue no
   longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
@@ -23,6 +27,10 @@
   and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
 
 ### Fixed
+- **A search finds file names and words with a hyphen.** What was typed went to the database as a
+  query in its own language, where the dot of `notes.md` is an error: ⌘K, *Depends on* and
+  `kanban_search_tasks` found nothing and did not say why. Now it is words, and an issue has to
+  have them all. (PB-53)
 - **An issue made without saying its space no longer lands in General unseen.** With several spaces,
   `kanban_create_task`, `kanban_add_artifact`, `kanban_clear_board` and `POST`/`DELETE /api/v1/tasks`
   without one do nothing and answer `SPACE_REQUIRED`, with the ids to choose from; with one space

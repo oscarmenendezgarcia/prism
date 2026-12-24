@@ -26,8 +26,9 @@ The Prism server must be running.
 ### Instructions for the agent
 
 `initialize` answers with `instructions`: the rules every agent follows when it works with Prism
-(card first, claim it, report progress, block it with a reason, deliver with the PR and move it to
-Done, friction with Prism as a card; and the three of artifacts). The server asks the Prism it
+(card first, which card more work goes on, links between cards, claim it, report progress, block it
+with a reason, deliver it with its PR or without, who approves it, one summary, friction with Prism
+as a card; and the three of artifacts). The server asks the Prism it
 talks to for them at start (`GET /api/v1/agent-instructions`, with what the installation adds in
 `<DATA_DIR>/agent-instructions.md`); when it cannot, it gives the text it ships with,
 `src/agent-instructions.md`. A client that puts them in the agent's context needs nothing else:
