@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MarkdownViewer } from '../../src/components/shared/MarkdownViewer';
 
@@ -194,6 +194,28 @@ describe('MarkdownViewer — code blocks', () => {
     const { container } = renderMd('```typescript\nconst x = 1;\n```');
     const code = container.querySelector('code.language-typescript');
     expect(code).toBeInTheDocument();
+  });
+
+  it.each(['default', 'prose'] as const)('a fenced block without a language has one box, not one per line (%s)', (variant) => {
+    render(<MarkdownViewer content={'run `npm test`\n\n```\nnpm ci\n```'} variant={variant} />);
+    expect(screen.getByText('npm test')).toHaveClass('bg-surface-variant');
+    expect(screen.getByText('npm ci')).not.toHaveClass('bg-surface-variant');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What cannot be read
+// ---------------------------------------------------------------------------
+
+describe('MarkdownViewer — what cannot be read', () => {
+  it('shows it as it was written, and the next text as usual', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const quotes = '>'.repeat(5000);
+    const { container, rerender } = render(<MarkdownViewer content={quotes} />);
+    expect(container).toHaveTextContent(quotes);
+    rerender(<MarkdownViewer content="**fine**" />);
+    expect(screen.getByText('fine').tagName).toBe('STRONG');
+    logged.mockRestore();
   });
 });
 

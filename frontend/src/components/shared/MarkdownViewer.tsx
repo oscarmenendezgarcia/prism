@@ -10,7 +10,7 @@
  *   <MarkdownViewer content={md} className="max-h-96 overflow-y-auto" />
  */
 
-import React, { createContext, useContext } from 'react';
+import React, { Component, createContext, useContext } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
@@ -38,6 +38,22 @@ const LINK_CLASS = 'text-primary underline underline-offset-2 hover:text-primary
 
 /** True inside a rendered link: a link must not hold another one. */
 const InsideLink = createContext(false);
+
+/** True inside a fenced block, which already has the box that code in a line draws around itself. */
+const InsideBlock = createContext(false);
+
+/** Code: in a line, a pill of the size `inlineSize`; in a fenced block, only its letter. */
+function Code({ children, className = '', inlineSize = 'text-xs' }: { children?: React.ReactNode; className?: string; inlineSize?: string }) {
+  const insideBlock = useContext(InsideBlock);
+  return (
+    <code className={insideBlock
+      ? `${className} text-xs font-mono text-text-primary`
+      : `px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 ${inlineSize} font-mono text-primary`}
+    >
+      {children}
+    </code>
+  );
+}
 
 /**
  * Element-level renderers that translate markdown AST nodes to Tailwind-
@@ -117,32 +133,11 @@ const components: Components = {
   /** Fenced code blocks — uses mono font + surface-variant bg */
   pre: ({ children }) => (
     <pre className="bg-surface-variant border border-border rounded-md p-4 my-3 overflow-x-auto text-sm font-mono text-text-primary whitespace-pre leading-relaxed">
-      {children}
+      <InsideBlock value>{children}</InsideBlock>
     </pre>
   ),
 
-  /**
-   * Inline code vs. fenced code block.
-   * react-markdown passes the `node` prop; fenced code appears as <pre><code>.
-   * When inside a <pre> the <pre> already handles styling, so we omit the
-   * inline pill styles.
-   */
-  code: ({ children, className: langClassName }) => {
-    // Fenced code (has a language class like "language-ts")
-    if (langClassName) {
-      return (
-        <code className={`${langClassName} text-xs font-mono text-text-primary`}>
-          {children}
-        </code>
-      );
-    }
-    // Inline code
-    return (
-      <code className="px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 text-xs font-mono text-primary">
-        {children}
-      </code>
-    );
-  },
+  code: ({ children, className }) => <Code className={className}>{children}</Code>,
 
   // ── Table (GFM) ────────────────────────────────────────────────────────
 
@@ -268,20 +263,7 @@ const proseComponents: Components = {
   ),
 
   // Inline code in prose: text-sm so it doesn't feel tiny next to text-base body.
-  code: ({ children, className: langClassName }) => {
-    if (langClassName) {
-      return (
-        <code className={`${langClassName} text-xs font-mono text-text-primary`}>
-          {children}
-        </code>
-      );
-    }
-    return (
-      <code className="px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 text-sm font-mono text-primary">
-        {children}
-      </code>
-    );
-  },
+  code: ({ children, className }) => <Code className={className} inlineSize="text-sm">{children}</Code>,
 
   ul: ({ children }) => (
     <ul className="list-disc list-outside pl-5 mb-4 space-y-1.5 text-base text-text-primary">
@@ -300,17 +282,32 @@ const proseComponents: Components = {
   ),
 };
 
+/** What cannot be read as Markdown, such as thousands of nested quotes, shows as it was written. */
+class AsWritten extends Component<{ content: string; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? <p className="whitespace-pre-wrap break-words">{this.props.content}</p> : this.props.children;
+  }
+}
+
 export function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
   const variantComponents = variant === 'prose' ? proseComponents : components;
   const resolvedComponents = allowImages ? variantComponents : { ...variantComponents, img: ImageAsLink };
   return (
     <div className={`markdown-viewer ${className}`}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={resolvedComponents}
-      >
-        {content}
-      </ReactMarkdown>
+      <AsWritten key={content} content={content}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={resolvedComponents}
+        >
+          {content}
+        </ReactMarkdown>
+      </AsWritten>
     </div>
   );
 }
