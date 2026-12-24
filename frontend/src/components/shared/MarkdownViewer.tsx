@@ -315,8 +315,8 @@ const commentComponents: Components = {
       <table className="w-full text-[13px] border-collapse">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="min-w-28 px-2.5 py-1.5 text-left align-top font-semibold border-r border-border last:border-r-0">{children}</th>,
-  td: ({ children }) => <td className="min-w-28 px-2.5 py-1.5 align-top border-r border-border last:border-r-0">{children}</td>,
+  th: ({ children }) => <th className="min-w-32 px-2.5 py-1.5 text-left align-top font-semibold border-r border-border last:border-r-0">{children}</th>,
+  td: ({ children }) => <td className="min-w-32 px-2.5 py-1.5 align-top border-r border-border last:border-r-0">{children}</td>,
 
   strong: ({ children }) => <strong className="font-bold">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,

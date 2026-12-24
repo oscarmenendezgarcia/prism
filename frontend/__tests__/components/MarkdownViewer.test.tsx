@@ -341,7 +341,7 @@ describe('MarkdownViewer — a comment', () => {
   it('a table scrolls inside its box, with columns wide enough to read', () => {
     comment(MARKDOWN_COMMENT);
     expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto');
-    expect(screen.getAllByRole('cell')[0]).toHaveClass('min-w-28');
+    expect(screen.getAllByRole('cell')[0]).toHaveClass('min-w-32');
   });
 
   it.each([

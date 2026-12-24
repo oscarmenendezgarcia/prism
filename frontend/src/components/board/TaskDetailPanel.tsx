@@ -956,7 +956,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
           <div className="flex min-h-0 flex-1 overflow-hidden rounded-b-modal">
 
             {/* ── LEFT: title · description · comments ──────────────── */}
-            <div className={`min-w-0 flex-1 overflow-y-auto pointer-coarse:scroll-pb-8 ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
+            {/* Down only: nothing anyone writes moves it sideways. */}
+            <div className={`min-w-0 flex-1 overflow-y-auto overflow-x-hidden pointer-coarse:scroll-pb-8 ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
               {/* The textarea draws no zone of its own: its label carries the thumb's, which focuses it. */}
