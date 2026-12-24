@@ -1,13 +1,13 @@
 /**
- * What waits for someone: the note of a card, the answer in the detail, and the inbox of the bar.
+ * What waits for someone: the note of a card, the answer in the detail, and the notifications of the header.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WaitNote } from '../../src/components/board/WaitNote';
 import { WaitPanel } from '../../src/components/board/WaitPanel';
 import { ReviewerSelect } from '../../src/components/board/ReviewerSelect';
-import { WaitingInbox } from '../../src/components/layout/WaitingInbox';
+import { Notifications } from '../../src/components/layout/Notifications';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { useWaitingStore } from '../../src/stores/useWaitingStore';
@@ -146,27 +146,54 @@ describe('ReviewerSelect', () => {
   });
 });
 
-describe('WaitingInbox', () => {
+describe('Notifications', () => {
   const issue = { ...REVIEW, id: 't1', key: 'PB-1', title: 'Night plan', spaceId: 's2', spaceName: 'Infra' };
+  const bell = () => screen.getByTestId('notifications-button');
 
   it('counts what waits, lists it and opens it in its space', async () => {
-    const [setActiveSpace, loadBoard, openDetailPanel, onOpenChange] = [vi.fn(), vi.fn().mockResolvedValue(undefined), vi.fn(), vi.fn()];
+    const [setActiveSpace, loadBoard, openDetailPanel] = [vi.fn(), vi.fn().mockResolvedValue(undefined), vi.fn()];
     useAppStore.setState({ setActiveSpace, loadBoard, openDetailPanel } as never);
     useWaitingStore.setState({ issues: [issue], total: 3 });
-    render(<WaitingInbox open onOpenChange={onOpenChange} />);
-    expect(screen.getByTestId('waiting-button')).toHaveAccessibleName('Waiting for you · 3');
-    const row = screen.getByTestId('waiting-issue');
+    render(<Notifications />);
+    expect(bell()).toHaveAccessibleName('Notifications · 3');
+    expect(screen.getByTestId('notifications-badge')).toHaveTextContent(/^3$/);
+    fireEvent.click(bell());
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveFocus();
+    const row = screen.getByTestId('notification');
     for (const text of ['Iris asks for your review', 'Night plan', 'Plan in plan.md', 'PB-1 · Infra']) expect(row).toHaveTextContent(text);
-    expect(screen.getByTestId('waiting-panel')).toHaveTextContent('And 2 more.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('And 2 more.');
     fireEvent.click(row);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(setActiveSpace).toHaveBeenCalledWith('s2');
     await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', key: 'PB-1' })));
   });
 
-  it('says so when nothing waits', () => {
-    render(<WaitingInbox open onOpenChange={vi.fn()} />);
-    expect(screen.getByTestId('waiting-button')).toHaveAccessibleName('Waiting for you');
-    expect(screen.getByTestId('waiting-panel')).toHaveTextContent('Nothing waits for you.');
+  it('has no number when nothing waits, and says so', () => {
+    render(<Notifications />);
+    expect(bell()).toHaveAccessibleName('Notifications');
+    expect(screen.queryByTestId('notifications-badge')).toBeNull();
+    fireEvent.click(bell());
+    expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.');
+  });
+
+  it('keeps the badge short', () => {
+    useWaitingStore.setState({ issues: [issue], total: 140 });
+    render(<Notifications />);
+    expect(screen.getByTestId('notifications-badge')).toHaveTextContent('99+');
+    expect(bell()).toHaveAccessibleName('Notifications · 140');
+  });
+
+  it('closes on Escape, back to the bell, on a press outside, and when the keyboard leaves it', () => {
+    render(<><Notifications /><button type="button">Account</button></>);
+    fireEvent.click(bell());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(bell()).toHaveFocus();
+    fireEvent.click(bell());
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(bell());
+    act(() => screen.getByText('Account').focus());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

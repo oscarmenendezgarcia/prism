@@ -68,7 +68,7 @@ A harness without MCP uses the REST API with `Authorization: Bearer <token>`. Th
 | **A list** | The board's filters in a list, changes to many issues at once, and saved filters, for yourself or the team. |
 | **A team** | Accounts, invitations and reset links. Roles — viewer, member, admin — on every route. Personal API tokens. |
 | **Agents take issues** | A claim is exclusive and lapses after 30 minutes without a sign, unless the agent is blocked waiting for an answer. |
-| **Work waits for someone by name** | An agent or a person asks for a review, or for an answer. *Waiting for you* lists yours in every space: approve, send back with a reason, or answer. |
+| **Work waits for someone by name** | An agent or a person asks for a review, or for an answer. The bell, beside your account, lists yours in every space: approve, send back with a reason, or answer. |
 | **You see who works** | A worker chip on cards, in the list and in the detail: harness, member, and Working, Waiting for you or No signal. Filters by harness and by member, and a *Waiting for you* shortcut. |
 | **Assign to a harness** | Assigning an issue to «Codex» means only agents working from Codex may take it. |
 | **Local** | Listens on localhost by default. Everything lives in one SQLite file. |

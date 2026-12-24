@@ -13,7 +13,6 @@ import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { filterTokens, type FilterToken } from '@/utils/filterTokens';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
-import { WaitingInbox } from './WaitingInbox';
 import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
@@ -61,7 +60,7 @@ export function FilterBar() {
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const listTotal = useListStore((s) => s.total);
   // One at a time, by mouse or by keyboard: they take the same place on a phone.
-  const [open, setOpen] = useState<'filter' | 'saved' | 'waiting' | null>(null);
+  const [open, setOpen] = useState<'filter' | 'saved' | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const tokens = useTokens(filters);
@@ -115,11 +114,6 @@ export function FilterBar() {
 
       <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
 
-      </>}
-
-      <WaitingInbox open={open === 'waiting'} onOpenChange={(now) => setOpen(now ? 'waiting' : null)} />
-
-      {view !== 'artifacts' && <>
       <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (
           <span

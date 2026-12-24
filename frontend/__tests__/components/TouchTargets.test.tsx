@@ -167,7 +167,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
-    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/ThemeToggle.tsx',
+    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
@@ -226,6 +226,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
     ['components/layout/SavedFilters.tsx', 'data-testid="save-filter"'],
     ['components/board/DependsOnSection.tsx', 'data-testid="search-result-item"'],
+    ['components/layout/Notifications.tsx', 'data-testid="notification"'],
   ];
   const isRow = (file: string, attrs: string) => ROWS.some(([f, marker]) => f === file && attrs.includes(marker));
 
