@@ -209,14 +209,30 @@ describe('MarkdownViewer — code blocks', () => {
 // ---------------------------------------------------------------------------
 
 describe('MarkdownViewer — what cannot be read', () => {
-  it('shows it as it was written, and the next text as usual', () => {
+  it('shows what overflows the parser as it was written, and the next text as usual', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const quotes = '>'.repeat(5000);
-    const { container, rerender } = render(<MarkdownViewer content={quotes} />);
-    expect(container).toHaveTextContent(quotes);
+    const stars = `${'*'.repeat(6000)}a${'*'.repeat(6000)}`;
+    const { container, rerender } = render(<MarkdownViewer content={stars} />);
+    expect(container.textContent).toBe(stars);
+    expect(logged).toHaveBeenCalled();
     rerender(<MarkdownViewer content="**fine**" />);
     expect(screen.getByText('fine').tagName).toBe('STRONG');
     logged.mockRestore();
+  });
+
+  it.each([['quotes', '>'], ['lists', '- '], ['steps', '1. '], ['both', '> - ']])('does not try to read thousands of nested %s', (_, mark) => {
+    const text = `${mark.repeat(2500 / mark.length)}a`;
+    const { container } = render(<MarkdownViewer content={text} />);
+    expect(container.textContent).toBe(text);
+  });
+
+  it.each(['> > > tres', '- - uno', `${'-'.repeat(80)}`, `| a |\n|${'-'.repeat(80)}|`])('reads %j, which is not that', (text) => {
+    expect(render(<MarkdownViewer content={text} />).container.querySelector('blockquote, ul, hr, table')).not.toBeNull();
+  });
+
+  it('a table draws only the cells that were written', () => {
+    const { container } = render(<MarkdownViewer content={`${'|a'.repeat(100)}\n${'|-'.repeat(100)}\n${'|b\n'.repeat(100)}`} />);
+    expect(container.querySelectorAll('td')).toHaveLength(100);
   });
 });
 
@@ -338,10 +354,21 @@ describe('MarkdownViewer — a comment', () => {
     expect(screen.getAllByRole('row')).toHaveLength(6);
   });
 
-  it('a table scrolls inside its box, with columns wide enough to read', () => {
-    comment(MARKDOWN_COMMENT);
-    expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto');
+  it('a table and a block of code have a box that scrolls and takes the focus of the keyboard', () => {
+    comment(`${MARKDOWN_COMMENT}\n\n\`\`\`\nnpm ci\n\`\`\``);
+    for (const [name, holds] of [['Table', screen.getByRole('table')], ['Code', screen.getByText('npm ci')]] as const) {
+      const box = screen.getByRole('group', { name });
+      expect(box).toContainElement(holds);
+      expect(box).toHaveClass('overflow-x-auto');
+      expect(box).toHaveAttribute('tabindex', '0');
+    }
     expect(screen.getAllByRole('cell')[0]).toHaveClass('min-w-32');
+  });
+
+  it('a footnote is text, not a link that opens the app again', () => {
+    const container = comment('Dicho[^1]\n\n[^1]: la nota');
+    expect(container).toHaveTextContent('la nota');
+    expect(container.querySelector('a')).toBeNull();
   });
 
   it.each([

@@ -15,7 +15,7 @@ import React, { Component, createContext, memo, useContext } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
-import { keepLines } from '@/utils/keepLines';
+import { keepLines, onlyWrittenCells } from '@/utils/markdownPlugins';
 
 interface MarkdownViewerProps {
   /** The raw markdown string to render. */
@@ -182,6 +182,8 @@ const components: Components = {
   // ── Inline elements ────────────────────────────────────────────────────
 
   a: ({ href, children }) => {
+    // Nothing in the text has an id to go to: a link within it, as that of a footnote, is its text.
+    if (href?.startsWith('#')) return <>{children}</>;
     return (
       <a
         href={href}
@@ -288,21 +290,39 @@ const proseComponents: Components = {
 
 /** A heading in a comment: smaller than the title of the issue (22px), and under its sections, which are h3. */
 const COMMENT_HEADING = 'mt-3 mb-1 first:mt-0 font-bold';
+const MinorHeading = ({ children }: { children?: React.ReactNode }) => <h6 className={COMMENT_HEADING}>{children}</h6>;
+
+/**
+ * What may be wider than a comment scrolls inside its box, also with the keyboard: Safari does not
+ * give the focus to a box only because it scrolls.
+ */
+function ScrollBox({ label, className = '', children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      tabIndex={0}
+      className={`mb-2 last:mb-0 overflow-x-auto overscroll-x-contain rounded-note border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * Element-level renderers for a comment: tight, with the colours of the text around it, since that
- * may be a box in amber. A cell of a table is wide enough to read, and a table wider than the
- * comment scrolls inside its box.
+ * may be a box in amber. A cell of a table is wide enough to read, though the table gets wider than
+ * the comment.
  */
 const commentComponents: Components = {
   ...components,
 
   h1: ({ children }) => <h4 className={`${COMMENT_HEADING} text-base`}>{children}</h4>,
   h2: ({ children }) => <h5 className={`${COMMENT_HEADING} text-sm`}>{children}</h5>,
-  h3: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
-  h4: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
-  h5: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
-  h6: ({ children }) => <h6 className={COMMENT_HEADING}>{children}</h6>,
+  h3: MinorHeading,
+  h4: MinorHeading,
+  h5: MinorHeading,
+  h6: MinorHeading,
 
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="list-disc pl-5 mb-2 last:mb-0 space-y-0.5">{children}</ul>,
@@ -310,10 +330,13 @@ const commentComponents: Components = {
   li: ({ children }) => <li className="pl-0.5">{children}</li>,
   blockquote: ({ children }) => <blockquote className="mb-2 last:mb-0 pl-3 border-l border-border">{children}</blockquote>,
 
+  pre: ({ children }) => (
+    <ScrollBox label="Code" className="bg-surface-variant">
+      <pre className="w-max min-w-full px-3 py-2.5 whitespace-pre"><InsideBlock value>{children}</InsideBlock></pre>
+    </ScrollBox>
+  ),
   table: ({ children }) => (
-    <div className="mb-2 last:mb-0 overflow-x-auto overscroll-x-contain rounded-note border border-border">
-      <table className="w-full text-[13px] border-collapse">{children}</table>
-    </div>
+    <ScrollBox label="Table"><table className="w-full border-collapse">{children}</table></ScrollBox>
   ),
   th: ({ children }) => <th className="min-w-32 px-2.5 py-1.5 text-left align-top font-semibold border-r border-border last:border-r-0">{children}</th>,
   td: ({ children }) => <td className="min-w-32 px-2.5 py-1.5 align-top border-r border-border last:border-r-0">{children}</td>,
@@ -326,8 +349,14 @@ const commentComponents: Components = {
 
 const VARIANTS = { default: components, prose: proseComponents, comment: commentComponents };
 
-/** What cannot be read as Markdown, such as thousands of nested quotes, shows as it was written. */
-class AsWritten extends Component<{ content: string; children: React.ReactNode }, { failed: boolean }> {
+/**
+ * A line that opens more lists and quotes, one inside another, than anyone needs. Reading them takes
+ * longer the deeper they go: a comment of nothing else froze the page for seconds.
+ */
+const TOO_NESTED = /^(?:[ \t]*(?:>|[*+-][ \t]|\d{1,9}[.)][ \t])){50}/m;
+
+/** Shows something else when the text overflows the parser, which would take the whole app down. */
+class ReadBoundary extends Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -335,7 +364,7 @@ class AsWritten extends Component<{ content: string; children: React.ReactNode }
   }
 
   render() {
-    return this.state.failed ? <p className="whitespace-pre-wrap break-words">{this.props.content}</p> : this.props.children;
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
@@ -343,16 +372,19 @@ class AsWritten extends Component<{ content: string; children: React.ReactNode }
 export const MarkdownViewer = memo(function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
   const isComment = variant === 'comment';
   const resolvedComponents = allowImages ? VARIANTS[variant] : { ...VARIANTS[variant], img: ImageAsLink };
+  const asWritten = <p className="whitespace-pre-wrap break-words">{content}</p>;
   return (
-    <div className={`markdown-viewer ${isComment ? 'text-field leading-normal break-words' : ''} ${className}`}>
-      <AsWritten key={content} content={content}>
-        <ReactMarkdown
-          remarkPlugins={isComment ? [remarkGfm, keepLines] : [remarkGfm]}
-          components={resolvedComponents}
-        >
-          {content}
-        </ReactMarkdown>
-      </AsWritten>
+    <div className={`markdown-viewer ${isComment ? 'text-field leading-normal break-words [&_a]:text-on-primary-container' : ''} ${className}`}>
+      {TOO_NESTED.test(content) ? asWritten : (
+        <ReadBoundary key={content} fallback={asWritten}>
+          <ReactMarkdown
+            remarkPlugins={isComment ? [remarkGfm, onlyWrittenCells, keepLines] : [remarkGfm, onlyWrittenCells]}
+            components={resolvedComponents}
+          >
+            {content}
+          </ReactMarkdown>
+        </ReadBoundary>
+      )}
     </div>
   );
 });

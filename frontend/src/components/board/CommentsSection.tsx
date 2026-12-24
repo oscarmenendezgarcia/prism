@@ -229,6 +229,8 @@ export function CommentsSection({
 
   return (
     <div className="flex flex-col gap-4" data-testid="comments-section">
+      {/* The headings of a comment go under this one. */}
+      <h3 className="sr-only">Comments</h3>
       {unresolved > 0 && (
         <div>
           <span

@@ -37,7 +37,7 @@ export function WorkerLine({ task }: { task: Task }) {
   if (worker) {
     const view = workerView(worker, now);
     const seen = formatRelativeTime(worker.lastSeenAt, now);
-    const progress = view === 'working' && plainText(worker.lastProgress?.text ?? '');
+    const progress = view === 'working' ? plainText(worker.lastProgress?.text ?? '') : '';
     const state = WORKER_STATE_TEXT[view];
     return (
       <div className="min-w-0 w-full" data-testid="worker-line">

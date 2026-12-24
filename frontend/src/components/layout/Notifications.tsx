@@ -97,7 +97,7 @@ export function Notifications() {
             <p className="px-2.5 pb-2.5 text-[13px] leading-[1.45] text-text-secondary">Nothing waits for you. Work to review and questions from your team show up here.</p>
           ) : (
             <ul className="flex flex-col">
-              {issues.map((issue) => (
+              {issues.map((issue) => ({ issue, says: waitPreview(issue) })).map(({ issue, says }) => (
                 <li key={issue.id}>
                   <button
                     type="button"
@@ -110,7 +110,7 @@ export function Notifications() {
                       <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
                     </span>
                     <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
-                    {issue.text && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{waitPreview(issue)}</span>}
+                    {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
                     <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
                   </button>
                 </li>

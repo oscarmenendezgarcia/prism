@@ -12,6 +12,7 @@ export interface MarkdownNode {
   type: string;
   value?: string;
   alt?: string;
+  align?: unknown;
   children?: MarkdownNode[];
 }
 
