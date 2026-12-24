@@ -23,6 +23,7 @@ import { useIsAdmin } from '@/stores/useAuthStore';
 import { useOverflowItems } from '@/hooks/useOverflowItems';
 import { SpaceTab } from './SpaceTab';
 import { SpaceOverflowMenu } from './SpaceOverflowMenu';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from './barButton';
 import type { Space } from '@/types';
 
 export function SpaceTabs() {
@@ -70,9 +71,9 @@ export function SpaceTabs() {
       pinnedIds: forcedVisibleIds,
       activeId: activeSpaceId ?? undefined,
       measureKey: pinnedSetKey,
-      // 98 = overflowBtn "N ⌄" (~48) + addBtn (36) + gaps (~12) + 2px safety; the nav's padding (the
+      // 107 = overflowBtn "NN ⌄" (55) + addBtn (36) + 2 gaps of 8; the nav's padding (the
       // page margin) is taken off the width by the hook.
-      reservedTrailingPx: 98,
+      reservedTrailingPx: 107,
       gapPx: 22,
     });
 
@@ -181,7 +182,7 @@ export function SpaceTabs() {
     <nav
       ref={containerRef as React.RefCallback<HTMLElement>}
       // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
-      className="flex flex-shrink-0 items-end gap-1.5 h-13 sm:h-15 sm:pb-1.5 px-page overflow-hidden"
+      className="flex flex-shrink-0 items-end gap-2 h-14 sm:h-16 pb-1 px-page overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
@@ -235,9 +236,9 @@ export function SpaceTabs() {
           id="space-add-btn"
           aria-label="Create new space"
           onClick={() => openSpaceModal('create')}
-          className="flex items-center justify-center w-9 h-9 max-sm:touch-hit -mb-0.5 rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+          className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}
         >
-          <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
+          <span className={BAR_ICON} aria-hidden="true">
             add
           </span>
         </button>

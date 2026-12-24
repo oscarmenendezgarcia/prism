@@ -5,6 +5,7 @@
 import { Button } from '@/components/shared/Button';
 import { Notifications } from '@/components/layout/Notifications';
 import { UserMenu } from '@/components/layout/UserMenu';
+import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/layout/barButton';
 import { useAppStore } from '@/stores/useAppStore';
 import { IS_MAC } from '@/utils/platform';
 import { useCanEdit } from '@/stores/useAuthStore';
@@ -21,37 +22,25 @@ export function Header() {
 
   return (
     // «B · Papel»: no border, no glass; the header sits on the page.
-    <header className="flex items-center gap-2.5 h-header px-page bg-background sticky top-0 z-[100]">
+    <header className="flex items-center gap-2 h-header px-page bg-background sticky top-0 z-[100]">
       {/* Brand */}
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className="w-[22px] h-[22px] rounded-[7px] bg-primary" aria-hidden="true" />
         <h1 className="text-[21px] font-extrabold leading-none tracking-[-0.03em] text-text-primary">prism</h1>
       </div>
 
-      {/* Centre: the search pill on md+; on a phone, an icon at the right */}
-      <div className="flex flex-1 min-w-0 items-center justify-end md:justify-center">
+      {/* Centre: the search pill, from md. On a phone it is an icon at the right, before the bell. */}
+      <div className="flex flex-1 min-w-0 items-center justify-center">
         <button
           type="button"
           onClick={openGlobalSearch}
           aria-label={SEARCH_LABEL}
-          className="md:hidden w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full flex-shrink-0
-            text-text-secondary hover:text-text-primary hover:bg-surface-variant
-            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press"
-        >
-          <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">search</span>
-        </button>
-        <button
-          type="button"
-          onClick={openGlobalSearch}
-          aria-label={SEARCH_LABEL}
-          className="hidden md:flex w-full max-w-[380px] items-center gap-2 h-9 pl-3 pr-1.5
-            bg-surface-variant rounded-full
-            hover:bg-border
+          className={`hidden md:flex ${BAR_BUTTON_FILLED} rounded-full w-full max-w-[380px] items-center gap-2 h-control pl-3 pr-1.5
             active:scale-[0.99] motion-reduce:active:scale-100
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            transition-[background-color,scale] duration-fast ease-out cursor-pointer group"
+            transition-[background-color,scale] duration-fast ease-out cursor-pointer group`}
         >
-          <span className="material-symbols-outlined text-lg leading-none text-text-secondary shrink-0" aria-hidden="true">
+          <span className={`${BAR_ICON} text-text-secondary shrink-0`} aria-hidden="true">
             search
           </span>
           <span className="flex-1 text-[13.5px] text-text-tertiary text-left select-none">
@@ -67,20 +56,29 @@ export function Header() {
         </button>
       </div>
 
-      <div className="flex items-center gap-2.5 flex-shrink-0">
+      {/* The main action first, then what you look up or look at, and your account last. */}
+      <div className="flex items-center gap-2 flex-shrink-0">
         {canEdit && (
           <Button
             variant="primary"
             onClick={openCreateModal}
             aria-label="Add new issue"
-            className="w-11 px-0! sm:w-auto sm:pl-3! sm:pr-4! max-sm:touch-hit"
+            className="max-sm:w-control max-sm:px-0 sm:pl-3 max-sm:touch-hit"
           >
-            <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
+            <span className={BAR_ICON} aria-hidden="true">
               add
             </span>
             <span className="hidden sm:inline">New issue</span>
           </Button>
         )}
+        <button
+          type="button"
+          onClick={openGlobalSearch}
+          aria-label={SEARCH_LABEL}
+          className={`md:hidden ${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_FILLED} text-text-secondary`}
+        >
+          <span className={BAR_ICON} aria-hidden="true">search</span>
+        </button>
         <Notifications />
         <UserMenu />
       </div>

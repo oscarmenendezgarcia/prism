@@ -13,14 +13,12 @@ import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/Artifac
 import { ArtifactIconTile, ProgressBar, StatusDot } from '@/components/artifacts/ArtifactProgress';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/layout/barButton';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { countByStatus, publishedLine } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactDetail, ArtifactOrigin } from '@/types';
-
-// 36px to the thumb on a phone, 32px on a desktop.
-const ICON_BUTTON = 'h-9 w-9 md:h-8 md:w-8 max-sm:touch-hit flex items-center justify-center rounded-md text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0';
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -160,14 +158,14 @@ export function ArtifactPage(): React.ReactElement | null {
       className="fixed inset-0 z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
     >
       {/* ── Top bar ── */}
-      <header className="flex items-center gap-2 md:gap-3 h-14 px-2 md:px-5 border-b border-border-subtle bg-background flex-shrink-0">
+      <header className="flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 border-b border-border-subtle bg-background flex-shrink-0">
         <button
           type="button"
           onClick={closeArtifact}
           data-testid="artifact-back"
-          className="inline-flex items-center gap-1.5 h-9 max-sm:touch-hit px-3 rounded-full text-sm font-semibold text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
+          className={`${BAR_BUTTON} px-3 ${BAR_BUTTON_QUIET}`}
         >
-          <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">arrow_back</span>
+          <span className={BAR_ICON} aria-hidden="true">arrow_back</span>
           <span className={page.origin.kind === 'issue' ? 'tabular-nums' : ''}><span className="sr-only">Back to </span>{backLabel(page.origin)}</span>
         </button>
         <span className="hidden md:block w-px h-5 bg-border flex-shrink-0" aria-hidden="true" />
@@ -177,8 +175,8 @@ export function ArtifactPage(): React.ReactElement | null {
           {shown && <span className="hidden md:block text-xs text-text-tertiary truncate">{publishedLine(shown)}</span>}
         </div>
         {shown?.view === 'html' && (
-          <button type="button" onClick={readDocument} aria-label="Read the document" title="Read the document" className={ICON_BUTTON}>
-            <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">visibility</span>
+          <button type="button" onClick={readDocument} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
+            <span className={BAR_ICON} aria-hidden="true">visibility</span>
           </button>
         )}
         {shown && (
@@ -187,9 +185,9 @@ export function ArtifactPage(): React.ReactElement | null {
             download={shown.name}
             aria-label={`Download ${shown.name}`}
             title="Download"
-            className={ICON_BUTTON}
+            className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}
           >
-            <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">download</span>
+            <span className={BAR_ICON} aria-hidden="true">download</span>
           </a>
         )}
       </header>
