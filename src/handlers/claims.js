@@ -1,28 +1,35 @@
 'use strict';
 
 /**
- * What an external agent does with an issue: claim it, report, say it waits for a person,
- * hand it in or let it go. The state lives in services/claims.js. Here is who may, and what
- * is asked. A progress note after a block puts the agent back to work.
+ * What an external agent does with an issue: claim it, report, say whom it waits for, hand it
+ * in or let it go; and the answer of whoever an issue waits for. The state lives in
+ * services/claims.js and services/waits.js. Here is who may, and what is asked. A progress note
+ * after a block puts the agent back to work.
  *
  *   POST   …/tasks/:id/claim     { model?, branch? }
  *   POST   …/tasks/:id/progress  { text }
- *   POST   …/tasks/:id/block     { reason }
- *   POST   …/tasks/:id/submit    { prUrl?, summary? }: one of them at least
+ *   POST   …/tasks/:id/block     { reason, waitsFor? }: the name of a person or bot of the team
+ *   POST   …/tasks/:id/submit    { prUrl?, summary?, reviewer? }: one of the first two at least.
+ *                                A person asks for the review of an issue with { reviewer, summary? }
+ *   POST   …/tasks/:id/answer    { approved?, text? }: from whoever it waits for, person or agent
  *   DELETE …/tasks/:id/claim     { reason? }
  *
  * Each answers with the issue. A server without accounts, which tests start, takes the
  * harness from the body (default 'other'); one with them takes it from the agent's token.
  */
 
-const { sendJSON, sendError, parseBody, readActor, readWorker } = require('../utils/http');
+const { sendJSON, sendError, parseBody, readActor, readMember, readWorker } = require('../utils/http');
+const { findTeammate } = require('../utils/teammates');
 
 const TEXT_MAX = 5000;
 const REASON_MAX = 1000;
 const SHORT_MAX = 200;
 const URL_MAX = 2048;
 
-const STATUS_OF = { TASK_NOT_FOUND: 404, CLAIMED: 409, NOT_CLAIMED: 409, NOT_CLAIMABLE: 409 };
+const STATUS_OF = {
+  TASK_NOT_FOUND: 404, CLAIMED: 409, NOT_CLAIMED: 409, NOT_CLAIMABLE: 409, NOT_REVIEWABLE: 409, NOT_WAITING: 409,
+  NOT_YOURS_TO_ANSWER: 403, OWN_WORK: 403,
+};
 
 /** @returns {Promise<object|null>} The body, or null after answering that it cannot be read. */
 async function readBody(req, res) {
@@ -73,15 +80,35 @@ function createClaimHandlers({ store, spaceId, present }) {
     return worker;
   }
 
-  /** Reads the body and the worker, and checks the fields: what the call needs, or null. */
-  async function prepare(req, res, checks) {
+  /** Reads the body and checks its texts, or null after answering what is wrong. */
+  async function readTexts(req, res, checks) {
     const body = await readBody(req, res);
     if (!body) return null;
     const problem = checks.map(([name, max, required]) => textProblem(name, body[name], max, required)).filter(Boolean).join('; ');
-    if (problem) {
-      sendError(res, 400, 'VALIDATION_ERROR', problem);
-      return null;
-    }
+    if (!problem) return body;
+    sendError(res, 400, 'VALIDATION_ERROR', problem);
+    return null;
+  }
+
+  /**
+   * Whom a name stands for.
+   *
+   * @returns {{ id: string, name: string }|undefined|null} Undefined without a name; null after
+   *   answering that it is nobody an issue of this space can wait for.
+   */
+  function teammate(req, res, name) {
+    if (!name?.trim()) return undefined;
+    // Without accounts there is nobody to check against.
+    if (req.user?.unverified) return { id: `local:${name.trim()}`, name: name.trim() };
+    const { member, problem } = findTeammate(store.accounts, spaceId, name);
+    if (problem) sendError(res, 400, 'UNKNOWN_TEAMMATE', problem);
+    return member ?? null;
+  }
+
+  /** Reads the body and the worker, and checks the fields: what the call needs, or null. */
+  async function prepare(req, res, checks) {
+    const body = await readTexts(req, res, checks);
+    if (!body) return null;
     const worker = workerOf(req, res, body);
     return worker ? { body, worker } : null;
   }
@@ -101,22 +128,41 @@ function createClaimHandlers({ store, spaceId, present }) {
   }
 
   async function handleBlock(req, res, taskId) {
-    const asked = await prepare(req, res, [['reason', REASON_MAX, true]]);
-    if (asked) reply(res, store.blockClaim(spaceId, taskId, asked.worker, asked.body.reason.trim()));
+    const asked = await prepare(req, res, [['reason', REASON_MAX, true], ['waitsFor', SHORT_MAX]]);
+    if (!asked) return;
+    const waitsFor = teammate(req, res, asked.body.waitsFor);
+    if (waitsFor !== null) reply(res, store.blockClaim(spaceId, taskId, asked.worker, { reason: asked.body.reason.trim(), waitsFor }));
   }
 
   async function handleSubmit(req, res, taskId) {
-    const asked = await prepare(req, res, [['prUrl', URL_MAX], ['summary', TEXT_MAX]]);
-    if (!asked) return;
-    const { body, worker } = asked;
-    const prUrl = body.prUrl?.trim() || undefined;
+    const body = await readTexts(req, res, [['prUrl', URL_MAX], ['summary', TEXT_MAX], ['reviewer', SHORT_MAX]]);
+    if (!body) return;
     const summary = body.summary?.trim() || undefined;
+    const member = readMember(req, body);
+    if (!member.worker && body.reviewer?.trim()) {
+      const reviewer = teammate(req, res, body.reviewer);
+      if (reviewer) reply(res, store.askReview(spaceId, taskId, { member, reviewer, summary }));
+      return;
+    }
+    const worker = workerOf(req, res, body);
+    if (!worker) return;
+    const prUrl = body.prUrl?.trim() || undefined;
     if (!prUrl && !summary) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Without a prUrl, summary is required: say what came out of the work and where it is');
     }
     const problem = prUrl && prUrlProblem(prUrl);
     if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
-    reply(res, store.submitClaim(spaceId, taskId, worker, { prUrl, summary }));
+    const reviewer = teammate(req, res, body.reviewer);
+    if (reviewer !== null) reply(res, store.submitClaim(spaceId, taskId, worker, { prUrl, summary, reviewer }));
+  }
+
+  async function handleAnswer(req, res, taskId) {
+    const body = await readTexts(req, res, [['text', TEXT_MAX]]);
+    if (!body) return;
+    if (body.approved !== undefined && typeof body.approved !== 'boolean') {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'approved must be true or false');
+    }
+    reply(res, store.answerWait(spaceId, taskId, readMember(req, body), { approved: body.approved, text: body.text?.trim() || undefined }));
   }
 
   /** The agent that holds the issue, or a member or an admin who frees it. */
@@ -135,7 +181,7 @@ function createClaimHandlers({ store, spaceId, present }) {
     reply(res, store.releaseClaim(spaceId, taskId, { actor, reason }));
   }
 
-  return { handleClaim, handleProgress, handleBlock, handleSubmit, handleRelease };
+  return { handleClaim, handleProgress, handleBlock, handleSubmit, handleAnswer, handleRelease };
 }
 
 module.exports = { createClaimHandlers };
