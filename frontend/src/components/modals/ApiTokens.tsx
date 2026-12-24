@@ -1,6 +1,6 @@
 /**
- * In Settings, the API tokens of whoever is signed in, for scripts and MCP. They act as this person, never
- * above their role, and each is shown once.
+ * Two sections of Settings: the API tokens of whoever is signed in, for scripts and MCP, and those of
+ * their agents (AgentTokens). They act as this person, never above their role, and each is shown once.
  */
 
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -13,8 +13,6 @@ import type { ApiToken } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { AgentTokens } from './AgentTokens';
 import { TOKEN_FIELD, TokenSecret } from './TokenSecret';
-
-const FIELD = TOKEN_FIELD;
 
 const EXPIRY = [
   { days: 30, label: '30 days' },
@@ -64,13 +62,13 @@ export function ApiTokens() {
 
   return (
     <>
-      <section aria-labelledby={headingId} data-testid="api-tokens">
+      <section aria-labelledby={headingId}>
         <h3 id={headingId} className="text-sm font-semibold text-text-primary">API tokens</h3>
         <p className="mt-1 mb-4 text-sm text-text-secondary">
           For scripts and MCP: send it as <code className="font-mono text-xs">Authorization: Bearer …</code>, or set it as <code className="font-mono text-xs">PRISM_TOKEN</code>. It acts as you, so treat it like a password.
         </p>
 
-        {secret && <TokenSecret secret={secret} onDone={() => setSecret(null)} />}
+        {secret && <TokenSecret key={secret} secret={secret} onDone={() => setSecret(null)} />}
 
         <form className="flex flex-wrap items-center gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <input
@@ -80,15 +78,15 @@ export function ApiTokens() {
             onChange={(e) => setName(e.target.value)}
             placeholder="What it is for"
             aria-label="What the token is for"
-            className={`${FIELD} flex-1 min-w-[160px]`}
+            className={`${TOKEN_FIELD} flex-1 min-w-[160px]`}
           />
           {!isViewer && (
-            <Select inset={2} value={access} onChange={(e) => setAccess(e.target.value as ApiToken['access'])} aria-label="Access" className={FIELD}>
+            <Select inset={2} value={access} onChange={(e) => setAccess(e.target.value as ApiToken['access'])} aria-label="Access" className={TOKEN_FIELD}>
               <option value="full">Full</option>
               <option value="read">Read only</option>
             </Select>
           )}
-          <Select inset={2} value={days ?? ''} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)} aria-label="Expires" className={FIELD}>
+          <Select inset={2} value={days ?? ''} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)} aria-label="Expires" className={TOKEN_FIELD}>
             {EXPIRY.map((option) => <option key={option.label} value={option.days ?? ''}>{option.label}</option>)}
           </Select>
           <Button type="submit" variant="primary" size="sm">New token</Button>

@@ -64,7 +64,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
         A token for an agent that works on issues for you, from Claude Code, Codex, pi and others. It acts as you in the spaces you choose, never above member, and shows on the board as «Harness · You». Prism takes the harness as you declare it: it cannot check it.
       </p>
 
-      {secret && <TokenSecret secret={secret} onDone={() => setSecret(null)} />}
+      {secret && <TokenSecret key={secret} secret={secret} onDone={() => setSecret(null)} />}
 
       <form className="flex flex-col gap-3 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <div className="flex flex-wrap items-center gap-2">

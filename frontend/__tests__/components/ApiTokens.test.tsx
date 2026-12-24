@@ -54,6 +54,18 @@ describe('ApiTokens — agents', () => {
     expect(screen.queryByTestId('token-value')).toBeNull();
   });
 
+  it('should_bring_a_second_token_into_view_as_the_first_when_nobody_pressed_done', async () => {
+    vi.mocked(api.createAgentToken).mockResolvedValueOnce({ ...agent, secret: 'first' }).mockResolvedValueOnce({ ...agent, secret: 'second' });
+    render(<ApiTokens />);
+    const create = await screen.findByTestId('agent-token-create');
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.getByTestId('token-value')).toHaveValue('first'));
+    create.focus();
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.getByTestId('token-value')).toHaveValue('second'));
+    expect(screen.getByTestId('token-value')).toHaveFocus();
+  });
+
   it('should_send_no_spaces_when_none_is_chosen_which_means_every_space', async () => {
     vi.mocked(api.createAgentToken).mockResolvedValue({ ...agent, secret: 'x' });
     render(<ApiTokens />);
