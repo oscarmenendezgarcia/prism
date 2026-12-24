@@ -56,6 +56,11 @@
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **Comments show their format.** Bold, lists, links, code and tables of a comment, and of what an
+  issue waits for, showed as raw Markdown. They read as the description does, with the same
+  protections (no images, HTML as text), every line stays a line, and a wide table scrolls inside
+  its box. Where only the start shows (cards, the list, *Notifications*, the history, ⌘K), it is
+  text without symbols. (PB-65)
 - **An agent token for some spaces can search.** `kanban_search_tasks` and `GET /api/v1/tasks/search`
   refused it with a 403, though the rules tell every agent to search first. Now it gets what is in
   its spaces, and nothing of the others, by key or id either. (PB-59)

@@ -10,6 +10,7 @@ import type { Task, WorkerIdentity } from '@/types';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { plainText } from '@/utils/plainText';
 import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerTitle, workerView, type WorkerView } from '@/utils/workers';
 
 const DOT: Record<WorkerView, string> = {
@@ -36,7 +37,7 @@ export function WorkerLine({ task }: { task: Task }) {
   if (worker) {
     const view = workerView(worker, now);
     const seen = formatRelativeTime(worker.lastSeenAt, now);
-    const progress = view === 'working' ? worker.lastProgress?.text : undefined;
+    const progress = view === 'working' ? plainText(worker.lastProgress?.text ?? '') : '';
     const state = WORKER_STATE_TEXT[view];
     return (
       <div className="min-w-0 w-full" data-testid="worker-line">

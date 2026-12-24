@@ -8,6 +8,7 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatDueDate, priorityOf } from '@/utils/issues';
 import { assigneeLabel } from '@/utils/agents';
+import { plainText } from '@/utils/plainText';
 import { WorkerChip } from '@/components/shared/WorkerChip';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { HistoryEntry, Priority } from '@/types';
@@ -34,8 +35,8 @@ function readable(field: string, value: string | null): string | null {
   return value;
 }
 
-/** What an agent says, between quotes. */
-const said = (text: string | null) => (text ? <> <q className="text-text-primary">{text}</q></> : null);
+/** What someone says, between quotes and in one line. */
+const said = (text: string | null) => (text ? <> <q className="text-text-primary">{plainText(text)}</q></> : null);
 
 const whom = (who: string | null) => <b className="font-medium text-text-primary">{who}</b>;
 
@@ -45,7 +46,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
   switch (field) {
     case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
     case 'progress': return <>reported{said(newValue)}</>;
-    case 'blocked': return <>is blocked{oldValue && <>, waiting for {whom(oldValue)}</>}{newValue && <>: {newValue}</>}</>;
+    case 'blocked': return <>is blocked{oldValue && <>, waiting for {whom(oldValue)}</>}{newValue && <>: {plainText(newValue)}</>}</>;
     case 'released': {
       // A claim ends by a move of the issue, or with the reason of whoever ended it.
       const why = newValue === 'moved' ? <> by moving it</> : said(newValue);

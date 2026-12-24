@@ -8,6 +8,7 @@ import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { Button } from '@/components/shared/Button';
 import { FIELD, FIELD_LABEL } from '@/components/shared/fieldClasses';
 import { LabelsInput } from '@/components/shared/LabelsInput';
+import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { Select } from '@/components/shared/Select';
 import type { BarState, Suggestion } from '@/hooks/useCommandBar';
 import { useAppStore } from '@/stores/useAppStore';
@@ -154,7 +155,7 @@ export function CommandBarSuggestion({ state, onAccept, onAskAgain, onCancel }: 
                 <b className="font-semibold text-text-primary">{change.to}</b>
               </p>
             )}
-            {action.tool === 'kanban_add_comment' && <p className="text-sm text-text-secondary whitespace-pre-wrap break-words">“{action.args.text}”</p>}
+            {action.tool === 'kanban_add_comment' && <MarkdownViewer content={action.args.text} variant="comment" />}
           </IssueBefore>
         )}
       </div>

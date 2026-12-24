@@ -15,7 +15,7 @@
  * ADR-1 (global-search): uses shared <Modal> for portal, backdrop, Escape, focus trap.
  */
 
-import { useEffect, useRef, useState, useCallback, useId, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback, useId, type KeyboardEvent } from 'react';
 import { getCommandBar } from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Modal } from '@/components/shared/Modal';
@@ -25,6 +25,7 @@ import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { explainAnswer } from '@/utils/commandBar';
+import { plainText } from '@/utils/plainText';
 import { IS_MAC, isTouch } from '@/utils/platform';
 import type { BarProblem, SearchResult } from '@/types';
 import { CommandBarSuggestion } from './CommandBarSuggestion';
@@ -55,6 +56,7 @@ function ResultItem({ result, selected, onSelect, id }: ResultItemProps) {
   const colLabel = useAppStore((s) =>
     s.spaces.find((sp) => sp.id === spaceId)?.statuses?.find((st) => st.id === task.statusId)?.name) ?? column;
   const colColor = COLUMN_COLORS[task.category ?? column] ?? 'text-text-secondary bg-surface-variant';
+  const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
 
   return (
     <li
@@ -82,9 +84,9 @@ function ResultItem({ result, selected, onSelect, id }: ResultItemProps) {
         </div>
       </div>
       {/* Description preview */}
-      {task.description && (
+      {description && (
         <p className="text-xs text-text-secondary line-clamp-1">
-          {task.description}
+          {description}
         </p>
       )}
     </li>

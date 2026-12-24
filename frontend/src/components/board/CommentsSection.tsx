@@ -15,6 +15,7 @@
 import React, { useCallback, useState } from 'react';
 import type { Comment } from '@/types';
 import { formatTimestamp } from '@/utils/formatTimestamp';
+import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
@@ -127,9 +128,7 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
         </div>
 
         {/* Body */}
-        <p className="text-[13.5px] text-text-primary leading-[1.5] whitespace-pre-wrap break-words">
-          {comment.text}
-        </p>
+        <MarkdownViewer content={comment.text} variant="comment" />
       </div>
     </div>
   );
@@ -230,6 +229,8 @@ export function CommentsSection({
 
   return (
     <div className="flex flex-col gap-4" data-testid="comments-section">
+      {/* The headings of a comment go under this one. */}
+      <h3 className="sr-only">Comments</h3>
       {unresolved > 0 && (
         <div>
           <span
