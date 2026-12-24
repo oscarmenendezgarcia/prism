@@ -32,8 +32,8 @@ function useTokens(filters: IssueFilters): FilterToken[] {
   return filterTokens(filters, { statuses, epics, people });
 }
 
-/** Where there is little room, thousands are «1K». */
-const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 0 });
+/** Where there is little room, thousands are «1.2K». */
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
 function BoardProgress({ done, total }: { done: number; total: number }) {
@@ -48,8 +48,8 @@ function BoardProgress({ done, total }: { done: number; total: number }) {
         className="hidden lg:block w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
-        <span className="lg:hidden">{COMPACT.format(done)}/{COMPACT.format(total)}</span>
-        <span className="hidden lg:inline">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
+        <span className="lg:hidden" aria-hidden="true">{COMPACT.format(done)}/{COMPACT.format(total)}</span>
+        <span className="sr-only lg:not-sr-only">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
       </span>
     </div>
   );

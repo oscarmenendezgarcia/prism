@@ -34,7 +34,7 @@ export function UserMenu() {
         aria-expanded={!!anchor}
         data-testid="user-menu"
         onClick={() => setAnchor(anchor ? null : buttonRef.current!.getBoundingClientRect())}
-        className={`w-control h-control max-sm:touch-hit rounded-full ${getGradient(user.name)} flex items-center justify-center text-sm font-bold text-white flex-shrink-0
+        className={`w-control h-control max-sm:touch-hit pointer-coarse:touch-hit rounded-full ${getGradient(user.name)} flex items-center justify-center text-sm font-bold text-white flex-shrink-0
           hover:brightness-110 press
           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
       >

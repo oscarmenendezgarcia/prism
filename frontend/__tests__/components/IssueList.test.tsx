@@ -192,6 +192,16 @@ describe('IssueList', () => {
 });
 
 describe('FilterBar', () => {
+  it('says in words how many are done, also where it shows only the figures', () => {
+    useAppStore.setState({ view: 'board', columnTotals: { todo: 900, done: 1200 } });
+    render(<FilterBar />);
+    const [figures, words] = screen.getByTestId('filter-total').children;
+    expect(figures).toHaveTextContent('1.2K/2.1K');
+    expect(figures).toHaveAttribute('aria-hidden', 'true');
+    expect(words).toHaveTextContent('1,200 of 2,100 done');
+    expect(words).toHaveClass('sr-only');
+  });
+
   it('the three views follow one rule: icon and word show or hide alike', () => {
     render(<FilterBar />);
     const looks = ['board', 'list', 'artifacts'].map((id) => [...screen.getByTestId(`view-${id}`).children].map((c) => c.className));

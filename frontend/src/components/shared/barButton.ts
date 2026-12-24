@@ -10,7 +10,7 @@ import { PANEL } from './panel';
  * shapes. In the rows below, a fill says that something is on, so at rest they have none.
  */
 export const BAR_BUTTON =
-  'flex items-center justify-center gap-1.5 h-control max-sm:touch-hit rounded-full text-[13.5px] font-semibold whitespace-nowrap flex-shrink-0 ' +
+  'flex items-center justify-center gap-1.5 h-control max-sm:touch-hit pointer-coarse:touch-hit rounded-full text-[13.5px] font-semibold whitespace-nowrap flex-shrink-0 ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 
 /** At rest, and while it is on. */
@@ -18,8 +18,8 @@ export const BAR_BUTTON_IDLE = 'text-text-primary hover:bg-surface-variant';
 export const BAR_BUTTON_ON = 'bg-primary-container text-on-primary-container';
 /** At rest, one that is only an icon or a number. */
 export const BAR_BUTTON_QUIET = 'text-text-secondary hover:bg-surface-variant hover:text-text-primary';
-/** At rest, in the header. */
-export const BAR_BUTTON_FILLED = 'bg-surface-variant hover:bg-border';
+/** In the header: at rest; and darker under the pointer or with what it opens in sight. */
+export const BAR_BUTTON_FILLED = 'bg-surface-variant hover:bg-border aria-expanded:bg-border';
 
 /** Its width: only its icon; only its icon on a phone; with a number beside it there too; or a word. */
 export const BAR_BUTTON_ROUND = 'w-control';

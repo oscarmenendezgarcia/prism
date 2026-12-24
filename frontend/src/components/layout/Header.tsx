@@ -63,7 +63,7 @@ export function Header() {
             variant="primary"
             onClick={openCreateModal}
             aria-label="Add new issue"
-            className="max-sm:w-control max-sm:px-0 sm:pl-3 max-sm:touch-hit"
+            className="max-sm:w-control max-sm:px-0 sm:pl-3 max-sm:touch-hit pointer-coarse:touch-hit"
           >
             <span className={BAR_ICON} aria-hidden="true">
               add
