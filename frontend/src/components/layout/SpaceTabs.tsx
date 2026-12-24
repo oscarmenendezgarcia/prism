@@ -23,7 +23,7 @@ import { useIsAdmin } from '@/stores/useAuthStore';
 import { useOverflowItems } from '@/hooks/useOverflowItems';
 import { SpaceTab } from './SpaceTab';
 import { SpaceOverflowMenu } from './SpaceOverflowMenu';
-import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import type { Space } from '@/types';
 
 export function SpaceTabs() {

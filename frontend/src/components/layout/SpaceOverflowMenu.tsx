@@ -15,7 +15,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import type { Space } from '@/types';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
-import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from '@/components/shared/barButton';
 
 export interface SpaceOverflowMenuProps {
   /** Spaces that did not fit the visible tab bar */

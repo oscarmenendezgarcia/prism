@@ -5,7 +5,7 @@
 import { Button } from '@/components/shared/Button';
 import { Notifications } from '@/components/layout/Notifications';
 import { UserMenu } from '@/components/layout/UserMenu';
-import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/layout/barButton';
+import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { useAppStore } from '@/stores/useAppStore';
 import { IS_MAC } from '@/utils/platform';
 import { useCanEdit } from '@/stores/useAuthStore';

@@ -12,7 +12,7 @@ import { AGENT_IDS, AGENT_NAMES } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
 import { DUE_OPTIONS, IDLE_DAYS_OPTIONS, idleDaysLabel } from '@/utils/filterTokens';
-import { BAR_PANEL } from './barButton';
+import { BAR_PANEL } from '@/components/shared/barButton';
 
 const NO_STATUSES: Status[] = [];
 

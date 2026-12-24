@@ -13,7 +13,7 @@ import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { waitLead, waitPreview } from '@/utils/waits';
 import { PANEL } from '@/components/shared/panel';
-import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 
 /** The most the badge has room for. */
 const BADGE_MAX = 99;

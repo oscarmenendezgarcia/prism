@@ -1,4 +1,4 @@
-import { PANEL } from '@/components/shared/panel';
+import { PANEL } from './panel';
 
 /**
  * The buttons of the rows at the top: the header, the spaces, and the views with their filters.

@@ -5,7 +5,8 @@
 
 import { useId } from 'react';
 import { Modal, ModalBody, ModalHeader, ModalTitle } from '@/components/shared/Modal';
-import { SEGMENT_ICON, SEGMENTS, segment } from '@/components/shared/segment';
+import { BAR_ICON } from '@/components/shared/barButton';
+import { SEGMENTS, segment } from '@/components/shared/segment';
 import { THEMES, useTheme } from '@/hooks/useTheme';
 import { ApiTokens } from './ApiTokens';
 
@@ -29,9 +30,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 aria-pressed={theme === id}
                 onClick={() => setTheme(id)}
-                className={`${segment(theme === id)} flex-auto justify-center gap-1.5 sm:px-3.5`}
+                className={`${segment(theme === id)} flex-auto justify-center sm:px-3.5`}
               >
-                <span className={SEGMENT_ICON} aria-hidden="true">{icon}</span>
+                <span className={BAR_ICON} aria-hidden="true">{icon}</span>
                 {label}
               </button>
             ))}

@@ -11,10 +11,10 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { own } from '@/utils/issues';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { filterTokens, type FilterToken } from '@/utils/filterTokens';
-import { SEGMENT_ICON, SEGMENTS, segment } from '@/components/shared/segment';
+import { SEGMENTS, segment } from '@/components/shared/segment';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
-import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
@@ -33,7 +33,7 @@ function useTokens(filters: IssueFilters): FilterToken[] {
 }
 
 /** Where there is little room, thousands are «1K». */
-const SHORT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 0 });
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 0 });
 
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
 function BoardProgress({ done, total }: { done: number; total: number }) {
@@ -48,7 +48,7 @@ function BoardProgress({ done, total }: { done: number; total: number }) {
         className="hidden lg:block w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
-        <span className="lg:hidden">{SHORT.format(done)}/{SHORT.format(total)}</span>
+        <span className="lg:hidden">{COMPACT.format(done)}/{COMPACT.format(total)}</span>
         <span className="hidden lg:inline">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
       </span>
     </div>
@@ -86,10 +86,10 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`${segment(view === id)} gap-1 sm:gap-1.5 px-2 sm:px-3.5`}
+            className={`${segment(view === id)} px-2 sm:px-3.5`}
           >
             {/* The three alike, whatever fits: icon and word; on a narrower phone the word; on the narrowest, the icon. */}
-            <span className={`${SEGMENT_ICON} min-[375px]:max-[440px]:hidden`} aria-hidden="true">{icon}</span>
+            <span className={`${BAR_ICON} min-[375px]:max-[440px]:hidden`} aria-hidden="true">{icon}</span>
             <span className="sr-only min-[375px]:not-sr-only">{label}</span>
           </button>
         ))}

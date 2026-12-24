@@ -342,7 +342,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   });
 
   it('los botones de la barra del tablero llevan la zona entera', () => {
-    const bar = readFileSync(resolve(process.cwd(), 'src/components/layout/barButton.ts'), 'utf8');
+    const bar = readFileSync(resolve(process.cwd(), 'src/components/shared/barButton.ts'), 'utf8');
     const base = /export const BAR_BUTTON =([^;]*);/.exec(bar)?.[1] ?? '';
     expect(base).toMatch(/(^|[\s'])max-sm:touch-hit(\s|')/);
     expect(base).not.toMatch(GROWS);
