@@ -1,4 +1,4 @@
-/** The part of the window the phone's keyboard leaves in sight, for the ⌘K bar. */
+/** The part of the window the phone's keyboard leaves in sight, for what is typed in over it. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
@@ -36,6 +36,19 @@ describe('useVisibleArea', () => {
     render(<Modal open onClose={() => {}} atTop>x</Modal>);
     change({ height: 350, offsetTop: 100, scale: 2 });
     expect(seen()).toEqual(['0px', '700px']);
+  });
+
+  it('keeps the field being typed in in sight when the keyboard takes room, and only then', () => {
+    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const change = phone(700);
+    render(<Modal open onClose={() => {}} atTop><input aria-label="Field" /></Modal>);
+    const field = screen.getByLabelText('Field');
+    field.focus();
+    change({ height: 360 });
+    expect(reveal.mock.contexts).toEqual([field]);
+    change({ height: 700 });
+    expect(reveal).toHaveBeenCalledTimes(1);
+    reveal.mockRestore();
   });
 
   it('leaves the other dialogs alone', () => {

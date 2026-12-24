@@ -165,21 +165,9 @@ describe('Modal — maxWidth prop (BUG-001 regression)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// BUG-002 regression: ModalBody maxHeight prop overrides default max-h
-// ---------------------------------------------------------------------------
-
-describe('ModalBody — maxHeight prop (BUG-002 regression)', () => {
-  it('applies default max-h-[calc(90vh-9rem)] when no prop given', () => {
+describe('ModalBody', () => {
+  it('scrolls within what the header and the footer leave of the visible window', () => {
     render(<ModalBody><p>body</p></ModalBody>);
-    const el = screen.getByText('body').parentElement;
-    expect(el?.className).toContain('max-h-[calc(90vh-9rem)]');
-  });
-
-  it('applies custom maxHeight class and removes default', () => {
-    render(<ModalBody maxHeight="max-h-[88vh]"><p>body</p></ModalBody>);
-    const el = screen.getByText('body').parentElement;
-    expect(el?.className).toContain('max-h-[88vh]');
-    expect(el?.className).not.toContain('max-h-[calc(90vh-9rem)]');
+    expect(screen.getByText('body').parentElement).toHaveClass('overflow-y-auto', 'max-h-[calc(90dvh-9rem)]');
   });
 });

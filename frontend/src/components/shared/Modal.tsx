@@ -37,8 +37,8 @@ interface ModalProps {
 
 /** 12px from the edge on a phone, with as much below; an eighth of the window where there is a mouse. */
 const AT_TOP =
-  'min-w-0 mt-[calc(var(--visible-top,0px)+0.75rem)] max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
-  'sm:pointer-fine:mt-[12.5vh] sm:pointer-fine:max-h-[75vh]';
+  'relative top-in-sight mt-3 max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
+  'sm:pointer-fine:mt-[12.5dvh] sm:pointer-fine:max-h-[75dvh]';
 
 export function Modal({
   open,
@@ -159,7 +159,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full min-w-0 ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}
@@ -200,18 +200,12 @@ export function ModalTitle({ id, children, className = '' }: { id?: string; chil
 export function ModalBody({
   children,
   className = '',
-  maxHeight = 'max-h-[calc(90vh-9rem)]',
 }: {
   children: React.ReactNode;
   className?: string;
-  /**
-   * Tailwind max-height class for the scrollable body.
-   * Defaults to 'max-h-[calc(90vh-9rem)]'. Override to set a different
-   * height constraint (e.g. 'max-h-[88vh]' for the full-width reader).
-   */
-  maxHeight?: string;
 }) {
-  return <div className={`px-6 py-4 overflow-y-auto ${maxHeight} ${className}`}>{children}</div>;
+  // The 9rem are the header and the footer: the whole dialog takes nine tenths of the window.
+  return <div className={`px-6 py-4 overflow-y-auto max-h-[calc(90dvh-9rem)] ${className}`}>{children}</div>;
 }
 
 export function ModalFooter({ children }: { children: React.ReactNode }) {
