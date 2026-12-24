@@ -147,7 +147,7 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="relative max-h-[85vh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none"
+        className="relative max-h-[85dvh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none"
       >
         <span className="mx-auto mt-2 mb-1 w-9 h-1 rounded-full bg-border flex-shrink-0" aria-hidden="true" />
         {/* What the finger holds: the whole width around the handle, 32px tall, from a little above

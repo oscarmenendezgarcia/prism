@@ -12,6 +12,7 @@ import { AGENT_IDS, AGENT_NAMES } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
 import { DUE_OPTIONS, IDLE_DAYS_OPTIONS, idleDaysLabel } from '@/utils/filterTokens';
+import { BAR_PANEL } from './barButton';
 
 const NO_STATUSES: Status[] = [];
 
@@ -165,7 +166,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
       role="dialog"
       aria-label="Filter issues"
       data-testid="filter-panel"
-      className="fixed sm:absolute inset-x-2 sm:inset-x-auto top-[9.875rem] sm:top-10 sm:left-0 z-40 sm:w-[36rem] max-h-[calc(100vh-10rem)] sm:max-h-[70vh] overflow-y-auto p-4 rounded-2xl bg-surface-elevated shadow-lg animate-pop-in origin-top sm:origin-[1.125rem_top]"
+      className={`${BAR_PANEL} sm:w-[36rem] p-4`}
     >
       {/* On a phone there are no tokens to remove. */}
       {hasFilters(filters) && (
