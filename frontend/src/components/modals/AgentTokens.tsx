@@ -3,15 +3,16 @@
  * the spaces they choose, and says which harness it is. Prism cannot check the harness, only the member.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import * as api from '@/api/client';
+import { ACTION_LIST, TEXT_ACTION, useListFocus } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { useAppStore } from '@/stores/useAppStore';
 import type { ApiToken, WorkerHarnessId } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { HARNESS_TONES, MARK_INK } from '@/utils/workers';
-import { TOKEN_ACTION, TOKEN_FIELD, TOKEN_LIST, TokenSecret } from './TokenSecret';
+import { TOKEN_FIELD, TokenSecret } from './TokenSecret';
 
 const DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: 'A year' }] as const;
 
@@ -22,9 +23,7 @@ export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TO
 
 export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
   const headingId = useId();
-  const listRef = useRef<HTMLUListElement>(null);
-  // Without a jump: on a phone the list may be out of sight.
-  const focusList = () => listRef.current?.focus({ preventScroll: true });
+  const { listRef, focusList } = useListFocus();
   const showToast = useAppStore((s) => s.showToast);
   const spaces = useAppStore((s) => s.spaces);
   const [harnesses, setHarnesses] = useState<HarnessOption[]>([]);
@@ -105,7 +104,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         </fieldset>
       </form>
 
-      <ul ref={listRef} tabIndex={-1} aria-labelledby={headingId} className={TOKEN_LIST}>
+      <ul ref={listRef} tabIndex={-1} aria-labelledby={headingId} className={ACTION_LIST}>
         {tokens?.map((token) => {
           const tone = HARNESS_TONES[token.harness ?? 'other'] ?? HARNESS_TONES.other;
           return (
@@ -121,7 +120,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
               </div>
               <button
                 type="button"
-                className={`${TOKEN_ACTION} text-error`}
+                className={`${TEXT_ACTION} text-error`}
                 aria-label={`Revoke ${token.harnessLabel ?? 'agent'} ${token.label ?? ''}`.trim()}
                 onClick={() => { void revoke(token.id); }}
               >
