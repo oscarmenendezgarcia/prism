@@ -14,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   ref?: React.Ref<HTMLButtonElement>;
   /**
-   * 'md' (default) = h-9 pill, text-sm.
+   * 'md' (default) = h-control (36px) pill, text-sm.
    * 'sm' = compact h-8 px-2.5 text-xs for dense/contextual actions (panel
    * headers) that should align with the 32px icon buttons. Ignored by the
    * `icon` variant (already fixed at 32px).
@@ -30,7 +30,7 @@ const base =
   'inline-flex items-center justify-center rounded-full whitespace-nowrap press disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const sizeClasses: Record<ButtonSize, string> = {
-  md: 'gap-1 h-9 px-4 text-sm',
+  md: 'gap-1 h-control px-4 text-sm',
   sm: 'gap-1.5 px-3 h-8 text-xs',
 };
 

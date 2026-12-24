@@ -14,7 +14,7 @@ import { filterTokens, type FilterToken } from '@/utils/filterTokens';
 import { SEGMENTS, segment } from '@/components/shared/segment';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
-import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
@@ -32,21 +32,24 @@ function useTokens(filters: IssueFilters): FilterToken[] {
   return filterTokens(filters, { statuses, epics, people });
 }
 
+/** Where there is little room, thousands are «1.2K». */
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
+
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
 function BoardProgress({ done, total }: { done: number; total: number }) {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  // On a phone it goes to the end of the row; the bar only shows where the row has room for it.
+  // At the end of the row; below lg, where the views and the filters need the room, only the count.
   return (
-    <div data-testid="board-progress" className="ml-auto sm:ml-0 flex items-center gap-1.5 sm:gap-2.5 text-[12.5px] sm:text-[13px] font-bold whitespace-nowrap flex-shrink-0">
+    <div data-testid="board-progress" className="ml-auto sm:ml-0 flex items-center gap-2.5 text-[13px] font-bold whitespace-nowrap flex-shrink-0">
       <progress
         max={total || 1}
         value={done}
         aria-label="Issues done"
-        className="hidden min-[420px]:block w-[26px] sm:w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
+        className="hidden lg:block w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
       />
       <span data-testid="filter-total" title={`${pct}% done`}>
-        <span className="sm:hidden">{done}/{total}</span>
-        <span className="hidden sm:inline">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
+        <span className="lg:hidden" aria-hidden="true">{COMPACT.format(done)}/{COMPACT.format(total)}</span>
+        <span className="sr-only lg:not-sr-only">{done.toLocaleString('en-US')} of {total.toLocaleString('en-US')} done</span>
       </span>
     </div>
   );
@@ -72,7 +75,7 @@ export function FilterBar() {
   return (
     <div
       data-testid="filter-bar"
-      className="relative z-20 flex items-center gap-1.5 sm:gap-2 h-11 mt-1.5 sm:mt-2 px-page flex-shrink-0"
+      className="relative z-20 flex items-center gap-2 h-11 mt-0.5 sm:mt-1 px-page flex-shrink-0"
     >
       {/* A segmented control: the view on screen is the white one. */}
       <div role="group" aria-label="View" className={`flex items-center flex-shrink-0 ${SEGMENTS}`}>
@@ -83,11 +86,11 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`${segment(view === id)} ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5`}
+            className={`${segment(view === id)} px-2 sm:px-3.5`}
           >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">{icon}</span>
-            {/* On a phone the views the board leads to keep their word; the library, its icon. */}
-            <span className={id === 'artifacts' ? 'sr-only lg:not-sr-only' : 'sr-only min-[360px]:not-sr-only'}>{label}</span>
+            {/* The three alike, whatever fits: from 440px icon and word; from 375px the word; below, the icon. */}
+            <span className={`${BAR_ICON} min-[375px]:max-[440px]:hidden`} aria-hidden="true">{icon}</span>
+            <span className="sr-only min-[375px]:not-sr-only">{label}</span>
           </button>
         ))}
       </div>
@@ -113,7 +116,7 @@ export function FilterBar() {
 
       <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
 
-      <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      <div className="hidden sm:flex self-stretch flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (
           <span
             key={field}
@@ -137,7 +140,7 @@ export function FilterBar() {
             type="button"
             onClick={() => setFilters({})}
             data-testid="filter-clear"
-            className="h-7 px-2 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap transition-colors duration-fast"
+            className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}
           >
             Clear
           </button>
@@ -147,7 +150,7 @@ export function FilterBar() {
       {view === 'list' ? (
         listTotal !== null && (
           <span data-testid="filter-total" className="ml-auto sm:ml-0 text-[13px] font-semibold text-text-secondary whitespace-nowrap flex-shrink-0">
-            {listTotal.toLocaleString('en-US')}<span className="hidden min-[400px]:inline"> {listTotal === 1 ? 'issue' : 'issues'}</span>
+            {listTotal.toLocaleString('en-US')}<span className="sr-only sm:not-sr-only"> {listTotal === 1 ? 'issue' : 'issues'}</span>
           </span>
         )
       ) : (

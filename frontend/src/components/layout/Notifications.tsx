@@ -13,6 +13,7 @@ import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { waitLead, waitPreview } from '@/utils/waits';
 import { PANEL } from '@/components/shared/panel';
+import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 
 /** The most the badge has room for. */
 const BADGE_MAX = 99;
@@ -65,21 +66,18 @@ export function Notifications() {
         aria-haspopup="dialog"
         aria-label={total > 0 ? `Notifications · ${total}` : 'Notifications'}
         data-testid="notifications-button"
-        className={`w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full
-          hover:text-text-primary hover:bg-surface-variant ${total > 0 ? 'text-text-primary' : 'text-text-secondary'}
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press`}
+        className={`relative ${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_FILLED} ${total > 0 ? 'text-text-primary' : 'text-text-secondary'}`}
       >
-        <span className="relative flex">
-          <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">notifications</span>
-          {total > 0 && (
-            <span
-              data-testid="notifications-badge"
-              className="absolute -top-2 left-2.5 min-w-4 h-4 px-0.5 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
-            >
-              {total > BADGE_MAX ? `${BADGE_MAX}+` : total}
-            </span>
-          )}
-        </span>
+        <span className={BAR_ICON} aria-hidden="true">notifications</span>
+        {total > 0 && (
+          // On the corner of the circle, off the bell; more digits grow inwards, away from the account.
+          <span
+            data-testid="notifications-badge"
+            className="absolute -top-1 -right-1 min-w-4 h-4 px-0.5 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
+          >
+            {total > BADGE_MAX ? `${BADGE_MAX}+` : total}
+          </span>
+        )}
       </button>
 
       {open && (

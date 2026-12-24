@@ -15,6 +15,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import type { Space } from '@/types';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from '@/components/shared/barButton';
 
 export interface SpaceOverflowMenuProps {
   /** Spaces that did not fit the visible tab bar */
@@ -229,19 +230,15 @@ export function SpaceOverflowMenu({
         data-overflow-count={spaces.length}
         onClick={() => (open ? closeDropdown() : openDropdown())}
         className={[
-          'flex items-center gap-px h-9 px-2 rounded-full text-sm font-semibold',
-          'flex-shrink-0 press select-none whitespace-nowrap',
-          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-          open
-            ? 'bg-surface-variant text-text-primary'
-            : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
+          BAR_BUTTON, BAR_BUTTON_COUNT,
+          open ? 'bg-surface-variant text-text-primary' : BAR_BUTTON_QUIET,
         ].join(' ')}
       >
-        <span>{spaces.length}</span>
+        {spaces.length}
         <span
           className={[
             // -mr: the glyph leaves about 0.2em empty beside it; the drawn chevron sits as far from the edge as the count.
-            'material-symbols-outlined text-lg leading-none -mr-[0.18em] transition-transform duration-fast',
+            BAR_ICON, '-mr-[0.18em] transition-transform duration-fast',
             open ? 'rotate-180' : '',
           ].join(' ')}
           aria-hidden="true"

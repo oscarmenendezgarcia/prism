@@ -180,6 +180,9 @@
   /* The size of the zone a finger hits in everything else, not of what is seen: `touch-hit` and
      `touch-pad-*` (below) leave each control's look, and the layout, as with a mouse. */
   --spacing-touch:       2.75rem;   /* 44px */
+  /* What is seen: every button of the rows at the top (the header, the spaces, the view bar) is this
+     tall, and as wide when it is only an icon. See barButton.ts. */
+  --spacing-control:     2.25rem;   /* 36px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;

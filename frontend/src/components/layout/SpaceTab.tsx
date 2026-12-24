@@ -92,7 +92,7 @@ export function SpaceTab({
       onDragEnd={draggable ? onDragEnd : undefined}
       className={[
         // Base layout: the spaces are type, with no chip around them
-        'group relative inline-flex items-center gap-1 leading-[1.2] min-h-9 sm:min-h-0 rounded-sm',
+        'group relative inline-flex items-center gap-1 leading-[1.2] min-h-control rounded-sm',
         'transition-[color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
         // Focus ring
@@ -126,7 +126,9 @@ export function SpaceTab({
       {/* Truncated label — aria-label is on the outer button; no duplicate needed here */}
       <span
         ref={labelRef}
-        className={active ? 'max-w-[min(26rem,52vw)] truncate' : 'max-w-[160px] truncate'}
+        // The active one may take the row, less the page's margins and 8.5rem: its kebab, and the two
+        // buttons at the end with their gaps.
+        className={active ? 'max-w-[min(26rem,calc(100vw-2*var(--spacing-page)-8.5rem))] truncate' : 'max-w-[160px] truncate'}
       >
         {space.name}
       </span>
@@ -159,11 +161,11 @@ export function SpaceTab({
         title="Space options"
         onClick={handleKebabClick}
         className={[
-          'material-symbols-outlined leading-none text-text-tertiary self-center',
+          'material-symbols-outlined text-lg leading-none text-text-tertiary self-center',
           'hover:text-text-primary transition-opacity duration-fast rounded-full',
           // An inactive tab keeps the kebab in the gap after it, so the names stay 22px apart. The active
           // one's is the only way to the space's settings: on any touch screen it takes a finger.
-          active ? 'text-[20px] pointer-coarse:touch-hit' : 'absolute -right-[19px] text-base opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+          active ? 'pointer-coarse:touch-hit' : 'absolute -right-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
         ].join(' ')}
       >
         more_vert

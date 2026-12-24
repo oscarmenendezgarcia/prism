@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Header } from '../../src/components/layout/Header';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 
 vi.mock('../../src/api/client', () => ({
   getSpaces: vi.fn(), getTasks: vi.fn(), createTask: vi.fn(), moveTask: vi.fn(),
@@ -15,6 +16,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  useAuthStore.setState(useAuthStore.getInitialState());
   vi.restoreAllMocks();
 });
 
@@ -45,6 +47,20 @@ describe('Header', () => {
   it('has no theme button: the theme is in Settings', () => {
     renderHeader();
     expect(screen.queryByLabelText(/switch to/i)).toBeNull();
+  });
+
+  it('goes from the main action to the account, with the bell just before it', () => {
+    useAuthStore.setState({ status: { user: { id: 'u', name: 'Oscar', role: 'admin' } } } as never);
+    renderHeader();
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    // The first search is the pill of the desktop; the second, the icon of the phone.
+    expect(names).toEqual([expect.stringMatching(/^Search/), 'Add new issue', expect.stringMatching(/^Search/), 'Notifications', 'Account: Oscar']);
+  });
+
+  it('every button is as tall as the others', () => {
+    useAuthStore.setState({ status: { user: { id: 'u', name: 'Oscar', role: 'admin' } } } as never);
+    renderHeader();
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveClass('h-control');
   });
 
   describe('Search pill (QOL-4)', () => {

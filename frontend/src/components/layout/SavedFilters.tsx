@@ -11,7 +11,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
-import { BAR_BUTTON, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from '@/components/shared/barButton';
 
 const NAME_MAX = 80;
 
