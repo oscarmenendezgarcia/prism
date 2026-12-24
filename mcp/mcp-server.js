@@ -553,7 +553,9 @@ async function issuesHint(spaceId, { id, view }) {
   if (view !== 'html' && view !== 'markdown') return null;
   const link = `sourceArtifactId="${id}"`;
   const { cards } = await getArtifact({ spaceId, id });
-  if (cards?.total > 0) {
+  // Not known: better nothing than calling issues new that may be there.
+  if (!cards) return null;
+  if (cards.total > 0) {
     return {
       hint: `The issues in issuesFromIt already come from this document: do not create them again. If it has a step without its issue, create only that one, with ${link}.`,
       issuesFromIt: cards.tasks.map(({ key, title, statusId }) => ({ key, title, statusId })),
