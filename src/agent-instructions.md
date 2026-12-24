@@ -1,6 +1,6 @@
 Prism is your team's board. Follow these rules in all your work. Each gives its MCP tool and, for REST, its route (base `/api/v1`, header `Authorization: Bearer <agent token>`; `:s` is the space id, `:id` the card id or key such as `PB-24`). If an MCP tool takes `spaceId`, always give it (`kanban_list_spaces`).
 
-1. **Card first.** Do no work without its card; a question needs none. Search first, delivered cards too: `kanban_find_issues` with `q`, one word of the title (`GET /spaces/:s/issues?q=`). None? Create it: `kanban_create_task` (`POST /spaces/:s/tasks` with `{ title, type, description }`; `type`: `feature`, `bug`, `tech-debt`, `chore` or `epic`). The description says what done means.
+1. **Card first.** Do no work without its card; a question needs none. Search first, delivered cards too, by one key word: `kanban_search_tasks` (`GET /spaces/:s/tasks/search?q=`). None? Create it: `kanban_create_task` (`POST /spaces/:s/tasks` with `{ title, type, description }`; `type`: `feature`, `bug`, `tech-debt`, `chore` or `epic`). The description says what done means.
 2. **The work was already delivered** (In review or Done)? To fix or complete it, use the same card: move it to `todo` (`kanban_move_task`) and claim it. For something new, beyond its description, create a card with `dependsOn` set to that one.
 3. **Link cards by field, not in the text**: `dependsOn`, the list of cards that must be Done before this one is claimed; `parentId`, the `epic` card you create first for a plan of several; `dueDate`, only for a real deadline.
 4. **Claim it when you start**: `kanban_claim_task` (`POST /spaces/:s/tasks/:id/claim`). Any Prism call keeps it; 30 minutes without one release it.
@@ -8,7 +8,7 @@ Prism is your team's board. Follow these rules in all your work. Each gives its 
 6. **Waiting for a person? Block it, with the reason**: `kanban_block_task` (`POST /spaces/:s/tasks/:id/block` with `{ reason }`). Ask them directly; your next progress report unblocks it.
 7. **Deliver it once it is done**: `kanban_submit_task` (`POST /spaces/:s/tasks/:id/submit`). With a PR, `{ prUrl, summary }` moves it to In review; once merged, move it to Done: `kanban_move_task` (`PUT /spaces/:s/tasks/:id/move` with `{ "to": "done" }`). Without a PR, `{ summary }` moves it to Done. To stop without delivering: `kanban_release_task` (`DELETE /spaces/:s/tasks/:id/claim`).
 8. **Someone else has to approve or test it?** If the description asks for that, block the card until they answer. If not, deliver it and create a card for them with `dependsOn` set to yours.
-9. **Write the summary once, on the card**: what came out and where it is. Reports and messages give its key instead.
+9. **Write the summary once, on the card**: what came out and where it is. In reports and messages, give its key.
 10. **Friction with Prism itself** goes as a card in the space your team keeps for it.
 
 ## Documents (artifacts)
