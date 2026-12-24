@@ -150,8 +150,9 @@ describe('IssueHistory — agents', () => {
     ['claimed', null, 'Codex · Pam', 'took it with gpt-5.3-codex'],
     ['progress', null, 'Tests green', 'reported Tests green'],
     ['blocked', null, 'No SMTP key', 'is blocked: No SMTP key'],
+    ['blocked', 'process', 'The build', 'is blocked, waiting for something to finish: The build'],
     ['released', 'Codex · Pam', 'changed plans', 'released it changed plans'],
-    ['expired', 'Codex · Pam', null, 'lost the issue: no signal for too long (Codex · Pam)'],
+    ['expired', 'Codex · Pam', null, 'lost the issue: not seen for too long (Codex · Pam)'],
     ['submitted', null, 'https://github.com/o/r/pull/9', 'delivered it pull request'],
     ['submitted', null, null, 'delivered it'],
   ])('%s reads as an agent event with its chip', async (field, oldValue, newValue, expected) => {

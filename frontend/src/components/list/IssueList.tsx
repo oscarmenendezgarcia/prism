@@ -16,7 +16,7 @@ import { hasFilters } from '@/utils/issueFilters';
 import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
-import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
+import { lastSeen, workerStateText, workerView } from '@/utils/workers';
 import { isYours, waitLeadTone, waitLine } from '@/utils/waits';
 import { BulkBar } from './BulkBar';
 
@@ -34,7 +34,7 @@ const COLUMNS: { field: ListSortField; label: string; className: string }[] = [
   { field: 'assignee', label: 'Assignee', className: 'w-12 md:w-40' },
   { field: 'type',     label: 'Type',     className: 'hidden xl:table-cell w-24' },
   { field: 'agent',    label: 'Agent',    className: 'hidden lg:table-cell w-44' },
-  { field: 'signal',   label: 'Last signal', className: 'hidden 2xl:table-cell w-44' },
+  { field: 'signal',   label: 'Last seen', className: 'hidden 2xl:table-cell w-44' },
   { field: 'epic',     label: 'Epic',     className: 'hidden xl:table-cell w-32' },
   { field: 'estimate', label: 'Pts',      className: 'hidden 2xl:table-cell w-14' },
   { field: 'due',      label: 'Due',      className: 'hidden xl:table-cell w-24' },
@@ -65,10 +65,9 @@ function Agent({ task }: { task: Task }) {
   const now = useNow(60_000, Boolean(task.worker));
   const who = task.worker ?? task.lastWorker;
   if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
-  const details = task.worker
-    ? [`Last signal ${formatRelativeTime(task.worker.lastSeenAt, now)}`]
-    : undefined;
-  return <WorkerChip worker={who} view={task.worker ? workerView(task.worker, now) : undefined} details={details} compact />;
+  if (!task.worker) return <WorkerChip worker={who} compact />;
+  const view = workerView(task.worker, task.waitingFor, now);
+  return <WorkerChip worker={who} view={view} state={workerStateText(view, task.worker, now)} details={view === 'stale' ? undefined : [lastSeen(task.worker, now)]} compact />;
 }
 
 /** Whom the issue waits for, and for what. */
@@ -90,9 +89,10 @@ function Signal({ task }: { task: Task }) {
     );
   }
   if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
+  const view = workerView(task.worker, task.waitingFor, now);
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
-      {WORKER_STATE_TEXT[workerView(task.worker, now)]} · {formatRelativeTime(task.worker.lastSeenAt, now)}
+      {workerStateText(view, task.worker, now)}{view !== 'stale' && ` · ${formatRelativeTime(task.worker.lastSeenAt, now)}`}
     </span>
   );
 }
@@ -139,7 +139,7 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
         >
           {task.title}
         </button>
-        {/* What the columns hidden at this width would say: Status (sm), Agent (lg), Last signal (2xl). */}
+        {/* What the columns hidden at this width would say: Status (sm), Agent (lg), Last seen (2xl). */}
         <span className={`${task.waitingFor ? '2xl:hidden' : hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
           <span className={`sm:hidden flex items-center gap-1.5 ${task.waitingFor ? 'flex-shrink-0' : 'min-w-0'}`}>
             <span className="tabular-nums">{task.key}</span>

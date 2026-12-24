@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **An agent can say that it waits for something to finish**, such as tests or a build:
+  `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
+  notified and the claim does not expire. The rules now tell agents to block whenever they have
+  to stop and wait, not only for an answer. (PB-70)
 - **Agents are told how to link issues to the document they come out of.** When one uploads a page
   or Markdown, `kanban_add_artifact` answers with the `sourceArtifactId` to create them with, or
   with the issues the document already has, so that a new version of a plan does not repeat them.
@@ -37,6 +41,9 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **A quiet agent says when it was last seen.** *Last seen 28 min ago*, on the card, in the list and
+  in the detail, where it said *No signal*, which read as a fault. When it shows does not change:
+  after 10 minutes without a call. (PB-70)
 - **The rows at the top have one size.** Every button of the header, the spaces and the view bar is
   36px tall, with an 18px icon and 8px to the next; the account was 32, *New issue* a 44px oval on a
   phone, the views 42. The bar of a document follows it too. On a phone the main action comes

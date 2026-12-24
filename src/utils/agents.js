@@ -6,6 +6,7 @@
 'use strict';
 
 const { harnessOfAssignee } = require('./workerHarnesses');
+const { isProcess } = require('./teammates');
 
 const AGENT_IDS = ['claude', 'opencode', 'pi', 'hermes'];
 
@@ -31,10 +32,10 @@ const isExecutorAgent = (value) => isAgentId(value) && executorIsOn();
 /** The harness an issue is for, if its assignee names one and not an agent Prism runs. */
 const harnessOfIssue = (assigned) => (isExecutorAgent(assigned) ? null : harnessOfAssignee(assigned));
 
-/** Names people cannot take: they would read as an agent or a harness, in an assignee or a signature. */
+/** Names people cannot take: they would read as an agent or a harness, in an assignee or a signature, or as no one, in a wait. */
 function isReservedName(name) {
   const clean = String(name).trim().toLowerCase();
-  return clean === 'prism' || isAgentId(clean) || harnessOfAssignee(clean) !== null || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
+  return clean === 'prism' || isProcess(clean) || isAgentId(clean) || harnessOfAssignee(clean) !== null || Object.values(AGENT_DISPLAY_NAMES).some((label) => clean === label.toLowerCase()) || clean.includes('started by');
 }
 
 /** @returns {string|null} The agent this old assignee meant, if any. */

@@ -5,23 +5,18 @@
  */
 
 import type { WorkerIdentity } from '@/types';
-import { HARNESS_TONES, MARK_INK, WORKER_STATE_TEXT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
+import { HARNESS_TONES, MARK_INK, WORKER_STATE_DOT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
 
-interface WorkerChipProps {
+/** The state and its words (workerStateText). Left out for whoever delivered: the chip is then authorship, with no dot. */
+type ChipState = { view: WorkerView; state: string } | { view?: undefined; state?: undefined };
+
+type WorkerChipProps = ChipState & {
   worker: WorkerIdentity;
-  /** Left out for whoever delivered: the chip is then authorship, with no dot. */
-  view?: WorkerView;
   /** For list rows. */
   compact?: boolean;
   /** More lines for the tooltip, such as since when. */
   details?: string[];
   className?: string;
-}
-
-const DOT: Record<WorkerView, string> = {
-  working: 'bg-success-dot motion-safe:animate-run-pulse',
-  blocked: 'bg-warning',
-  stale: 'border-[1.5px] border-text-tertiary',
 };
 
 /** The monogram of a harness on its tone. `avatar` is the size of a comment's avatar. */
@@ -44,18 +39,17 @@ export function HarnessMark({ harness, size = 'chip' }: { harness: string; size?
   );
 }
 
-export function WorkerChip({ worker, view, compact = false, details, className = '' }: WorkerChipProps) {
+export function WorkerChip({ worker, view, state = 'Delivered', compact = false, details, className = '' }: WorkerChipProps) {
   const name = workerName(worker);
-  const state = view ? WORKER_STATE_TEXT[view] : 'Delivered';
   return (
     <span
       data-testid="worker-chip"
       data-state={view ?? 'authorship'}
-      title={workerTitle(worker, [view ? state : 'Delivered', ...(details ?? [])])}
+      title={workerTitle(worker, [state, ...(details ?? [])])}
       // «B · Papel»: no pill around it, a row of dot, mark and name.
       className={`inline-flex items-center gap-1.5 max-w-full text-text-primary ${compact ? 'h-5 text-xs' : 'h-6 text-[13px]'} ${className}`}
     >
-      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />}
+      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${WORKER_STATE_DOT[view]}`} />}
       <WorkerMark worker={worker} size={compact ? 'compact' : 'chip'} />
       <span className="truncate" aria-hidden="true">
         <span className="font-bold">{worker.harnessLabel}</span>

@@ -8,13 +8,13 @@ import { plainText } from '@/utils/plainText';
 type Me = Pick<User, 'id' | 'role'> | null | undefined;
 
 /** Whether it waits for whoever is looking: by name, or for any person. */
-export const isYours = (wait: IssueWait, me: Me) => wait.member === null || wait.member.id === me?.id;
+export const isYours = (wait: IssueWait, me: Me) => (wait.member === null ? wait.kind !== 'process' : wait.member.id === me?.id);
 
-/** Whether someone has to review it or answer, and not whoever asked to go on. */
-export const isOpen = (wait: IssueWait) => wait.kind === 'review' || wait.kind === 'question';
+/** Whether it takes a review or an answer: what is answered or sent back is for whoever asked to go on. */
+export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind !== 'returned';
 
-/** Whether whoever is looking may answer: the rule of the server (services/waits.js). */
-export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (isYours(wait, me) || me?.role === 'admin');
+/** Whether whoever is looking may answer: the rule of the server (services/waits.js). What waits for no one by name, any person. */
+export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (wait.member === null || isYours(wait, me) || me?.role === 'admin');
 
 /** «Waiting for Hefesto to review», without what it says. */
 export function waitLead(wait: IssueWait, me: Me): string {
@@ -22,6 +22,7 @@ export function waitLead(wait: IssueWait, me: Me): string {
   switch (wait.kind) {
     case 'review': return yours ? 'Waiting for your review' : `Waiting for ${wait.member!.name} to review`;
     case 'question': return `Waiting for ${yours ? 'you' : wait.member!.name}`;
+    case 'process': return 'Waiting';
     case 'answered': return `${wait.from.name} answered`;
     case 'returned': return `${wait.from.name} sent it back`;
   }

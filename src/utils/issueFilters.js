@@ -16,7 +16,7 @@
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
 const { AGENT_IDS, executorIsOn } = require('./agents');
-const { WAIT_JOIN, WAITS_FOR_SOMEONE } = require('../services/waits');
+const { WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE } = require('../services/waits');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
 const FLAG_FIELDS = ['claimable', 'waiting'];
@@ -192,7 +192,7 @@ function issueConditions(filters = {}, spaceKey = null) {
     params.fWorkingFor = JSON.stringify(filters.workingFor);
     conditions.push(`(${live} AND tc.member_id IN (SELECT value FROM json_each(@fWorkingFor)))`);
   }
-  if (filters.waiting) conditions.push(`tw.kind = 'question'`);
+  if (filters.waiting) conditions.push(WAITS_FOR_ANSWER);
   if (filters.claimable) {
     // An issue assigned to a harness is for agents of that harness only: the rule of
     // harnessOfIssue, by id or name in any case, but not an agent Prism runs.

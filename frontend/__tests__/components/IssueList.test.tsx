@@ -67,7 +67,7 @@ describe('IssueList', () => {
     // Narrower screens hide that column: it goes under the title instead.
     expect(rows[0].querySelectorAll('[data-testid="row-wait"]')).toHaveLength(2);
     expect(rows[1].querySelector('[data-testid="row-agent"]')).toBeNull();
-    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for an answer\nLast signal 12 min ago');
+    expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for an answer\nLast seen 12 min ago');
     fireEvent.click(screen.getByTestId('sort-agent'));
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
@@ -83,10 +83,11 @@ describe('IssueList', () => {
       render(<IssueList />);
       const row = await screen.findByTestId('issue-row');
       expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Working · 9 min ago');
-      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Last signal 9 min ago');
+      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Working\nLast seen 9 min ago');
       act(() => { vi.advanceTimersByTime(2 * 60_000); });
       expect(row.querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'stale');
-      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('No signal · 11 min ago');
+      expect(row.querySelector('[data-testid="signal-cell"]')!.textContent).toBe('Last seen 11 min ago');
+      expect(row.querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toBe('Codex · Pam\nLast seen 11 min ago');
     } finally {
       vi.useRealTimers();
     }

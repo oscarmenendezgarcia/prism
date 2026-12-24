@@ -4,8 +4,13 @@
 
 'use strict';
 
+/** Nobody: what an agent waits for, in place of a member, when something has to finish. No member can be called so. */
+const PROCESS = Object.freeze({ id: null, name: 'process' });
+
 /** A name as it is compared: «pigmalion» is Pigmalión. */
 const plain = (name) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+const isProcess = (name) => plain(name) === PROCESS.name;
 
 /**
  * Whether what waits for someone in this space reaches them: they can change issues, and, if
@@ -36,4 +41,4 @@ function findTeammate(accounts, spaceId, name) {
   return { problem: `${why}. Nothing was done. Use one of: ${options}.` };
 }
 
-module.exports = { findTeammate };
+module.exports = { PROCESS, isProcess, findTeammate };

@@ -1,18 +1,20 @@
 /**
  * Prism — who an issue waits for: whose turn it is, who passed it on, why and since when.
  *
- * One wait per issue at most, and one mechanism for a review and for a question:
+ * One wait per issue at most, and one mechanism for them all:
  *
  *   review    someone has to approve the work, or send it back   (whoever handed it in asks)
  *   question  an agent cannot go on without an answer            (the agent that holds it asks)
+ *   process   an agent waits for something to finish, not for an answer: for nobody's attention
  *   answered  the question has its answer: the agent can go on
  *   returned  the work was sent back: whoever did it has to fix it
  *
  * `member` has the turn and `from` passed it on, so answering turns a wait round: a question
  * becomes answered and a review becomes returned, both for whoever asked. So one query,
- * listFor, says all that waits for someone. A question without a member is for any person.
+ * listFor, says all that waits for someone. A question without a member is for any person, who
+ * may also answer what waits for a process.
  *
- * A question and its answer last as long as the claim of the agent that asked (claims.js).
+ * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
  *
  * Every call that changes something answers `{ task }` or `{ error: { code, message } }`.
  */
@@ -21,6 +23,7 @@
 
 const crypto = require('crypto');
 const { workerSnapshot } = require('../utils/workerHarnesses');
+const { PROCESS } = require('../utils/teammates');
 
 /** What the history, the lists and the cards keep of a text: whole, it is a note. */
 const TEXT_MAX = 500;
@@ -61,14 +64,23 @@ function addWaitsSchema(db) {
 const WAIT_COLUMNS = `tw.kind AS w_kind, tw.member_id AS w_member_id, tw.member_name AS w_member_name,
   tw.from_id AS w_from_id, tw.from_name AS w_from_name, tw.text AS w_text, tw.created_at AS w_created_at`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
+/**
+ * A wait for a process is kept as a question to PROCESS, who is nobody: the kinds of the table stay
+ * as they were, and an older Prism shows it as a question to any person. IS, and not =, because
+ * such a question has no name, and NOT of a null is not true.
+ */
+const FOR_PROCESS = `(tw.member_id IS NULL AND tw.member_name IS '${PROCESS.name}')`;
+/** Over WAIT_JOIN: whether an agent waits for an answer. */
+const WAITS_FOR_ANSWER = `(tw.kind = 'question' AND NOT ${FOR_PROCESS})`;
 /** Over WAIT_JOIN: whether someone, by name, has to review the issue or answer. */
 const WAITS_FOR_SOMEONE = "(tw.member_id IS NOT NULL AND tw.kind IN ('review', 'question'))";
 
 /** @returns {object|null} What an issue says of its wait. */
 function waitOf(row) {
   if (row.w_kind == null) return null;
+  const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
   return {
-    kind: row.w_kind,
+    kind: forProcess ? 'process' : row.w_kind,
     member: row.w_member_id == null ? null : { id: row.w_member_id, name: row.w_member_name },
     from: { id: row.w_from_id, name: row.w_from_name },
     text: row.w_text ?? null,
@@ -90,7 +102,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     listFor: db.prepare(`
       SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, COUNT(*) OVER () AS total
       FROM task_waits tw JOIN tasks t ON t.id = tw.task_id JOIN spaces s ON s.id = t.space_id
-      WHERE (tw.member_id = @memberId OR (@isPerson = 1 AND tw.member_id IS NULL))
+      WHERE (tw.member_id = @memberId OR (@isPerson = 1 AND tw.member_id IS NULL AND NOT ${FOR_PROCESS}))
         AND (@isPerson = 1 OR tw.from_id <> @memberId OR tw.kind IN ('answered', 'returned'))
         AND t.space_id IN (SELECT value FROM json_each(@spaceIds))
       ORDER BY tw.created_at, t.rowid LIMIT @limit`),
@@ -149,7 +161,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
         : { code: 'OWN_WORK', message: 'This is your own question: to go on without an answer, report progress.' };
     }
     if (who.isAdmin || (wait.member ? wait.member.id === who.id : !who.worker)) return null;
-    return { code: 'NOT_YOURS_TO_ANSWER', message: wait.member ? `This issue waits for ${wait.member.name}: only ${wait.member.name} or an admin can answer.` : 'This issue waits for a person.' };
+    return { code: 'NOT_YOURS_TO_ANSWER', message: wait.member ? `This issue waits for ${wait.member.name}: only ${wait.member.name} or an admin can answer.` : 'Only a person can answer this issue.' };
   }
 
   /** Why someone may not move this issue to done: it waits for the review of someone else. */
@@ -178,14 +190,14 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     return db.transaction(() => {
       if (!getTask(spaceId, taskId)) return fail('TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
       const wait = get(taskId);
-      if (wait?.kind !== 'review' && wait?.kind !== 'question') {
+      if (!['review', 'question', 'process'].includes(wait?.kind)) {
         return fail('NOT_WAITING', wait ? `This issue is already answered: now it is ${wait.member.name}'s turn.` : 'This issue waits for no answer.');
       }
       const problem = answerProblem(wait, who);
       if (problem) return fail(problem.code, problem.message);
       const by = { actor: who.name, actorMeta: who.worker };
 
-      if (wait.kind === 'question') {
+      if (wait.kind !== 'review') {
         if (!text) return fail('VALIDATION_ERROR', 'text is required: your answer.');
         note(spaceId, taskId, who, text);
         recordHistory(taskId, who.name, 'answered', wait.from.name, short(text), who.worker);
@@ -229,4 +241,4 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   return { get, set, note, endWithClaim, endOnClaim, endOnMove, approvalProblem, answer, listFor };
 }
 
-module.exports = { short, createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_SOMEONE };
+module.exports = { short, createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE };

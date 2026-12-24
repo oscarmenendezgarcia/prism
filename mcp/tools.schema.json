@@ -836,7 +836,7 @@
     "type": "function",
     "function": {
       "name": "kanban_block_task",
-      "description": "Say that you cannot go on until someone answers, and why. With `waitsFor`, that person or bot finds your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.",
+      "description": "Say that you have to stop and wait, and what for. When a person or bot has to answer, give their name in `waitsFor`: they find your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. Only when nobody has to answer and something has to finish, such as tests, a build or a download, give `waitsFor: \"process\"`: nobody is asked. While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -853,7 +853,7 @@
             "description": "What you wait for, in a line (max 1000 characters)."
           },
           "waitsFor": {
-            "description": "Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can.",
+            "description": "Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can. \"process\" when something has to finish and nobody has to answer.",
             "type": "string"
           }
         },

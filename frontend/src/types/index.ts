@@ -109,7 +109,7 @@ export interface WorkerIdentity {
 
 /** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
 export interface Worker extends WorkerIdentity {
-  /** blocked: it waits for an answer (IssueWait). It does not expire then. */
+  /** blocked: it waits, for an answer or for a process (IssueWait). It does not expire then. */
   state: 'working' | 'blocked';
   blockReason: string | null;
   branch: string | null;
@@ -122,14 +122,15 @@ export interface Worker extends WorkerIdentity {
 
 /**
  * Whom an issue waits for, and who passed it on: to review it, to answer a question, to go on now
- * that it has the answer, or to fix what was sent back.
+ * that it has the answer, or to fix what was sent back. A process is for no one: something has to
+ * finish.
  */
 export interface IssueWait {
-  kind: 'review' | 'question' | 'answered' | 'returned';
-  /** Null for a question to any person. */
+  kind: 'review' | 'question' | 'process' | 'answered' | 'returned';
+  /** Null for a question to any person, and for a process. */
   member: { id: string; name: string } | null;
   from: { id: string; name: string };
-  /** What came out of the work, the question, the answer or what has to change. */
+  /** What came out of the work, the question, what has to finish, the answer or what has to change. */
   text: string | null;
   since: string;
 }

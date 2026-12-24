@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { WorkerChip } from '../../src/components/shared/WorkerChip';
-import { workerView } from '../../src/utils/workers';
-import type { WorkerIdentity } from '../../src/types';
+import { workerStateText, workerView } from '../../src/utils/workers';
+import type { IssueWait, WorkerIdentity } from '../../src/types';
 
 const codex: WorkerIdentity = {
   harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: 'gpt-5.3-codex', label: 'Codex del portátil',
@@ -12,9 +12,12 @@ describe('WorkerChip', () => {
   it.each([
     ['working', 'Working'],
     ['blocked', 'Waiting for an answer'],
-    ['stale', 'No signal'],
+    ['paused', 'Waiting'],
+    ['stale', 'Last seen 28 min ago'],
   ] as const)('should_say_%s_in_words_not_only_in_colour', (view, text) => {
-    render(<WorkerChip worker={codex} view={view} />);
+    const now = Date.now();
+    const state = workerStateText(view, { lastSeenAt: new Date(now - 28 * 60_000).toISOString() }, now);
+    render(<WorkerChip worker={codex} view={view} state={state} />);
     const chip = screen.getByTestId('worker-chip');
     expect(chip).toHaveAttribute('data-state', view);
     expect(screen.getByText(`Codex · Pam, ${text}`)).toBeInTheDocument();
@@ -46,8 +49,15 @@ describe('WorkerChip', () => {
 describe('workerView', () => {
   const now = Date.parse('2026-01-01T12:00:00Z');
   it('should_be_stale_only_when_working_and_quiet_for_ten_minutes', () => {
-    expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:55:00Z' }, now)).toBe('working');
-    expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:40:00Z' }, now)).toBe('stale');
-    expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, now)).toBe('blocked');
+    expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:55:00Z' }, undefined, now)).toBe('working');
+    expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:40:00Z' }, undefined, now)).toBe('stale');
+    expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, undefined, now)).toBe('blocked');
+  });
+
+  it('should_be_paused_when_blocked_by_a_process_and_not_by_a_question', () => {
+    const wait = (kind: IssueWait['kind']): IssueWait => ({ kind, member: null, from: codex.member, text: 'Tests', since: '' });
+    const blocked = { state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' } as const;
+    expect(workerView(blocked, wait('process'), now)).toBe('paused');
+    expect(workerView(blocked, wait('question'), now)).toBe('blocked');
   });
 });

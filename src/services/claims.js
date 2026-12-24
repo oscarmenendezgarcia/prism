@@ -4,8 +4,8 @@
  * One claim per issue, working or blocked. Any request of the agent that holds it renews it,
  * whatever the request is about, and one that went quiet for the lease is nobody's: it is
  * removed the next time someone looks, the issue is to do again, and the history says so.
- * Nothing runs on a timer. A blocked claim does not expire: the agent waits for someone, who
- * may take hours; a person can still release it. Its next progress note puts it back to work.
+ * Nothing runs on a timer. A blocked claim does not expire: what the agent waits for, someone or
+ * something, may take hours; a person can still release it. Its next progress note puts it back to work.
  * Whom it waits for, and whom a review waits for, is in waits.js.
  *
  * Moving the issue to done ends the claim too: by its agent, the work is handed in, with a pull
@@ -263,9 +263,9 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
 
   /**
    * The agent cannot go on without someone: whom it names, or any person, who can also answer it
-   * in the agent's own harness.
+   * in the agent's own harness. Or, for PROCESS (teammates.js), until something finishes.
    *
-   * @param {{ reason: string, waitsFor?: { id: string, name: string }|null }} question
+   * @param {{ reason: string, waitsFor?: { id: string|null, name: string }|null }} question
    */
   function block(spaceId, taskId, worker, { reason, waitsFor = null }) {
     return db.transaction(() => {
