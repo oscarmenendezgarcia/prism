@@ -242,7 +242,7 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    DARK — «B · Papel» in dark: the same tokens with other values, no rule of its
-   own. Applied when html.dark is present (chosen in the theme button).
+   own. Applied when html.dark is present (chosen in Settings).
 ───────────────────────────────────────────────────────────────────────────── */
 
 html.dark {

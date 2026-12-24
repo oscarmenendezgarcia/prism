@@ -43,7 +43,7 @@ export function Notifications() {
 
   const openIssue = async (issue: WaitingIssue) => {
     setOpen(false);
-    // The panel gives the focus back to what had it when it opened.
+    // What was pressed goes with the list, and the issue gives the focus back to what had it.
     buttonRef.current?.focus();
     setActiveSpace(issue.spaceId);
     await loadBoard();
@@ -74,7 +74,7 @@ export function Notifications() {
           {total > 0 && (
             <span
               data-testid="notifications-badge"
-              className="absolute -top-2 left-2.5 min-w-4 h-4 px-1 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
+              className="absolute -top-2 left-2.5 min-w-4 h-4 px-0.5 rounded-full bg-primary text-on-primary ring-2 ring-background text-[10px] font-bold leading-4 text-center tabular-nums"
             >
               {total > BADGE_MAX ? `${BADGE_MAX}+` : total}
             </span>
@@ -83,7 +83,7 @@ export function Notifications() {
       </button>
 
       {open && (
-        // Right below the header, 3.5rem tall, down to 0.5rem from the end of what is in sight at most.
+        // From 0.25rem below the header (3.5rem) to 0.5rem from the end of what is in sight at most.
         <div
           ref={panelRef}
           role="dialog"

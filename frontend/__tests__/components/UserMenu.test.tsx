@@ -4,20 +4,16 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import App from '../../src/App';
 import { UserMenu } from '../../src/components/layout/UserMenu';
-import { useTheme } from '../../src/hooks/useTheme';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 
 vi.mock('../../src/api/client', () => ({}));
+// App with only the account menu in it.
+vi.mock('../../src/components/auth/AuthGate', () => ({ AuthGate: () => <UserMenu /> }));
 
 let deviceChanges: ((e: { matches: boolean }) => void)[];
 const isDark = () => document.documentElement.classList.contains('dark');
-
-/** What App keeps mounted. */
-function Follower() {
-  useTheme();
-  return null;
-}
 
 beforeEach(() => {
   localStorage.clear();
@@ -42,7 +38,7 @@ const openSettings = () => {
 
 describe('Settings, in the account menu', () => {
   it('shows the three themes with the chosen one marked, and applies and keeps another at once', () => {
-    render(<><Follower /><UserMenu /></>);
+    render(<App />);
     const themes = within(within(openSettings()).getByRole('group', { name: 'Theme' })).getAllByRole('button');
     expect(themes.map((b) => [b.getAttribute('aria-pressed'), b.textContent])).toEqual([
       ['true', 'light_modeLight'], ['false', 'dark_modeDark'], ['false', 'brightness_autoSystem'],
@@ -54,7 +50,7 @@ describe('Settings, in the account menu', () => {
   });
 
   it('System goes on following the device once Settings is closed, back in the account button', async () => {
-    render(<><Follower /><UserMenu /></>);
+    render(<App />);
     fireEvent.click(within(openSettings()).getByRole('button', { name: 'System' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
