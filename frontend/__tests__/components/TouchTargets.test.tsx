@@ -9,6 +9,7 @@
  * carga index.css, así que aquí no se mide ningún píxel — eso lo sigue haciendo shoot.cjs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { segment } from '../../src/components/shared/segment';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { render, screen } from '@testing-library/react';
@@ -168,7 +169,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/ThemeToggle.tsx',
-    'components/layout/UserMenu.tsx',
+    'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
   const ZONE = /(^|[\s"'`])((max-sm|pointer-coarse):touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
@@ -211,6 +212,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/type="file"/.test(c.attrs) && /className="hidden"/.test(c.attrs)) return 'input de fichero oculto: se abre desde un botón';
     if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>';
     if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra: la zona va en barButton.ts (abajo)';
+    if (/\$\{segment\(/.test(c.attrs)) return 'segmento: la zona va en segment.ts (abajo)';
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
     if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
@@ -336,8 +338,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   it('lo que va pegado a su vecino (segmentos de View, acciones de una tarjeta) solo crece en alto', () => {
     const action = constant(read('components/board/CardActionMenu.tsx'), 'ACTION');
     expect(action).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
-    const view = controls('components/layout/FilterBar.tsx').find((c) => c.attrs.includes('aria-pressed') || c.classes.includes('h-[30px]'));
-    expect(view?.classes).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
+    expect(segment(true)).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
   });
 
   it('los botones de la barra del tablero llevan la zona entera', () => {

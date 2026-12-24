@@ -29,6 +29,7 @@ import { Toast } from '@/components/shared/Toast';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { useAppStore } from '@/stores/useAppStore';
 import { usePolling } from '@/hooks/usePolling';
+import { useTheme } from '@/hooks/useTheme';
 import { getIssue } from '@/api/client';
 import { readLocation, writeLocation } from '@/utils/issueFilters';
 
@@ -182,6 +183,8 @@ function AppContent() {
 }
 
 export default function App() {
+  // Whatever is on screen, 'system' goes on following the device.
+  useTheme();
   return (
     <ErrorBoundary>
       <AuthGate>

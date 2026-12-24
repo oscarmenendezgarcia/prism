@@ -1,9 +1,8 @@
 /**
- * App header — brand, search, theme, New issue, what waits for you, and your account.
+ * App header — brand, search, New issue, what waits for you, and your account.
  */
 
 import { Button } from '@/components/shared/Button';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { Notifications } from '@/components/layout/Notifications';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { useAppStore } from '@/stores/useAppStore';
@@ -69,7 +68,6 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-2 flex-shrink-0">
-        <ThemeToggle />
         {canEdit && (
           <Button
             variant="primary"

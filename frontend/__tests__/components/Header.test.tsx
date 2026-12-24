@@ -42,9 +42,9 @@ describe('Header', () => {
     expect(mockOpen).toHaveBeenCalled();
   });
 
-  it('renders the theme toggle', () => {
+  it('has no theme button: the theme is in Settings', () => {
     renderHeader();
-    expect(screen.getByLabelText(/switch to/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/switch to/i)).toBeNull();
   });
 
   describe('Search pill (QOL-4)', () => {

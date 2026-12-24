@@ -32,6 +32,8 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **The theme is in Settings**, in the account menu: light, dark or system. The button of the
+  header is gone; the pages before signing in keep theirs. (PB-62)
 - **The rules for agents say how to go on with delivered work.** What fixes or completes it goes on
   the same card, back in To do; something new, on a card that depends on it. They also say when to
   use `dependsOn`, `parentId` and `dueDate`, what to do when someone else has to approve the work,

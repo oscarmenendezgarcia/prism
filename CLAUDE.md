@@ -23,7 +23,7 @@ Every UI task MUST use the design system defined in `frontend/tailwind.config.js
 
 ### Rules
 
-1. **Tailwind CSS only** — no inline styles. Tokens: `bg-surface`, `bg-surface-elevated`, `text-primary`, `text-text-primary`, `text-text-secondary`, `border-border`. **Light is the default** («B · Papel», Oscar 22/12); dark is the same design with other values (`html.dark` in `index.css`), chosen in the app (light → dark → system). Every colour is a token, so both themes come from one class.
+1. **Tailwind CSS only** — no inline styles. Tokens: `bg-surface`, `bg-surface-elevated`, `text-primary`, `text-text-primary`, `text-text-secondary`, `border-border`. **Light is the default** («B · Papel», Oscar 22/12); dark is the same design with other values (`html.dark` in `index.css`), chosen in *Settings*, in the account menu (light, dark or system). Every colour is a token, so both themes come from one class.
 
 2. **Reuse shared components:**
    - `<Button variant="primary|secondary|ghost|danger|icon">`

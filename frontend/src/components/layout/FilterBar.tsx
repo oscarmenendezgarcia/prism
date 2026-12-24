@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { own } from '@/utils/issues';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { filterTokens, type FilterToken } from '@/utils/filterTokens';
+import { SEGMENTS, segment } from '@/components/shared/segment';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
 import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
@@ -74,7 +75,7 @@ export function FilterBar() {
       className="relative z-20 flex items-center gap-1.5 sm:gap-2 h-11 mt-1.5 sm:mt-2 px-page flex-shrink-0"
     >
       {/* A segmented control: the view on screen is the white one. */}
-      <div role="group" aria-label="View" className="flex items-center p-[3px] rounded-full bg-surface-variant flex-shrink-0">
+      <div role="group" aria-label="View" className={`flex items-center flex-shrink-0 ${SEGMENTS}`}>
         {VIEWS.map(({ id, label, icon }) => (
           <button
             key={id}
@@ -82,9 +83,7 @@ export function FilterBar() {
             onClick={() => setView(id)}
             aria-pressed={view === id}
             data-testid={`view-${id}`}
-            className={`flex items-center gap-1.5 h-[30px] [@media(pointer:coarse)]:h-9 max-sm:touch-hit-y ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5 rounded-full text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press ${
-              view === id ? 'bg-surface-elevated text-text-primary shadow-segment' : 'text-text-secondary hover:text-text-primary'
-            }`}
+            className={`${segment(view === id)} ${id === 'artifacts' ? 'px-2' : 'px-2.5'} sm:px-3.5`}
           >
             <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">{icon}</span>
             {/* On a phone the views the board leads to keep their word; the library, its icon. */}
