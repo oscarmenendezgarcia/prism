@@ -8,7 +8,8 @@ export const DONE_ACTION = `${TEXT_ACTION} touch-hit-up text-primary`;
 
 /** A list whose rows have those actions. */
 export const ACTION_LIST =
-  'flex flex-col divide-y divide-border/40 border-y border-border/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+  'flex flex-col divide-y divide-border/40 border-y border-border/40 focus:outline-none ' +
+  'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-surface focus-visible:rounded-sm';
 
 /**
  * Where the focus goes when the button that had it goes: Done with its box, or Revoke with its row. To the list

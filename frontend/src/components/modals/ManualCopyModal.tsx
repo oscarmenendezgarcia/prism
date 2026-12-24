@@ -19,14 +19,14 @@ export function ManualCopyModal() {
       <ModalBody className="flex flex-col gap-2">
         <ModalTitle id={TITLE_ID}>Your browser did not copy it</ModalTitle>
         <p id={HINT_ID} className="text-sm text-text-secondary">Here it is, selected, to copy by hand.</p>
-        {/* The first control: the dialog gives it the focus, which selects it. */}
+        {/* The first control: the dialog gives it the focus, which selects it (iOS: not with select()). */}
         <textarea
           readOnly
           rows={4}
           value={text ?? ''}
           aria-label="Text to copy"
           aria-describedby={HINT_ID}
-          onFocus={(e) => e.target.select()}
+          onFocus={(e) => e.target.setSelectionRange(0, e.target.value.length)}
           className="w-full resize-none break-all rounded-lg border border-border bg-surface px-2 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
         />
       </ModalBody>
