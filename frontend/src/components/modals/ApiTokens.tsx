@@ -1,13 +1,12 @@
 /**
- * The API tokens of whoever is signed in, for scripts and MCP. They act as this person, never
+ * In Settings, the API tokens of whoever is signed in, for scripts and MCP. They act as this person, never
  * above their role, and each is shown once.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
-import { Modal } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { ApiToken } from '@/types';
@@ -24,7 +23,8 @@ const EXPIRY = [
   { days: null, label: 'Never' },
 ];
 
-export function TokensModal({ onClose }: { onClose: () => void }) {
+export function ApiTokens() {
+  const headingId = useId();
   const isViewer = useAuthStore((s) => s.status?.user?.role === 'viewer');
   const showToast = useAppStore((s) => s.showToast);
   const [tokens, setTokens] = useState<ApiToken[]>([]);
@@ -63,14 +63,9 @@ export function TokensModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal open onClose={onClose} title="API tokens" maxWidth="max-w-2xl">
-      <div className="p-5 max-h-[80dvh] overflow-y-auto" data-testid="tokens-modal">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-text-primary">API tokens</h2>
-          <Button variant="icon" aria-label="Close" onClick={onClose}>
-            <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">close</span>
-          </Button>
-        </div>
+    <>
+      <section aria-labelledby={headingId} data-testid="api-tokens">
+        <h3 id={headingId} className="text-sm font-semibold text-text-primary">API tokens</h3>
         <p className="mt-1 mb-4 text-sm text-text-secondary">
           For scripts and MCP: send it as <code className="font-mono text-xs">Authorization: Bearer …</code>, or set it as <code className="font-mono text-xs">PRISM_TOKEN</code>. It acts as you, so treat it like a password.
         </p>
@@ -122,9 +117,9 @@ export function TokensModal({ onClose }: { onClose: () => void }) {
           ))}
           {mine.length === 0 && <li className="py-3 text-sm text-text-secondary">No tokens yet.</li>}
         </ul>
+      </section>
 
-        {!isViewer && <AgentTokens tokens={agents} onChanged={refresh} />}
-      </div>
-    </Modal>
+      {!isViewer && <AgentTokens tokens={agents} onChanged={refresh} />}
+    </>
   );
 }
