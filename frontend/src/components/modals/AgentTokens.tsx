@@ -20,7 +20,7 @@ interface HarnessOption { id: WorkerHarnessId; label: string }
 /** How an agent connects to Prism through MCP. */
 export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TOKEN=<the token> node mcp/mcp-server.js`;
 
-export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChanged: () => Promise<unknown> }) {
+export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
   const headingId = useId();
   const showToast = useAppStore((s) => s.showToast);
   const spaces = useAppStore((s) => s.spaces);
@@ -98,7 +98,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
       </form>
 
       <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
-        {tokens.map((token) => {
+        {tokens?.map((token) => {
           const tone = HARNESS_TONES[token.harness ?? 'other'] ?? HARNESS_TONES.other;
           return (
             <li key={token.id} className="flex items-center gap-3 py-2.5" data-testid="agent-token-row">
@@ -122,7 +122,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
             </li>
           );
         })}
-        {tokens.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
+        {tokens?.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
       </ul>
 
       <div className="mt-4">

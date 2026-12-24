@@ -25,7 +25,8 @@ export function ApiTokens() {
   const headingId = useId();
   const isViewer = useAuthStore((s) => s.status?.user?.role === 'viewer');
   const showToast = useAppStore((s) => s.showToast);
-  const [tokens, setTokens] = useState<ApiToken[]>([]);
+  // null until they arrive: whoever came for the theme is not told that they have none.
+  const [tokens, setTokens] = useState<ApiToken[] | null>(null);
   const [name, setName] = useState('');
   const [access, setAccess] = useState<ApiToken['access']>(isViewer ? 'read' : 'full');
   const [days, setDays] = useState<number | null>(90);
@@ -37,8 +38,8 @@ export function ApiTokens() {
 
   const refresh = useCallback(() => api.getApiTokens().then(setTokens).catch(fail), [fail]);
   useEffect(() => { void refresh(); }, [refresh]);
-  const mine = tokens.filter((token) => token.kind !== 'agent');
-  const agents = tokens.filter((token) => token.kind === 'agent');
+  const mine = tokens?.filter((token) => token.kind !== 'agent');
+  const agents = tokens?.filter((token) => token.kind === 'agent');
 
   const create = async () => {
     try {
@@ -93,7 +94,7 @@ export function ApiTokens() {
         </form>
 
         <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
-          {mine.map((token) => (
+          {mine?.map((token) => (
             <li key={token.id} className="flex items-center gap-3 py-2.5" data-testid="token-row">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-text-primary truncate">{token.name}</p>
@@ -113,7 +114,7 @@ export function ApiTokens() {
               </button>
             </li>
           ))}
-          {mine.length === 0 && <li className="py-3 text-sm text-text-secondary">No tokens yet.</li>}
+          {mine?.length === 0 && <li className="py-3 text-sm text-text-secondary">No tokens yet.</li>}
         </ul>
       </section>
 

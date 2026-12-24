@@ -12,6 +12,7 @@ export function TokenSecret({ secret, onDone }: { secret: string; onDone: () => 
   const warningId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  // The whole box: the focus alone brings only the field, without the warning above it.
   useEffect(() => { boxRef.current?.scrollIntoView({ block: 'nearest' }); }, []);
   const copy = () => { navigator.clipboard?.writeText(secret).then(() => setCopied(true)).catch(() => {}); };
   return (

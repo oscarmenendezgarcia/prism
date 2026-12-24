@@ -37,6 +37,14 @@ describe('ApiTokens — agents', () => {
     expect(screen.getAllByTestId('token-row')).toHaveLength(1);
   });
 
+  it('should_not_say_there_are_none_when_they_did_not_arrive', async () => {
+    vi.mocked(api.getApiTokens).mockRejectedValue(new Error('No connection'));
+    render(<ApiTokens />);
+    await waitFor(() => expect(useAppStore.getState().showToast).toHaveBeenCalledWith('No connection', 'error'));
+    expect(screen.queryByText('No tokens yet.')).toBeNull();
+    expect(screen.queryByText('No agent tokens yet.')).toBeNull();
+  });
+
   it('should_create_an_agent_token_and_show_the_secret_once', async () => {
     vi.mocked(api.createAgentToken).mockResolvedValue({ ...agent, secret: 'prism_secret_123' });
     render(<ApiTokens />);
