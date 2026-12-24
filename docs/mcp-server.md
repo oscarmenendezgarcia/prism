@@ -67,7 +67,7 @@ space. With a single space they use that one. The other tools use the default sp
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
 | `kanban_list_tasks` | — | `column`, `assigned`, `limit` (def 50, max 200), `cursor`, `spaceId` | List tasks with pagination. Returns `{ <status id>: [...], total, nextCursor }` |
-| `kanban_get_task` | `id` | `spaceId` | Get a single issue by ID or key (`WEB-142`) |
+| `kanban_get_task` | `id` | `spaceId` | Get a single issue by ID or key (`WEB-142`), with the document it came from (`source`) and those it produced (`results [{ id, name }]`) |
 | `kanban_create_task` | `title`, `type`, and `spaceId` with several spaces | `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn` | Create an issue in the first to-do status. `type` is `feature`, `bug`, `tech-debt`, `chore` or `epic`. `dependsOn` = task IDs this one waits on (max 20); an issue that waits on open ones cannot be claimed |
 | `kanban_update_task` | `id` | `title`, `type`, `description`, `assigned`, `priority`, `labels`, `parentId`, `dueDate`, `estimate`, `dependsOn`, `attachments`, `mode`, `spaceId` | Update fields and/or attachments. `mode` defaults to `merge`; pass `mode:'replace'` to overwrite the entire array |
 | `kanban_move_task` | `id`, `to` | `spaceId` | Move to a status of the space, by id. Defaults: `todo`, `in-progress`, `in-review`, `done` |
@@ -106,7 +106,7 @@ Documents of a space that issues come from (a plan, a design) or that an issue p
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_artifact` | `content` or `path`, and `spaceId` with several spaces | `name`, `taskId`, `as` (`source`\|`result`), `replaces` | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…) |
+| `kanban_add_artifact` | `content` or `path`, and `spaceId` with several spaces | `name`, `taskId`, `as` (`source`\|`result`), `replaces` | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…). For a page or Markdown, which can be a plan, `hint` says how to link the issues that come out of it, and `issuesFromIt` lists those it already has |
 | `kanban_read_artifact` | `id` | `spaceId`, `offset`, `limit` (def 32768), `raw` | Its text by pages (HTML as words unless `raw`), inside `<untrusted>` with the rule for it, the issues that came from it and, when a newer version replaced it, which one to read |
 
 ### Comment tools

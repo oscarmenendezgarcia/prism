@@ -348,6 +348,9 @@ function createArtifacts({ db, getTask, recordHistory }) {
     return { tasks, done: tasks.filter((t) => t.category === 'done').length, total: tasks.length };
   }
 
+  /** What a task produced: the last version it made of each document. */
+  const resultsOf = (spaceId, taskId) => stmts.resultsOfTask.all(spaceId, taskId).map(({ id, name }) => ({ id, name }));
+
   /**
    * The task that produced an artifact, if one did, with what else it produced and the last
    * version of the document it came from, with how its tasks are going.
@@ -361,7 +364,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
     const progress = cameFrom ? stmts.doneOfCardsFrom.get(cameFrom.documentId) : null;
     return {
       ...taskOfRow(row),
-      results: stmts.resultsOfTask.all(spaceId, row.id).map((r) => ({ id: r.id, name: r.name })),
+      results: resultsOf(spaceId, row.id),
       source: source ? { id: source.id, name: source.name, mime: source.mime, size: source.size, done: progress.done, total: progress.total } : null,
     };
   }
@@ -415,6 +418,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
     })),
     cardsFrom,
     producerOf,
+    resultsOf,
     withLinks,
     remove,
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),

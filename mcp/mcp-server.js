@@ -543,6 +543,25 @@ function readUploadable(path) {
   }
 }
 
+/**
+ * What to do next with the artifact just uploaded. Only for what can be a plan, a page or
+ * Markdown: an image, some data or a log has no steps to make issues of.
+ *
+ * @returns {Promise<{ hint: string, issuesFromIt?: object[] } | null>}
+ */
+async function issuesHint(spaceId, { id, view }) {
+  if (view !== 'html' && view !== 'markdown') return null;
+  const link = `sourceArtifactId="${id}"`;
+  const { cards } = await getArtifact({ spaceId, id });
+  if (cards?.total > 0) {
+    return {
+      hint: `The issues in issuesFromIt already come from this document: do not create them again. If it has a step without its issue, create only that one, with ${link}.`,
+      issuesFromIt: cards.tasks.map(({ key, title, statusId }) => ({ key, title, statusId })),
+    };
+  }
+  return { hint: `If issues come out of this document, as from the steps of a plan, create each one with ${link}, also when the document is the result of another issue. A final report needs none.` };
+}
+
 registerTool(
   'kanban_add_artifact',
   withTiming('kanban_add_artifact', inKnownSpace(async ({ spaceId, name, content, path, taskId, as, replaces }) => {
@@ -560,7 +579,9 @@ registerTool(
     const artifactName = name ?? (path !== undefined ? basename(path) : undefined);
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
     const added = await addArtifact({ spaceId, name: artifactName, bytes, taskId, as, replaces });
-    if (replaces || !added.sameName?.length) return added;
+    if (added.error) return added;
+    // Maybe a version of another document: its issues are told once that is settled.
+    if (replaces || !added.sameName?.length) return { ...added, ...(await issuesHint(spaceId, added.artifact)) };
     return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
   }))
 );

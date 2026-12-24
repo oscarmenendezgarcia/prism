@@ -1182,7 +1182,9 @@ function createApp(spaceId, store) {
         id: child.id, key: child.key, title: child.title, type: child.type,
         statusId: child.statusId, category: child.category,
       }));
-      sendJSON(res, 200, { ...task, ...(children.length > 0 && { children }) });
+      // The id of each, which is what it takes to read them or to create issues from them.
+      const results = store.artifacts.resultsOf(spaceId, task.id);
+      sendJSON(res, 200, { ...task, ...(children.length > 0 && { children }), ...(results.length > 0 && { results }) });
     } catch (err) {
       console.error(`GET tasks/${taskId} error:`, err);
       sendError(res, 500, 'INTERNAL_ERROR', 'Failed to get task');

@@ -651,12 +651,12 @@ describe('artifacts', () => {
   it('replaces makes the next version, and whoever reads the old one is told which holds', async () => {
     const add = async (content, extra, id) => (await call('kanban_add_artifact', { name: 'evals.md', content, ...extra }, id)).data;
     const one = await add('First', {}, 1024);
-    assert.equal(one.hint, undefined);
+    assert.doesNotMatch(one.hint, /replaces/);
     const apart = await add('Second', {}, 1025);
     assert.match(apart.hint, new RegExp(`replaces="${one.artifact.id}"`), 'the same name alone is another document, and it says how to join them');
     const two = await add('Second', { replaces: one.artifact.id }, 1026);
     assert.deepEqual([two.artifact.id, two.artifact.version], [apart.artifact.id, 2]);
-    assert.equal(two.hint, undefined);
+    assert.doesNotMatch(two.hint, /replaces/);
     const old = (await call('kanban_read_artifact', { id: one.artifact.id }, 1027)).data;
     assert.ok(old.startsWith('This is version 1, and it was replaced.'), old.slice(0, 200));
     assert.match(old, new RegExp(`id="${two.artifact.id}"`));
@@ -664,6 +664,39 @@ describe('artifacts', () => {
     assert.ok(last.startsWith('{'), 'the last version says nothing of the sort');
     const late = await call('kanban_add_artifact', { name: 'evals.md', content: 'Third', replaces: one.artifact.id }, 1029);
     assert.match(late.error, /VERSION_CONFLICT/);
+  });
+
+  it('an uploaded document says how to link the issues that come out of it, and which it has', async () => {
+    const link = (artifact) => new RegExp(`sourceArtifactId="${artifact.id}"`);
+    const maker = (await call('kanban_create_task', { title: 'Write the plan', type: 'chore' }, 1050)).data;
+    const one = (await call('kanban_add_artifact', { name: 'steps.md', content: '1. Buy it', taskId: maker.id, as: 'result' }, 1051)).data;
+    assert.match(one.hint, link(one.artifact));
+    assert.equal(one.issuesFromIt, undefined);
+
+    const step = (await call('kanban_create_task', { title: 'Buy it', type: 'chore', sourceArtifactId: one.artifact.id }, 1052)).data;
+    const expected = [{ key: (await call('kanban_get_task', { id: step.id }, 1053)).data.key, title: 'Buy it', statusId: 'todo' }];
+    // Its next version, and the same bytes again: the issue is there already.
+    const two = (await call('kanban_add_artifact', { name: 'steps.md', content: '1. Buy it\n2. Use it', replaces: one.artifact.id }, 1054)).data;
+    const again = (await call('kanban_add_artifact', { name: 'steps.md', content: '1. Buy it\n2. Use it' }, 1055)).data;
+    for (const answer of [two, again]) {
+      assert.deepEqual(answer.issuesFromIt, expected);
+      assert.match(answer.hint, /do not create them again/);
+      assert.match(answer.hint, link(two.artifact));
+    }
+  });
+
+  it('what cannot be a plan says nothing of issues', async () => {
+    for (const [i, [name, content]] of [['run.txt', 'ok 1'], ['data.csv', 'a,b'], ['data.json', '{}'], ['logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>']].entries()) {
+      const { data } = await call('kanban_add_artifact', { name, content }, 1060 + i);
+      assert.equal(data.artifact.name, name);
+      assert.equal(data.hint, undefined, name);
+    }
+  });
+
+  it('kanban_get_task gives the id of what the issue produced, to read it and create issues from it', async () => {
+    const maker = (await call('kanban_create_task', { title: 'Write another plan', type: 'chore' }, 1070)).data;
+    const { artifact } = (await call('kanban_add_artifact', { name: 'other.md', content: '# Other', taskId: maker.id, as: 'result' }, 1071)).data;
+    assert.deepEqual((await call('kanban_get_task', { id: maker.id }, 1072)).data.results, [{ id: artifact.id, name: 'other.md' }]);
   });
 
   it('an artifact cannot close its own untrusted tag', async () => {

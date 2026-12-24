@@ -390,7 +390,11 @@ describe('artifacts of a space', () => {
       const cards = Object.values(board.columns).flatMap((c) => c.tasks);
       assert.equal(cards.find((t) => t.id === busy.id).resultCount, 2);
       assert.equal(cards.find((t) => t.id === idle.id).resultCount, undefined);
-      assert.equal((await inSpace('GET', `/tasks/${busy.id}`)).json.resultCount, 2);
+      const alone = (await inSpace('GET', `/tasks/${busy.id}`)).json;
+      assert.equal(alone.resultCount, 2);
+      for (const { id, name } of alone.results) assert.equal((await inSpace('GET', `/artifacts/${id}`)).json.name, name, 'each result says the id to read it by');
+      assert.equal(alone.results.length, 2);
+      assert.equal((await inSpace('GET', `/tasks/${idle.id}`)).json.results, undefined);
     });
   });
 
