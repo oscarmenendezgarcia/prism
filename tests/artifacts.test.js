@@ -209,7 +209,7 @@ describe('artifacts of a space', () => {
     const task = await newTask({ sourceArtifactId: artifact.id });
     assert.equal(task.sourceArtifactId, artifact.id);
     const got = (await api('GET', `/api/v1/spaces/default/tasks/${task.id}`)).json;
-    assert.deepEqual(got.source, { id: artifact.id, name: 'origen.md', mime: 'text/markdown', size: Buffer.byteLength('# Origen') });
+    assert.deepEqual(got.source, { id: artifact.id, name: 'origen.md', mime: 'text/markdown', size: Buffer.byteLength('# Origen'), version: 1, replacedBy: null });
 
     const later = await newTask();
     const put = await api('PUT', `/api/v1/spaces/default/tasks/${later.id}`, { body: { sourceArtifactId: artifact.id } });

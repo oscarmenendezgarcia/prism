@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **A document has versions.** An upload can say which artifact it replaces (`replaces` in
+  `kanban_add_artifact` and the API, *New version* on the page of the document) and becomes its
+  next version. Artifacts still never change: the library, the issues and the cards show the last
+  version, its page lists the earlier ones, and an old one says it was replaced, to people and to
+  agents (`kanban_read_artifact`). The issues of a document are those of all its versions. (PB-56)
 - **Forgotten issues can be found.** The filters have *Idle for* (1, 3, 7 or 30 days), and
   `kanban_find_issues` and the API have `idleDays`: open issues where no person or agent has
   changed, claimed, reported or commented anything for that long. A card says how long from a week

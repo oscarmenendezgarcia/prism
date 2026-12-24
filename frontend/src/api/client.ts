@@ -7,6 +7,7 @@
 import { appendFilters } from '@/utils/issueFilters';
 import type {
   ArtifactDetail,
+  ArtifactLink,
   ArtifactListItem,
   ArtifactUpload,
   BarAnswer,
@@ -553,7 +554,7 @@ export const validateDirectory = (dirPath: string): Promise<ValidationResult> =>
 // Artifacts: documents of a space that tasks come from or produce
 // ---------------------------------------------------------------------------
 
-/** Newest first, each with how it is linked. With taskId, the results of that task. */
+/** The last version of each document, newest first, with how it is linked. With taskId, the results of that task. */
 export const listArtifacts = (
   spaceId: string,
   taskId?: string,
@@ -564,14 +565,13 @@ export const listArtifacts = (
 export const getArtifact = (spaceId: string, id: string): Promise<ArtifactDetail> =>
   apiFetch(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`);
 
-/** Upload a file, optionally as the source or the result of a task. */
+/** Upload a file, optionally as the source or the result of a task, or as the next version of an artifact. */
 export const uploadArtifact = (
   spaceId: string,
   file: File,
-  link?: { taskId: string; as: 'source' | 'result' },
+  link?: ArtifactLink,
 ): Promise<ArtifactUpload> => {
-  const query = new URLSearchParams({ name: file.name });
-  if (link) { query.set('taskId', link.taskId); query.set('as', link.as); }
+  const query = new URLSearchParams({ name: file.name, ...link });
   return apiFetch<ArtifactUpload>(`/spaces/${spaceId}/artifacts?${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },

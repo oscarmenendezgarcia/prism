@@ -2,9 +2,10 @@
  * Prism — artifacts: documents that live in a space, such as a design an agent published.
  *
  * An artifact never changes. Its bytes are kept in the database, up to 5 MB, and the same
- * bytes uploaded again are the same artifact. A new upload with the name of another one is a
- * new artifact: whoever uploads it is told. A task may come from one (its source) and an
- * artifact may be what a task produced (its result).
+ * bytes uploaded again are the same artifact. An upload that says which one it replaces is the
+ * next version of that document; one that only has the name of another is a new document, and
+ * whoever uploads it is told. A task may come from an artifact (its source) and an artifact may
+ * be what a task produced (its result). The tasks of a document are those of all its versions.
  */
 
 'use strict';
@@ -88,22 +89,44 @@ CREATE INDEX IF NOT EXISTS idx_artifacts_space_time  ON artifacts(space_id, crea
 CREATE INDEX IF NOT EXISTS idx_artifacts_task        ON artifacts(task_id);
 `;
 
-/** The table, and the column of a task that says which artifact it came from. Safe on every start. */
+/**
+ * The table, the document and the version each artifact is, and the column of a task that says
+ * which artifact it came from. Safe on every start.
+ */
 function addArtifactSchema(db) {
   db.exec(ARTIFACTS_SQL);
-  const has = db.pragma('table_info(tasks)').some((c) => c.name === 'source_artifact_id');
-  if (!has) db.exec('ALTER TABLE tasks ADD COLUMN source_artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL');
+  const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
+  if (!has('tasks', 'source_artifact_id')) db.exec('ALTER TABLE tasks ADD COLUMN source_artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source ON tasks(source_artifact_id) WHERE source_artifact_id IS NOT NULL');
+  if (!has('artifacts', 'doc_id')) db.exec('ALTER TABLE artifacts ADD COLUMN doc_id TEXT');
+  if (!has('artifacts', 'version')) db.exec('ALTER TABLE artifacts ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_artifacts_doc ON artifacts(doc_id, version)');
+  // Those from before versions, or added meanwhile by a Prism that did not have them: each a document.
+  db.exec('UPDATE artifacts SET doc_id = id WHERE doc_id IS NULL');
 }
 
-const META = 'id, space_id, name, mime, size, sha256, created_by, created_at, task_id';
+/** Joins as `newest` the last version of the document of `artifact`, when that is not itself. */
+const joinNewest = (newest, artifact) => `LEFT JOIN artifacts ${newest} ON ${newest}.doc_id = ${artifact}.doc_id AND ${newest}.version > ${artifact}.version
+  AND ${newest}.version = (SELECT MAX(version) FROM artifacts WHERE doc_id = ${artifact}.doc_id)`;
+
+/** An artifact without its bytes, and the version that replaced it. */
+const SELECT_META = `SELECT a.id, a.space_id, a.name, a.mime, a.size, a.sha256, a.created_by, a.created_at, a.task_id, a.doc_id, a.version,
+  n.id AS n_id, n.name AS n_name, n.mime AS n_mime, n.size AS n_size, n.version AS n_version, n.created_by AS n_created_by, n.created_at AS n_created_at
+  FROM artifacts a ${joinNewest('n', 'a')}`;
+
+/** Of what a task produced, only the last version it made of each document. */
+const LAST_OF_ITS_TASK = 'NOT EXISTS (SELECT 1 FROM artifacts later WHERE later.doc_id = a.doc_id AND later.task_id = a.task_id AND later.version > a.version)';
 
 function rowToArtifact(row) {
   if (!row) return null;
   return {
     id: row.id, spaceId: row.space_id, name: row.name, mime: row.mime, size: row.size, sha256: row.sha256,
     view: typeOfName(row.name)?.view ?? 'download', createdBy: row.created_by, createdAt: row.created_at,
-    resultOf: row.task_id ?? null,
+    resultOf: row.task_id ?? null, documentId: row.doc_id, version: row.version,
+    replacedBy: row.n_id == null ? null : {
+      id: row.n_id, name: row.n_name, mime: row.n_mime, size: row.n_size, version: row.n_version,
+      createdBy: row.n_created_by, createdAt: row.n_created_at,
+    },
   };
 }
 
@@ -130,32 +153,38 @@ const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
  */
 function createArtifacts({ db, getTask, recordHistory }) {
   const stmts = {
-    insert: db.prepare(`INSERT INTO artifacts (id, space_id, name, mime, size, sha256, created_by, created_at, task_id, bytes)
-      VALUES (@id, @spaceId, @name, @mime, @size, @sha256, @createdBy, @createdAt, @taskId, @bytes)`),
-    get: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND id = ?`),
-    bySha: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND sha256 = ?`),
-    sameName: db.prepare(`SELECT id, created_at FROM artifacts WHERE space_id = ? AND name = ? AND id != ? ORDER BY created_at DESC`),
-    list: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`),
-    listOfTask: db.prepare(`SELECT ${META} FROM artifacts WHERE space_id = ? AND task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`),
+    insert: db.prepare(`INSERT INTO artifacts (id, space_id, name, mime, size, sha256, created_by, created_at, task_id, doc_id, version, bytes)
+      VALUES (@id, @spaceId, @name, @mime, @size, @sha256, @createdBy, @createdAt, @taskId, @docId, @version, @bytes)`),
+    get: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.id = ?`),
+    bySha: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.sha256 = ?`),
+    // Other documents whose last version has this name.
+    sameName: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.name = ? AND a.doc_id != ? AND n.id IS NULL ORDER BY a.created_at DESC`),
+    versions: db.prepare('SELECT id, name, version, created_by, created_at FROM artifacts WHERE doc_id = ? ORDER BY version DESC'),
+    makeVersion: db.prepare('UPDATE artifacts SET doc_id = ?, version = ? WHERE id = ?'),
+    // The last version of each document.
+    list: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND n.id IS NULL ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
+    listOfTask: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.task_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
     bytes: db.prepare('SELECT bytes FROM artifacts WHERE space_id = ? AND id = ?'),
     used: db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM artifacts WHERE space_id = ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ?'),
-    countOfTask: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ? AND task_id = ?'),
+    countDocuments: db.prepare('SELECT COUNT(DISTINCT doc_id) AS n FROM artifacts WHERE space_id = ?'),
+    countOfTask: db.prepare('SELECT COUNT(DISTINCT doc_id) AS n FROM artifacts WHERE space_id = ? AND task_id = ?'),
     setResultOf: db.prepare('UPDATE artifacts SET task_id = ? WHERE id = ? AND task_id IS NULL'),
     setSource: db.prepare('UPDATE tasks SET source_artifact_id = ?, updated_at = ? WHERE space_id = ? AND id = ?'),
     cardsFrom: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, s.key AS space_key
-      FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ? AND t.source_artifact_id = ? ORDER BY t.number`),
+      FROM tasks t JOIN spaces s ON s.id = t.space_id JOIN artifacts sa ON sa.id = t.source_artifact_id
+      WHERE sa.doc_id = ? ORDER BY t.number`),
     // What the tasks that came from an artifact produced, in one query for all of them.
     resultsOfCardsFrom: db.prepare(`SELECT a.id, a.name, a.task_id FROM artifacts a JOIN tasks t ON t.id = a.task_id
-      WHERE t.space_id = ? AND t.source_artifact_id = ? ORDER BY a.created_at, a.rowid`),
+      JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE sa.doc_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at, a.rowid`),
     task: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, t.source_artifact_id, s.key AS space_key
       FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ? AND t.id = ?`),
-    resultsOfTask: db.prepare('SELECT id, name FROM artifacts WHERE space_id = ? AND task_id = ? ORDER BY created_at, rowid'),
+    resultsOfTask: db.prepare(`SELECT a.id, a.name FROM artifacts a WHERE a.space_id = ? AND a.task_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at, a.rowid`),
     doneOfCardsFrom: db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(t.column = 'done'), 0) AS done
-      FROM tasks t WHERE t.space_id = ? AND t.source_artifact_id = ?`),
-    // For a list of the space: how the tasks of each source are going, and which task made each result.
-    statusesOfSources: db.prepare(`SELECT t.source_artifact_id AS artifact_id, t.status_id, t.column AS category, COUNT(*) AS n
-      FROM tasks t WHERE t.space_id = ? AND t.source_artifact_id IS NOT NULL GROUP BY t.source_artifact_id, t.status_id, t.column`),
+      FROM tasks t JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE sa.doc_id = ?`),
+    // For a list of the space: how the tasks of each document are going, and which task made each result.
+    statusesOfSources: db.prepare(`SELECT sa.doc_id, t.status_id, t.column AS category, COUNT(*) AS n
+      FROM tasks t JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE t.space_id = ? GROUP BY sa.doc_id, t.status_id, t.column`),
     producers: db.prepare(`SELECT a.id AS artifact_id, t.id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
       FROM artifacts a JOIN tasks t ON t.id = a.task_id JOIN spaces s ON s.id = t.space_id WHERE a.space_id = ?`),
     countCardsFrom: db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE space_id = ? AND source_artifact_id = ?'),
@@ -178,10 +207,12 @@ function createArtifacts({ db, getTask, recordHistory }) {
    * @param {string} input.createdBy - Who uploads it, as the history signs it.
    * @param {string} [input.taskId]
    * @param {'source'|'result'} [input.as] - With taskId: the task comes from it, or it is what the task produced.
+   * @param {string} [input.replaces] - The artifact this is the next version of. Said of bytes the
+   *   space already has, it makes that artifact the next version.
    * @param {object} [input.actorMeta]
    * @returns {{ artifact: object, created: boolean, sameName: Array<{ id: string, createdAt: string }> } | { error: object }}
    */
-  function add({ spaceId, name, bytes, createdBy, taskId, as, actorMeta }) {
+  function add({ spaceId, name, bytes, createdBy, taskId, as, replaces, actorMeta }) {
     const clean = cleanName(name);
     if (!clean) return fail('VALIDATION_ERROR', 'The artifact needs a name, such as plan.html.');
     const type = typeOfName(clean);
@@ -198,6 +229,14 @@ function createArtifacts({ db, getTask, recordHistory }) {
       const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
       let row = stmts.bySha.get(spaceId, sha256);
       const created = !row;
+      const previous = replaces ? stmts.get.get(spaceId, replaces) : null;
+      if (replaces && !previous) return fail('ARTIFACT_NOT_FOUND', `Artifact '${replaces}', the one to replace, is not one of this space.`);
+      // Sent twice, it already is the version it asks to be.
+      const isNext = previous && row?.doc_id === previous.doc_id && row.version > previous.version;
+      if (previous && !isNext) {
+        const refused = whyNotNext(row, previous);
+        if (refused) return refused;
+      }
       // The same bytes are the same artifact, and one artifact is the result of one task: when
       // another card already produced them, saying so beats pretending this upload made them ours.
       let alreadyResultOf = null;
@@ -211,11 +250,16 @@ function createArtifacts({ db, getTask, recordHistory }) {
         const id = crypto.randomUUID();
         stmts.insert.run({
           id, spaceId, name: clean, mime: type.mime, size: bytes.length, sha256, createdBy,
-          createdAt: new Date().toISOString(), taskId: as === 'result' ? task.id : null, bytes,
+          createdAt: new Date().toISOString(), taskId: as === 'result' ? task.id : null,
+          docId: previous?.doc_id ?? id, version: previous ? previous.version + 1 : 1, bytes,
         });
         row = stmts.get.get(spaceId, id);
         if (as === 'result') recordHistory(task.id, createdBy, 'artifact', null, clean, actorMeta);
-      } else if (as === 'result') {
+      } else if (previous && !isNext) {
+        stmts.makeVersion.run(previous.doc_id, previous.version + 1, row.id);
+        row = stmts.get.get(spaceId, row.id);
+      }
+      if (!created && as === 'result') {
         if (row.task_id == null) {
           stmts.setResultOf.run(task.id, row.id);
           row = stmts.get.get(spaceId, row.id);
@@ -227,9 +271,29 @@ function createArtifacts({ db, getTask, recordHistory }) {
       if (as === 'source' && task.sourceArtifactId !== row.id) {
         setSource(spaceId, task, row.id, { actor: createdBy, actorMeta });
       }
-      const sameName = created ? stmts.sameName.all(spaceId, clean, row.id).map((r) => ({ id: r.id, createdAt: r.created_at })) : [];
+      const sameName = created ? stmts.sameName.all(spaceId, clean, row.doc_id).map((r) => ({ id: r.id, createdAt: r.created_at })) : [];
       return { artifact: rowToArtifact(row), created, sameName, ...(alreadyResultOf && { alreadyResultOf }) };
     })();
+  }
+
+  /**
+   * Why an upload cannot be the version after `previous`, or null if it can. A document has one
+   * line of versions: two that replaced the same one would leave nobody knowing which holds.
+   *
+   * @param {object|undefined} row - The artifact of those bytes, if the space has it.
+   * @param {object} previous
+   */
+  function whyNotNext(row, previous) {
+    if (row?.doc_id === previous.doc_id) {
+      return fail('VERSION_CONFLICT', `These bytes are already version ${row.version} of that document. A new version has to be different from the earlier ones.`);
+    }
+    if (previous.n_id != null) {
+      return fail('VERSION_CONFLICT', `Artifact '${previous.id}' was already replaced. The last version is '${previous.n_id}' (version ${previous.n_version}): read it, and replace that one.`);
+    }
+    if (row && stmts.versions.all(row.doc_id).length > 1) {
+      return fail('VERSION_CONFLICT', `These bytes are already version ${row.version} of another document.`);
+    }
+    return null;
   }
 
   /**
@@ -269,31 +333,32 @@ function createArtifacts({ db, getTask, recordHistory }) {
   }
 
   /**
-   * The tasks that came from an artifact, by number, with how many are done: who has each, and
-   * the names of what each produced.
+   * The tasks that came from any version of a document, by number, with how many are done: who
+   * has each, and the names of what each produced.
    */
-  function cardsFrom(spaceId, id) {
+  function cardsFrom({ documentId }) {
     const results = new Map();
-    for (const row of stmts.resultsOfCardsFrom.all(spaceId, id)) {
+    for (const row of stmts.resultsOfCardsFrom.all(documentId)) {
       if (!results.has(row.task_id)) results.set(row.task_id, []);
       results.get(row.task_id).push({ id: row.id, name: row.name });
     }
-    const tasks = stmts.cardsFrom.all(spaceId, id).map((row) => ({
+    const tasks = stmts.cardsFrom.all(documentId).map((row) => ({
       ...taskOfRow(row), results: results.get(row.id) ?? [],
     }));
     return { tasks, done: tasks.filter((t) => t.category === 'done').length, total: tasks.length };
   }
 
   /**
-   * The task that produced an artifact, if one did, with what else it produced and the
-   * artifact it came from, with how its tasks are going.
+   * The task that produced an artifact, if one did, with what else it produced and the last
+   * version of the document it came from, with how its tasks are going.
    */
   function producerOf(spaceId, artifact) {
     if (!artifact.resultOf) return null;
     const row = stmts.task.get(spaceId, artifact.resultOf);
     if (!row) return null;
-    const source = row.source_artifact_id ? stmts.get.get(spaceId, row.source_artifact_id) : null;
-    const progress = source ? stmts.doneOfCardsFrom.get(spaceId, source.id) : null;
+    const cameFrom = row.source_artifact_id ? get(spaceId, row.source_artifact_id) : null;
+    const source = cameFrom?.replacedBy ?? cameFrom;
+    const progress = cameFrom ? stmts.doneOfCardsFrom.get(cameFrom.documentId) : null;
     return {
       ...taskOfRow(row),
       results: stmts.resultsOfTask.all(spaceId, row.id).map((r) => ({ id: r.id, name: r.name })),
@@ -308,12 +373,12 @@ function createArtifacts({ db, getTask, recordHistory }) {
   function withLinks(spaceId, list) {
     const statuses = new Map();
     for (const row of stmts.statusesOfSources.all(spaceId)) {
-      if (!statuses.has(row.artifact_id)) statuses.set(row.artifact_id, []);
-      statuses.get(row.artifact_id).push({ statusId: row.status_id ?? row.category, category: row.category, n: row.n });
+      if (!statuses.has(row.doc_id)) statuses.set(row.doc_id, []);
+      statuses.get(row.doc_id).push({ statusId: row.status_id ?? row.category, category: row.category, n: row.n });
     }
     const producers = new Map(stmts.producers.all(spaceId).map((row) => [row.artifact_id, row]));
     return list.map((artifact) => {
-      const counts = statuses.get(artifact.id) ?? [];
+      const counts = statuses.get(artifact.documentId) ?? [];
       const producer = producers.get(artifact.id);
       return {
         ...artifact,
@@ -344,12 +409,17 @@ function createArtifacts({ db, getTask, recordHistory }) {
     get,
     setSource,
     documentText,
+    /** Every version of the document of an artifact, the last one first. */
+    versionsOf: ({ documentId }) => stmts.versions.all(documentId).map((row) => ({
+      id: row.id, name: row.name, version: row.version, createdBy: row.created_by, createdAt: row.created_at,
+    })),
     cardsFrom,
     producerOf,
     withLinks,
     remove,
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),
-    count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.count.get(spaceId)).n,
+    /** How many documents a list would hold without its limit. */
+    count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.countDocuments.get(spaceId)).n,
     bytes: (spaceId, id) => stmts.bytes.get(spaceId, id)?.bytes ?? null,
     usage: (spaceId) => ({ used: stmts.used.get(spaceId).used, quota: spaceQuotaBytes() }),
   };
@@ -384,4 +454,4 @@ function htmlToText(html) {
     .trim();
 }
 
-module.exports = { MAX_BYTES, LIST_LIMIT, TYPES, EXTENSIONS, addArtifactSchema, cleanName, createArtifacts, htmlToText, typeOfName };
+module.exports = { MAX_BYTES, LIST_LIMIT, TYPES, EXTENSIONS, addArtifactSchema, cleanName, createArtifacts, htmlToText, joinNewest, typeOfName };

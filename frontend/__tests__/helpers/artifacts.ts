@@ -3,7 +3,7 @@
  * what the library, the page of an artifact and the detail of an issue are tested with.
  */
 
-import type { ArtifactCard, ArtifactDetail, ArtifactListItem, Status, Task } from '../../src/types';
+import type { Artifact, ArtifactCard, ArtifactDetail, ArtifactListItem, Status, Task } from '../../src/types';
 
 export const STATUSES: Status[] = [
   { id: 'todo', name: 'To do', category: 'todo' },
@@ -14,10 +14,13 @@ export const STATUSES: Status[] = [
 
 export const SPACE = { id: 'space-1', name: 'Artifacts demo', key: 'ART', statuses: STATUSES, createdAt: '', updatedAt: '' };
 
-const base = { spaceId: 'space-1', sha256: 'x', createdAt: '2026-12-21T10:00:00.000Z' };
+const base = { spaceId: 'space-1', sha256: 'x', createdAt: '2026-12-21T10:00:00.000Z', version: 1, replacedBy: null };
+
+/** The versions of a document that has only one. */
+const only = ({ id, name, version, createdBy, createdAt }: Artifact) => ({ versions: [{ id, name, version, createdBy, createdAt }] });
 
 export const PLAN: ArtifactListItem = {
-  ...base, id: 'art-plan', name: 'Prism · Artifacts por tarea.html', mime: 'text/html', size: 77 * 1024, view: 'html',
+  ...base, id: 'art-plan', documentId: 'art-plan', name: 'Prism · Artifacts por tarea.html', mime: 'text/html', size: 77 * 1024, view: 'html',
   createdBy: 'Iris', resultOf: null,
   cards: {
     done: 1, total: 4,
@@ -30,14 +33,14 @@ export const PLAN: ArtifactListItem = {
 };
 
 export const REPORT: ArtifactListItem = {
-  ...base, id: 'art-report', name: 'informe.md', mime: 'text/markdown', size: 1229, view: 'markdown',
+  ...base, id: 'art-report', documentId: 'art-report', name: 'informe.md', mime: 'text/markdown', size: 1229, view: 'markdown',
   createdBy: 'Fable', resultOf: 'task-1',
   cards: { done: 0, total: 0, statuses: [] },
   producer: { id: 'task-1', key: 'ART-1', title: 'Base: artifacts del espacio', category: 'done', statusId: 'done' },
 };
 
 export const WIREFRAME: ArtifactListItem = {
-  ...base, id: 'art-wire', name: 'board-wireframe.png', mime: 'image/png', size: 86 * 1024, view: 'image',
+  ...base, id: 'art-wire', documentId: 'art-wire', name: 'board-wireframe.png', mime: 'image/png', size: 86 * 1024, view: 'image',
   createdBy: 'Oscar', resultOf: null, cards: { done: 0, total: 0, statuses: [] }, producer: null,
 };
 
@@ -52,15 +55,24 @@ const { cards: _planCards, producer: _planProducer, ...planMeta } = PLAN;
 const { cards: _reportCards, producer: _reportProducer, ...reportMeta } = REPORT;
 const { cards: _wireCards, producer: _wireProducer, ...wireMeta } = WIREFRAME;
 
-export const PLAN_DETAIL: ArtifactDetail = { ...planMeta, cards: { tasks: CARDS, done: 1, total: 4 }, producer: null };
+export const PLAN_DETAIL: ArtifactDetail = { ...planMeta, ...only(PLAN), cards: { tasks: CARDS, done: 1, total: 4 }, producer: null };
 
 export const REPORT_DETAIL: ArtifactDetail = {
-  ...reportMeta,
+  ...reportMeta, ...only(REPORT),
   cards: { tasks: [], done: 0, total: 0 },
   producer: { ...CARDS[0], source: { id: PLAN.id, name: PLAN.name, mime: PLAN.mime, size: PLAN.size, done: 1, total: 4 } },
 };
 
-export const WIREFRAME_DETAIL: ArtifactDetail = { ...wireMeta, cards: { tasks: [], done: 0, total: 0 }, producer: null };
+export const WIREFRAME_DETAIL: ArtifactDetail = { ...wireMeta, ...only(WIREFRAME), cards: { tasks: [], done: 0, total: 0 }, producer: null };
+
+/** The plan, corrected: its second version, and the first as it reads since. */
+export const PLAN_V2: ArtifactListItem = { ...PLAN, id: 'art-plan-2', version: 2, size: 80 * 1024, createdBy: 'Hefesto' };
+const planVersions = [...only(PLAN_V2).versions, ...only(PLAN).versions];
+export const PLAN_V2_DETAIL: ArtifactDetail = { ...PLAN_DETAIL, id: PLAN_V2.id, version: 2, size: PLAN_V2.size, createdBy: PLAN_V2.createdBy, versions: planVersions };
+export const PLAN_V1_DETAIL: ArtifactDetail = {
+  ...PLAN_DETAIL, versions: planVersions,
+  replacedBy: { ...planVersions[0], mime: PLAN_V2.mime, size: PLAN_V2.size },
+};
 
 export const DETAILS: Record<string, ArtifactDetail> = {
   [PLAN.id]: PLAN_DETAIL, [REPORT.id]: REPORT_DETAIL, [WIREFRAME.id]: WIREFRAME_DETAIL,

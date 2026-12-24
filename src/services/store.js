@@ -20,7 +20,7 @@ const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
-const { addArtifactSchema, createArtifacts } = require('./artifacts');
+const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { agentFromOldName } = require('../utils/agents');
 const { currentActor } = require('../utils/requestActor');
 
@@ -279,12 +279,14 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
   tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
-  sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size,
-  (SELECT COUNT(*) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count,
+  sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
+  sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
+  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count,
   ${LAST_ACTIVITY} AS last_activity_at`;
 // The artifact a task came from goes with it too, how many it produced and when something last
 // happened to it, for the card to say so.
-const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
+const SOURCE_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')}`;
+const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${SOURCE_JOIN}`;
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
 function workerOf(row) {
@@ -339,7 +341,10 @@ function rowToTask(row) {
   task.prUrl = row.pr_url ?? null;
   task.sourceArtifactId = row.source_artifact_id ?? null;
   if (row.source_artifact_id && row.source_name != null) {
-    task.source = { id: row.source_artifact_id, name: row.source_name, mime: row.source_mime, size: row.source_size };
+    task.source = {
+      id: row.source_artifact_id, name: row.source_name, mime: row.source_mime, size: row.source_size, version: row.source_version,
+      replacedBy: row.source_newest_id == null ? null : { id: row.source_newest_id, name: row.source_newest_name, version: row.source_newest_version },
+    };
   }
   if (row.result_count > 0) task.resultCount = row.result_count;
   return task;
@@ -1981,7 +1986,7 @@ function createStore(dataDir) {
       SELECT t.*, s.key AS space_key, ${CLAIM_COLUMNS} FROM tasks t
         JOIN spaces s ON s.id = t.space_id
         LEFT JOIN statuses st ON st.space_id = t.space_id AND st.id = t.status_id
-        ${FILTER_JOINS}
+        ${FILTER_JOINS} ${SOURCE_JOIN}
        WHERE t.space_id = @space ${sql}
        ${issueOrder(sort, descending)} LIMIT @limit OFFSET @offset
     `).all({ space: spaceId, ...params, limit, offset });

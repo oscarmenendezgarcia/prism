@@ -1,0 +1,167 @@
+'use strict';
+
+/**
+ * Versions of a document: an upload that replaces an artifact is its next version. The library
+ * and the cards show the last one, and whoever reads an old one is told.
+ */
+
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Database = require('better-sqlite3');
+const { startTestServer } = require('./helpers/server');
+const { createStore } = require('../src/services/store');
+
+describe('versions of a document', () => {
+  let server;
+  let n = 0;
+  const call = async (method, url, body) => {
+    const res = await fetch(`http://127.0.0.1:${server.port}/api/v1/spaces/default${url}`, {
+      method, body, ...(typeof body === 'string' && url.startsWith('/tasks') && { headers: { 'Content-Type': 'application/json' } }),
+    });
+    return { status: res.status, json: await res.json() };
+  };
+  const upload = async (name, text, query = {}, status = 201) => {
+    const res = await call('POST', `/artifacts?${new URLSearchParams({ name, ...query })}`, text);
+    assert.equal(res.status, status, JSON.stringify(res.json));
+    return status < 300 ? res.json.artifact : res.json.error;
+  };
+  const get = async (id) => (await call('GET', `/artifacts/${id}`)).json;
+  const list = async (query = '') => (await call('GET', `/artifacts${query}`)).json;
+  const newTask = async (fields = {}) => (await call('POST', '/tasks', JSON.stringify({ title: 'A step', type: 'chore', ...fields }))).json;
+  /** A document of its own for a test, with as many versions as texts. */
+  const documentOf = async (count, query = {}) => {
+    const versions = [];
+    const name = `plan-${n += 1}.md`;
+    for (let v = 1; v <= count; v += 1) versions.push(await upload(name, `${name} v${v}`, { ...query, ...(v > 1 && { replaces: versions.at(-1).id }) }));
+    return versions;
+  };
+
+  before(async () => { server = await startTestServer(); });
+  after(() => server.close());
+
+  test('what replaces an artifact is its next version, and each says which is the last', async () => {
+    const [one, two, three] = await documentOf(3);
+    assert.deepEqual([one.version, two.version, three.version], [1, 2, 3]);
+    assert.equal(one.replacedBy, null, 'nothing had replaced it when it was uploaded');
+    const old = await get(one.id);
+    assert.deepEqual([old.replacedBy.id, old.replacedBy.version], [three.id, 3]);
+    assert.deepEqual(old.versions.map((v) => v.id), [three.id, two.id, one.id]);
+    assert.equal((await get(three.id)).replacedBy, null);
+    const text = (await call('GET', `/artifacts/${two.id}/text`)).json;
+    assert.deepEqual([text.version, text.replacedBy.id], [2, three.id]);
+  });
+
+  test('the list has the last version of each document, and counts documents', async () => {
+    const [one, two] = await documentOf(2);
+    const ids = (await list()).artifacts.map((a) => a.id);
+    assert.ok(ids.includes(two.id) && !ids.includes(one.id));
+  });
+
+  test('a document has one line of versions', async () => {
+    const [one, two] = await documentOf(2);
+    const [other, otherNext] = await documentOf(2);
+    const late = await upload('late.md', 'late', { replaces: one.id }, 409);
+    assert.equal(late.code, 'VERSION_CONFLICT');
+    assert.match(late.message, new RegExp(two.id), 'it says which one to replace');
+    // The bytes of an earlier version, of the very same one, or of another document with versions.
+    for (const [text, replaces] of [[`${one.name} v1`, two.id], [`${two.name} v2`, two.id], [`${other.name} v1`, two.id]]) {
+      assert.equal((await upload('again.md', text, { replaces }, 409)).code, 'VERSION_CONFLICT', text);
+    }
+    assert.equal((await upload('x.md', 'x', { replaces: 'nope' }, 404)).code, 'ARTIFACT_NOT_FOUND');
+    assert.deepEqual((await get(two.id)).versions.map((v) => v.id), [two.id, one.id]);
+    assert.deepEqual((await get(other.id)).versions.map((v) => v.id), [otherNext.id, other.id]);
+  });
+
+  test('a refused upload leaves nothing behind', async () => {
+    const [one] = await documentOf(2);
+    const before = (await list()).used;
+    await upload('late.md', 'never kept', { replaces: one.id }, 409);
+    assert.equal((await list()).used, before);
+  });
+
+  test('the same upload twice is one version', async () => {
+    const [one, two] = await documentOf(2);
+    const again = await upload(two.name, `${two.name} v2`, { replaces: one.id }, 200);
+    assert.deepEqual([again.id, again.version], [two.id, 2]);
+  });
+
+  test('a document already uploaded on its own becomes the next version when it says so', async () => {
+    const first = await upload('evals.md', 'evals 1');
+    const res = await call('POST', '/artifacts?name=evals.md', 'evals 2');
+    assert.deepEqual(res.json.sameName.map((s) => s.id), [first.id]);
+    const joined = await upload('evals.md', 'evals 2', { replaces: first.id }, 200);
+    assert.deepEqual([joined.id, joined.version], [res.json.artifact.id, 2]);
+    // The name is that of one document now: only its last version is another one with that name.
+    assert.deepEqual((await call('POST', '/artifacts?name=evals.md', 'evals 3')).json.sameName.map((s) => s.id), [joined.id]);
+  });
+
+  test('the issues of a document are those of all its versions', async () => {
+    const [one] = await documentOf(1);
+    const early = await newTask({ sourceArtifactId: one.id });
+    const two = await upload('plan-b.md', `${one.name} revised`, { replaces: one.id });
+    const later = await newTask({ sourceArtifactId: two.id });
+    for (const id of [one.id, two.id]) assert.deepEqual((await get(id)).cards.tasks.map((t) => t.id), [early.id, later.id]);
+    assert.equal((await list()).artifacts.find((a) => a.id === two.id).cards.total, 2);
+    // Each issue keeps the version it came from, and says which one replaced it.
+    const { source } = (await call('GET', `/tasks/${early.id}`)).json;
+    assert.deepEqual(source, { id: one.id, name: one.name, mime: 'text/markdown', size: one.size, version: 1, replacedBy: { id: two.id, name: 'plan-b.md', version: 2 } });
+    assert.equal((await call('GET', `/tasks/${later.id}`)).json.source.replacedBy, null);
+    // The list of issues and the board say the same.
+    const listed = (await call('GET', '/issues')).json.tasks.find((t) => t.id === early.id);
+    const { columns } = (await call('GET', '/board')).json;
+    const onBoard = Object.values(columns).flatMap((c) => c.tasks).find((t) => t.id === early.id);
+    assert.deepEqual([listed.source, onBoard.source], [source, source]);
+  });
+
+  test('an issue shows one result for each document, and where that document is now', async () => {
+    const task = await newTask();
+    const [, two] = await documentOf(2, { taskId: task.id, as: 'result' });
+    assert.deepEqual((await list(`?taskId=${task.id}`)).artifacts.map((a) => [a.id, a.replacedBy]), [[two.id, null]]);
+    assert.equal((await call('GET', `/tasks/${task.id}`)).json.resultCount, 1);
+    const other = await newTask();
+    const three = await upload(two.name, 'by another issue', { replaces: two.id, taskId: other.id, as: 'result' });
+    const [mine] = (await list(`?taskId=${task.id}`)).artifacts;
+    assert.deepEqual([mine.id, mine.replacedBy.id], [two.id, three.id]);
+  });
+
+  test('what an issue produced says the last version of the document it came from', async () => {
+    const [one] = await documentOf(1);
+    const task = await newTask({ sourceArtifactId: one.id });
+    const result = await upload('report.md', `report of ${one.name}`, { taskId: task.id, as: 'result' });
+    const two = await upload(one.name, `${one.name} again`, { replaces: one.id });
+    const { source } = (await get(result.id)).producer;
+    assert.deepEqual([source.id, source.total], [two.id, 1]);
+  });
+
+  test('without its last version, a document is at the one before', async () => {
+    const [one, two, three] = await documentOf(3);
+    assert.equal((await call('DELETE', `/artifacts/${three.id}`)).status, 200);
+    assert.equal((await get(two.id)).replacedBy, null);
+    assert.equal((await call('DELETE', `/artifacts/${one.id}`)).status, 200);
+    assert.deepEqual((await get(two.id)).versions.map((v) => v.version), [2]);
+    assert.equal((await upload(two.name, 'a new third', { replaces: two.id })).version, 3);
+  });
+});
+
+test('artifacts from before versions are each the first of their document', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-test-versions-'));
+  try {
+    const old = createStore(dir);
+    old.upsertSpace({ id: 's', name: 'S', key: 'S', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
+    const { artifact } = old.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('a'), createdBy: 'Pam' });
+    old.close();
+    const db = new Database(path.join(dir, 'prism.db'));
+    db.exec('DROP INDEX idx_artifacts_doc; ALTER TABLE artifacts DROP COLUMN doc_id; ALTER TABLE artifacts DROP COLUMN version');
+    db.close();
+    const store = createStore(dir);
+    const found = store.artifacts.get('s', artifact.id);
+    assert.deepEqual([found.documentId, found.version, found.replacedBy], [artifact.id, 1, null]);
+    assert.equal(store.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('b'), createdBy: 'Pam', replaces: artifact.id }).artifact.version, 2);
+    store.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

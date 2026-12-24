@@ -1,9 +1,9 @@
 /**
  * Prism — routes of the artifacts of a space.
  *
- *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first, each with how it is linked; with taskId, the results of that task
- *   POST   /spaces/:s/artifacts?name=&taskId=&as=source|result   upload: the body is the file
- *   GET    /spaces/:s/artifacts/:id          what it is, the tasks that came from it, and the task that produced it
+ *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first: the last version of each document, and how it is linked; with taskId, the results of that task
+ *   POST   /spaces/:s/artifacts?name=&taskId=&as=source|result&replaces=   upload: the body is the file
+ *   GET    /spaces/:s/artifacts/:id          what it is, its versions, the tasks that came from them, and the task that produced it
  *   GET    /spaces/:s/artifacts/:id/content  its bytes, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it
@@ -96,7 +96,7 @@ function readBytes(req, maxBytes) {
 
 const STATUS_OF = {
   VALIDATION_ERROR: 400, UNSUPPORTED_TYPE: 415, PAYLOAD_TOO_LARGE: 413, QUOTA_EXCEEDED: 507,
-  TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409,
+  TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409, VERSION_CONFLICT: 409,
 };
 const sendFailure = (res, { code, message }) => sendError(res, STATUS_OF[code] ?? 400, code, message);
 
@@ -164,7 +164,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     if (isHighSurrogate(page.charCodeAt(page.length - 1))) page = page.slice(0, -1);
     const end = from + page.length;
     return sendJSON(res, 200, {
-      id: artifact.id, name: artifact.name, mime: artifact.mime, text: page,
+      id: artifact.id, name: artifact.name, mime: artifact.mime, version: artifact.version, replacedBy: artifact.replacedBy, text: page,
       offset: from, nextOffset: end < text.length ? end : null, total: text.length,
     });
   }
@@ -172,7 +172,9 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
   if (part) return sendError(res, 404, 'NOT_FOUND', `Route '${method} ${req.url.split('?')[0]}' not found`);
 
   if (method === 'GET') {
-    return sendJSON(res, 200, { ...artifact, cards: artifacts.cardsFrom(spaceId, id), producer: artifacts.producerOf(spaceId, artifact) });
+    return sendJSON(res, 200, {
+      ...artifact, versions: artifacts.versionsOf(artifact), cards: artifacts.cardsFrom(artifact), producer: artifacts.producerOf(spaceId, artifact),
+    });
   }
   if (method === 'DELETE') {
     const result = artifacts.remove(spaceId, id);
@@ -200,7 +202,8 @@ async function handleUpload(req, res, store, spaceId, query) {
   const taskId = taskIdOf(store, spaceId, query.get('taskId'));
   const as = query.get('as') ?? undefined;
   const result = store.artifacts.add({
-    spaceId, name, bytes, createdBy: readActor(req), taskId: taskId ?? undefined, as, actorMeta: readWorker(req),
+    spaceId, name, bytes, createdBy: readActor(req), taskId: taskId ?? undefined, as,
+    replaces: query.get('replaces') || undefined, actorMeta: readWorker(req),
   });
   if (result.error) return sendFailure(res, result.error);
   return sendJSON(res, result.created ? 201 : 200, result);

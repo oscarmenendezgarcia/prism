@@ -129,7 +129,7 @@ function isFiltering(filters = {}) {
 }
 
 /** The tables the conditions below read: t is the issue, p its parent and g the parent of that. */
-const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
+const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id';
 
 /**
  * When something last happened to an issue: the last thing a person or an agent did that its
