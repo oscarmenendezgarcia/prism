@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { WorkerChip } from '../../src/components/shared/WorkerChip';
-import { workerView } from '../../src/utils/workers';
+import { workerStateText, workerView } from '../../src/utils/workers';
 import type { WorkerIdentity } from '../../src/types';
 
 const codex: WorkerIdentity = {
@@ -12,9 +12,11 @@ describe('WorkerChip', () => {
   it.each([
     ['working', 'Working'],
     ['blocked', 'Waiting for an answer'],
-    ['stale', 'No signal'],
+    ['stale', 'Last seen 28 min ago'],
   ] as const)('should_say_%s_in_words_not_only_in_colour', (view, text) => {
-    render(<WorkerChip worker={codex} view={view} />);
+    const now = Date.now();
+    const state = workerStateText(view, { lastSeenAt: new Date(now - 28 * 60_000).toISOString() }, now);
+    render(<WorkerChip worker={codex} view={view} state={state} />);
     const chip = screen.getByTestId('worker-chip');
     expect(chip).toHaveAttribute('data-state', view);
     expect(screen.getByText(`Codex · Pam, ${text}`)).toBeInTheDocument();

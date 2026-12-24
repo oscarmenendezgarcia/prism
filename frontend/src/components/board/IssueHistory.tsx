@@ -54,7 +54,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
         ? <>ended the claim of <b className="font-medium text-text-primary">{oldValue}</b>{why}</>
         : <>released it{why}</>;
     }
-    case 'expired': return <>lost the issue: no signal for too long{oldValue && <> ({oldValue})</>}</>;
+    case 'expired': return <>lost the issue: not seen for too long{oldValue && <> ({oldValue})</>}</>;
     case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
     case 'review-asked': return <>asked {whom(newValue)} for a review</>;
     case 'review-dropped': return <>ended the review of {whom(oldValue)}, not approved</>;

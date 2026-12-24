@@ -4,18 +4,21 @@
  */
 
 import type { Worker, WorkerHarnessId, WorkerIdentity } from '@/types';
+import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 /** A claim that stays this long without a sign, while the agent works, is quiet. */
 export const STALE_AFTER_MS = 10 * 60_000;
 
 export type WorkerView = 'working' | 'blocked' | 'stale';
 
+/** When an agent last gave a sign. */
+export const lastSeen = ({ lastSeenAt }: Pick<Worker, 'lastSeenAt'>, now: number) => `Last seen ${formatRelativeTime(lastSeenAt, now)}`;
+
 /** Words for each state: the chip never tells it by colour alone. Whom a blocked agent waits for is in waits.ts. */
-export const WORKER_STATE_TEXT: Record<WorkerView, string> = {
-  working: 'Working',
-  blocked: 'Waiting for an answer',
-  stale: 'No signal',
-};
+const STATE_TEXT = { working: 'Working', blocked: 'Waiting for an answer' };
+
+/** The state in words. Of a quiet agent, all that is known is when it was last seen. */
+export const workerStateText = (view: WorkerView, worker: Pick<Worker, 'lastSeenAt'>, now: number) => (view === 'stale' ? lastSeen(worker, now) : STATE_TEXT[view]);
 
 /** Tone of the words of each state. */
 export const WORKER_STATE_TONE: Record<WorkerView, string> = {

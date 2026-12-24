@@ -40,10 +40,11 @@ describe('TaskCard with an agent', () => {
     expect(screen.queryByTestId('assigned-name')).toBeNull();
   });
 
-  it('should_say_no_signal_when_a_working_agent_is_quiet', () => {
+  it('should_say_when_a_quiet_agent_was_last_seen_and_only_once', () => {
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent(/^Last seen 26 min ago$/);
+    expect(screen.queryByTestId('worker-time')).toBeNull();
   });
 
   it('should_go_quiet_and_age_while_no_new_data_comes', () => {
@@ -56,8 +57,7 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('task-card')).toHaveAttribute('data-agent', 'working');
     act(() => { vi.advanceTimersByTime(minute); });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'stale');
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('11 min ago');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Last seen 11 min ago');
     // A quiet agent loses the green line: it is no longer known to work.
     expect(screen.getByTestId('task-card')).not.toHaveAttribute('data-agent');
   });
@@ -76,8 +76,7 @@ describe('TaskCard with an agent', () => {
   it('should_not_show_old_progress_once_the_agent_is_quiet', () => {
     card({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(26), lastProgress: { text: 'Tests green', at: ago(26) } } });
     expect(screen.queryByTestId('worker-progress')).toBeNull();
-    expect(screen.getByTestId('worker-status')).toHaveTextContent('No signal');
-    expect(screen.getByTestId('worker-time')).toHaveTextContent('26 min ago');
+    expect(screen.getByTestId('worker-status')).toHaveTextContent('Last seen 26 min ago');
   });
 
   it('should_say_it_waits_for_you_with_the_reason_and_offer_no_answer', () => {

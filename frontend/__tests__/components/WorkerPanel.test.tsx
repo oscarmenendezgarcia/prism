@@ -26,7 +26,7 @@ describe('WorkerPanel', () => {
     renderPanel(TASK);
     expect(screen.getByRole('region', { name: 'Working now' })).toBeInTheDocument();
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'working');
-    expect(screen.getByTestId('worker-state')).toHaveTextContent('Working · last signal 2 min ago');
+    expect(screen.getByTestId('worker-state')).toHaveTextContent('Working · last seen 2 min ago');
     expect(screen.getByText('gpt-5.3-codex')).toBeInTheDocument();
     expect(screen.getByText('pam/web-5')).toBeInTheDocument();
     expect(screen.getByText('40 min ago')).toHaveAttribute('title', expect.stringMatching(/\d{2}:\d{2}$/));
@@ -46,10 +46,15 @@ describe('WorkerPanel', () => {
   it('should_say_a_blocked_agent_waits_and_keeps_the_issue_and_can_be_released', () => {
     renderPanel({ ...TASK, worker: { ...WORKER, state: 'blocked', blockReason: 'No SMTP key', lastSeenAt: ago(90), expiresAt: ago(60) } });
     const state = screen.getByTestId('worker-state');
-    expect(state).toHaveTextContent('Waiting for an answer · last signal 1h ago');
+    expect(state).toHaveTextContent('Waiting for an answer · last seen 1h ago');
     expect(state).toHaveClass('text-warning-on');
     expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits');
     expect(screen.getByTestId('worker-release')).toBeInTheDocument();
+  });
+
+  it('should_say_only_when_a_quiet_agent_was_last_seen', () => {
+    renderPanel({ ...TASK, worker: { ...WORKER, lastSeenAt: ago(28) } });
+    expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Last seen 28 min ago$/);
   });
 
   it('should_hide_actions_from_who_cannot_edit', () => {

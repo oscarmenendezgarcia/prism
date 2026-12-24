@@ -5,12 +5,14 @@
  */
 
 import type { WorkerIdentity } from '@/types';
-import { HARNESS_TONES, MARK_INK, WORKER_STATE_TEXT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
+import { HARNESS_TONES, MARK_INK, workerName, workerTitle, type WorkerView } from '@/utils/workers';
 
 interface WorkerChipProps {
   worker: WorkerIdentity;
   /** Left out for whoever delivered: the chip is then authorship, with no dot. */
   view?: WorkerView;
+  /** The state in words (workerStateText). */
+  state?: string;
   /** For list rows. */
   compact?: boolean;
   /** More lines for the tooltip, such as since when. */
@@ -44,14 +46,13 @@ export function HarnessMark({ harness, size = 'chip' }: { harness: string; size?
   );
 }
 
-export function WorkerChip({ worker, view, compact = false, details, className = '' }: WorkerChipProps) {
+export function WorkerChip({ worker, view, state = 'Delivered', compact = false, details, className = '' }: WorkerChipProps) {
   const name = workerName(worker);
-  const state = view ? WORKER_STATE_TEXT[view] : 'Delivered';
   return (
     <span
       data-testid="worker-chip"
       data-state={view ?? 'authorship'}
-      title={workerTitle(worker, [view ? state : 'Delivered', ...(details ?? [])])}
+      title={workerTitle(worker, [state, ...(details ?? [])])}
       // «B · Papel»: no pill around it, a row of dot, mark and name.
       className={`inline-flex items-center gap-1.5 max-w-full text-text-primary ${compact ? 'h-5 text-xs' : 'h-6 text-[13px]'} ${className}`}
     >

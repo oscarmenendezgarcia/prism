@@ -14,7 +14,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { formatRelativeTime, formatTimeUntil } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { WORKER_STATE_TEXT, WORKER_STATE_TONE, workerView } from '@/utils/workers';
+import { WORKER_STATE_TONE, workerStateText, workerView } from '@/utils/workers';
 
 // What only the detail says about the agent, under the block the card shares.
 const FACTS = 'grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs m-0 mt-3 pt-3 border-t border-border-subtle';
@@ -92,7 +92,6 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
 
   const live = worker!;
   const view = workerView(live, now);
-  const sinceSign = formatRelativeTime(live.lastSeenAt, now);
   return (
     // «B · Papel»: the agent's block is a card with the line of its state, as on the board.
     // On top, the same block as the card; under it, what only the detail says.
@@ -101,7 +100,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
       <dl className={FACTS}>
         <dt className="text-text-tertiary">State</dt>
         <dd data-testid="worker-state" className={`m-0 min-w-0 break-words ${WORKER_STATE_TONE[view]} ${view === 'blocked' ? 'font-semibold' : ''}`}>
-          {`${WORKER_STATE_TEXT[view]}${view === 'stale' ? ` for ${sinceSign.replace(' ago', '')}` : ` · last signal ${sinceSign}`}`}
+          {workerStateText(view, live, now)}{view !== 'stale' && ` · last seen ${formatRelativeTime(live.lastSeenAt, now)}`}
         </dd>
         {live.label && <Fact term="Agent">{live.label}</Fact>}
         {live.model && <Fact term="Model">{live.model}</Fact>}

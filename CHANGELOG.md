@@ -37,6 +37,9 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **A quiet agent says when it was last seen.** *Last seen 28 min ago*, on the card, in the list and
+  in the detail, where it said *No signal*, which read as a fault. When it shows does not change:
+  after 10 minutes without a call. (PB-70)
 - **The rows at the top have one size.** Every button of the header, the spaces and the view bar is
   36px tall, with an 18px icon and 8px to the next; the account was 32, *New issue* a 44px oval on a
   phone, the views 42. The bar of a document follows it too. On a phone the main action comes
