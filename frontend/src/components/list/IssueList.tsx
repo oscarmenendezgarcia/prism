@@ -66,7 +66,7 @@ function Agent({ task }: { task: Task }) {
   const who = task.worker ?? task.lastWorker;
   if (!who) return <span className="text-xs text-text-tertiary" aria-label="No agent">—</span>;
   if (!task.worker) return <WorkerChip worker={who} compact />;
-  const view = workerView(task.worker, now);
+  const view = workerView(task.worker, task.waitingFor, now);
   return <WorkerChip worker={who} view={view} state={workerStateText(view, task.worker, now)} details={view === 'stale' ? undefined : [lastSeen(task.worker, now)]} compact />;
 }
 
@@ -89,7 +89,7 @@ function Signal({ task }: { task: Task }) {
     );
   }
   if (!task.worker) return <span className="text-xs text-text-tertiary">—</span>;
-  const view = workerView(task.worker, now);
+  const view = workerView(task.worker, task.waitingFor, now);
   return (
     <span className="block truncate text-xs text-text-secondary" title={task.worker.lastSeenAt}>
       {workerStateText(view, task.worker, now)}{view !== 'stale' && ` · ${formatRelativeTime(task.worker.lastSeenAt, now)}`}

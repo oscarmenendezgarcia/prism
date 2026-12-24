@@ -2,7 +2,7 @@
 
 /**
  * Whom an issue waits for, on a server with real accounts: a review asked for on handing in, a
- * block that names someone, and the one list where each finds what waits for them.
+ * block that names someone or a process, and the one list where each finds what waits for them.
  * Run with: node --test tests/waits.test.js
  */
 
@@ -302,6 +302,34 @@ describe('waiting for an answer', () => {
     assert.equal((await t.iris.waiting())[0].text, 'Green');
   });
 
+  test('what waits for a process is in nobody\'s list; the next progress note ends it, and a person may answer', async () => {
+    const card = await t.taken('Long tests');
+    const blocked = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'The tests to finish', waitsFor: ' Process ' });
+    assert.deepEqual([blocked.worker.state, blocked.waitingFor.kind, blocked.waitingFor.member, blocked.waitingFor.text], ['blocked', 'process', null, 'The tests to finish']);
+    for (const who of [t.ana, t.bea, t.hefesto]) assert.deepEqual(await who.waiting(), [], who.name);
+    const filtered = async () => (await t.ana.ok('GET', `/spaces/${t.space.id}/issues?waiting=1`)).tasks.map((x) => x.key);
+    assert.ok(!(await filtered()).includes(card.key), 'it waits for no answer');
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Iris,blocked,,The tests to finish'));
+
+    const on = await t.iris.ok('POST', t.at(card, '/progress'), { text: 'They passed' });
+    assert.deepEqual([on.worker.state, on.waitingFor], ['working', undefined]);
+
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'The deploy', waitsFor: 'process' });
+    assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Done' })).json.error.code, 'NOT_YOURS_TO_ANSWER');
+    await t.bea.ok('POST', t.at(card, '/answer'), { text: 'It ended' });
+    assert.deepEqual((await t.iris.waiting()).filter((w) => w.key === card.key).map((w) => [w.kind, w.text]), [['answered', 'It ended']]);
+
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });
+    assert.deepEqual([(await t.bea.waiting()).map((w) => w.key), await filtered()], [[card.key], [card.key]], 'a question after it is one');
+    await t.iris.ok('DELETE', t.at(card, '/claim'), {});
+  });
+
+  test('nobody can be called as a process', async () => {
+    const invite = await t.ana.ok('POST', '/invites', { email: 'process@example.com', role: 'member' });
+    const res = await t.ana.call('POST', `/auth/links/${invite.path.split('/').pop()}`, { name: 'Process', password: PASSWORD });
+    assert.deepEqual([res.status, res.json.error.message], [400, 'That name is reserved. Choose another.']);
+  });
+
   test('a wrong name does not block, and letting go ends the question', async () => {
     const card = await t.taken('Let go');
     assert.equal((await t.iris.call('POST', t.at(card, '/block'), { reason: 'Hm', waitsFor: 'Nobody' })).json.error.code, 'UNKNOWN_TEAMMATE');
@@ -335,16 +363,19 @@ describe('what waits does not come loose', () => {
     await t.close();
   });
 
-  test('past the lease, a review, a question and its answer stay where they were', async () => {
+  test('past the lease, a review, a question, its answer and a wait for a process stay where they were', async () => {
     const review = await t.inReview('Review');
     const question = await t.taken('Question');
     await t.iris.ok('POST', t.at(question, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
     const answered = await t.taken('Answered');
     await t.iris.ok('POST', t.at(answered, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
     await t.hefesto.ok('POST', t.at(answered, '/answer'), { text: 'That one' });
+    const running = await t.taken('Running');
+    await t.iris.ok('POST', t.at(running, '/block'), { reason: 'The build', waitsFor: 'process' });
     await new Promise((resolve) => setTimeout(resolve, 120));
     await t.ana.ok('GET', `/spaces/${t.space.id}/board`);
-    assert.deepEqual([(await t.see(review)).statusId, (await t.see(question)).statusId, (await t.see(answered)).statusId], ['in-review', 'in-progress', 'in-progress']);
+    assert.deepEqual([(await t.see(review)).statusId, (await t.see(question)).statusId, (await t.see(answered)).statusId, (await t.see(running)).statusId],
+      ['in-review', 'in-progress', 'in-progress', 'in-progress']);
     assert.deepEqual((await t.hefesto.waiting()).map((w) => w.kind), ['review', 'question']);
     assert.deepEqual((await t.iris.waiting()).map((w) => w.kind), ['answered']);
   });
@@ -358,7 +389,7 @@ describe('what waits does not come loose', () => {
     assert.deepEqual([seen.category, seen.waitingFor], ['todo', undefined]);
   });
 
-  test('what waits for someone by name is not idle; what was sent back to do is', async () => {
+  test('what waits for someone by name is not idle; what was sent back to do or waits for a process is', async () => {
     const idle = async () => (await t.ana.ok('GET', `/spaces/${t.space.id}/issues?idleDays=3&sort=key&dir=asc`)).tasks.map((x) => x.title);
     const back = await t.inReview('Sent back');
     await t.hefesto.ok('POST', t.at(back, '/answer'), { approved: false, text: 'No' });
@@ -366,7 +397,7 @@ describe('what waits does not come loose', () => {
     db.exec("UPDATE tasks SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE task_history SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE comments SET created_at = '2026-01-01T00:00:00.000Z'");
     db.close();
     const found = await idle();
-    assert.ok(found.includes('Sent back'));
+    assert.ok(found.includes('Sent back') && found.includes('Running'), found.join());
     assert.ok(!found.includes('Review') && !found.includes('Question'), found.join());
   });
 });

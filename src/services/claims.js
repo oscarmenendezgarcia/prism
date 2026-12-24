@@ -4,8 +4,8 @@
  * One claim per issue, working or blocked. Any request of the agent that holds it renews it,
  * whatever the request is about, and one that went quiet for the lease is nobody's: it is
  * removed the next time someone looks, the issue is to do again, and the history says so.
- * Nothing runs on a timer. A blocked claim does not expire: the agent waits for someone, who
- * may take hours; a person can still release it. Its next progress note puts it back to work.
+ * Nothing runs on a timer. A blocked claim does not expire: what the agent waits for, someone or
+ * something, may take hours; a person can still release it. Its next progress note puts it back to work.
  * Whom it waits for, and whom a review waits for, is in waits.js.
  *
  * Moving the issue to done ends the claim too: by its agent, the work is handed in, with a pull
@@ -263,11 +263,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
 
   /**
    * The agent cannot go on without someone: whom it names, or any person, who can also answer it
-   * in the agent's own harness.
+   * in the agent's own harness. Or, with `forProcess`, until something finishes.
    *
-   * @param {{ reason: string, waitsFor?: { id: string, name: string }|null }} question
+   * @param {{ reason: string, waitsFor?: { id: string, name: string }|null, forProcess?: boolean }} wait
    */
-  function block(spaceId, taskId, worker, { reason, waitsFor = null }) {
+  function block(spaceId, taskId, worker, { reason, waitsFor = null, forProcess = false }) {
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
@@ -275,7 +275,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
-      waits.set(taskId, 'question', { member: waitsFor, from: worker.member, text: reason });
+      waits.set(taskId, forProcess ? 'process' : 'question', { member: waitsFor, from: worker.member, text: reason });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();

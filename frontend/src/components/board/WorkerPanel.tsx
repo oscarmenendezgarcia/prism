@@ -91,7 +91,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   }
 
   const live = worker!;
-  const view = workerView(live, now);
+  const view = workerView(live, task.waitingFor, now);
   return (
     // «B · Papel»: the agent's block is a card with the line of its state, as on the board.
     // On top, the same block as the card; under it, what only the detail says.

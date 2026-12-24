@@ -182,7 +182,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   // Amber while it waits for whoever is looking, green while an agent works.
   const me = useAuthStore((s) => s.status?.user);
   const wait = task.waitingFor;
-  const tone = wait && isYours(wait, me) ? 'waiting' : task.worker && workerView(task.worker, now) === 'working' ? 'working' : null;
+  const tone = wait && isYours(wait, me) ? 'waiting' : task.worker && workerView(task.worker, wait, now) === 'working' ? 'working' : null;
   // What the foot of the card says of the assignee: a round avatar for a person, nothing for
   // nobody («Unassigned» is not written). A harness alone gets its own row, as an agent would.
   const harnessOnly = !workerReplacesAssignee && assignedHarness;

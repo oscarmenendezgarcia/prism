@@ -1,6 +1,7 @@
 /**
  * Whom an issue waits for, at the top of its detail, with the answer for whoever may give it: a
- * review is approved or sent back with what has to change, and a question is answered.
+ * review is approved or sent back with what has to change, and a question is answered. So may be
+ * what waits for a process, though nobody has to.
  */
 
 import { useId, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
   const leadId = useId();
   const yours = isYours(wait, me);
   const isReview = wait.kind === 'review';
-  const writing = sendingBack || wait.kind === 'question';
+  const writing = sendingBack || !isReview;
 
   const answer = async (approved: boolean | undefined, done: string) => {
     // Off while it is sent, the control pressed loses the focus.
@@ -107,7 +108,7 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
                 <Button ref={sendBackRef} type="button" variant="outlined" className="max-sm:touch-hit" disabled={busy} onClick={() => setSendingBack(true)}>Send back…</Button>
               </>
             )}
-            {!yours && <span className="min-w-0 text-xs break-words">You can answer for {wait.member!.name}: you are an admin.</span>}
+            {!yours && wait.member && <span className="min-w-0 text-xs break-words">You can answer for {wait.member.name}: you are an admin.</span>}
           </div>
         </form>
       )}

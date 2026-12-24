@@ -5,7 +5,7 @@
  */
 
 import type { WorkerIdentity } from '@/types';
-import { HARNESS_TONES, MARK_INK, workerName, workerTitle, type WorkerView } from '@/utils/workers';
+import { HARNESS_TONES, MARK_INK, WORKER_STATE_DOT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
 
 interface WorkerChipProps {
   worker: WorkerIdentity;
@@ -19,12 +19,6 @@ interface WorkerChipProps {
   details?: string[];
   className?: string;
 }
-
-const DOT: Record<WorkerView, string> = {
-  working: 'bg-success-dot motion-safe:animate-run-pulse',
-  blocked: 'bg-warning',
-  stale: 'border-[1.5px] border-text-tertiary',
-};
 
 /** The monogram of a harness on its tone. `avatar` is the size of a comment's avatar. */
 export function WorkerMark({ worker, size = 'chip' }: { worker: WorkerIdentity; size?: 'compact' | 'chip' | 'avatar' }) {
@@ -56,7 +50,7 @@ export function WorkerChip({ worker, view, state = 'Delivered', compact = false,
       // «B · Papel»: no pill around it, a row of dot, mark and name.
       className={`inline-flex items-center gap-1.5 max-w-full text-text-primary ${compact ? 'h-5 text-xs' : 'h-6 text-[13px]'} ${className}`}
     >
-      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />}
+      {view && <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${WORKER_STATE_DOT[view]}`} />}
       <WorkerMark worker={worker} size={compact ? 'compact' : 'chip'} />
       <span className="truncate" aria-hidden="true">
         <span className="font-bold">{worker.harnessLabel}</span>

@@ -50,10 +50,17 @@ describe('WaitNote', () => {
     expect(screen.getByTestId('wait-note')).toHaveTextContent('Hefesto sent it back: No rollback');
   });
 
-  it('what waits for someone by name is not idle', () => {
+  it('a wait for a process says so in grey, to everyone', () => {
+    render(<WaitNote wait={{ ...REVIEW, kind: 'process', member: null, text: 'The tests to finish' }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent(/^Waiting: The tests to finish$/);
+    expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-yours');
+  });
+
+  it('what waits for someone by name is not idle; what waits for a process is', () => {
     const task = { type: 'chore', category: 'in-progress', lastActivityAt: '2026-01-01T00:00:00Z' } as Task;
     expect(daysIdle(task)).toBeGreaterThan(3);
     expect(daysIdle({ ...task, waitingFor: REVIEW })).toBe(0);
+    expect(daysIdle({ ...task, waitingFor: { ...REVIEW, kind: 'process', member: null } })).toBeGreaterThan(3);
   });
 });
 
@@ -89,6 +96,17 @@ describe('WaitPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(onAnswered).toHaveBeenCalled());
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { approved: undefined, text: '8901' });
+  });
+
+  it('any person who can write may answer what waits for a process', () => {
+    const wait: IssueWait = { ...REVIEW, kind: 'process', member: null, text: 'The tests to finish' };
+    const { unmount } = panel(wait);
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('Waiting');
+    expect(screen.getByLabelText('Your answer')).toBeInTheDocument();
+    unmount();
+    signIn(OSCAR, 'viewer');
+    panel(wait);
+    expect(screen.queryByLabelText('Your answer')).toBeNull();
   });
 
   it('keeps what was written when it fails', async () => {

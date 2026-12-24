@@ -12,13 +12,7 @@ import { WorkerMark } from '@/components/shared/WorkerChip';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { plainText } from '@/utils/plainText';
-import { WORKER_STATE_TONE, workerStateText, workerTitle, workerView, type WorkerView } from '@/utils/workers';
-
-const DOT: Record<WorkerView, string> = {
-  working: 'bg-success-dot motion-safe:animate-run-pulse',
-  blocked: 'bg-warning',
-  stale: 'border-[1.5px] border-text-tertiary',
-};
+import { WORKER_STATE_DOT, WORKER_STATE_TONE, workerStateText, workerTitle, workerView } from '@/utils/workers';
 
 /** «Codex · Pam»: the harness in bold, the member beside it. */
 function AgentName({ who, quiet = false }: { who: WorkerIdentity; quiet?: boolean }) {
@@ -36,7 +30,7 @@ export function WorkerLine({ task }: { task: Task }) {
   const now = useNow(60_000, Boolean(worker));
 
   if (worker) {
-    const view = workerView(worker, now);
+    const view = workerView(worker, task.waitingFor, now);
     const progress = view === 'working' ? plainText(worker.lastProgress?.text ?? '') : '';
     const state = workerStateText(view, worker, now);
     return (
@@ -47,7 +41,7 @@ export function WorkerLine({ task }: { task: Task }) {
           title={workerTitle(worker, [state, `claimed ${formatRelativeTime(worker.claimedAt, now)}`])}
           className="flex items-center gap-[7px] min-w-0"
         >
-          <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${DOT[view]}`} />
+          <span data-testid="worker-dot" aria-hidden="true" className={`flex-shrink-0 w-2 h-2 rounded-full ${WORKER_STATE_DOT[view]}`} />
           <WorkerMark worker={worker} />
           <AgentName who={worker} />
           <span className="sr-only">{`${worker.harnessLabel} · ${worker.member.name}, ${state}`}</span>

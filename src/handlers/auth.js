@@ -82,7 +82,7 @@ function invalidEmail(email) {
 function invalidName(name) {
   const clean = typeof name === 'string' ? name.trim() : '';
   if (!clean || clean.length > NAME_MAX) return `The name must have 1 to ${NAME_MAX} characters.`;
-  return isReservedName(clean) ? "That name is for an agent. Choose another." : null;
+  return isReservedName(clean) ? "That name is reserved. Choose another." : null;
 }
 
 function invalidPassword(password) {
