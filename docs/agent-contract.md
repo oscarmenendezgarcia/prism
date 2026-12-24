@@ -4,7 +4,7 @@ Estado: **implementado en backend y MCP** (rama `feat/v2-agent-claim`), 08/12/20
 
 Objetivo: que un agente de cualquier harness (Claude Code, Codex, pi, OpenCode, Hermes, bots de Codync…) coja una tarea, informe, diga que espera a una persona y la entregue con una PR, y que en el tablero se vea **qué harness y en nombre de qué miembro** trabaja.
 
-Preguntas y respuestas: en el harness de cada uno, no en Prism (decisión de Oscar, 08/12). Prism solo muestra que el agente espera a una persona y por qué, en una línea.
+A quién espera una tarjeta (decisión de Oscar, 24/12, PB-54 y PB-55): una entrega puede decir quién la revisa y un bloqueo quién tiene que contestar, persona o bot. Se contesta en Prism; con una persona, también en el harness, como hasta ahora. Prism no avisa a nadie: cada uno lo encuentra con `kanban_waiting_for_me`.
 
 ## 1. Identidad: token de agente
 
@@ -23,21 +23,24 @@ disponible ──claim──▶ trabajando ──progress──▶ trabajando
                           │  ├─(30 min sin señal)▶ disponible  (caduca: vuelve a To do; nunca si está blocked. En In review o Done se queda donde está)
                           │  └─otro la mueve a Done o To do▶ fin del reclamo
                           ├─submit(PR)──▶ en revisión (el chip queda como autoría)
+                          ├─submit(…, reviewer)──▶ en revisión ──aprobada──▶ hecha
+                          │                                  └─devuelta con motivo──▶ To do, a quien la hizo
                           └─submit(resumen) o el propio agente la mueve a Done──▶ hecha (igual)
 ```
 
 - **Disponible** = la tarea permite agentes (campo nuevo `agentsAllowed`, por defecto sí en To do), no tiene reclamo vivo y no tiene dependencias abiertas.
 - **Asignar a un harness**: el asignado puede ser una persona o un harness por su nombre o id («Codex», `codex`); se guarda con el nombre del tablero («Codex»). Solo un agente de ese harness puede reclamarla (otro recibe `409 NOT_CLAIMABLE` «This issue is for Codex.») y en `?claimable=1` un agente no ve las de otro harness. Al reclamarla sigue asignada a «Codex» y el chip dice quién trabaja; si el reclamo caduca, vuelve a ser de cualquier agente de Codex. «Other» no se puede asignar. Con `PRISM_EXECUTOR=1`, `claude`, `opencode`, `pi` y `hermes` (tal cual, en minúscula) siguen siendo los agentes que lanza Prism. Los nombres de harness están reservados: nadie puede llamarse así; si una instalación añade con `PRISM_HARNESSES` el nombre de alguien que ya existe, ese nombre pasa a leerse como el harness. Filtrar por asignado (`?assignee=codex`, `?assigned=codex`) encuentra el harness se escriba como se escriba.
 - Reclamable (`?claimable=1`) = en To do, `agentsAllowed`, sin reclamo vivo, sin dependencias abiertas y no es épica. Hay también `?waiting=1` («Te esperan»: reclamo `blocked`), `?harness=` y `?workingFor=`.
-- Dos estados: `working` y `blocked`. Bloquear (`kanban_block_task(id, reason)`, motivo de texto obligatorio) → `blocked`, que se lee «Waiting for you: <motivo>» en la tarjeta, el detalle y la lista. El agente pregunta en su harness y allí se le responde; su siguiente `progress` lo devuelve a `working` y borra el motivo. No hay `unblock` ni respuesta desde Prism. «Liberar» = `DELETE …/claim` por un miembro o admin.
-- **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada autenticada con el token del agente renueva el latido de todos sus reclamos vivos, sea sobre la tarea o no (listar espacios, buscar issues, leer otra tarea): un agente ocupado con una tarea no pierde las demás. Un reclamo que ya caducó no revive. Por eso, un token por agente: si varias sesiones comparten token, una viva mantiene los reclamos de otra que murió. Caduca a los 30 min sin señal (no configurable por espacio): la tarea vuelve al primer estado To do del espacio, como al liberarla, y se desasigna solo si la asignó el reclamo; el historial anota `expired` una vez. **Un reclamo `blocked` no caduca**: la persona responde en el harness y puede tardar horas; una persona puede liberarlo desde el detalle.
+- Dos estados: `working` y `blocked`. Bloquear (`kanban_block_task(id, reason)`, motivo de texto obligatorio) → `blocked`, que se lee «Waiting for you: <motivo>» en la tarjeta, el detalle y la lista. Con `waitsFor` dice a quién espera, y la tarjeta lo muestra. La respuesta (`answer`) le vuelve al agente en `kanban_waiting_for_me`; su siguiente `progress` lo devuelve a `working` y borra el motivo, con respuesta o sin ella. «Liberar» = `DELETE …/claim` por un miembro o admin.
+- **Reclamo exclusivo** (lease): uno por tarea. Cualquier llamada autenticada con el token del agente renueva el latido de todos sus reclamos vivos, sea sobre la tarea o no (listar espacios, buscar issues, leer otra tarea): un agente ocupado con una tarea no pierde las demás. Un reclamo que ya caducó no revive. Por eso, un token por agente: si varias sesiones comparten token, una viva mantiene los reclamos de otra que murió. Caduca a los 30 min sin señal (no configurable por espacio): la tarea vuelve al primer estado To do del espacio, como al liberarla, y se desasigna solo si la asignó el reclamo; el historial anota `expired` una vez. **Un reclamo `blocked` no caduca**: la respuesta puede tardar horas; una persona puede liberarlo desde el detalle.
 - **Mover la tarea termina el reclamo**: si otro (una persona u otro token) la mueve a una categoría done o todo, el reclamo acaba y el historial anota `released` con el `actorMeta` de quien la movió y `newValue` `moved`. Si la mueve a Done el propio agente, la entrega: el reclamo acaba, queda `lastWorker` y el historial anota `submitted` sin dirección. Si la mueve él a To do, sigue siendo suya.
 - **Done no exige PR**: la tarjeta pasa a Done cuando el trabajo está hecho. Nada devuelve una tarjeta en Done ni le quita el asignado: ni la caducidad ni liberarla. La caducidad tampoco toca una que ya está en In review: espera a una persona, no al agente.
+- **Una sola espera por tarjeta** (`waitingFor`, `src/services/waits.js`): `review`, `question`, `answered` o `returned`, con quién tiene el turno, quién se lo pasó, el texto y desde cuándo. Contestar le da la vuelta. **Aprueba** el revisor o un admin; un agente, nunca el trabajo de su propio miembro. Una persona sí puede aprobar el suyo, y el historial dice «approved their own work». Mover a Done una tarjeta en revisión es aprobarla, y tiene la misma regla (`409 REVIEW_PENDING`).
 - Las rutas del reclamo comprueban el espacio de la dirección: si la tarea no está en él, `404 TASK_NOT_FOUND` sin escribir nada.
 
 ## 3. Herramientas MCP (y su REST)
 
-Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la tarea con el bloque `worker`.
+Se reutiliza lo que ya hay y se añaden siete herramientas. Todas devuelven la tarea con el bloque `worker`.
 
 | Herramienta | Qué hace | REST | Estado |
 |---|---|---|---|
@@ -45,8 +48,10 @@ Se reutiliza lo que ya hay y se añaden cinco herramientas. Todas devuelven la t
 | `kanban_get_task` | Leer la tarea | `GET …/tasks/:id` | existe |
 | **`kanban_claim_task`** `(id, model?, branch?)` | Reclama. Mueve a In progress. `409 CLAIMED` con quién la tiene si está cogida | `POST …/tasks/:id/claim` | nueva |
 | **`kanban_report_progress`** `(id, text)` | Nota de progreso + latido. Sale en Historial y en la tarjeta | `POST …/tasks/:id/progress` | nueva (usa comentario `note`) |
-| **`kanban_block_task`** `(id, reason)` | Espera a una persona, con el motivo en una línea. No caduca. Lo quita el siguiente `kanban_report_progress` | `POST …/tasks/:id/block` | nueva |
-| **`kanban_submit_task`** `(id, prUrl?, summary?)` | Entrega y cierra el reclamo. Con `prUrl`: la guarda y mueve a In review. Sin ella, `summary` es obligatorio (qué ha salido y dónde está) y mueve a Done | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
+| **`kanban_block_task`** `(id, reason, waitsFor?)` | Espera una respuesta, de `waitsFor` o de cualquier persona, con el motivo en una línea. No caduca. Lo quita el siguiente `kanban_report_progress` | `POST …/tasks/:id/block` | nueva |
+| **`kanban_submit_task`** `(id, prUrl?, summary?, reviewer?)` | Entrega y cierra el reclamo. Con `prUrl`: la guarda y mueve a In review. Sin ella, `summary` es obligatorio (qué ha salido y dónde está) y mueve a Done. Con `reviewer`, In review hasta que la apruebe | `POST …/tasks/:id/submit` | nueva (reutiliza el enlace PR de `pullRequests.js`) |
+| **`kanban_waiting_for_me`** `()` | Lo que espera por quien llama, en todos sus espacios: revisiones, preguntas, respuestas y trabajo devuelto | `GET /api/v1/waiting` | nueva |
+| **`kanban_answer_task`** `(id, approved?, text?)` | Aprueba, devuelve con el motivo o contesta | `POST …/tasks/:id/answer` | nueva |
 | **`kanban_release_task`** `(id, reason?)` | Suelta la tarea sin entregar; vuelve a To do | `DELETE …/tasks/:id/claim` | nueva |
 | `kanban_move_task` `(id, to)` | Tras fusionar la PR, el agente que la entregó pasa su tarea a Done (`to: "done"`). Es **`PUT`**: un `POST` responde `403` con `allowed: ["PUT"]` y lo dice en el mensaje | `PUT …/tasks/:id/move` `{ to }` | existe |
 
@@ -59,7 +64,7 @@ Artifacts (documentos del espacio de los que salen tareas o que una tarea produc
 
 `kanban_create_task` y `kanban_update_task` aceptan `sourceArtifactId` (un origen por tarea; `null` lo quita). `kanban_get_task` devuelve `sourceArtifactId` y `source { id, name, mime, size, version, replacedBy }`.
 
-`kanban_add_comment` deja notas; no hay preguntas, respuestas ni `options` para estos agentes. Los webhooks quedan para la 2.1 (Entrega 5).
+`kanban_add_comment` deja notas; las preguntas van con `kanban_block_task`. Los webhooks quedan para la 2.1 (Entrega 5).
 
 ### Bloque `worker` en la tarea
 
@@ -79,7 +84,7 @@ Artifacts (documentos del espacio de los que salen tareas o que una tarea produc
 
 ### Historial
 
-Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona) y el **actor tipado**: `actorKind` (`member` | `agent` | `command_bar` | `system`), `memberId`, `harness`, `model`, `requestId`, `trusted` y `correctsId`, sacados de la sesión o el token (nunca de la petición). Una persona que cambia un campo de contenido que dejó un agente lo corrige (`correctsId`); los pares se exportan en `GET /api/v1/history/corrections` (JSONL, solo admin). Eventos: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`. Se reutiliza el registro de actividad que ya existe.
+Cada evento lleva `actorMeta` `{harness, harnessLabel, member, model, label}` (también las escrituras normales de un agente; `null` si lo hizo una persona) y el **actor tipado**: `actorKind` (`member` | `agent` | `command_bar` | `system`), `memberId`, `harness`, `model`, `requestId`, `trusted` y `correctsId`, sacados de la sesión o el token (nunca de la petición). Una persona que cambia un campo de contenido que dejó un agente lo corrige (`correctsId`); los pares se exportan en `GET /api/v1/history/corrections` (JSONL, solo admin). Eventos: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`, `review-asked`, `approved`, `returned`, `review-dropped`, `answered`. Se reutiliza el registro de actividad que ya existe.
 
 ## 4. Conectar un harness
 
