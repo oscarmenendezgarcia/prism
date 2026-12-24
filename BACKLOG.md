@@ -120,6 +120,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
+- ~~**PB-62, campana de notificaciones en la cabecera y tema en Settings**~~ [pedido por Oscar el 24/12] · S — hecho 24/12: PR #283 fusionada en `v2` (640cc25) y en la beta.
 - ~~**PB-54, entregar para revisión, y PB-55, esperar a otro bot**~~ [aprobadas por Oscar el 24/12] · M — hecho 24/12: PR #281 fusionada en `v2` (4add2e6) y en la beta.
 - ~~**PB-56, versiones de un documento**~~ [autónomo; aprobada por Oscar el 24/12] · M — hecho 24/12: PR #280 fusionada en `v2` (696bf67) y en la beta.
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
@@ -231,6 +232,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 24/12 (12:25): **Campana en la cabecera y tema en Settings (PB-62, #283 → 640cc25), en beta.** Beta `v2-640cc25`, volver atrás `v2-4add2e6`, copia `pre-v2-640cc25-20261224-122528`; solo interfaz, el MCP de los bots sigue en `mcp-v2-4add2e6`.
+  - Lo que espera por ti deja la barra de filtros y pasa a una campana, a la izquierda de la cuenta. El tema se elige en Settings, en el menú de la cuenta.
 - 24/12 (11:49): **Una tarjeta dice a quién espera (PB-54 y PB-55, #281 → 4add2e6), en beta.** Beta `v2-4add2e6`, volver atrás `v2-696bf67`, copia `pre-v2-4add2e6-20261224-114920`; MCP de los bots en `mcp-v2-4add2e6`, volver atrás `bin/prism-mcp.prev-4add2e6`.
   - Al entregar se puede decir quién revisa; aprueba (Done) o devuelve con el motivo. Un bloqueo puede decir quién contesta. Todo lo que espera por uno sale en «Waiting for you» y en `kanban_waiting_for_me`.
   - Aprueba el revisor o un admin; un agente, nunca su propio trabajo. Sin revisor, igual que antes.
