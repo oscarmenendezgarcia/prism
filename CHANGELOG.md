@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **Agents are told how to link issues to the document they come out of.** When one uploads a page
+  or Markdown, `kanban_add_artifact` answers with the `sourceArtifactId` to create them with, or
+  with the issues the document already has, so that a new version of a plan does not repeat them.
+  `kanban_get_task` and `GET …/tasks/:id` give the documents an issue produced (`results`, with
+  their ids): until now a plan someone else had uploaded could not be found from its issue. (PB-60)
 - **An issue says whom it waits for.** Work can be handed in for a review (`reviewer` in
   `kanban_submit_task`, *Reviewer* on the card): it stays in In review until that person or bot
   approves it, or sends it back with the reason to whoever did it. A block can name who has to
