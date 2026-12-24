@@ -41,6 +41,7 @@ import { IssueResults, IssueSource } from '@/components/artifacts/IssueArtifacts
 import { SECTION_LABEL } from '@/components/artifacts/ArtifactProgress';
 import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
+import { copyText } from '@/utils/clipboard';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
@@ -76,26 +77,6 @@ const DETAIL_INPUT_CLASS = `w-full ${DETAIL_FIELD_CLASS}`;
 
 /** How long a click on the description waits to be sure it is not the start of a double click. */
 const DESCRIPTION_CLICK_DELAY_MS = 250;
-
-// ---------------------------------------------------------------------------
-// Copy-to-clipboard helper
-// ---------------------------------------------------------------------------
-
-async function copyToClipboard(text: string): Promise<void> {
-  if (navigator.clipboard) {
-    await navigator.clipboard.writeText(text);
-  } else {
-    // Fallback for non-HTTPS or older browsers.
-    const el = document.createElement('textarea');
-    el.value = text;
-    el.style.position = 'fixed';
-    el.style.opacity = '0';
-    document.body.appendChild(el);
-    el.select();
-    document.execCommand('copy');
-    document.body.removeChild(el);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -473,23 +454,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
   );
 
   const handleCopyKey = useCallback(async (key: string) => {
-    try {
-      await copyToClipboard(key);
-      setIsCopied(true);
-      showToast(`${key} copied to clipboard`, 'success');
-      setTimeout(() => setIsCopied(false), 2000);
-    } catch {
-      showToast('Failed to copy', 'error');
-    }
+    if (!(await copyText(key))) return;
+    setIsCopied(true);
+    showToast(`${key} copied to clipboard`, 'success');
+    setTimeout(() => setIsCopied(false), 2000);
   }, [showToast]);
 
   const handleCopyLink = useCallback(async (key: string) => {
-    try {
-      await copyToClipboard(`${window.location.origin}${window.location.pathname}?issue=${key}`);
-      showToast('Link copied to clipboard', 'success');
-    } catch {
-      showToast('Failed to copy', 'error');
-    }
+    if (await copyText(`${window.location.origin}${window.location.pathname}?issue=${key}`)) showToast('Link copied to clipboard', 'success');
   }, [showToast]);
 
   /**

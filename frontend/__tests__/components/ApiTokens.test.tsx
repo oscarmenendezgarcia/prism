@@ -61,6 +61,7 @@ describe('ApiTokens — agents', () => {
     expect(screen.getByTestId('token-secret')).toHaveTextContent("You won't see it again");
     fireEvent.click(within(screen.getByTestId('token-secret')).getByText('Done'));
     expect(screen.queryByTestId('token-value')).toBeNull();
+    expect(screen.getByRole('list', { name: 'Agent tokens' })).toHaveFocus();
   });
 
   it('should_bring_a_second_token_into_view_as_the_first_when_nobody_pressed_done', async () => {
@@ -88,6 +89,27 @@ describe('ApiTokens — agents', () => {
     render(<ApiTokens />);
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke Codex Codex on my laptop' }));
     await waitFor(() => expect(api.deleteApiToken).toHaveBeenCalledWith('a1'));
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Agent tokens' })).toHaveFocus());
+  });
+
+  it('should_leave_the_focus_on_the_list_when_a_token_is_revoked_and_on_its_button_when_it_fails', async () => {
+    vi.mocked(api.deleteApiToken).mockRejectedValueOnce(new Error('No connection')).mockResolvedValueOnce({ deleted: true, id: 'p1' });
+    render(<ApiTokens />);
+    const revoke = await screen.findByRole('button', { name: 'Revoke CI script' });
+    revoke.focus();
+    fireEvent.click(revoke);
+    await waitFor(() => expect(useAppStore.getState().showToast).toHaveBeenCalledWith('No connection', 'error'));
+    expect(revoke).toHaveFocus();
+    fireEvent.click(revoke);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'API tokens' })).toHaveFocus());
+  });
+
+  it('should_give_done_and_revoke_a_finger_zone_that_done_takes_upwards_away_from_copy', async () => {
+    vi.mocked(api.createApiToken).mockResolvedValue({ ...personal, secret: 'x' });
+    render(<ApiTokens />);
+    expect(await screen.findByRole('button', { name: 'Revoke CI script' })).toHaveClass('max-sm:touch-hit', 'pointer-coarse:touch-hit');
+    fireEvent.submit(screen.getByRole('button', { name: 'New token' }));
+    expect(await screen.findByRole('button', { name: 'Done' })).toHaveClass('max-sm:touch-hit', 'pointer-coarse:touch-hit', 'touch-hit-up');
   });
 
   it('should_show_how_to_connect_through_mcp', async () => {

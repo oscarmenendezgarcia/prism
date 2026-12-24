@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '@/api/client';
+import { ACTION_LIST, DONE_ACTION, useListFocus } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { Modal } from '@/components/shared/Modal';
@@ -12,6 +13,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { Invite, Role, User } from '@/types';
 import { getGradient, getInitials } from '@/utils/avatar';
+import { copyText } from '@/utils/clipboard';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 const ROLES: { id: Role; label: string }[] = [
@@ -24,18 +26,16 @@ const FIELD = 'bg-surface border border-border rounded-lg px-2 py-1 text-sm text
 const LINK = 'text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm whitespace-nowrap';
 const DANGER_LINK = 'text-xs font-medium text-error hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm whitespace-nowrap';
 
-/** A link to hand over. Without HTTPS the browser refuses to copy, and it can be selected by hand. */
+/** A link to hand over. */
 function LinkBox({ title, path, note, onDismiss }: { title: string; path: string; note: string; onDismiss: () => void }) {
   const url = `${window.location.origin}${path}`;
   const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => {});
-  };
+  const copy = async () => { if (await copyText(url)) setCopied(true); };
   return (
     <div className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/[0.06]" data-testid="link-box">
       <div className="flex items-center gap-2">
         <p className="text-sm font-semibold text-text-primary flex-1 min-w-0 truncate">{title}</p>
-        <button type="button" className={LINK} onClick={onDismiss}>Done</button>
+        <button type="button" className={DONE_ACTION} onClick={onDismiss}>Done</button>
       </div>
       <div className="mt-2 flex items-center gap-2">
         <input
@@ -62,6 +62,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
   const [loaded, setLoaded] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
+  const { listRef, focusList } = useListFocus();
   const [link, setLink] = useState<{ title: string; path: string; note: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -107,7 +108,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
 
-        {link && <LinkBox {...link} onDismiss={() => setLink(null)} />}
+        {link && <LinkBox {...link} onDismiss={() => { setLink(null); focusList(); }} />}
 
         <form
           className="flex flex-wrap items-center gap-2 mb-4"
@@ -129,7 +130,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
         </form>
 
         {loaded && (
-          <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
+          <ul ref={listRef} tabIndex={-1} aria-label="People and invites" className={ACTION_LIST}>
             {users.map((user) => (
               <li key={user.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 ${user.active ? '' : 'opacity-60'}`} data-testid="team-member">
                 <div className={`w-8 h-8 rounded-full ${getGradient(user.name)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0`} aria-hidden="true">

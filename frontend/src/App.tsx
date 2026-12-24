@@ -20,6 +20,7 @@ import { ArtifactPage } from '@/components/artifacts/ArtifactPage';
 import { CreateTaskModal } from '@/components/modals/CreateTaskModal';
 import { AttachmentModal } from '@/components/modals/AttachmentModal';
 import { MarkdownModal } from '@/components/modals/MarkdownModal';
+import { ManualCopyModal } from '@/components/modals/ManualCopyModal';
 import { SpaceModal } from '@/components/modals/SpaceModal';
 import { DeleteSpaceDialog } from '@/components/modals/DeleteSpaceDialog';
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
@@ -168,6 +169,7 @@ function AppContent() {
       <CreateTaskModal />
       <AttachmentModal />
       <MarkdownModal />
+      <ManualCopyModal />
       <SpaceModal />
       <DeleteSpaceDialog />
       <GlobalSearchModal open={isGlobalSearchOpen} onClose={closeGlobalSearch} />

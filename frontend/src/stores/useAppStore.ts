@@ -154,6 +154,10 @@ interface AppState {
   openMarkdownModal: (title: string, content: string, source?: string) => void;
   closeMarkdownModal: () => void;
 
+  /** What a Copy button could not copy, for ManualCopyModal; null when there is nothing. */
+  manualCopy: string | null;
+  setManualCopy: (text: string | null) => void;
+
   // Space modal (create/rename)
   spaceModal: SpaceModalState | null;
   openSpaceModal: (mode: 'create' | 'rename', space?: Space) => void;
@@ -753,6 +757,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   openMarkdownModal: (title, content, source) =>
     set({ markdownModal: { open: true, title, content, source } }),
   closeMarkdownModal: () => set({ markdownModal: null }),
+
+  manualCopy: null,
+  setManualCopy: (text) => set({ manualCopy: text }),
 
   // ── Space modal ──────────────────────────────────────────────────────────
 

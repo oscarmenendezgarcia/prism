@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { duration } from '@/utils/motion';
 import { useVisibleArea } from '@/hooks/useVisibleArea';
 
+/** The overlays of the open modals, the one on top last: Escape is for it, and the page stays still until none is left. */
+const openModals: HTMLElement[] = [];
+
 const ModalCloseContext = createContext<(() => void) | null>(null);
 
 interface ModalProps {
@@ -79,8 +82,14 @@ export function Modal({
 
   // Prevent background scroll while modal is open.
   useEffect(() => {
-    if (open) document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
+    const overlay = overlayRef.current;
+    if (!open || !overlay) return undefined;
+    openModals.push(overlay);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      openModals.splice(openModals.indexOf(overlay), 1);
+      if (openModals.length === 0) document.body.style.overflow = '';
+    };
   }, [open]);
 
   // Save + restore focus.
@@ -96,7 +105,7 @@ export function Modal({
   // Escape key.
   useEffect(() => {
     if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals.at(-1) === overlayRef.current) handleClose(); };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

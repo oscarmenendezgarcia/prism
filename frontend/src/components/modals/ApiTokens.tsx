@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import * as api from '@/api/client';
+import { ACTION_LIST, TEXT_ACTION, useListFocus } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { useAppStore } from '@/stores/useAppStore';
@@ -23,6 +24,7 @@ const EXPIRY = [
 
 export function ApiTokens() {
   const headingId = useId();
+  const { listRef, focusList } = useListFocus();
   const isViewer = useAuthStore((s) => s.status?.user?.role === 'viewer');
   const showToast = useAppStore((s) => s.showToast);
   // null until they arrive: whoever came for the theme is not told that they have none.
@@ -55,6 +57,7 @@ export function ApiTokens() {
   const revoke = async (id: string) => {
     try {
       await api.deleteApiToken(id);
+      focusList();
     } catch (err) {
       fail(err);
     }
@@ -69,7 +72,7 @@ export function ApiTokens() {
           For scripts and MCP: send it as <code className="font-mono text-xs">Authorization: Bearer …</code>, or set it as <code className="font-mono text-xs">PRISM_TOKEN</code>. It acts as you, so treat it like a password.
         </p>
 
-        {secret && <TokenSecret key={secret} secret={secret} onDone={() => setSecret(null)} />}
+        {secret && <TokenSecret key={secret} secret={secret} onDone={() => { setSecret(null); focusList(); }} />}
 
         <form className="flex flex-wrap items-center gap-2 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <input
@@ -93,7 +96,7 @@ export function ApiTokens() {
           <Button type="submit" variant="primary" size="sm">New token</Button>
         </form>
 
-        <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
+        <ul ref={listRef} tabIndex={-1} aria-labelledby={headingId} className={ACTION_LIST}>
           {mine?.map((token) => (
             <li key={token.id} className="flex items-center gap-3 py-2.5" data-testid="token-row">
               <div className="flex-1 min-w-0">
@@ -106,7 +109,7 @@ export function ApiTokens() {
               </div>
               <button
                 type="button"
-                className="text-xs font-medium text-error hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                className={`${TEXT_ACTION} text-error`}
                 aria-label={`Revoke ${token.name}`}
                 onClick={() => { void revoke(token.id); }}
               >

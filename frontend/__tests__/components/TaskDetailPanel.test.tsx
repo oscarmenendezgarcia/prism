@@ -878,7 +878,7 @@ describe('TaskDetailPanel — key copy', () => {
     });
   });
 
-  it('calls showToast with error when clipboard.writeText throws', async () => {
+  it('opens the text to copy by hand when the browser does not copy', async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
@@ -890,8 +890,9 @@ describe('TaskDetailPanel — key copy', () => {
     fireEvent.click(screen.getByRole('button', { name: /copy key/i }));
 
     await waitFor(() => {
-      expect(showToast).toHaveBeenCalledWith('Failed to copy', 'error');
+      expect(useAppStore.getState().manualCopy).toBe('WEB-7');
     });
+    expect(showToast).not.toHaveBeenCalled();
   });
 });
 

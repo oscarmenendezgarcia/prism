@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import * as api from '@/api/client';
+import { ACTION_LIST, TEXT_ACTION, useListFocus } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { useAppStore } from '@/stores/useAppStore';
@@ -22,6 +23,7 @@ export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TO
 
 export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
   const headingId = useId();
+  const { listRef, focusList } = useListFocus();
   const showToast = useAppStore((s) => s.showToast);
   const spaces = useAppStore((s) => s.spaces);
   const [harnesses, setHarnesses] = useState<HarnessOption[]>([]);
@@ -51,7 +53,12 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
   };
 
   const revoke = async (id: string) => {
-    try { await api.deleteApiToken(id); } catch (err) { fail(err); }
+    try {
+      await api.deleteApiToken(id);
+      focusList();
+    } catch (err) {
+      fail(err);
+    }
     await onChanged();
   };
 
@@ -64,7 +71,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         A token for an agent that works on issues for you, from Claude Code, Codex, pi and others. It acts as you in the spaces you choose, never above member, and shows on the board as «Harness · You». Prism takes the harness as you declare it: it cannot check it.
       </p>
 
-      {secret && <TokenSecret key={secret} secret={secret} onDone={() => setSecret(null)} />}
+      {secret && <TokenSecret key={secret} secret={secret} onDone={() => { setSecret(null); focusList(); }} />}
 
       <form className="flex flex-col gap-3 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <div className="flex flex-wrap items-center gap-2">
@@ -97,7 +104,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         </fieldset>
       </form>
 
-      <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
+      <ul ref={listRef} tabIndex={-1} aria-labelledby={headingId} className={ACTION_LIST}>
         {tokens?.map((token) => {
           const tone = HARNESS_TONES[token.harness ?? 'other'] ?? HARNESS_TONES.other;
           return (
@@ -113,7 +120,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
               </div>
               <button
                 type="button"
-                className="text-xs font-medium text-error hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                className={`${TEXT_ACTION} text-error`}
                 aria-label={`Revoke ${token.harnessLabel ?? 'agent'} ${token.label ?? ''}`.trim()}
                 onClick={() => { void revoke(token.id); }}
               >
