@@ -3,12 +3,13 @@
  * wherever the page was, and takes the focus, so that it is selected and said aloud.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/shared/Button';
 
 export const TOKEN_FIELD = 'bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50';
 
 export function TokenSecret({ secret, onDone }: { secret: string; onDone: () => void }) {
+  const warningId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => { boxRef.current?.scrollIntoView({ block: 'nearest' }); }, []);
@@ -16,11 +17,11 @@ export function TokenSecret({ secret, onDone }: { secret: string; onDone: () => 
   return (
     <div ref={boxRef} className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/[0.06]" data-testid="token-secret">
       <div className="flex items-center gap-2">
-        <p className="text-sm font-semibold text-text-primary flex-1">Copy your new token now. You won't see it again.</p>
+        <p id={warningId} className="text-sm font-semibold text-text-primary flex-1">Copy your new token now. You won't see it again.</p>
         <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={onDone}>Done</button>
       </div>
       <div className="mt-2 flex items-center gap-2">
-        <input autoFocus readOnly value={secret} aria-label="New token" data-testid="token-value" onFocus={(e) => e.target.select()} className={`${TOKEN_FIELD} flex-1 min-w-0 font-mono text-xs`} />
+        <input autoFocus readOnly value={secret} aria-label="New token" aria-describedby={warningId} data-testid="token-value" onFocus={(e) => e.target.select()} className={`${TOKEN_FIELD} flex-1 min-w-0 font-mono text-xs`} />
         <Button variant="secondary" size="sm" onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
       </div>
     </div>

@@ -49,6 +49,7 @@ describe('ApiTokens — agents', () => {
     await waitFor(() => expect(api.createAgentToken).toHaveBeenCalledWith({ harness: 'codex', label: 'Codex on my laptop', spaceIds: ['s1'], days: 90 }));
     expect(await screen.findByTestId('token-value')).toHaveValue('prism_secret_123');
     expect(screen.getByTestId('token-value')).toHaveFocus();
+    expect(screen.getByTestId('token-value')).toHaveAccessibleDescription(/You won't see it again/);
     expect(screen.getByTestId('token-secret')).toHaveTextContent("You won't see it again");
     fireEvent.click(within(screen.getByTestId('token-secret')).getByText('Done'));
     expect(screen.queryByTestId('token-value')).toBeNull();

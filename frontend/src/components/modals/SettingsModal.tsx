@@ -20,7 +20,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         <ModalTitle id={titleId}>Settings</ModalTitle>
       </ModalHeader>
       <ModalBody className="flex flex-col gap-8">
-        <section aria-labelledby={themeId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h3 id={themeId} className="text-sm font-semibold text-text-primary">Theme</h3>
           <div role="group" aria-labelledby={themeId} className={`flex ${SEGMENTS}`}>
             {THEMES.map(({ id, label, icon }) => (
@@ -36,7 +36,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
-        </section>
+        </div>
         <ApiTokens />
       </ModalBody>
     </Modal>
