@@ -22,12 +22,17 @@
 const crypto = require('crypto');
 const { workerSnapshot } = require('../utils/workerHarnesses');
 
+/** What the history, the lists and the cards keep of a text: whole, it is a note. */
 const TEXT_MAX = 500;
 
 const fail = (code, message) => ({ error: { code, message } });
 const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)}…` : text);
 
-/** Also gives a wait to each claim blocked before there were any. Runs on every start. */
+/**
+ * Runs on every start. Also makes the waits agree with the issues, which a version from before
+ * them may have changed: no question without its blocked claim, nothing to review or fix in an
+ * issue that is done, and a question for each claim blocked meanwhile.
+ */
 function addWaitsSchema(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_waits (
@@ -41,6 +46,10 @@ function addWaitsSchema(db) {
       created_at  TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_task_waits_member ON task_waits(member_id);
+    DELETE FROM task_waits WHERE kind IN ('question', 'answered')
+      AND task_id NOT IN (SELECT task_id FROM task_claims WHERE state = 'blocked');
+    DELETE FROM task_waits WHERE kind IN ('review', 'returned')
+      AND task_id IN (SELECT id FROM tasks WHERE column = 'done');
     INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, text, created_at)
       SELECT task_id, 'question', member_id, member_name, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
   `);
@@ -80,6 +89,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, COUNT(*) OVER () AS total
       FROM task_waits tw JOIN tasks t ON t.id = tw.task_id JOIN spaces s ON s.id = t.space_id
       WHERE (tw.member_id = @memberId OR (@isPerson = 1 AND tw.member_id IS NULL))
+        AND (@isPerson = 1 OR tw.from_id <> @memberId OR tw.kind IN ('answered', 'returned'))
         AND t.space_id IN (SELECT value FROM json_each(@spaceIds))
       ORDER BY tw.created_at, t.rowid LIMIT @limit`),
   };
@@ -109,7 +119,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /**
    * The issue was moved. To done, its review is approved, by whoever moved it (the routes ask
-   * answerProblem first); anywhere else, nobody has to review it any more. What was sent back
+   * approvalProblem first); anywhere else, nobody has to review it any more. What was sent back
    * waits only while it is to do. A question ends with its claim.
    */
   function endOnMove(taskId, category, { actor, actorMeta } = {}) {
@@ -186,6 +196,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       if (text) note(spaceId, taskId, who, text);
       const next = getStatuses(spaceId).find((s) => s.category === (approved ? 'done' : 'todo'));
       if (!approved) {
+        // Before the move, which would take the review for one nobody answered.
         stmts.clear.run(taskId);
         recordHistory(taskId, who.name, 'returned', wait.from.name, short(text), who.worker);
       }
@@ -196,7 +207,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   }
 
   /**
-   * All that waits for someone, across these spaces, what has waited longest first.
+   * All that waits for someone, across these spaces, what has waited longest first. Not, for an
+   * agent, what its own member asked for: only the person may answer that.
    *
    * @param {{ memberId: string, isPerson: boolean, spaceIds: string[], limit: number }} who
    * @returns {{ total: number, waiting: object[] }}
@@ -215,4 +227,4 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   return { get, set, note, endWithClaim, endOnClaim, endOnMove, approvalProblem, answer, listFor };
 }
 
-module.exports = { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_SOMEONE };
+module.exports = { short, createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_SOMEONE };

@@ -7,7 +7,7 @@ Follow these rules in all your work: Prism is your team's board. Each has its MC
 5. **Report what matters as it happens**: `kanban_report_progress` (`POST :card/progress` with `{ text }`).
 6. **Waiting for an answer? Block it**: `kanban_block_task` (`POST :card/block` with `{ reason, waitsFor }`), `waitsFor` the name of a person or bot. Ask people in your reply too; your next progress report unblocks it.
 7. **Deliver it once it is done**: `kanban_submit_task` (`POST :card/submit`). With a PR, `{ prUrl, summary }` moves it to In review; once merged, move it to Done: `kanban_move_task` (`PUT :card/move` with `{ "to": "done" }`). Without a PR, `{ summary }` moves it to Done. To let it go: `kanban_release_task` (`DELETE :card/claim`).
-8. **Someone has to approve it?** Deliver it with `reviewer`, their name: they approve it or send it back. **What waits for you**: `kanban_waiting_for_me` (`GET /waiting`), when you start. Answer with `kanban_answer_task` (`POST :card/answer` with `{ approved, text }`).
+8. **Someone has to approve it?** Deliver it with `reviewer`, their name, and leave it: they move it to Done or send it back. **What waits for you**: `kanban_waiting_for_me` (`GET /waiting`), when you start. Answer with `kanban_answer_task` (`POST :card/answer` with `{ approved, text }`).
 9. **Write the summary once, on the card**: what came out and where it is. In messages, give its key.
 10. **Friction with Prism itself** goes as a card in the space your team keeps for it.
 

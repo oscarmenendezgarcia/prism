@@ -7,6 +7,7 @@ import * as api from '@/api/client';
 import { Select } from '@/components/shared/Select';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { mayAnswer } from '@/utils/waits';
 
 interface ReviewerSelectProps {
   id: string;
@@ -21,7 +22,11 @@ interface ReviewerSelectProps {
 export function ReviewerSelect({ id, task, spaceId, className, emptyClassName, onChanged }: ReviewerSelectProps) {
   const people = useAuthStore((s) => s.people);
   const showToast = useAppStore((s) => s.showToast);
-  const reviewer = task.waitingFor?.kind === 'review' ? task.waitingFor.member : null;
+  const me = useAuthStore((s) => s.status?.user);
+  const review = task.waitingFor?.kind === 'review' ? task.waitingFor : null;
+  const reviewer = review?.member;
+  // Only who asked for a review, or may approve it, gives it to someone else.
+  const isOthers = review !== null && review.from.id !== me?.id && !mayAnswer(review, me);
   const options = people.filter((p) => p.active && p.role !== 'viewer');
 
   const ask = async (name: string) => {
@@ -41,7 +46,7 @@ export function ReviewerSelect({ id, task, spaceId, className, emptyClassName, o
       value={reviewer?.name ?? ''}
       onChange={(e) => void ask(e.target.value)}
       // Its agent hands it in; what is done has nothing to review.
-      disabled={Boolean(task.worker) || task.category === 'done'}
+      disabled={Boolean(task.worker) || task.category === 'done' || isOthers}
       className={reviewer ? className : emptyClassName}
     >
       {!reviewer && <option value="">None</option>}

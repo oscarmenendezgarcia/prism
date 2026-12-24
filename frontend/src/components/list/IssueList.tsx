@@ -17,8 +17,7 @@ import { HarnessMark, WorkerChip } from '@/components/shared/WorkerChip';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { useNow } from '@/hooks/useNow';
 import { WORKER_STATE_TEXT, workerView } from '@/utils/workers';
-import { waitLeadTone } from '@/components/board/WaitNote';
-import { isYours, waitLine } from '@/utils/waits';
+import { isYours, waitLeadTone, waitLine } from '@/utils/waits';
 import { BulkBar } from './BulkBar';
 
 /** Must match the h-11 of a row. */
@@ -140,7 +139,7 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
         >
           {task.title}
         </button>
-        {/* What the columns hidden at this width would say. */}
+        {/* What the columns hidden at this width would say: Status (sm), Agent (lg), Last signal (2xl). */}
         <span className={`${task.waitingFor ? '2xl:hidden' : hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
           <span className={`sm:hidden flex items-center gap-1.5 ${task.waitingFor ? 'flex-shrink-0' : 'min-w-0'}`}>
             <span className="tabular-nums">{task.key}</span>

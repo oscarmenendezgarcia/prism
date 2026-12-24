@@ -14,8 +14,7 @@ import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { isYours, mayAnswer, waitLead } from '@/utils/waits';
-import { waitBoxTone, waitLeadTone } from './WaitNote';
+import { isYours, mayAnswer, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 const TEXT_MAX = 5000;
 
@@ -36,11 +35,14 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
   const [busy, setBusy] = useState(false);
   const sendBackRef = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
+  const leadId = useId();
   const yours = isYours(wait, me);
   const isReview = wait.kind === 'review';
   const writing = sendingBack || wait.kind === 'question';
 
   const answer = async (approved: boolean | undefined, done: string) => {
+    // Off while it is sent, the control pressed loses the focus.
+    const pressed = document.activeElement;
     setBusy(true);
     try {
       await api.answerWait(spaceId, taskId, { approved, ...(writing && { text: text.trim() }) });
@@ -49,6 +51,7 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
       onAnswered();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'It could not be answered', 'error');
+      requestAnimationFrame(() => { if (pressed instanceof HTMLElement) pressed.focus(); });
     } finally {
       setBusy(false);
     }
@@ -60,14 +63,14 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
   };
 
   return (
-    <section aria-label="Waiting for" data-testid="wait-panel" className={`flex flex-col gap-3 rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
+    <section aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
       <div className="flex flex-col gap-1">
         <p className="flex items-baseline gap-3 text-[13.5px] leading-[1.4]">
-          <b className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>
+          <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>
           <time dateTime={wait.since} title={formatTimestamp(wait.since)} className="ml-auto flex-shrink-0 text-xs">{formatRelativeTime(wait.since, now)}</time>
         </p>
         {wait.text && <p className="text-[13.5px] leading-[1.5] whitespace-pre-wrap break-words">{wait.text}</p>}
-        {isReview && <p className="text-xs">{wait.from.id === me?.id ? 'This is your own work: the history will say that you approved it.' : `Done by ${wait.from.name}`}</p>}
+        {isReview && <p className="text-xs break-words">{wait.from.id === me?.id ? 'This is your own work: the history will say that you approved it.' : `Done by ${wait.from.name}`}</p>}
       </div>
 
       {mayAnswer(wait, me) && (
@@ -103,7 +106,7 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
                 <Button ref={sendBackRef} type="button" variant="outlined" className="max-sm:touch-hit" disabled={busy} onClick={() => setSendingBack(true)}>Send back…</Button>
               </>
             )}
-            {!yours && <span className="text-xs">You can answer for {wait.member!.name}: you are an admin.</span>}
+            {!yours && <span className="min-w-0 text-xs break-words">You can answer for {wait.member!.name}: you are an admin.</span>}
           </div>
         </form>
       )}

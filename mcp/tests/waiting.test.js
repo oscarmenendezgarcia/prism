@@ -89,7 +89,7 @@ describe('two bots', () => {
     assert.deepEqual((await hefesto('kanban_list_spaces')).also, [], 'once a session');
     const { data: { total, waiting: [found] } } = await hefesto('kanban_waiting_for_me');
     assert.deepEqual([total, found.key, found.spaceId, found.kind, found.from, found.text], [1, id, spaceId, 'review', 'Iris', 'In plan.md']);
-    assert.match(found.next, /kanban_answer_task with approved: true, or approved: false/);
+    assert.match(found.next, /kanban_get_task .* kanban_answer_task with approved: true, or approved: false/);
     await hefesto('kanban_answer_task', { id, spaceId, approved: false, text: 'No rollback' });
 
     const back = (await iris('kanban_waiting_for_me')).data.waiting[0];

@@ -190,7 +190,7 @@
             }
           },
           "waiting": {
-            "description": "true: only issues where an agent waits for a person: it is blocked, with its reason.",
+            "description": "true: only issues where an agent is blocked and waits for an answer.",
             "type": "boolean"
           },
           "sort": {

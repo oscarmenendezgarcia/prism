@@ -200,6 +200,8 @@ describe('handing in for a review', () => {
     const card = await t.issue('Of my own agent');
     await agent.ok('POST', t.at(card, '/claim'), {});
     await agent.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Ana' });
+    assert.deepEqual(await agent.waiting(), [], 'it is not told of what it cannot answer');
+    assert.equal((await t.ana.waiting())[0].key, card.key);
     const res = await agent.call('POST', t.at(card, '/answer'), { approved: true });
     assert.deepEqual([res.status, res.json.error.message], [403, 'This is your own work: a person has to approve it.']);
     await t.ana.ok('POST', t.at(card, '/answer'), { approved: true });
@@ -230,11 +232,24 @@ describe('handing in for a review', () => {
     assert.equal(given.waitingFor.from.name, 'Iris', 'it goes back to who did it');
     assert.equal((await t.ana.ok('POST', t.at(delivered, '/submit'), { reviewer: 'Hefesto' })).waitingFor.member.name, 'Hefesto', 'and can be given to another');
 
+    const taken = await t.bea.call('POST', t.at(delivered, '/submit'), { reviewer: 'Bea' });
+    assert.deepEqual([taken.status, taken.json.error.code], [403, 'NOT_YOURS_TO_ANSWER'], 'nobody takes the review of another to approve it');
+
     const held = await t.taken('Still at it');
     assert.equal((await t.ana.call('POST', t.at(held, '/submit'), { reviewer: 'Bea' })).json.error.code, 'CLAIMED');
     const epic = await t.issue('Epic', { type: 'epic' });
     assert.equal((await t.ana.call('POST', t.at(epic, '/submit'), { reviewer: 'Bea' })).json.error.code, 'NOT_REVIEWABLE');
     assert.equal((await t.bea.call('POST', t.at(held, '/submit'), { summary: 'x' })).status, 403, 'without a reviewer it is for agents, as before');
+  });
+
+  test('a status that becomes done approves what was in review there', async () => {
+    const { statuses } = (await t.ana.ok('GET', '/spaces')).find((s) => s.id === t.space.id);
+    const card = await t.inReview('In a status that changes');
+    const as = (category) => t.ana.ok('PUT', `/spaces/${t.space.id}/statuses`, { statuses: statuses.map((s) => (s.id === 'in-review' ? { ...s, category } : s)) });
+    await as('done');
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    assert.ok((await t.history(card)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Iris'));
+    await as('in-progress');
   });
 
   test('a space without a review status keeps it in progress, and nobody claims it meanwhile', async () => {
@@ -357,6 +372,19 @@ describe('what waits does not come loose', () => {
 });
 
 describe('data from before', () => {
+  test('what an older version changed meanwhile leaves no wait behind', async () => {
+    const t = await team();
+    const [review, question, kept] = [await t.inReview('Review'), await t.taken('Question'), await t.inReview('Kept')];
+    await t.iris.ok('POST', t.at(question, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    db.prepare("UPDATE tasks SET column = 'done', status_id = 'done' WHERE id = ?").run(review.id);
+    db.prepare('DELETE FROM task_claims WHERE task_id = ?').run(question.id);
+    require('../src/services/waits').addWaitsSchema(db);
+    assert.deepEqual(db.prepare('SELECT task_id FROM task_waits').pluck().all(), [kept.id]);
+    db.close();
+    await t.close();
+  });
+
   test('claims already blocked get their question, once, and nothing else changes', async () => {
     const t = await team();
     const card = await t.taken('Old block');

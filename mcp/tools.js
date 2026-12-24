@@ -144,7 +144,7 @@ export const tools = {
       claimable: z.boolean().optional().describe('true: only issues an agent can take now: to do, agents allowed, nobody has them, nothing open they wait for. Start here to find work.'),
       harness:   z.array(z.string()).optional().describe('Issues worked, or delivered, from these harnesses: claude-code, codex, opencode, pi, hermes, codync, cursor, gemini, other.'),
       workingFor: z.array(z.string()).optional().describe('Ids of the members whose agents are working on them now.'),
-      waiting:   z.boolean().optional().describe('true: only issues where an agent waits for a person: it is blocked, with its reason.'),
+      waiting:   z.boolean().optional().describe('true: only issues where an agent is blocked and waits for an answer.'),
       sort:     z.enum(['key', 'title', 'status', 'priority', 'assignee', 'type', 'epic', 'estimate', 'due', 'updated', 'created']).optional().describe('Defaults to key.'),
       dir:      z.enum(['asc', 'desc']).optional().describe('Defaults to desc.'),
       offset:   z.number().int().min(0).optional(),

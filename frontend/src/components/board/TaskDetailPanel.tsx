@@ -988,7 +988,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
               {detailTask.waitingFor && (
                 <WaitPanel
-                  key={detailTask.waitingFor.since}
+                  key={`${issue.id}-${detailTask.waitingFor.kind}`}
                   wait={detailTask.waitingFor}
                   spaceId={activeSpaceId}
                   taskId={issue.id}

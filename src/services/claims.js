@@ -21,9 +21,9 @@ const crypto = require('crypto');
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
 const { harnessOfIssue } = require('../utils/agents');
 const { asSystem } = require('../utils/requestActor');
+const { short } = require('./waits');
 
 const LEASE_MS = 30 * 60 * 1000;
-const HISTORY_TEXT_MAX = 500;
 
 /** The lease can be shortened with PRISM_CLAIM_LEASE_MS, for tests of what happens at its end. */
 function leaseMs() {
@@ -32,7 +32,6 @@ function leaseMs() {
 }
 
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
-const short = (text) => (text.length > HISTORY_TEXT_MAX ? `${text.slice(0, HISTORY_TEXT_MAX - 1)}…` : text);
 
 /** The GitHub or GitLab number of a pull request, when its address says it. */
 function pullRequestOf(url) {
@@ -329,7 +328,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   }
 
   /**
-   * A person asks for the review of an issue no agent holds, or gives it to someone else. The
+   * A person asks for the review of an issue no agent holds. One that already waits for a review
+   * is only given to someone else by who asked for it or by who may approve it. The
    * work is of whoever delivered it, if it was in review, and of who asks if not.
    *
    * @param {{ member: { id: string, name: string }, reviewer: { id: string, name: string }, summary?: string }} work
@@ -342,6 +342,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (held) return fail('CLAIMED', `${harnessLabel(held.harness)} · ${held.member_name} has this issue, and hands it in.`, { worker: workerOfClaim(held) });
       const task = getTask(spaceId, taskId);
       if (task.type === 'epic' || task.category === 'done') return fail('NOT_REVIEWABLE', task.type === 'epic' ? 'An epic is not reviewed: its issues are.' : 'This issue is already done.');
+      const problem = task.waitingFor?.from.id !== member.id && waits.approvalProblem(taskId, member);
+      if (problem) return fail(problem.code, problem.message);
       const delivered = isWorkOver(task, getStatuses(spaceId)) ? task.waitingFor?.from ?? task.lastWorker?.member : null;
       if (summary) waits.note(spaceId, taskId, member, summary);
       return putInReview(spaceId, taskId, { reviewer, from: delivered ?? member, text: summary ?? task.waitingFor?.text, actor: member.name });

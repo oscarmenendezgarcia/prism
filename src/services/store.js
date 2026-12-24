@@ -20,13 +20,13 @@ const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
+const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { agentFromOldName } = require('../utils/agents');
 const { currentActor } = require('../utils/requestActor');
 
 /** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
 const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 'labels', 'assigned', 'dueDate', 'estimate', 'parentId', 'dependsOn']);
-const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { FILTER_JOINS, LAST_ACTIVITY, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
 const DEFAULT_PRIORITY = 'medium';
@@ -1150,6 +1150,7 @@ function createStore(dataDir) {
           for (const row of stmts.getTasksByStatus.all(spaceId, id)) {
             recordHistory(row.id, actor, 'category', previous.category, status.category);
             claims.endClaimOnMove(row.id, status.category, { actor });
+            waits.endOnMove(row.id, status.category, { actor });
           }
         }
       });

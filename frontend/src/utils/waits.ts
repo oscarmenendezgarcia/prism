@@ -28,3 +28,7 @@ export function waitLead(wait: IssueWait, me: Me): string {
 
 /** The same, with what it says. */
 export const waitLine = (wait: IssueWait, me: Me) => [waitLead(wait, me), wait.text].filter(Boolean).join(': ');
+
+/** The colours of the box of a wait and of its first words: amber when it waits for whoever is looking. */
+export const waitBoxTone = (yours: boolean) => (yours ? 'bg-warning-container text-warning-ink' : 'bg-surface-variant text-text-secondary');
+export const waitLeadTone = (yours: boolean) => (yours ? 'text-warning-on' : 'text-text-primary');

@@ -5,11 +5,7 @@
 
 import type { IssueWait } from '@/types';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { isYours, waitLead, waitLine } from '@/utils/waits';
-
-/** The colours of the box, on the card and in the issue. */
-export const waitBoxTone = (yours: boolean) => (yours ? 'bg-warning-container text-warning-ink' : 'bg-surface-variant text-text-secondary');
-export const waitLeadTone = (yours: boolean) => (yours ? 'text-warning-on' : 'text-text-primary');
+import { isYours, waitBoxTone, waitLead, waitLeadTone, waitLine } from '@/utils/waits';
 
 export function WaitNote({ wait }: { wait: IssueWait }) {
   const me = useAuthStore((s) => s.status?.user);

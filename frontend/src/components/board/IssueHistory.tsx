@@ -37,7 +37,7 @@ function readable(field: string, value: string | null): string | null {
 /** What an agent says, between quotes. */
 const said = (text: string | null) => (text ? <> <q className="text-text-primary">{text}</q></> : null);
 
-const name = (who: string | null) => <b className="font-medium text-text-primary">{who}</b>;
+const whom = (who: string | null) => <b className="font-medium text-text-primary">{who}</b>;
 
 /** What happens to the claim of an agent, and to whom the issue waits for, in the words of the events the server records. */
 function ClaimLine({ entry }: { entry: HistoryEntry }) {
@@ -45,7 +45,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
   switch (field) {
     case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
     case 'progress': return <>reported{said(newValue)}</>;
-    case 'blocked': return <>is blocked{oldValue && <>, waiting for {name(oldValue)}</>}{newValue && <>: {newValue}</>}</>;
+    case 'blocked': return <>is blocked{oldValue && <>, waiting for {whom(oldValue)}</>}{newValue && <>: {newValue}</>}</>;
     case 'released': {
       // A claim ends by a move of the issue, or with the reason of whoever ended it.
       const why = newValue === 'moved' ? <> by moving it</> : said(newValue);
@@ -55,11 +55,11 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
     }
     case 'expired': return <>lost the issue: no signal for too long{oldValue && <> ({oldValue})</>}</>;
     case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
-    case 'review-asked': return <>asked {name(newValue)} for a review</>;
-    case 'review-dropped': return <>ended the review of {name(oldValue)}, not approved</>;
-    case 'approved': return <>approved {!actorMeta && entry.actor === oldValue ? 'their own work' : <>the work of {name(oldValue)}</>}</>;
-    case 'returned': return <>sent it back to {name(oldValue)}{said(newValue)}</>;
-    case 'answered': return <>answered {name(oldValue)}{said(newValue)}</>;
+    case 'review-asked': return <>asked {whom(newValue)} for a review</>;
+    case 'review-dropped': return <>ended the review of {whom(oldValue)}, not approved</>;
+    case 'approved': return <>approved {!actorMeta && entry.actor === oldValue ? 'their own work' : <>the work of {whom(oldValue)}</>}</>;
+    case 'returned': return <>sent it back to {whom(oldValue)}{said(newValue)}</>;
+    case 'answered': return <>answered {whom(oldValue)}{said(newValue)}</>;
     default: return null;
   }
 }

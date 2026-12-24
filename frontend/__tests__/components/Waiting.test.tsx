@@ -135,6 +135,11 @@ describe('ReviewerSelect', () => {
     expect(api.askReview).toHaveBeenCalledWith('s1', 't1', 'Hefesto');
   });
 
+  it('is off when the review is of others', () => {
+    select({ ...TASK, waitingFor: { ...REVIEW, member: HEFESTO } });
+    expect(screen.getByRole('combobox')).toBeDisabled();
+  });
+
   it('is off while an agent holds the issue', () => {
     select({ ...TASK, worker: { state: 'working' } } as Task);
     expect(screen.getByRole('combobox')).toBeDisabled();
