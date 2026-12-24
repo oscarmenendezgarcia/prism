@@ -213,6 +213,14 @@ function fromJson(value) {
 // Row mappers
 // ---------------------------------------------------------------------------
 
+/**
+ * What someone typed to search, as a full-text query: the issues that have all its words. Each
+ * goes in quotes, or the dot of `notes.md` and the hyphen of `up-to-date` would be FTS5 syntax.
+ */
+function wordsQuery(text) {
+  return text.trim().split(/\s+/).map((word) => `"${word.replaceAll('"', '""')}"`).join(' ');
+}
+
 function rowToSpace(row) {
   if (!row) return null;
   const space = {
@@ -2143,11 +2151,11 @@ function createStore(dataDir) {
   /**
    * Full-text search over task title and description within a single space.
    *
-   * Uses FTS5 MATCH operator; results are ordered by relevance (rank).
+   * Every word has to be there (wordsQuery); results are ordered by relevance (rank).
    * Returns an empty array when query is blank or contains only whitespace.
    *
    * @param {string} spaceId
-   * @param {string} query   - User-supplied search string (FTS5 query syntax).
+   * @param {string} query   - The words to look for.
    * @param {object} [opts]
    * @param {number} [opts.limit=20] - Maximum number of results to return.
    * @returns {Array<object>} Array of task objects in the same shape as getTask().
@@ -2155,29 +2163,20 @@ function createStore(dataDir) {
   function searchTasks(spaceId, query, { limit = 20 } = {}) {
     if (!query || query.trim().length === 0) return [];
 
-    const trimmedQuery = query.trim();
-
     // FTS5 MATCH with rank ordering via bm25() implicit score column.
     // The content-table join ensures we only touch tasks for the given space.
     // Uses the pre-compiled stmts.searchTasks statement (compiled once at startup).
-    try {
-      const rows = withFtsRecovery(() => stmts.searchTasks.all(trimmedQuery, spaceId, limit));
-      return rows.map(rowToTask).map(withComments);
-    } catch (err) {
-      // FTS5 MATCH throws on malformed query strings (e.g. unmatched quotes).
-      // Return an empty result rather than crashing the handler.
-      console.error(`[store] searchTasks FTS5 error — query="${trimmedQuery}":`, err.message);
-      return [];
-    }
+    const rows = withFtsRecovery(() => stmts.searchTasks.all(wordsQuery(query), spaceId, limit));
+    return rows.map(rowToTask).map(withComments);
   }
 
   /**
    * Full-text search over task title and description across ALL spaces.
    *
-   * Uses FTS5 MATCH operator; results are ordered by relevance (BM25 rank).
+   * Every word has to be there (wordsQuery); results are ordered by relevance (BM25 rank).
    * Returns an empty array when query is blank or contains only whitespace.
    *
-   * @param {string} query           - User-supplied search string (FTS5 query syntax).
+   * @param {string} query           - The words to look for.
    * @param {object} [opts]
    * @param {number} [opts.limit=20] - Maximum number of results to return.
    * @returns {Array<{ task: object, spaceId: string, column: string }>}
@@ -2185,21 +2184,12 @@ function createStore(dataDir) {
   function searchAllTasks(query, { limit = 20 } = {}) {
     if (!query || query.trim().length === 0) return [];
 
-    const trimmedQuery = query.trim();
-
-    try {
-      const rows = withFtsRecovery(() => stmts.searchAllTasks.all(trimmedQuery, limit));
-      return rows.map((row) => ({
-        task:    withComments(rowToTask(row)),
-        spaceId: row._space_id,
-        column:  row._column,
-      }));
-    } catch (err) {
-      // FTS5 MATCH throws on malformed query strings (e.g. unmatched quotes).
-      // Return an empty result rather than crashing the handler.
-      console.error(`[store] searchAllTasks FTS5 error — query="${trimmedQuery}":`, err.message);
-      return [];
-    }
+    const rows = withFtsRecovery(() => stmts.searchAllTasks.all(wordsQuery(query), limit));
+    return rows.map((row) => ({
+      task:    withComments(rowToTask(row)),
+      spaceId: row._space_id,
+      column:  row._column,
+    }));
   }
 
 

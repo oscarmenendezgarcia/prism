@@ -26,8 +26,9 @@ The Prism server must be running.
 ### Instructions for the agent
 
 `initialize` answers with `instructions`: the rules every agent follows when it works with Prism
-(card first, claim it, report progress, block it with a reason, deliver with the PR and move it to
-Done, friction with Prism as a card; and the three of artifacts). The server asks the Prism it
+(card first, which card more work goes on, links between cards, claim it, report progress, block it
+with a reason, deliver it with its PR or without, who approves it, one summary, friction with Prism
+as a card; and the three of artifacts). The server asks the Prism it
 talks to for them at start (`GET /api/v1/agent-instructions`, with what the installation adds in
 `<DATA_DIR>/agent-instructions.md`); when it cannot, it gives the text it ships with,
 `src/agent-instructions.md`. A client that puts them in the agent's context needs nothing else:
@@ -74,7 +75,7 @@ space. With a single space they use that one. The other tools use the default sp
 | `kanban_clear_board` | `spaceId` with several spaces | — | Delete all tasks in a space |
 | `kanban_agent_rules` | — | — | Prism's rules for agents, the same text as `GET /api/v1/agent-instructions`. Call it once before the first task of a session when the harness did not put the `instructions` in the context (Hermes, pi) |
 | `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `claimable`, `waiting`, `harness`, `workingFor`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
-| `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Full-text search (FTS5/BM25) across **all spaces** — title + description. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
+| `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Tasks of **all spaces**, done ones too, with every word of `q` in the title or the description, best match first. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
 
 ### Space tools
 
