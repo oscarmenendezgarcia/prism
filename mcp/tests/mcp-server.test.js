@@ -656,6 +656,7 @@ describe('artifacts', () => {
     assert.match(apart.hint, new RegExp(`replaces="${one.artifact.id}"`), 'the same name alone is another document, and it says how to join them');
     const two = await add('Second', { replaces: one.artifact.id }, 1026);
     assert.deepEqual([two.artifact.id, two.artifact.version], [apart.artifact.id, 2]);
+    assert.equal(two.hint, undefined);
     const old = (await call('kanban_read_artifact', { id: one.artifact.id }, 1027)).data;
     assert.ok(old.startsWith('This is version 1, and it was replaced.'), old.slice(0, 200));
     assert.match(old, new RegExp(`id="${two.artifact.id}"`));

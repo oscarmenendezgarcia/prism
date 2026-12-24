@@ -126,12 +126,17 @@ export function ArtifactPage(): React.ReactElement | null {
     (frame ?? main.current)?.focus();
   };
 
-  const openAnother = (next: string) => { setSheetOpen(false); openArtifact(next, page.origin); };
+  const openAnother = (next: string) => {
+    setSheetOpen(false);
+    openArtifact(next, page.origin);
+    // What was pressed goes away with the document it was in.
+    container.current?.focus();
+  };
 
   const links = shown && (
     <div className="flex flex-col gap-6">
       <ArtifactLinks artifact={shown} cameFrom={cameFrom} onOpenIssue={openIssue} onOpenArtifact={openAnother} />
-      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} />
+      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} onRefused={() => setReload((n) => n + 1)} />
     </div>
   );
   const newIssueButton = canEdit && shown && (

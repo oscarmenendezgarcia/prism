@@ -6,6 +6,7 @@
 import React, { useRef, useState } from 'react';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { Button } from '@/components/shared/Button';
+import { useAppStore } from '@/stores/useAppStore';
 import { ARTIFACT_ACCEPT } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
@@ -28,9 +29,11 @@ interface ArtifactVersionsProps {
   artifact: ArtifactDetail;
   canEdit: boolean;
   onOpen: (id: string) => void;
+  /** The upload was refused: maybe someone replaced this version meanwhile. */
+  onRefused: () => void;
 }
 
-export function ArtifactVersions({ artifact, canEdit, onOpen }: ArtifactVersionsProps) {
+export function ArtifactVersions({ artifact, canEdit, onOpen, onRefused }: ArtifactVersionsProps) {
   const [uploading, setUploading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const { versions } = artifact;
@@ -39,11 +42,14 @@ export function ArtifactVersions({ artifact, canEdit, onOpen }: ArtifactVersions
   if (versions.length < 2 && !canAdd) return null;
 
   const upload = async (file: File | undefined) => {
-    if (!file || uploading) return;
+    if (!file) return;
     setUploading(true);
     try {
       const answer = await uploadArtifactFile(artifact.spaceId, file, { replaces: artifact.id });
+      // Whoever left the page while it uploaded is not brought back.
+      if (useAppStore.getState().artifactPage?.id !== artifact.id) return;
       if (answer) onOpen(answer.artifact.id);
+      else onRefused();
     } finally {
       setUploading(false);
     }

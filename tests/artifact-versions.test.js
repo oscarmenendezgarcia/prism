@@ -54,7 +54,7 @@ describe('versions of a document', () => {
     assert.deepEqual([text.version, text.replacedBy.id], [2, three.id]);
   });
 
-  test('the list has the last version of each document, and counts documents', async () => {
+  test('the list has the last version of each document', async () => {
     const [one, two] = await documentOf(2);
     const ids = (await list()).artifacts.map((a) => a.id);
     assert.ok(ids.includes(two.id) && !ids.includes(one.id));
@@ -96,6 +96,25 @@ describe('versions of a document', () => {
     assert.deepEqual([joined.id, joined.version], [res.json.artifact.id, 2]);
     // The name is that of one document now: only its last version is another one with that name.
     assert.deepEqual((await call('POST', '/artifacts?name=evals.md', 'evals 3')).json.sameName.map((s) => s.id), [joined.id]);
+  });
+
+  test('a document that becomes a version brings its issues, and may be a result too', async () => {
+    const [one] = await documentOf(1);
+    const loose = await upload('loose.md', 'loose');
+    const from = await newTask({ sourceArtifactId: loose.id });
+    const maker = await newTask();
+    const joined = await upload('loose.md', 'loose', { replaces: one.id, taskId: maker.id, as: 'result' }, 200);
+    assert.deepEqual([joined.id, joined.version, joined.resultOf], [loose.id, 2, maker.id]);
+    assert.deepEqual((await get(one.id)).cards.tasks.map((t) => t.id), [from.id]);
+  });
+
+  test('it replaces only documents of its own space', async () => {
+    const [one] = await documentOf(1);
+    const space = await (await fetch(`http://127.0.0.1:${server.port}/api/v1/spaces`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Other' }),
+    })).json();
+    const res = await fetch(`http://127.0.0.1:${server.port}/api/v1/spaces/${space.id}/artifacts?name=a.md&replaces=${one.id}`, { method: 'POST', body: 'a' });
+    assert.deepEqual([res.status, (await res.json()).error.code], [404, 'ARTIFACT_NOT_FOUND']);
   });
 
   test('the issues of a document are those of all its versions', async () => {
@@ -160,6 +179,7 @@ test('artifacts from before versions are each the first of their document', () =
     const found = store.artifacts.get('s', artifact.id);
     assert.deepEqual([found.documentId, found.version, found.replacedBy], [artifact.id, 1, null]);
     assert.equal(store.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('b'), createdBy: 'Pam', replaces: artifact.id }).artifact.version, 2);
+    assert.equal(store.artifacts.count('s'), 1, 'two versions are one document');
     store.close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

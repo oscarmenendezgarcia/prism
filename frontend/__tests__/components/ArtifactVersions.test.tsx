@@ -63,6 +63,7 @@ describe('the page of a document with versions', () => {
     expect(versions.queryByRole('button', { name: /New version/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open version 2' }));
     expect(pageId()).toBe(PLAN_V2.id);
+    expect(screen.getByTestId('artifact-page')).toHaveFocus();
   });
 
   it('a new version follows the last, and its page opens', async () => {
@@ -77,11 +78,24 @@ describe('the page of a document with versions', () => {
     expect(useAppStore.getState().toast?.message).toContain('Uploaded version 3 of this document.');
   });
 
-  it('a refused one leaves the page as it is', async () => {
+  it('whoever leaves while it uploads is not brought back', async () => {
+    const versions = await openPage(PLAN_V2.id);
+    let finish: (answer: Awaited<ReturnType<typeof api.uploadArtifact>>) => void = () => {};
+    vi.mocked(api.uploadArtifact).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
+    act(() => useAppStore.getState().closeArtifact());
+    await act(async () => finish({ artifact: { ...PLAN_V2, id: 'art-plan-3', version: 3 }, created: true, sameName: [] }));
+    expect(useAppStore.getState().toast?.message).toContain('Uploaded version 3');
+    expect(pageId()).toBeUndefined();
+  });
+
+  it('one refused because another came first says so, and the page shows that it was replaced', async () => {
     const versions = await openPage(PLAN_V2.id);
     vi.mocked(api.uploadArtifact).mockRejectedValue(new Error('It was already replaced.'));
+    vi.mocked(api.getArtifact).mockResolvedValue({ ...PLAN_V2_DETAIL, replacedBy: { ...PLAN_V1_DETAIL.replacedBy!, id: 'art-plan-3', version: 3 } });
     fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('It was already replaced.'));
+    expect(await screen.findByTestId('artifact-replaced')).toHaveTextContent('The last one is version 3.');
     expect(pageId()).toBe(PLAN_V2.id);
   });
 

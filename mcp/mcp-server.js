@@ -513,7 +513,7 @@ registerTool(
     const artifactName = name ?? (path !== undefined ? basename(path) : undefined);
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
     const added = await addArtifact({ spaceId, name: artifactName, bytes, taskId, as, replaces });
-    if (!added.sameName?.length) return added;
+    if (replaces || !added.sameName?.length) return added;
     return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
   }))
 );
