@@ -139,6 +139,29 @@ beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
+describe('TaskDetailPanel — on a phone', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  // jsdom lays nothing out: the pixels are measured in WebKit, with the browser's bars.
+  it('is a part of what is in sight: between the bars, and above the keyboard', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 772, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+
+    const card = screen.getByRole('dialog', { name: /issue detail/i }).parentElement!;
+    const frame = card.parentElement!;
+    expect(card).toHaveClass('h-[90%]');
+    expect(frame).toHaveClass('fixed', 'top-in-sight', 'h-[var(--visible-height,100%)]');
+    expect(frame.style.getPropertyValue('--visible-height')).toBe('772px');
+
+    Object.assign(viewport, { height: 436, offsetTop: 120 });
+    act(() => { viewport.dispatchEvent(new Event('resize')); });
+    expect(frame.style.getPropertyValue('--visible-height')).toBe('436px');
+    expect(frame.style.getPropertyValue('--visible-top')).toBe('120px');
+  });
+});
+
 describe('TaskDetailPanel — render state', () => {
   it('renders null when detailTask is null', () => {
     const { container } = render(<TaskDetailPanel />);

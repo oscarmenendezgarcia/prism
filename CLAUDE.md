@@ -39,6 +39,8 @@ Every UI task MUST use the design system defined in `frontend/tailwind.config.js
 
 6. **«B · Papel»** (the look since 22/12): white and airy; columns with no box, only a dot of colour; a card is paper with a soft shadow, a green line while an agent works and amber while it waits for you; the active space is the page title. Type is DM Sans. The detail keeps the «A · Biblioteca» structure with this skin.
 
+7. **No `vh` or `h-screen`** (the build refuses them): on a phone they count what the browser's bars cover, and what is that tall ends up under them. Use `dvh`, or `%` of a layer that covers the window. Look at phone screens at the height the bars leave: 772px on a 440×956 iPhone.
+
 ---
 
 ## Starting the app

@@ -99,7 +99,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal open onClose={onClose} title="Team" maxWidth="max-w-3xl">
-      <div className="p-5 max-h-[80vh] overflow-y-auto" data-testid="team-modal">
+      <div className="p-5 max-h-[80dvh] overflow-y-auto" data-testid="team-modal">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-text-primary">Team</h2>
           <Button variant="icon" aria-label="Close" onClick={onClose}>

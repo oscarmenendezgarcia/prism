@@ -52,7 +52,7 @@ export function MarkdownModal() {
       onClose={handleClose}
       labelId={TITLE_ID}
       maxWidth=""
-      className="w-[92vw] max-w-[860px] mx-auto max-h-[90vh]"
+      className="w-[92vw] max-w-[860px] mx-auto max-h-[90dvh]"
     >
       <ModalHeader onClose={handleClose}>
         <div className="flex items-center gap-2">

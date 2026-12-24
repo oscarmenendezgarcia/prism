@@ -10,7 +10,7 @@ import { Modal, ModalTitle } from '@/components/shared/Modal';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
-import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from './barButton';
 
 const NAME_MAX = 80;
 
@@ -206,7 +206,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
           role="dialog"
           aria-label="Saved filters"
           data-testid="saved-filters-panel"
-          className="fixed sm:absolute inset-x-2 sm:inset-x-auto top-[9.875rem] sm:top-10 sm:left-0 z-40 sm:w-72 max-h-[calc(100vh-10rem)] sm:max-h-[70vh] overflow-y-auto p-1.5 rounded-2xl bg-surface-elevated shadow-lg animate-pop-in origin-top sm:origin-[1.125rem_top]"
+          className={`${BAR_PANEL} sm:w-72 p-1.5`}
         >
           {saved.length === 0 && loadState !== 'loading' && (
             <p className="px-2 py-3 text-xs text-text-secondary">

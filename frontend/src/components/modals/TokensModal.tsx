@@ -64,7 +64,7 @@ export function TokensModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal open onClose={onClose} title="API tokens" maxWidth="max-w-2xl">
-      <div className="p-5 max-h-[80vh] overflow-y-auto" data-testid="tokens-modal">
+      <div className="p-5 max-h-[80dvh] overflow-y-auto" data-testid="tokens-modal">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-primary">API tokens</h2>
           <Button variant="icon" aria-label="Close" onClick={onClose}>

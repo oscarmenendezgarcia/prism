@@ -34,6 +34,7 @@ import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { IssueResults, IssueSource } from '@/components/artifacts/IssueArtifacts';
 import { SECTION_LABEL } from '@/components/artifacts/ArtifactProgress';
 import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
@@ -250,8 +251,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
   const shellRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
   useFocusTrap(panelRef, detailTask !== null);
+  useVisibleArea(frameRef, isOpen);
 
   const closePanelRef = useRef<() => void>(() => {});
 
@@ -878,10 +881,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
       {/* Backdrop */}
       <div ref={backdropRef} className="fixed inset-0 z-[105] bg-scrim animate-backdrop-in" aria-hidden="true" onClick={closePanel} />
 
-      {/* Centering wrapper */}
-      <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 pointer-events-none">
+      {/* Centers it in what is in sight: between the browser's bars, and above the phone's keyboard. */}
+      <div ref={frameRef} className="fixed inset-x-0 top-in-sight h-[var(--visible-height,100%)] z-[110] flex items-center justify-center px-4 pointer-events-none">
         {/* ── Outer shell: a sheet of paper with a soft shadow («B · Papel») ── */}
-        <div ref={shellRef} className="pointer-events-auto w-full max-w-[1200px] h-[min(90vh,840px)] flex flex-col rounded-modal shadow-modal animate-scale-in">
+        <div ref={shellRef} className="pointer-events-auto w-full max-w-[1200px] h-[90%] max-h-[840px] flex flex-col rounded-modal shadow-modal animate-scale-in">
           {/* ── Inner content card ─────────────────────────────────────────────────── */}
           <div
             ref={panelRef}
@@ -936,7 +939,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
           <div className="flex min-h-0 flex-1 overflow-hidden rounded-b-modal">
 
             {/* ── LEFT: title · description · comments ──────────────── */}
-            <div className={`min-w-0 flex-1 overflow-y-auto ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
+            <div className={`min-w-0 flex-1 overflow-y-auto pointer-coarse:scroll-pb-8 ${wide ? 'px-14 pt-7' : 'px-4 pt-5'} pb-8 flex flex-col gap-6`}>
               {/* Title — textarea wraps long titles instead of truncating */}
               <div>
               {/* The textarea draws no zone of its own: its label carries the thumb's, which focuses it. */}

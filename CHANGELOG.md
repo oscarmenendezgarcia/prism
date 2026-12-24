@@ -40,6 +40,10 @@
   query in its own language, where the dot of `notes.md` is an error: ⌘K, *Depends on* and
   `kanban_search_tasks` found nothing and did not say why. Now it is words, and an issue has to
   have them all; `*` and `OR` no longer mean anything. (PB-53)
+- **On a phone, an open issue fits between the browser's bars.** Its height was a share of the window
+  without the bars, so it went under both, with no margin and its last line cut. Now it is a share of
+  what is in sight, also with the keyboard open and with the phone on its side, and the field being
+  typed in stays in view. The other dialogs, the sheet and the filters measure the same way. (PB-58)
 - **An issue made without saying its space no longer lands in General unseen.** With several spaces,
   `kanban_create_task`, `kanban_add_artifact`, `kanban_clear_board` and `POST`/`DELETE /api/v1/tasks`
   without one do nothing and answer `SPACE_REQUIRED`, with the ids to choose from; with one space

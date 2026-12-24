@@ -53,7 +53,7 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex flex-col items-center justify-center h-screen gap-4 p-8 text-center">
+        <div className="flex flex-col items-center justify-center h-full gap-4 p-8 text-center">
           <span className="material-symbols-outlined text-5xl text-error" aria-hidden="true">
             error
           </span>

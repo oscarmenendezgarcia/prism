@@ -11,10 +11,16 @@
  *    Use Tailwind token utilities (bg-*, text-*, border-*, etc.) or
  *    arbitrary-value tokens (bg-[var(--color-x)]) instead.
  *
- * 2. NO raw hex color literals (#RGB / #RRGGBB / #RRGGBBAA) in TSX files.
+ * 2. NO raw hex color literals (#RGB / #RRGGBB / #RRGGBBAA) in TS and TSX files.
  *    Route all colors through CSS custom-property tokens:
  *      ✓  bg-[var(--color-primary)]
  *      ✗  bg-[#7C6DFA]
+ *
+ * 3. NO `vh` lengths nor `h-screen` in TS and TSX files.
+ *    On a phone they measure the window as if the browser's bars were hidden, and what is
+ *    that tall ends up under them. Use dvh, or % of a layer that covers the window:
+ *      ✓  max-h-[90dvh]
+ *      ✗  max-h-[90vh]
  *
  * ── Exceptions ───────────────────────────────────────────────────────────────
  *
@@ -68,6 +74,9 @@ const INLINE_STYLE_RE = /style=\{\{/;
  */
 const RAW_HEX_RE = /(?:["'`\[]|:\s*)#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/;
 
+/** Matches heights of the window without its bars: `90vh`, `h-screen`, `max-h-screen` (not `90dvh`). */
+const STATIC_VIEWPORT_RE = /\dvh\b|\bh-screen\b/;
+
 /** Marks a line as an approved exception. */
 const LINT_OK_RE = /\/\/\s*lint-ok:/;
 
@@ -87,12 +96,12 @@ if (existsSync(WHITELIST_FILE)) {
 
 // ── File walker ───────────────────────────────────────────────────────────────
 
-function* walkTsx(dir) {
+function* walkSources(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      yield* walkTsx(full);
-    } else if (entry.isFile() && extname(full) === '.tsx') {
+      yield* walkSources(full);
+    } else if (entry.isFile() && /^\.tsx?$/.test(extname(full))) {
       yield full;
     }
   }
@@ -102,7 +111,7 @@ function* walkTsx(dir) {
 
 const violations = [];
 
-for (const file of walkTsx(SRC_DIR)) {
+for (const file of walkSources(SRC_DIR)) {
   if (whitelistedFiles.has(file)) continue;
 
   const rel   = relative(SRC_DIR, file);
@@ -129,6 +138,14 @@ for (const file of walkTsx(SRC_DIR)) {
       violations.push(
         `  src/${rel}:${lineNo}\n` +
         `    raw hex color — replace with bg-[var(--color-x)] or a token utility.\n` +
+        `    Add // lint-ok: <reason> if this specific case is unavoidable.`,
+      );
+    }
+
+    if (STATIC_VIEWPORT_RE.test(line)) {
+      violations.push(
+        `  src/${rel}:${lineNo}\n` +
+        `    vh / h-screen — ends up under a phone browser's bars; use dvh or a %.\n` +
         `    Add // lint-ok: <reason> if this specific case is unavoidable.`,
       );
     }
