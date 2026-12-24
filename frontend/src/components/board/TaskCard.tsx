@@ -116,6 +116,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   );
   const description = useMemo(() => plainText(task.description ?? ''), [task.description]);
   const openArtifact = useAppStore((s) => s.openArtifact);
+  // The document it came from, as it is now.
+  const source = task.source?.replacedBy ?? task.source;
   const resultCount = task.resultCount ?? 0;
   // A card knows how many results it has, not which. One opens its page; several, the issue,
   // whose Results lists them all.
@@ -129,7 +131,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       const { artifacts } = await api.listArtifacts(spaceId, task.id);
       // The space changed while it was asked for: that result is not of what is on screen.
       if (useAppStore.getState().activeSpaceId !== spaceId) return;
-      if (artifacts[0]) openArtifact(artifacts[0].id, { kind: 'board', taskId: task.id });
+      if (artifacts[0]) openArtifact((artifacts[0].replacedBy ?? artifacts[0]).id, { kind: 'board', taskId: task.id });
       else useAppStore.getState().showToast('That result is no longer there.', 'error');
     } catch (err) {
       useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not open the result.', 'error');
@@ -354,19 +356,19 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
             </span>
           )}
-          {(task.source || resultCount > 0) && (
+          {(source || resultCount > 0) && (
             <span className="flex items-center gap-[7px] min-w-0" data-testid="card-artifacts">
-              {task.source && (
+              {source && (
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); openArtifact(task.source!.id, { kind: 'board', taskId: task.id }); }}
-                  title={`From ${task.source.name}`}
-                  aria-label={`From ${artifactDisplayName(task.source.name)}`}
+                  onClick={(e) => { e.stopPropagation(); openArtifact(source.id, { kind: 'board', taskId: task.id }); }}
+                  title={`From ${source.name}`}
+                  aria-label={`From ${artifactDisplayName(source.name)}`}
                   data-testid="card-source"
                   className={`${FOOTER_LINK} gap-[3px] min-w-0`}
                 >
                   <span className="material-symbols-outlined text-sm leading-none flex-shrink-0 text-text-tertiary" aria-hidden="true">description</span>
-                  <span className="truncate">{artifactDisplayName(task.source.name)}</span>
+                  <span className="truncate">{artifactDisplayName(source.name)}</span>
                 </button>
               )}
               {resultCount > 0 && (

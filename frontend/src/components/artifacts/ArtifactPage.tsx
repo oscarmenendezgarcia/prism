@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { ArtifactViewer } from '@/components/artifacts/ArtifactViewer';
 import { ArtifactLinks, linksSummary } from '@/components/artifacts/ArtifactLinks';
+import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
 import { ArtifactIconTile, ProgressBar, StatusDot } from '@/components/artifacts/ArtifactProgress';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
@@ -125,13 +126,19 @@ export function ArtifactPage(): React.ReactElement | null {
     (frame ?? main.current)?.focus();
   };
 
+  const openAnother = (next: string) => {
+    setSheetOpen(false);
+    openArtifact(next, page.origin);
+    // What was pressed goes away with the document it was in, and the page takes the keyboard once
+    // the sheet no longer holds it.
+    requestAnimationFrame(() => container.current?.focus());
+  };
+
   const links = shown && (
-    <ArtifactLinks
-      artifact={shown}
-      cameFrom={cameFrom}
-      onOpenIssue={openIssue}
-      onOpenArtifact={(next) => { setSheetOpen(false); openArtifact(next, page.origin); }}
-    />
+    <div className="flex flex-col gap-6">
+      <ArtifactLinks artifact={shown} cameFrom={cameFrom} onOpenIssue={openIssue} onOpenArtifact={openAnother} />
+      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} onRefused={() => setReload((n) => n + 1)} />
+    </div>
   );
   const newIssueButton = canEdit && shown && (
     <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={newIssue} data-testid="artifact-new-issue">
@@ -189,7 +196,7 @@ export function ArtifactPage(): React.ReactElement | null {
 
       {/* ── The document, and the issues beside it ── */}
       <div className="flex-1 min-h-0 flex">
-        <div ref={main} tabIndex={-1} className="flex-1 min-w-0 min-h-0 outline-none">
+        <div ref={main} tabIndex={-1} className="flex-1 min-w-0 min-h-0 flex flex-col outline-none">
           {failed ? (
             <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">error</span>
@@ -197,14 +204,17 @@ export function ArtifactPage(): React.ReactElement | null {
               <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => setReload((n) => n + 1)}>Try again</Button>
             </div>
           ) : shown ? (
-            <ArtifactViewer spaceId={spaceId} artifact={shown} />
+            <>
+              <ReplacedNotice artifact={shown} onOpen={openAnother} />
+              <div className="flex-1 min-h-0"><ArtifactViewer spaceId={spaceId} artifact={shown} /></div>
+            </>
           ) : (
             <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading the artifact</span></div>
           )}
         </div>
 
         {shown && (
-          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Linked issues">
+          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Issues and versions">
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5">{links}</div>
             {newIssueButton && <div className="px-5 py-3 border-t border-border-subtle flex-shrink-0">{newIssueButton}</div>}
           </aside>
@@ -231,7 +241,7 @@ export function ArtifactPage(): React.ReactElement | null {
         </button>
       )}
 
-      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Linked issues">
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Issues and versions">
         <div className="px-4 pt-2 pb-4">{links}</div>
         {newIssueButton && <div className="px-4 pb-4">{newIssueButton}</div>}
       </BottomSheet>

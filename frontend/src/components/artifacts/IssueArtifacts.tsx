@@ -21,7 +21,7 @@ const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 max-sm:touch-hit px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
 
 /** A document as a card: what it is, and a chevron that says it opens. */
-function ArtifactCardButton({ artifact, onOpen }: { artifact: ArtifactRef & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
+function ArtifactCardButton({ artifact, onOpen }: { artifact: Omit<ArtifactRef, 'mime'> & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={CARD_ROW} data-testid="artifact-card">
       <ArtifactIconTile name={artifact.name} />
@@ -31,6 +31,16 @@ function ArtifactCardButton({ artifact, onOpen }: { artifact: ArtifactRef & Part
       </span>
       <span className="material-symbols-outlined text-[18px] leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>
     </button>
+  );
+}
+
+/** Under a document that has moved on: the version this issue came from, or made. */
+function OwnVersion({ version, verb, onOpen }: { version: number; verb: 'came from' | 'made'; onOpen: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 pl-3.5 pr-2 py-1.5 border-t border-border-subtle" data-testid="own-version">
+      <span className="text-xs text-text-secondary">This issue {verb} version {version}</span>
+      <button type="button" onClick={onOpen} className={SMALL_ACTION}>Open version {version}</button>
+    </div>
   );
 }
 
@@ -122,6 +132,9 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
   const cards = detail?.cards;
   const index = cards ? cards.tasks.findIndex((t) => t.id === task.id) : -1;
   const others = cards ? cards.total - (index >= 0 ? 1 : 0) : 0;
+  const known = detail ?? source;
+  // The document as it is now, whichever version the issue came from.
+  const last = known?.replacedBy ?? known;
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="issue-source-label" data-testid="issue-source">
@@ -162,9 +175,10 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
         )}
       </div>
 
-      {source ? (
+      {source && last ? (
         <div className={CARD}>
-          <ArtifactCardButton artifact={{ ...source, ...(detail && { createdBy: detail.createdBy, createdAt: detail.createdAt, size: detail.size }) }} onOpen={() => onOpen(source.id)} />
+          <ArtifactCardButton artifact={last} onOpen={() => onOpen(last.id)} />
+          {last.id !== source.id && <OwnVersion version={source.version ?? 1} verb="came from" onOpen={() => onOpen(source.id)} />}
           {cards && cards.total > 0 && (
             <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap px-3.5 py-2.5 border-t border-border-subtle" data-testid="issue-source-progress">
               <ProgressBar counts={countByStatus(cards.tasks)} />
@@ -174,7 +188,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               {others > 0 && (
                 <button
                   type="button"
-                  onClick={() => onOpen(source.id)}
+                  onClick={() => onOpen(last.id)}
                   className="ml-auto inline-flex items-center min-h-7 max-sm:touch-hit max-sm:touch-hit-down px-1 text-xs font-bold text-on-primary-container hover:underline underline-offset-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs"
                 >
                   See the other {others}
@@ -282,7 +296,8 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
         <ul className="flex flex-col gap-2" aria-label="Results">
           {results.map((a) => (
             <li key={a.id} className={CARD}>
-              <ArtifactCardButton artifact={a} onOpen={() => onOpen(a.id)} />
+              <ArtifactCardButton artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
+              {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
             </li>
           ))}
         </ul>

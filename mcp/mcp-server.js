@@ -498,7 +498,7 @@ function readUploadable(path) {
 
 registerTool(
   'kanban_add_artifact',
-  withTiming('kanban_add_artifact', inKnownSpace(async ({ spaceId, name, content, path, taskId, as }) => {
+  withTiming('kanban_add_artifact', inKnownSpace(async ({ spaceId, name, content, path, taskId, as, replaces }) => {
     if ((content === undefined) === (path === undefined)) {
       return { error: true, code: 'VALIDATION_ERROR', message: 'Give either content or path, not both.' };
     }
@@ -512,7 +512,9 @@ registerTool(
     }
     const artifactName = name ?? (path !== undefined ? basename(path) : undefined);
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
-    return addArtifact({ spaceId, name: artifactName, bytes, taskId, as });
+    const added = await addArtifact({ spaceId, name: artifactName, bytes, taskId, as, replaces });
+    if (replaces || !added.sameName?.length) return added;
+    return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
   }))
 );
 
@@ -528,15 +530,18 @@ registerTool(
     // typed as well — neither is allowed to reach the prompt with markup in it.
     const said = (value) => (value == null ? value : String(value).replace(/["<>\n\r]/g, ' '));
     const header = {
-      id: page.id, mime: page.mime, offset: page.offset, nextOffset: page.nextOffset, total: page.total,
+      id: page.id, mime: page.mime, version: page.version, ...(page.replacedBy && { replacedBy: page.replacedBy.id }), offset: page.offset, nextOffset: page.nextOffset, total: page.total,
       ...(cards && { issuesFromIt: cards.tasks.map((t) => ({ id: t.id, key: said(t.key), statusId: said(t.statusId) })) }),
     };
     const written = { name: page.name, ...(cards && { titlesOfIssuesFromIt: Object.fromEntries(cards.tasks.map((t) => [t.key ?? t.id, t.title])) }) };
     log('INFO', `kanban_read_artifact ${String(id).replace(/\s+/g, ' ').slice(0, 80)} offset=${page.offset}`);
+    const replaced = page.replacedBy
+      ? `This is version ${page.version}, and it was replaced. The last one is version ${page.replacedBy.version}: read it with kanban_read_artifact and id="${page.replacedBy.id}", unless you want the old one.\n\n`
+      : '';
     return {
       content: [{
         type: 'text',
-        text: `${JSON.stringify(header, null, 2)}\n\n${UNTRUSTED_RULES}\n\n${untrusted('artifact name and titles', JSON.stringify(written, null, 2))}\n\n${untrusted('artifact', page.text)}`,
+        text: `${replaced}${JSON.stringify(header, null, 2)}\n\n${UNTRUSTED_RULES}\n\n${untrusted('artifact name and titles', JSON.stringify(written, null, 2))}\n\n${untrusted('artifact', page.text)}`,
       }],
     };
   }

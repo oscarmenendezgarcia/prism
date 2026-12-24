@@ -180,7 +180,8 @@ export interface Task {
   parent?: { id: string; key?: string; title: string; type: TaskType };
   /** The artifact of the space it came from, if any. */
   sourceArtifactId?: string | null;
-  source?: ArtifactRef;
+  /** That artifact, and the last version of its document when that is another one. */
+  source?: ArtifactRef & { replacedBy?: { id: string; name: string; version: number } | null };
   /** How many artifacts it produced, when any. */
   resultCount?: number;
   createdAt: string;
@@ -196,7 +197,21 @@ export interface ArtifactRef {
   mime: string;
   /** Its weight, when the board was told: it says how much there is to read. */
   size?: number;
+  /** Which version of its document it is, from 1. */
+  version?: number;
 }
+
+/** One version of a document. */
+export interface ArtifactVersion {
+  id: string;
+  name: string;
+  version: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** What an upload is: what a task comes from or made, or the next version of another artifact. */
+export type ArtifactLink = { taskId: string; as: 'source' | 'result' } | { replaces: string };
 
 /** How the viewer shows an artifact, from the end of its name. */
 export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'download';
@@ -211,6 +226,11 @@ export interface Artifact extends ArtifactRef {
   createdAt: string;
   /** The task that produced it, if one did. */
   resultOf: string | null;
+  /** The same for every version of a document. */
+  documentId: string;
+  version: number;
+  /** The last version of its document, when that is another one. */
+  replacedBy: (ArtifactVersion & { mime: string; size: number }) | null;
 }
 
 /** An issue as an artifact tells of it. */
@@ -247,7 +267,9 @@ export interface ArtifactListItem extends Artifact {
 
 /** An artifact on its own page. */
 export interface ArtifactDetail extends Artifact {
-  /** The issues that came from it, by number. */
+  /** Every version of its document, the last one first. */
+  versions: ArtifactVersion[];
+  /** The issues that came from any of them, by number. */
   cards: { tasks: ArtifactCard[]; done: number; total: number };
   /** The issue that produced it, and the artifact that issue came from. */
   producer: (ArtifactCard & { source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;

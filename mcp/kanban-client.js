@@ -470,15 +470,17 @@ export async function searchTasks({ q, limit }) {
 const artifactsPath = (spaceId) => `/spaces/${encodeURIComponent(spaceId ?? 'default')}/artifacts`;
 
 /**
- * Upload a document as an artifact of a space, optionally as the source or the result of a task.
+ * Upload a document as an artifact of a space, optionally as the source or the result of a task,
+ * or as the next version of another one.
  *
- * @param {{ spaceId?: string, name: string, bytes: Buffer, taskId?: string, as?: 'source'|'result' }} input
+ * @param {{ spaceId?: string, name: string, bytes: Buffer, taskId?: string, as?: 'source'|'result', replaces?: string }} input
  * @returns {Promise<object>} { artifact, created, sameName } or an error.
  */
-export function addArtifact({ spaceId, name, bytes, taskId, as }) {
+export function addArtifact({ spaceId, name, bytes, taskId, as, replaces }) {
   const query = new URLSearchParams({ name });
   if (taskId) query.set('taskId', taskId);
   if (as) query.set('as', as);
+  if (replaces) query.set('replaces', replaces);
   return request('POST', `${artifactsPath(spaceId)}?${query}`, null, { raw: bytes });
 }
 
@@ -487,7 +489,7 @@ export function getArtifact({ spaceId, id }) {
   return request('GET', `${artifactsPath(spaceId)}/${encodeURIComponent(id)}`);
 }
 
-/** A page of the words of an artifact: { name, mime, text, offset, nextOffset, total }. */
+/** A page of the words of an artifact: { name, mime, version, replacedBy, text, offset, nextOffset, total }. */
 export function readArtifactText({ spaceId, id, offset, limit, raw }) {
   const query = new URLSearchParams();
   if (offset !== undefined) query.set('offset', String(offset));

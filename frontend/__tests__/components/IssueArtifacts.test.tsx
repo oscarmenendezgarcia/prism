@@ -212,7 +212,7 @@ describe('what an upload of a result really did', () => {
     fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
     await waitFor(() => expect(useAppStore.getState().toast?.type).toBe('success'));
     const message = useAppStore.getState().toast?.message ?? '';
-    expect(message).toMatch(/kept as a new artifact/i);
+    expect(message).toMatch(/Another document has that name/i);
     expect(message.length).toBeLessThan(90);
   });
 });
