@@ -16,7 +16,7 @@ export function ReplacedNotice({ artifact, onOpen }: { artifact: ArtifactDetail;
   const { replacedBy } = artifact;
   if (!replacedBy) return null;
   return (
-    <div role="status" data-testid="artifact-replaced" className="flex items-center gap-2.5 px-4 md:px-5 py-2 border-b border-border-subtle bg-surface-variant flex-shrink-0">
+    <div role="status" data-testid="artifact-replaced" className="flex items-center gap-2.5 px-4 md:px-5 py-2 border-b border-border-subtle bg-surface-elevated flex-shrink-0">
       <span className="material-symbols-outlined text-[18px] leading-none text-text-secondary flex-shrink-0" aria-hidden="true">history</span>
       <p className="min-w-0 flex-1 text-[13px] text-text-primary">This is version {artifact.version}. The last one is version {replacedBy.version}.</p>
       <Button variant="secondary" size="sm" className="max-sm:touch-hit flex-shrink-0" onClick={() => onOpen(replacedBy.id)}>Open version {replacedBy.version}</Button>
@@ -90,7 +90,7 @@ export function ArtifactVersions({ artifact, canEdit, onOpen }: ArtifactVersions
                 aria-current={current || undefined}
                 className={`w-full flex items-baseline gap-2.5 min-h-9 max-sm:touch-hit px-2.5 py-2 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${current ? 'bg-surface-variant' : 'hover:bg-surface-variant'}`}
               >
-                <span className="text-sm font-semibold text-text-primary tabular-nums flex-shrink-0">v{v.version}</span>
+                <span className="text-sm font-semibold text-text-primary tabular-nums min-w-6 flex-shrink-0">v{v.version}</span>
                 <span className="min-w-0 flex-1 text-xs text-text-secondary truncate">
                   {v.createdBy}, <time dateTime={v.createdAt} title={formatTimestamp(v.createdAt)}>{formatRelativeTime(v.createdAt)}</time>
                 </span>
