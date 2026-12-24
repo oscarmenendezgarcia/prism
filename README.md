@@ -38,8 +38,8 @@ More, and Docker: [`docs/installation.md`](docs/installation.md).
 
 ## Connect an agent
 
-1. In Prism, *user menu → API tokens*: make an **agent token** for the harness and the spaces it
-   may work in.
+1. In Prism, *user menu → Settings → Agent tokens*: make an **agent token** for the harness and the
+   spaces it may work in.
 2. Save it in a file only you can read and register the MCP server (`mcp/mcp-server.js`,
    stdio) for that agent, with the path of the file. For Claude Code, with Prism installed globally:
 

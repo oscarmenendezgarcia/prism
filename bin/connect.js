@@ -374,7 +374,7 @@ function writeCodex({ file, name, entry }) {
 function checkTokenFile(tokenFile, cwd) {
   if (!tokenFile) {
     throw new Error('--token-file <path> is needed: a file that holds the agent\'s token and nothing else, readable only by you. ' +
-      'Make the token in Prism (user menu → API tokens → agent token) and save it, e.g.: (umask 077; cat > ~/.config/prism/<agent>.token)');
+      'Make the token in Prism (user menu → Settings → Agent tokens) and save it, e.g.: (umask 077; cat > ~/.config/prism/<agent>.token)');
   }
   const file = path.resolve(cwd, tokenFile);
   let stat;

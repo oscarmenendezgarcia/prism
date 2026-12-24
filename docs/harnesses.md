@@ -13,8 +13,8 @@ token, in the configuration it reads for that agent alone.
 
 ## 1. A token file for the agent
 
-In Prism, *user menu → API tokens*: make an **agent token** for the harness and the spaces it may
-work in. It acts as you, never above member; the board shows «Harness · You». Save it where only
+In Prism, *user menu → Settings → Agent tokens*: make an **agent token** for the harness and the
+spaces it may work in. It acts as you, never above member; the board shows «Harness · You». Save it where only
 you can read it:
 
 ```bash
