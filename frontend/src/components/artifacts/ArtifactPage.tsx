@@ -129,8 +129,9 @@ export function ArtifactPage(): React.ReactElement | null {
   const openAnother = (next: string) => {
     setSheetOpen(false);
     openArtifact(next, page.origin);
-    // What was pressed goes away with the document it was in.
-    container.current?.focus();
+    // What was pressed goes away with the document it was in, and the page takes the keyboard once
+    // the sheet no longer holds it.
+    requestAnimationFrame(() => container.current?.focus());
   };
 
   const links = shown && (
@@ -213,7 +214,7 @@ export function ArtifactPage(): React.ReactElement | null {
         </div>
 
         {shown && (
-          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Linked issues">
+          <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Issues and versions">
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5">{links}</div>
             {newIssueButton && <div className="px-5 py-3 border-t border-border-subtle flex-shrink-0">{newIssueButton}</div>}
           </aside>
@@ -240,7 +241,7 @@ export function ArtifactPage(): React.ReactElement | null {
         </button>
       )}
 
-      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Linked issues">
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Issues and versions">
         <div className="px-4 pt-2 pb-4">{links}</div>
         {newIssueButton && <div className="px-4 pb-4">{newIssueButton}</div>}
       </BottomSheet>

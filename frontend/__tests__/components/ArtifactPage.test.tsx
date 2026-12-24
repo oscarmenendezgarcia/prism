@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
-const column = () => screen.getByRole('complementary', { name: 'Linked issues' });
+const column = () => screen.getByRole('complementary', { name: 'Issues and versions' });
 
 describe('the page of a source', () => {
   beforeEach(() => useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' }));
@@ -170,11 +170,11 @@ describe('the page of a source', () => {
     expect(bar).toHaveTextContent('1 of 4 done');
     expect(bar).toHaveTextContent('4 issues from this document');
     fireEvent.click(bar);
-    const sheet = screen.getByRole('dialog', { name: 'Linked issues' });
+    const sheet = screen.getByRole('dialog', { name: 'Issues and versions' });
     expect(within(sheet).getAllByTestId('artifact-issue-group')).toHaveLength(4);
     // Escape closes the sheet, and only the sheet.
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Linked issues' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Issues and versions' })).not.toBeInTheDocument();
     expect(useAppStore.getState().artifactPage?.id).toBe(PLAN.id);
   });
 
@@ -219,7 +219,7 @@ describe('the page of a result', () => {
   it('says which issue made it, and the document that issue came from, which opens', async () => {
     useAppStore.getState().openArtifact(REPORT.id, { kind: 'issue', task: ISSUE });
     render(<ArtifactPage />);
-    const producer = await within(await screen.findByRole('complementary', { name: 'Linked issues' })).findByRole('button', { name: /Base: artifacts del espacio/ });
+    const producer = await within(await screen.findByRole('complementary', { name: 'Issues and versions' })).findByRole('button', { name: /Base: artifacts del espacio/ });
     expect(screen.getByText('Result of')).toBeInTheDocument();
     expect(producer).toHaveTextContent('ART-1 · Done · Fable · made informe.md');
     expect(producer).toHaveTextContent('You came from here');
@@ -245,7 +245,7 @@ describe('the page of an artifact nothing uses', () => {
   it('says no issue is linked, and offers one made from it', async () => {
     useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
-    expect(await within(await screen.findByRole('complementary', { name: 'Linked issues' })).findByText(/no issue uses this file yet/i)).toBeInTheDocument();
+    expect(await within(await screen.findByRole('complementary', { name: 'Issues and versions' })).findByText(/no issue uses this file yet/i)).toBeInTheDocument();
     fireEvent.click(within(column()).getByRole('button', { name: /new issue from this document/i }));
     expect(useAppStore.getState().createModalOpen).toBe(true);
     expect(useAppStore.getState().createSource?.id).toBe(WIREFRAME.id);

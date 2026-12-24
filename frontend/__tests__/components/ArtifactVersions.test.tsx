@@ -60,10 +60,11 @@ describe('the page of a document with versions', () => {
   it('an old one says so and goes to the last, and cannot be followed by another', async () => {
     const versions = await openPage(PLAN.id);
     expect(screen.getByTestId('artifact-replaced')).toHaveTextContent('This is version 1. The last one is version 2.');
+    expect(screen.getByText(/^v1 · HTML/)).toBeInTheDocument();
     expect(versions.queryByRole('button', { name: /New version/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open version 2' }));
     expect(pageId()).toBe(PLAN_V2.id);
-    expect(screen.getByTestId('artifact-page')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
   });
 
   it('a new version follows the last, and its page opens', async () => {

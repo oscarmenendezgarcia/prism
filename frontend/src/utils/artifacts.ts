@@ -58,17 +58,17 @@ export function artifactTypeLabel(name: string): string {
   return (ext && TYPE_LABELS[ext]) || 'File';
 }
 
-/** «v3 · HTML · 77 KB»: the version from the second on, and the size when it is known. */
-export function artifactKind(artifact: { name: string; size?: number; version?: number }): string {
+/** «v3 · HTML · 77 KB»: the version when there are several, and the size when it is known. */
+export function artifactKind(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown }): string {
   return [
-    (artifact.version ?? 1) > 1 && `v${artifact.version}`,
+    ((artifact.version ?? 1) > 1 || artifact.replacedBy != null) && `v${artifact.version ?? 1}`,
     artifactTypeLabel(artifact.name),
     artifact.size != null && formatBytes(artifact.size),
   ].filter(Boolean).join(' · ');
 }
 
 /** «HTML · 77 KB · published by Iris, 3d ago», as much of it as is known. */
-export function publishedLine(artifact: { name: string; size?: number; version?: number; createdBy?: string; createdAt?: string }): string {
+export function publishedLine(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; createdBy?: string; createdAt?: string }): string {
   const by = artifact.createdBy ? ` · published by ${artifact.createdBy}${artifact.createdAt ? `, ${formatRelativeTime(artifact.createdAt)}` : ''}` : '';
   return `${artifactKind(artifact)}${by}`;
 }

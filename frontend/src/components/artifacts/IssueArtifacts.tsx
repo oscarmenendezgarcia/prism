@@ -37,7 +37,7 @@ function ArtifactCardButton({ artifact, onOpen }: { artifact: Omit<ArtifactRef, 
 /** Under a document that has moved on: the version this issue came from, or made. */
 function OwnVersion({ version, verb, onOpen }: { version: number; verb: 'came from' | 'made'; onOpen: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-1.5 border-t border-border-subtle" data-testid="own-version">
+    <div className="flex items-center justify-between gap-3 pl-3.5 pr-2 py-1.5 border-t border-border-subtle" data-testid="own-version">
       <span className="text-xs text-text-secondary">This issue {verb} version {version}</span>
       <button type="button" onClick={onOpen} className={SMALL_ACTION}>Open version {version}</button>
     </div>
