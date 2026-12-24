@@ -76,6 +76,11 @@ describe('SpaceTab — active state', () => {
     expect(tab).toHaveAttribute('title', 'related-tags-motive');
   });
 
+  it('the options of the active tab, the way to its settings, take a finger', () => {
+    render(<SpaceTab space={makeSpace()} active onSelect={vi.fn()} onKebab={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Space options' }).className).toContain('pointer-coarse:touch-hit');
+  });
+
   it('active tab is the title of the page: large, bold and first', () => {
     render(
       <SpaceTab
