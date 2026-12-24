@@ -916,9 +916,10 @@ function createStore(dataDir) {
         JOIN tasks t ON t.rowid = tasks_fts.rowid
         JOIN spaces s ON s.id = t.space_id
         ${CLAIM_JOIN}
-       WHERE tasks_fts MATCH ?
+       WHERE tasks_fts MATCH @query
+         AND (@spaceIds IS NULL OR t.space_id IN (SELECT value FROM json_each(@spaceIds)))
        ORDER BY rank
-       LIMIT ?
+       LIMIT @limit
     `),
 
     // ── the board ────────────────────────────────────────────────────────────
@@ -2173,7 +2174,7 @@ function createStore(dataDir) {
   }
 
   /**
-   * Full-text search over task title and description across ALL spaces.
+   * Full-text search over task title and description across all spaces, or some of them.
    *
    * Every word has to be there (wordsQuery); results are ordered by relevance (BM25 rank).
    * Returns an empty array when query is blank or contains only whitespace.
@@ -2181,12 +2182,14 @@ function createStore(dataDir) {
    * @param {string} query           - The words to look for.
    * @param {object} [opts]
    * @param {number} [opts.limit=20] - Maximum number of results to return.
+   * @param {string[]|null} [opts.spaceIds=null] - Only these spaces; null is all of them.
    * @returns {Array<{ task: object, spaceId: string, column: string }>}
    */
-  function searchAllTasks(query, { limit = 20 } = {}) {
+  function searchAllTasks(query, { limit = 20, spaceIds = null } = {}) {
     if (!query || query.trim().length === 0) return [];
 
-    const rows = withFtsRecovery(() => stmts.searchAllTasks.all(wordsQuery(query), limit));
+    const params = { query: wordsQuery(query), limit, spaceIds: spaceIds && JSON.stringify(spaceIds) };
+    const rows = withFtsRecovery(() => stmts.searchAllTasks.all(params));
     return rows.map((row) => ({
       task:    withComments(rowToTask(row)),
       spaceId: row._space_id,

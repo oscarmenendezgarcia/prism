@@ -130,6 +130,13 @@ describe('searchAllTasks — cross-space search', () => {
     assert.equal(results.length, 1);
   });
 
+  it('should_look_only_in_the_given_spaces', () => {
+    const ids = (spaceIds) => store.searchAllTasks('deploy', { spaceIds }).map((r) => r.task.id);
+    assert.deepEqual(ids(['space-b']), ['t-b1']);
+    assert.deepEqual(ids(['space-a', 'space-b']).sort(), ['t-a1', 't-b1']);
+    assert.deepEqual(ids([]), []);
+  });
+
   it('should_default_to_limit_20_when_not_provided', () => {
     // Insert 25 "test" tasks in space-a
     store.upsertSpace(makeSpace('space-c', 'C'));

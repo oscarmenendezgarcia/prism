@@ -31,6 +31,9 @@
   and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
 
 ### Fixed
+- **An agent token for some spaces can search.** `kanban_search_tasks` and `GET /api/v1/tasks/search`
+  refused it with a 403, though the rules tell every agent to search first. Now it gets what is in
+  its spaces, and nothing of the others, by key or id either. (PB-59)
 - **A search finds file names and words with a hyphen.** What was typed went to the database as a
   query in its own language, where the dot of `notes.md` is an error: ⌘K, *Depends on* and
   `kanban_search_tasks` found nothing and did not say why. Now it is words, and an issue has to

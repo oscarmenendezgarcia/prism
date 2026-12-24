@@ -108,8 +108,8 @@ function agentMayRequest(user, method, urlPath) {
   const path = urlPath.replace(/^\/api\/v1\/tasks(?=\/|$)/, '/api/v1/spaces/default/tasks');
   const { spaceIds } = user.agent;
   const space = new RegExp(`^${AGENT_SPACE}`).exec(path)?.[1];
-  // A search covers every space: only a token for all of them may.
-  if (path === '/api/v1/spaces/default/tasks/search' && urlPath === '/api/v1/tasks/search') return !spaceIds && method === 'GET';
+  // This search is not of the default space: it covers every space of the token (handlers/search.js).
+  if (urlPath === '/api/v1/tasks/search') return method === 'GET';
   if (space && spaceIds && !spaceIds.includes(space)) return false;
   if (method === 'GET' || method === 'HEAD') return AGENT_READS.some((route) => route.test(path));
   if (RANK[user.role] < RANK.member) return false;

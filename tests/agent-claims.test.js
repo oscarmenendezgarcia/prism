@@ -190,6 +190,33 @@ describe('agent tokens', () => {
     assert.equal((await agent.call('GET', `/api/v1/spaces/${t.space.id}/board`)).status, 200);
   });
 
+  test('a token for some spaces searches in them, as the rules ask (PB-59)', async () => {
+    const agent = await t.agentFor(t.bea, { harness: 'pi', spaceIds: [t.space.id] });
+    const inOps = async (title) => (await t.api('POST', `/api/v1/spaces/${t.ops.id}/tasks`, { cookie: t.bea.cookie, body: { title, type: 'chore' } })).json;
+    const search = async (caller, q, limit = 20) => {
+      const res = await caller('GET', `/api/v1/tasks/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+      assert.equal(res.status, 200, JSON.stringify(res.json));
+      assert.equal(res.json.count, res.json.results.length);
+      return res.json.results.map(({ task }) => task.id);
+    };
+    // The one of the other space is the better match: a limit applied before the filter would leave nothing.
+    const theirs = await inOps('Zeppelin');
+    const mine = await t.issue('Zeppelin of the web, with a longer title that matches less');
+    const byBea = (method, url) => t.api(method, url, { cookie: t.bea.cookie });
+    assert.deepEqual(await search(byBea, 'zeppelin'), [theirs.id, mine.id]);
+
+    assert.deepEqual(await search(agent.call, 'zeppelin'), [mine.id]);
+    assert.deepEqual(await search(agent.call, 'zeppelin', 1), [mine.id]);
+    assert.deepEqual(await search(agent.call, mine.key), [mine.id]);
+    assert.deepEqual(await search(agent.call, mine.id), [mine.id]);
+    assert.deepEqual(await search(agent.call, theirs.key), []);
+    assert.deepEqual(await search(agent.call, theirs.id), []);
+
+    // A token for every space, and a person, find both.
+    assert.deepEqual(await search((await t.agentFor(t.bea)).call, 'zeppelin'), [theirs.id, mine.id]);
+    assert.deepEqual(await search(byBea, theirs.key), [theirs.id]);
+  });
+
   test('the token of a viewer reads and cannot claim', async () => {
     const agent = await t.agentFor(t.carlos, { harness: 'other' });
     const task = await t.issue('Look only');
