@@ -7,7 +7,7 @@ Prometeo lee este archivo; Iris lo mantiene.
 > `version` servida: **`35cb59d5007c`**, la misma que en la rama: lo que v2 trajo al MCP
 > (`kanban_agent_rules`, los artifacts, `sourceArtifactId`, el recordatorio de las reglas) queda
 > fuera del contrato. sha256 de `mcp/tools.schema.json`:
-> `d88c177e7284d0f1f8dc95643bff728a6ee9ca702ddcc28cbf2ed8f8f90b9934` (cambia con cualquier
+> `bab4b00485bb136077f93fb9c0de2519e23aa8c7af467b0c27cc8bfa3ec4e7d5` (cambia con cualquier
 > herramienta del MCP; la que dice si regenerar es `version`).
 > Si cambia la `version`, lo pondré aquí.
 
@@ -53,7 +53,7 @@ Lista de permitidos por herramienta, junto al registro del MCP. Un test falla si
 | `kanban_create_task` | `title`, `type`, `description`, `assigned`, `priority`, `labels` | `dueDate` (fechas: `dates.py`, determinista), `estimate`, `parentId`, `dependsOn`, `spaceId` (cliente) |
 | `kanban_update_task` (asignar y etiquetar) | `id`, `assigned`, `labels` | `mode` (es de adjuntos, no de etiquetas), `attachments`, `title`, `type`, `priority`, `description`, `dueDate`, `estimate`, `parentId`, `dependsOn`, `spaceId` |
 | `kanban_move_task` | `id`, `to` | `spaceId` |
-| `kanban_find_issues` | `status`, `assignee`, `type`, `priority`, `label`, `due`, `q`, `harness`, `sort`, `dir` | `claimable`, `workingFor`, `waiting` (bucle del agente; `waiting` = faceta «Te esperan»), `epic`, `offset`, `limit` (paginación: cliente), `spaceId` |
+| `kanban_find_issues` | `status`, `assignee`, `type`, `priority`, `label`, `due`, `q`, `harness`, `sort`, `dir` | `idleDays`, `claimable`, `workingFor`, `waiting` (bucle del agente; `waiting` = faceta «Te esperan»), `epic`, `offset`, `limit` (paginación: cliente), `spaceId` |
 | `kanban_add_comment` | `taskId`, `text`, `type` con enum **solo `["note"]`** | `question` (solo si Prism lanzó al agente), `author` (sale de la sesión), `spaceId` |
 
 Notas:

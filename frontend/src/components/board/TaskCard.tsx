@@ -18,7 +18,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanDelete, useCanEdit } from '@/stores/useAuthStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
-import { formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
+import { IDLE_SIGNAL_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
 import { plainText } from '@/utils/plainText';
 import { getGradient, getInitial } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
@@ -86,7 +86,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const isDragOverThis = useDragStore((s) => s.dragOverTaskId === task.id);
   const insertBeforeThis = useDragStore((s) => s.insertBefore);
 
-  // A card that did not change must still turn red when the day does.
+  // A card that did not change must still turn red, or say how long it has been idle, when the day does.
   useAppStore((s) => s.today);
 
   const isDone = task.category === 'done';
@@ -99,6 +99,10 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
+  // Whoever filters by fewer days sees how long each one has been idle.
+  const signalFrom = useAppStore((s) => Math.min(s.filters.idleDays ?? IDLE_SIGNAL_DAYS, IDLE_SIGNAL_DAYS));
+  const idleDays = daysIdle(task);
+  const isIdle = idleDays >= signalFrom;
   // An issue for any agent of a harness shows its monogram, as the chip does.
   const assignedHarness = harnessNamed(KNOWN_HARNESSES, task.assigned);
   const agent = assignedHarness ? null : agentOf(task.assigned);
@@ -176,7 +180,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const harnessOnly = !workerReplacesAssignee && assignedHarness;
   const firstLabel = task.labels?.[0];
   const moreLabels = (task.labels?.length ?? 0) - 1;
-  const hasExtras = Boolean(epicTitle || parentKey || task.dueDate || (task.attachments?.length ?? 0) > 0 || (!isEpic && totalChildren > 0) || (task.isBlocked && !isDone));
+  const hasExtras = Boolean(epicTitle || parentKey || task.dueDate || (task.attachments?.length ?? 0) > 0 || (!isEpic && totalChildren > 0) || (task.isBlocked && !isDone) || isIdle);
 
   return (
     <article
@@ -267,7 +271,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           </div>
         )}
 
-        {/* ── What only some issues have: epic, parent, due date, attachments, sub-tasks, blocked ── */}
+        {/* ── What only some issues have: epic, parent, due date, attachments, sub-tasks, blocked, idle ── */}
         {hasExtras && (
           <div className="flex items-center gap-x-2.5 gap-y-1 mt-2.5 flex-wrap text-xs text-text-secondary min-w-0" data-testid="issue-tags">
             {epicTitle && (
@@ -313,6 +317,13 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               >
                 <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">lock</span>
                 blocked by {task.blockedByCount}
+              </span>
+            )}
+            {isIdle && (
+              <span className="inline-flex items-center gap-0.5 tabular-nums" title="Time without a change, progress or a comment" data-testid="idle-days">
+                <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">schedule</span>
+                <span aria-hidden="true">Idle {idleDays}d</span>
+                <span className="sr-only">Idle for {idleDays} {idleDays === 1 ? 'day' : 'days'}</span>
               </span>
             )}
           </div>

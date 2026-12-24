@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as api from '@/api/client';
 import { FilterBar } from '@/components/layout/FilterBar';
 import { IssueList } from '@/components/list/IssueList';
@@ -265,6 +265,20 @@ describe('FilterBar', () => {
     fireEvent.change(await screen.findByTestId('filter-text'), { target: { value: 'pay' } });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(useAppStore.getState().filters).toEqual({ q: 'pay' });
+  });
+
+  it('filters by days without activity, and keeps the days a link asked for among the options', async () => {
+    useAppStore.setState({ filters: { idleDays: 5 }, loadBoard: vi.fn(async () => {}) });
+    render(<FilterBar />);
+    expect(screen.getByTestId('filter-token-idleDays').textContent).toContain('5 days or more');
+    fireEvent.click(screen.getByTestId('filter-button'));
+    const group = within(await screen.findByRole('group', { name: 'Idle for' }));
+    expect(group.getAllByRole('radio').map((radio) => radio.closest('label')!.textContent)).toEqual(['Any', '1 day or more', '3 days or more', '5 days or more', '7 days or more', '30 days or more']);
+    expect(group.getByRole('radio', { name: '5 days or more' })).toBeChecked();
+    fireEvent.click(group.getByRole('radio', { name: '3 days or more' }));
+    expect(useAppStore.getState().filters).toEqual({ idleDays: 3 });
+    fireEvent.click(group.getByRole('radio', { name: 'Any' }));
+    expect(useAppStore.getState().filters).toEqual({});
   });
 
   it('opens one panel at a time, also by keyboard', async () => {

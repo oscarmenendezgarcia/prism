@@ -76,6 +76,20 @@ describe('the address of the page', () => {
   });
 });
 
+describe('days without activity', () => {
+  it('go to the server and to the address of the page, and come back', () => {
+    const params = new URLSearchParams();
+    appendFilters(params, { idleDays: 7 });
+    expect(params.get('idleDays')).toBe('7');
+    const search = writeLocation('', { space: 's1', view: 'list', filters: { idleDays: 7 }, sort: DEFAULT_SORT });
+    expect(readLocation(search).filters).toEqual({ idleDays: 7 });
+  });
+
+  it('that the server would refuse are left out', () => {
+    for (const days of ['0', '1.5', '366', 'x', '']) expect(readLocation(`?idleDays=${days}`).filters).toEqual({});
+  });
+});
+
 describe('agent filters', () => {
   const agents = { harness: ['codex', 'pi'] as never, workingFor: ['m1'], waiting: true, claimable: true };
 

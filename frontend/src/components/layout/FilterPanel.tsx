@@ -11,7 +11,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { AGENT_IDS, AGENT_NAMES } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
 import { hasFilters } from '@/utils/issueFilters';
-import { DUE_OPTIONS } from '@/utils/filterTokens';
+import { DUE_OPTIONS, IDLE_DAYS_OPTIONS, idleDaysLabel } from '@/utils/filterTokens';
 
 const NO_STATUSES: Status[] = [];
 
@@ -44,6 +44,23 @@ function Choices({ title, options, chosen, onChange }: { title: string; options:
             </label>
           );
         })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A field with one value, or none: a heading and a list of radio buttons. */
+function Choice<T extends string | number>({ title, name, options, chosen, onChange }: { title: string; name: string; options: { id: T; label: string }[]; chosen: T | undefined; onChange: (value: T | undefined) => void }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1 text-[11px] font-medium text-text-secondary">{title}</legend>
+      <div className="flex flex-col">
+        {[{ id: undefined, label: 'Any' }, ...options].map(({ id, label }) => (
+          <label key={label} className="flex items-center gap-2 min-h-filter-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
+            <input type="radio" name={name} checked={chosen === id} onChange={() => onChange(id)} className="accent-primary flex-shrink-0" />
+            {label}
+          </label>
+        ))}
       </div>
     </fieldset>
   );
@@ -222,17 +239,15 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
             </label>
           ))}
         </fieldset>
-        <fieldset className="min-w-0">
-          <legend className="mb-1 text-[11px] font-medium text-text-secondary">Due</legend>
-          <div className="flex flex-col">
-            {[{ id: undefined, label: 'Any' }, ...DUE_OPTIONS].map(({ id, label }) => (
-              <label key={label} className="flex items-center gap-2 min-h-filter-row px-1 rounded text-xs text-text-primary cursor-pointer hover:bg-surface-variant">
-                <input type="radio" name="filter-due" checked={filters.due === id} onChange={() => update({ due: id })} className="accent-primary flex-shrink-0" />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <Choice title="Due" name="filter-due" options={DUE_OPTIONS} chosen={filters.due} onChange={(due) => update({ due })} />
+        <Choice
+          title="Idle for"
+          name="filter-idle"
+          // What a link or a saved filter asks for stays among them while it is chosen.
+          options={[...new Set([...IDLE_DAYS_OPTIONS, ...(filters.idleDays ? [filters.idleDays] : [])])].sort((a, b) => a - b).map((days) => ({ id: days, label: idleDaysLabel(days) }))}
+          chosen={filters.idleDays}
+          onChange={(idleDays) => update({ idleDays })}
+        />
       </div>
     </div>
   );

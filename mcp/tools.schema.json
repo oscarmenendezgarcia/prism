@@ -161,6 +161,12 @@
               "none"
             ]
           },
+          "idleDays": {
+            "description": "Only open issues (not done, nor epics) where nothing has happened for this many days: no change, claim, progress or comment by a person or an agent. Each says when in `lastActivityAt`.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
           "q": {
             "description": "Text in the title, or a key such as WEB-142.",
             "type": "string"

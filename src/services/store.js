@@ -26,7 +26,7 @@ const { currentActor } = require('../utils/requestActor');
 
 /** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
 const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 'labels', 'assigned', 'dueDate', 'estimate', 'parentId', 'dependsOn']);
-const { FILTER_JOINS, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
+const { FILTER_JOINS, LAST_ACTIVITY, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
 const DEFAULT_PRIORITY = 'medium';
 
@@ -280,8 +280,10 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size,
-  (SELECT COUNT(*) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count`;
-// The artifact a task came from goes with it too, and how many it produced, for the card to say so.
+  (SELECT COUNT(*) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count,
+  ${LAST_ACTIVITY} AS last_activity_at`;
+// The artifact a task came from goes with it too, how many it produced and when something last
+// happened to it, for the card to say so.
 const CLAIM_JOIN = 'LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
@@ -310,6 +312,7 @@ function rowToTask(row) {
     rank:      row.rank ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    lastActivityAt: row.last_activity_at,
   };
   const desc = fromJson(row.description);
   if (desc !== undefined) task.description = desc;
@@ -1503,10 +1506,9 @@ function createStore(dataDir) {
       if ('sourceArtifactId' in patch && (patch.sourceArtifactId ?? null) !== existing.sourceArtifactId) {
         const linked = artifacts.setSource(spaceId, existing, patch.sourceArtifactId ?? null, { actor, actorMeta });
         if (linked?.error) throw new TaskWriteError(linked.error.code, linked.error.message);
-        return getTask(spaceId, taskId);
       }
 
-      return merged;
+      return getTask(spaceId, taskId);
     })();
   }
 

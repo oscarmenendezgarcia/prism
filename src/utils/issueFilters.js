@@ -8,6 +8,9 @@
  * Of agents: harness (those that work on an issue now, or delivered it), workingFor (members
  * whose agents work on it now), claimable (an agent could take it now) and waiting (an agent
  * waits for a person: it is blocked).
+ *
+ * idleDays: open issues where nothing has happened for that many days (LAST_ACTIVITY). An epic
+ * is not one: what moves is what it holds.
  */
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
@@ -22,6 +25,8 @@ const MAX_VALUE = 200;
 const MAX_QUERY = 8000;
 const MAX_VALUES = 200;
 const MAX_TEXT = 200;
+const MAX_IDLE_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The local date, as due dates are written. */
 function dayOf(date) {
@@ -68,6 +73,11 @@ function parseIssueFilters(qs, { types, priorities }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return { error: 'today must be a date as YYYY-MM-DD' };
     filters.today = today;
   }
+  const idleDays = qs.get('idleDays');
+  if (idleDays) {
+    if (!/^[1-9]\d*$/.test(idleDays) || Number(idleDays) > MAX_IDLE_DAYS) return { error: `idleDays must be a whole number from 1 to ${MAX_IDLE_DAYS}` };
+    filters.idleDays = Number(idleDays);
+  }
   const q = qs.get('q')?.trim();
   if (q) {
     if (q.length > MAX_TEXT) return { error: `q must not exceed ${MAX_TEXT} characters` };
@@ -77,7 +87,7 @@ function parseIssueFilters(qs, { types, priorities }) {
 }
 
 /**
- * Filters to keep, as the frontend holds them: lists, and due and q as values. They go through
+ * Filters to keep, as the frontend holds them: lists, and due, idleDays and q as values. They go through
  * the same checks as a query, so that a saved filter never gets a refusal when it is used.
  *
  * @param {unknown} value
@@ -95,6 +105,9 @@ function validSavedFilters(value) {
     } else if (FLAG_FIELDS.includes(field)) {
       if (typeof values !== 'boolean') return { error: `${field} must be true or false` };
       if (values) qs.set(field, '1');
+    } else if (field === 'idleDays') {
+      if (typeof values !== 'number') return { error: 'idleDays must be a number' };
+      qs.set(field, String(values));
     } else if (field === 'due' || field === 'q') {
       if (typeof values !== 'string') return { error: `${field} must be a text` };
       qs.set(field, values);
@@ -112,11 +125,21 @@ function validSavedFilters(value) {
 
 /** Whether these filters leave anything out. */
 function isFiltering(filters = {}) {
-  return ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'due', 'q', 'harness', 'workingFor', 'claimable', 'waiting'].some((field) => filters[field] !== undefined);
+  return ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'due', 'idleDays', 'q', 'harness', 'workingFor', 'claimable', 'waiting'].some((field) => filters[field] !== undefined);
 }
 
 /** The tables the conditions below read: t is the issue, p its parent and g the parent of that. */
 const FILTER_JOINS = 'LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g ON g.id = p.parent_id LEFT JOIN task_claims tc ON tc.task_id = t.id LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id';
+
+/**
+ * When something last happened to an issue: the last thing a person or an agent did that its
+ * history keeps (creating it, a change, a claim, progress, a block, a delivery), or its last
+ * comment. Not what Prism does on its own, such as ending a claim that went quiet, which it only
+ * does when someone looks; nor its place in the column.
+ */
+const LAST_ACTIVITY = `MAX(t.created_at,
+  COALESCE((SELECT MAX(h.created_at) FROM task_history h WHERE h.task_id = t.id AND h.actor_kind != 'system'), ''),
+  COALESCE((SELECT MAX(COALESCE(co.updated_at, co.created_at)) FROM comments co WHERE co.task_id = t.id), ''))`;
 
 /** The epic an issue is in: an epic is in itself, and sub-tasks in that of their parent. */
 const EPIC_OF = `CASE WHEN t.type = 'epic' THEN t.id WHEN p.type = 'epic' THEN p.id
@@ -195,6 +218,10 @@ function issueConditions(filters = {}, spaceKey = null) {
       conditions.push(`(t.due_date >= @fToday AND t.due_date <= @fWeek AND t.column != 'done')`);
     }
   }
+  if (filters.idleDays) {
+    params.fIdleSince = new Date(Date.now() - filters.idleDays * DAY_MS).toISOString();
+    conditions.push(`(t.column != 'done' AND t.type != 'epic' AND ${LAST_ACTIVITY} <= @fIdleSince)`);
+  }
   if (filters.q) {
     params.fText = `%${filters.q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
     const key = /^(?:([A-Za-z][A-Za-z0-9]*)-)?(\d+)$/.exec(filters.q);
@@ -234,4 +261,4 @@ function nextLabels(labels = [], { addLabels = [], removeLabels = [] }) {
   return [...new Set([...labels, ...addLabels])].filter((label) => !removeLabels.includes(label));
 }
 
-module.exports = { FILTER_JOINS, SORTS, VALID_PRIORITIES, VALID_TYPES, dayOf, isFiltering, issueConditions, issueOrder, nextLabels, parseIssueFilters, validSavedFilters };
+module.exports = { FILTER_JOINS, LAST_ACTIVITY, SORTS, VALID_PRIORITIES, VALID_TYPES, dayOf, isFiltering, issueConditions, issueOrder, nextLabels, parseIssueFilters, validSavedFilters };

@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **Forgotten issues can be found.** The filters have *Idle for* (1, 3, 7 or 30 days), and
+  `kanban_find_issues` and the API have `idleDays`: open issues where no person or agent has
+  changed, claimed, reported or commented anything for that long. A card says how long from a week
+  on, or sooner when that is the filter. Nobody gets a message. (PB-57)
 - **The ⌘K bar does what you say, once you accept it.** On a server with a model for it
   (`PRISM_COMMAND_BAR_MODEL_URL`), ⌘K still searches as you type, and its first option sends the
   phrase: Prism says in one sentence what it would do, on which issue and in which space, and
