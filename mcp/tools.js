@@ -139,6 +139,7 @@ export const tools = {
       epic:     z.array(z.string()).optional().describe('Epic ids.'),
       label:    z.array(z.string()).optional(),
       due:      z.enum(['overdue', 'week', 'none']).optional().describe('Overdue, due in the next seven days, or without a date.'),
+      idleDays: z.number().int().min(1).max(365).optional().describe('Only open issues (not done, nor epics) where nothing has happened for this many days: no change, claim, progress or comment by a person or an agent. Each says when in `lastActivityAt`.'),
       q:        z.string().optional().describe('Text in the title, or a key such as WEB-142.'),
       claimable: z.boolean().optional().describe('true: only issues an agent can take now: to do, agents allowed, nobody has them, nothing open they wait for. Start here to find work.'),
       harness:   z.array(z.string()).optional().describe('Issues worked, or delivered, from these harnesses: claude-code, codex, opencode, pi, hermes, codync, cursor, gemini, other.'),

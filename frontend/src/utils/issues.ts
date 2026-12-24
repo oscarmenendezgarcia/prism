@@ -121,6 +121,18 @@ export function formatDueDate(dueDate: string): string {
   });
 }
 
+/** From how many days without activity a card says so, when no filter asks for fewer. */
+export const IDLE_DAYS = 7;
+
+/**
+ * How many whole days an open issue has gone without activity. None for an epic, whose issues
+ * are what moves, nor while an agent holds it, whose line says since when.
+ */
+export function daysIdle(task: Task): number {
+  if (!task.lastActivityAt || task.category === 'done' || task.type === 'epic' || task.worker) return 0;
+  return Math.floor((Date.now() - Date.parse(task.lastActivityAt)) / 86_400_000);
+}
+
 export function isOverdue(task: Task): boolean {
   if (!task.dueDate || task.category === 'done') return false;
   return task.dueDate < localToday();

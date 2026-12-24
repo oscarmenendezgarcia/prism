@@ -185,6 +185,8 @@ export interface Task {
   resultCount?: number;
   createdAt: string;
   updatedAt: string;
+  /** When a person or an agent last did something to it, or commented. */
+  lastActivityAt?: string;
 }
 
 /** What a task says about the artifact it came from. */
@@ -319,6 +321,8 @@ export interface IssueFilters {
   epic?: string[];
   label?: string[];
   due?: 'overdue' | 'week' | 'none';
+  /** Open, and nothing has happened to it for this many days. */
+  idleDays?: number;
   q?: string;
   /** Working on it now, or delivered it. */
   harness?: WorkerHarnessId[];

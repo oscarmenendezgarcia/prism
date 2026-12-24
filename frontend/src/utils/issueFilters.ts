@@ -11,6 +11,8 @@ const FLAG_FIELDS = ['claimable', 'waiting'] as const;
 /** What the server takes as a harness. */
 const HARNESS_IDS: string[] = ['claude-code', 'codex', 'opencode', 'pi', 'hermes', 'codync', 'cursor', 'gemini', 'other'];
 const DUE = ['overdue', 'week', 'none'] as const;
+/** The most days without activity the server takes. */
+const IDLE_DAYS_MAX = 365;
 /** What the server takes as text. */
 const TEXT_MAX = 200;
 const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'assignee', 'type', 'agent', 'signal', 'epic', 'estimate', 'due', 'updated', 'created'];
@@ -26,6 +28,7 @@ export function cleanFilters(filters: IssueFilters): IssueFilters {
   }
   for (const field of FLAG_FIELDS) if (filters[field]) clean[field] = true;
   if (filters.due) clean.due = filters.due;
+  if (filters.idleDays) clean.idleDays = filters.idleDays;
   const q = filters.q?.trim();
   if (q) clean.q = q;
   return clean;
@@ -46,6 +49,7 @@ export function appendFilters(params: URLSearchParams, filters: IssueFilters): v
     // What is overdue depends on the day of whoever looks, not on that of the server.
     params.set('today', localToday());
   }
+  if (clean.idleDays) params.set('idleDays', String(clean.idleDays));
   if (clean.q) params.set('q', clean.q);
 }
 
@@ -66,6 +70,8 @@ export function readLocation(search: string): { space?: string; view: ViewName; 
   filters.harness = filters.harness?.filter((id) => HARNESS_IDS.includes(id));
   const due = params.get('due') as IssueFilters['due'];
   if (due && DUE.includes(due)) filters.due = due;
+  const idleDays = Number(params.get('idleDays'));
+  if (Number.isInteger(idleDays) && idleDays >= 1 && idleDays <= IDLE_DAYS_MAX) filters.idleDays = idleDays;
   const q = params.get('q');
   if (q) filters.q = q.slice(0, TEXT_MAX);
   const field = params.get('sort') as ListSortField | null;
@@ -84,7 +90,7 @@ export function writeLocation(
   { space, view, filters, sort }: { space: string; view: ViewName; filters: IssueFilters; sort: ListSort },
 ): string {
   const params = new URLSearchParams(search);
-  for (const name of [...LIST_FIELDS, ...FLAG_FIELDS, 'due', 'today', 'q', 'view', 'space', 'sort', 'dir']) params.delete(name);
+  for (const name of [...LIST_FIELDS, ...FLAG_FIELDS, 'due', 'today', 'idleDays', 'q', 'view', 'space', 'sort', 'dir']) params.delete(name);
   const filtering = hasFilters(filters);
   if (view !== 'board' || filtering) params.set('space', space);
   if (view !== 'board') params.set('view', view);

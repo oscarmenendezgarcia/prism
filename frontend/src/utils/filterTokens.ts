@@ -11,6 +11,11 @@ export const DUE_OPTIONS: { id: NonNullable<IssueFilters['due']>; label: string 
   { id: 'none', label: 'No date' },
 ];
 
+/** The days without activity to choose from. A link or a saved filter may ask for others. */
+export const IDLE_DAYS_OPTIONS = [1, 3, 7, 30];
+
+export const idleDaysLabel = (days: number) => `${days} ${days === 1 ? 'day' : 'days'} or more`;
+
 export interface FilterToken {
   field: keyof IssueFilters;
   name: string;
@@ -38,5 +43,6 @@ export function filterTokens(
   if (filters.waiting) tokens.push({ field: 'waiting', name: 'Agents', value: 'Waiting for you' });
   if (filters.claimable) tokens.push({ field: 'claimable', name: 'Agents', value: 'Open to agents' });
   if (filters.due) tokens.push({ field: 'due', name: 'Due', value: DUE_OPTIONS.find((o) => o.id === filters.due)?.label ?? filters.due });
+  if (filters.idleDays) tokens.push({ field: 'idleDays', name: 'Idle for', value: idleDaysLabel(filters.idleDays) });
   return tokens;
 }

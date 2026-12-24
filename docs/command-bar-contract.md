@@ -53,7 +53,7 @@ Lista de permitidos por herramienta, junto al registro del MCP. Un test falla si
 | `kanban_create_task` | `title`, `type`, `description`, `assigned`, `priority`, `labels` | `dueDate` (fechas: `dates.py`, determinista), `estimate`, `parentId`, `dependsOn`, `spaceId` (cliente) |
 | `kanban_update_task` (asignar y etiquetar) | `id`, `assigned`, `labels` | `mode` (es de adjuntos, no de etiquetas), `attachments`, `title`, `type`, `priority`, `description`, `dueDate`, `estimate`, `parentId`, `dependsOn`, `spaceId` |
 | `kanban_move_task` | `id`, `to` | `spaceId` |
-| `kanban_find_issues` | `status`, `assignee`, `type`, `priority`, `label`, `due`, `q`, `harness`, `sort`, `dir` | `claimable`, `workingFor`, `waiting` (bucle del agente; `waiting` = faceta «Te esperan»), `epic`, `offset`, `limit` (paginación: cliente), `spaceId` |
+| `kanban_find_issues` | `status`, `assignee`, `type`, `priority`, `label`, `due`, `q`, `harness`, `sort`, `dir` | `idleDays`, `claimable`, `workingFor`, `waiting` (bucle del agente; `waiting` = faceta «Te esperan»), `epic`, `offset`, `limit` (paginación: cliente), `spaceId` |
 | `kanban_add_comment` | `taskId`, `text`, `type` con enum **solo `["note"]`** | `question` (solo si Prism lanzó al agente), `author` (sale de la sesión), `spaceId` |
 
 Notas:
