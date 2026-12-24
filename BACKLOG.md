@@ -23,7 +23,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 - 21/12: PB-6 (el reclamo se renueva con cualquier llamada del token, #243) y PB-12 (versión del MCP, #244) fusionadas en `v2` (5048578) y en la instancia. Ningún bot ha abierto tarjetas aún. Siguen en To do: PB-5, PB-8, PB-9 (alta), PB-11, PB-13–16 (media), PB-10 (baja).
 - 23/12: PB-20 (#247), PB-21 (#248) y PB-11 (#266) fusionadas y en la beta `v2-21ac704`. Sin bugs que bloqueen a ningún bot: 3 días seguidos (21, 22 y 23/12). Abiertas: PB-5, PB-9 (alta), PB-13, PB-14 y PB-16 (media), PB-10 (baja). **Bloqueo Oscar:** PB-25, añadir en Codync el conector «Prism beta» (hasta entonces Ares y Prometeo siguen por REST).
-- 24/12: PB-53 (#275), PB-57 (#276) y PB-59 (#279) hechas y en la beta `v2-3818d4e`; PB-9 (#278) también, a falta del visto bueno de Ares al texto. Sin bugs que bloqueen a ningún bot: 4 días seguidos (21–24/12). En curso: PB-56 y PB-58. Abiertas sin decisión de Oscar: PB-5 (alta), PB-13, PB-14, PB-16, PB-49 y PB-52 (media), PB-10 (baja). El conector «Prism beta» ya está en Codync: PB-25 deja de ser bloqueo de Oscar.
+- 24/12: PB-53 (#275), PB-57 (#276) y PB-59 (#279) hechas y en la beta `v2-3818d4e`; PB-9 (#278) también, a falta del visto bueno de Ares al texto. Sin bugs que bloqueen a ningún bot: 4 días seguidos (21–24/12). PB-56 (#280) y PB-58 (#277), también hechas y en la beta `v2-696bf67`. Abiertas sin decisión de Oscar: PB-5 (alta), PB-13, PB-14, PB-16, PB-49 y PB-52 (media), PB-10 (baja). El conector «Prism beta» ya está en Codync: PB-25 deja de ser bloqueo de Oscar.
 
 Antes de ese OK no había ninguna decisión abierta.
 
@@ -123,7 +123,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
-- **PB-56, versiones de un documento** [autónomo; aprobada por Oscar el 24/12] · M — Una subida puede decir a cuál sustituye; la Biblioteca y la tarjeta enseñan la última y dan acceso a las anteriores, y quien lee una antigua ve que hay otra más nueva. Por MCP, REST e interfaz.
+- ~~**PB-56, versiones de un documento**~~ [autónomo; aprobada por Oscar el 24/12] · M — hecho 24/12: PR #280 fusionada en `v2` (696bf67) y en la beta.
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
 - ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12; Oscar eligió la **variante A** (chip «Codex · Pam» con punto de estado).
 - ~~**`cd mcp && npm test` falla**~~ [autónomo] · S — hecho 08/12: PR #228 mergeada en `v2`.
@@ -233,6 +233,9 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 24/12 (10:24): **Un documento tiene versiones (PB-56, #280 → 696bf67), en beta.** Beta `v2-696bf67`, volver atrás `v2-1fdaa44`, copia `pre-v2-696bf67-20261224-102427`; MCP de los bots en `mcp-v2-696bf67`, volver atrás `bin/prism-mcp.prev-696bf67`.
+  - Una subida con `replaces`, o «New version» en la página del documento, es su versión siguiente. Biblioteca, tarjeta e incidencia enseñan la última; una antigua dice cuál la sustituye, también a los agentes.
+  - Lo que ya había queda como versión 1. Los tres `PLAN-evals-25.md` de Infra siguen sueltos: los une quien sepa el orden, subiéndolos otra vez con `replaces`.
 - 24/12 (09:56): **Revisión diaria de la beta: PB-59 y PB-9.** Beta `v2-3818d4e`, volver atrás `v2-064ac17`, copia `pre-v2-3818d4e-20261224-095525`; el MCP de los bots no cambia.
   - **PB-59 (#279 → 12dbf6d):** un token limitado a unos espacios ya puede buscar, y recibe solo lo de ellos, también por clave o id. Comprobado en la beta con un token temporal, ya borrado.
   - **PB-9 (#278 → 3818d4e):** `prism --help` abre con la frase de A, leída de `package.json`. Falta el visto bueno de Ares.
