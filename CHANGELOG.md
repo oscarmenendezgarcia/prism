@@ -39,7 +39,8 @@
 ### Changed
 - **The rows at the top have one size.** Every button of the header, the spaces and the view bar is
   36px tall, with an 18px icon and 8px to the next; the account was 32, *New issue* a 44px oval on a
-  phone, the views 42. On a phone the main action comes first: *New issue*, search, bell, account. (PB-67)
+  phone, the views 42. The bar of a document follows it too. On a phone the main action comes
+  first: *New issue*, search, bell, account. (PB-67)
 - **Artifacts has its word on a phone again**, by the same rule as *Board* and *List*. The little
   progress bar gives its place there; the count stays. (PB-67)
 - **The theme is in Settings**, in the account menu: light, dark or system. The button of the

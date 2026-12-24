@@ -88,7 +88,7 @@ export function FilterBar() {
             data-testid={`view-${id}`}
             className={`${segment(view === id)} px-2 sm:px-3.5`}
           >
-            {/* The three alike, whatever fits: icon and word; on a narrower phone the word; on the narrowest, the icon. */}
+            {/* The three alike, whatever fits: from 440px icon and word; from 375px the word; below, the icon. */}
             <span className={`${BAR_ICON} min-[375px]:max-[440px]:hidden`} aria-hidden="true">{icon}</span>
             <span className="sr-only min-[375px]:not-sr-only">{label}</span>
           </button>
@@ -116,7 +116,7 @@ export function FilterBar() {
 
       <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
 
-      <div className="hidden sm:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      <div className="hidden sm:flex self-stretch flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (
           <span
             key={field}

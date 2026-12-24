@@ -35,7 +35,7 @@ export function Header() {
           type="button"
           onClick={openGlobalSearch}
           aria-label={SEARCH_LABEL}
-          className={`hidden md:flex ${BAR_BUTTON_FILLED} rounded-full w-full max-w-[380px] items-center gap-2 h-control pl-3 pr-1.5
+          className={`hidden md:flex ${BAR_BUTTON_FILLED} rounded-full w-full max-w-[380px] items-center gap-2 h-control pointer-coarse:touch-hit pl-3 pr-1.5
             active:scale-[0.99] motion-reduce:active:scale-100
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
             transition-[background-color,scale] duration-fast ease-out cursor-pointer group`}
