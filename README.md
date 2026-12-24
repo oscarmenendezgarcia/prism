@@ -87,8 +87,9 @@ A harness without MCP uses the REST API with `Authorization: Bearer <token>`. Th
 | `PRISM_NO_UPDATE_CHECK` | off | Skip the check for a new version (`--no-update-check`) |
 | `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
 
-The MCP server reads `PRISM_TOKEN` (the agent token) and `KANBAN_API_URL` (default
-`http://localhost:3000/api/v1`).
+The MCP server reads the agent token from the file `PRISM_TOKEN_FILE` names (mode 600) and calls
+`KANBAN_API_URL` (default `http://localhost:3000/api/v1`). `PRISM_TOKEN`, the token itself, works
+too, but any program of the same user can see it in the environment of the process.
 
 ## CLI
 
