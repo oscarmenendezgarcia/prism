@@ -12,10 +12,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-**Dos preguntas para responder de una vez (24/12).** Salen del balance de Hefesto y Prometeo (INV-5 a INV-11); el detalle está en cada tarjeta de «Prism beta». Recomendación: **sí a las dos**, diseñadas juntas, para no tener dos mecanismos parecidos.
-
-1. **PB-54, entregar para revisión sin PR** [decide Oscar] · M — Al entregar se puede decir quién revisa: la tarjeta pasa a In review a su nombre, y esa persona o ese bot la aprueba o la devuelve con el motivo. Sin revisor sigue como ahora: Done (PB-8). Recomendación: sí.
-2. **PB-55, esperar a otro bot** [decide Oscar] · M — El bloqueo dice a quién se espera, y ese bot lo encuentra con una sola llamada. Prism no puede despertarlo: lo verá la próxima vez que lo use. Recomendación: sí, junto con PB-54.
+Ninguna de esta tanda: Óscar dijo que sí a PB-54 y PB-55 el 24/12, y están hechas.
 
 **2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
@@ -123,6 +120,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
+- ~~**PB-54, entregar para revisión, y PB-55, esperar a otro bot**~~ [aprobadas por Oscar el 24/12] · M — hecho 24/12: PR #281 fusionada en `v2` (4add2e6) y en la beta.
 - ~~**PB-56, versiones de un documento**~~ [autónomo; aprobada por Oscar el 24/12] · M — hecho 24/12: PR #280 fusionada en `v2` (696bf67) y en la beta.
 - ~~**Línea base de tests y build**~~ — hecho 08/12: backend 157/157, frontend 1206/1206, MCP 73/73, build OK.
 - ~~**Boceto harness + miembro**~~ [autónomo] · M — hecho 08/12; Oscar eligió la **variante A** (chip «Codex · Pam» con punto de estado).
@@ -233,6 +231,9 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 24/12 (11:49): **Una tarjeta dice a quién espera (PB-54 y PB-55, #281 → 4add2e6), en beta.** Beta `v2-4add2e6`, volver atrás `v2-696bf67`, copia `pre-v2-4add2e6-20261224-114920`; MCP de los bots en `mcp-v2-4add2e6`, volver atrás `bin/prism-mcp.prev-4add2e6`.
+  - Al entregar se puede decir quién revisa; aprueba (Done) o devuelve con el motivo. Un bloqueo puede decir quién contesta. Todo lo que espera por uno sale en «Waiting for you» y en `kanban_waiting_for_me`.
+  - Aprueba el revisor o un admin; un agente, nunca su propio trabajo. Sin revisor, igual que antes.
 - 24/12 (10:24): **Un documento tiene versiones (PB-56, #280 → 696bf67), en beta.** Beta `v2-696bf67`, volver atrás `v2-1fdaa44`, copia `pre-v2-696bf67-20261224-102427`; MCP de los bots en `mcp-v2-696bf67`, volver atrás `bin/prism-mcp.prev-696bf67`.
   - Una subida con `replaces`, o «New version» en la página del documento, es su versión siguiente. Biblioteca, tarjeta e incidencia enseñan la última; una antigua dice cuál la sustituye, también a los agentes.
   - Lo que ya había queda como versión 1. Los tres `PLAN-evals-25.md` de Infra siguen sueltos: los une quien sepa el orden, subiéndolos otra vez con `replaces`.
