@@ -11,7 +11,9 @@
  * Comments: kanban_add_comment, for notes.
  * Working an issue, from any harness: kanban_claim_task, kanban_report_progress,
  * kanban_block_task, kanban_submit_task, kanban_release_task. Questions and answers happen
- * in the agent's own harness: kanban_block_task only says it waits for a person, and why.
+ * in the agent's own harness, or through Prism between bots: kanban_block_task and
+ * kanban_submit_task say whom the issue waits for, who finds it with kanban_waiting_for_me and
+ * answers with kanban_answer_task.
  *
  * Transport: StdioServerTransport (Claude Code manages process lifecycle).
  * All logs go to stderr — stdout is reserved for the MCP protocol.
@@ -51,6 +53,8 @@ import {
   reportProgress,
   blockTask,
   submitTask,
+  answerTask,
+  listWaiting,
   releaseTask,
   setClientName,
   setAgentToken,
@@ -102,6 +106,23 @@ function errorResponse(code, message) {
   };
 }
 
+/** Whether this session already heard of what waits for its agent. */
+let toldWaiting = false;
+
+/**
+ * Ends the first good answer of the session with a line when something waits for the agent:
+ * Prism cannot call it, so this is the soonest it can know. Nothing is said when nothing waits,
+ * nor when Prism does not know of this (an older one).
+ */
+async function withWaiting(response) {
+  if (toldWaiting) return response;
+  toldWaiting = true;
+  const { total } = await listWaiting();
+  if (!total) return response;
+  const text = `${total === 1 ? '1 issue waits' : `${total} issues wait`} for you in Prism: call kanban_waiting_for_me.`;
+  return { ...response, content: [...response.content, { type: 'text', text }] };
+}
+
 /**
  * Wrap a tool handler with timing instrumentation and error routing.
  * @param {string} toolName
@@ -121,7 +142,7 @@ function withTiming(toolName, fn) {
         return errorResponse(result.code, `${result.message}${why}`);
       }
       log('INFO', `${toolName} completed in ${duration}ms`);
-      return successResponse(result);
+      return withWaiting(successResponse(result));
     } catch (err) {
       const duration = Date.now() - start;
       log('ERROR', `${toolName} threw after ${duration}ms: ${err.message}`);
@@ -207,7 +228,7 @@ registerTool(
     const now = await getAgentInstructions();
     const text = typeof now?.text === 'string' && now.text.trim() ? now.text : RULES;
     log('INFO', `${RULES_TOOL} ${text === now?.text ? 'served by Prism' : `from start (${now?.code ?? 'no text'})`}`);
-    return { content: [{ type: 'text', text }] };
+    return withWaiting({ content: [{ type: 'text', text }] });
   }
 );
 
@@ -407,8 +428,8 @@ registerTool(
 // ---------------------------------------------------------------------------
 // Working an issue. The loop of an agent, from any harness:
 //   find (kanban_find_issues claimable) -> claim -> report progress -> block when it waits
-//   for a person -> submit, with the pull request or a summary. Any of these calls keeps the
-//   claim for 30 minutes more; a blocked claim does not expire.
+//   for someone -> submit, with the pull request or a summary, and who reviews it if someone
+//   has to. Any of these calls keeps the claim for 30 minutes more; a blocked one does not expire.
 // ---------------------------------------------------------------------------
 
 registerTool(
@@ -424,12 +445,38 @@ registerTool(
 
 registerTool(
   'kanban_block_task',
-  withTiming('kanban_block_task', async ({ id, spaceId, reason }) => blockTask({ id, spaceId, reason }))
+  withTiming('kanban_block_task', async ({ id, spaceId, reason, waitsFor }) => blockTask({ id, spaceId, reason, waitsFor }))
 );
 
 registerTool(
   'kanban_submit_task',
-  withTiming('kanban_submit_task', async ({ id, spaceId, prUrl, summary }) => submitTask({ id, spaceId, prUrl, summary }))
+  withTiming('kanban_submit_task', async ({ id, spaceId, prUrl, summary, reviewer }) => submitTask({ id, spaceId, prUrl, summary, reviewer }))
+);
+
+/** What whoever an issue waits for can do about it, in the words of the tools. */
+const NEXT_STEP = {
+  review:   'Review it, then call kanban_answer_task with approved: true, or approved: false and what has to change in text.',
+  question: 'Answer it: kanban_answer_task with your answer in text.',
+  answered: 'Your question has its answer, in text: go on, and call kanban_report_progress.',
+  returned: 'Your work was sent back, with the reason in text: kanban_claim_task, fix it and submit it again.',
+};
+
+registerTool(
+  'kanban_waiting_for_me',
+  withTiming('kanban_waiting_for_me', async () => {
+    toldWaiting = true;
+    const found = await listWaiting();
+    if (found.error) return found;
+    return {
+      total: found.total,
+      waiting: found.waiting.map(({ key, title, spaceId, spaceName, kind, from, text, since }) => ({ key, title, spaceId, spaceName, kind, from: from.name, text, since, next: NEXT_STEP[kind] })),
+    };
+  })
+);
+
+registerTool(
+  'kanban_answer_task',
+  withTiming('kanban_answer_task', async ({ id, spaceId, approved, text }) => answerTask({ id, spaceId, approved, text }))
 );
 
 registerTool(
@@ -554,7 +601,7 @@ registerTool(
 const transport = new StdioServerTransport();
 
 log('INFO', `Kanban API URL: ${KANBAN_API_URL}`);
-log('INFO', 'Tools registered: kanban_agent_rules, kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_release_task, kanban_add_artifact, kanban_read_artifact');
+log('INFO', 'Tools registered: kanban_agent_rules, kanban_list_tasks, kanban_find_issues, kanban_get_task, kanban_create_task, kanban_update_task, kanban_move_task, kanban_delete_task, kanban_clear_board, kanban_list_spaces, kanban_create_space, kanban_rename_space, kanban_delete_space, kanban_search_tasks, kanban_add_comment, kanban_claim_task, kanban_report_progress, kanban_block_task, kanban_submit_task, kanban_waiting_for_me, kanban_answer_task, kanban_release_task, kanban_add_artifact, kanban_read_artifact');
 
 // What harness runs this: it says so when it connects, and goes with the claim as a hint.
 server.server.oninitialized = () => setClientName(server.server.getClientVersion()?.name);
