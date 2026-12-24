@@ -119,6 +119,8 @@ describe('TeamModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
     await waitFor(() => expect(create).toHaveBeenCalledWith('eva@example.com', 'member'));
     expect(await screen.findByTestId('link-value')).toHaveValue(`${window.location.origin}/invite/tok`);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('list', { name: 'People and invites' })).toHaveFocus();
   });
 
   it('a new link for a pending invitation keeps its email and role', async () => {

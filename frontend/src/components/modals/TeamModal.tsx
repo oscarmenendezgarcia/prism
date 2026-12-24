@@ -3,7 +3,7 @@
  * a new password, or turn an account off. There is no email yet, so links are for copying.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
@@ -34,7 +34,7 @@ function LinkBox({ title, path, note, onDismiss }: { title: string; path: string
     <div className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/[0.06]" data-testid="link-box">
       <div className="flex items-center gap-2">
         <p className="text-sm font-semibold text-text-primary flex-1 min-w-0 truncate">{title}</p>
-        <button type="button" className={LINK} onClick={onDismiss}>Done</button>
+        <button type="button" className={`${LINK} max-sm:touch-hit pointer-coarse:touch-hit touch-hit-up`} onClick={onDismiss}>Done</button>
       </div>
       <div className="mt-2 flex items-center gap-2">
         <input
@@ -61,6 +61,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
   const [loaded, setLoaded] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
+  const listRef = useRef<HTMLUListElement>(null);
   const [link, setLink] = useState<{ title: string; path: string; note: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -106,7 +107,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
 
-        {link && <LinkBox {...link} onDismiss={() => setLink(null)} />}
+        {link && <LinkBox {...link} onDismiss={() => { setLink(null); listRef.current?.focus({ preventScroll: true }); }} />}
 
         <form
           className="flex flex-wrap items-center gap-2 mb-4"
@@ -128,7 +129,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
         </form>
 
         {loaded && (
-          <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
+          <ul ref={listRef} tabIndex={-1} aria-label="People and invites" className="flex flex-col divide-y divide-border/40 border-y border-border/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             {users.map((user) => (
               <li key={user.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 ${user.active ? '' : 'opacity-60'}`} data-testid="team-member">
                 <div className={`w-8 h-8 rounded-full ${getGradient(user.name)} flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0`} aria-hidden="true">

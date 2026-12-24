@@ -66,6 +66,8 @@
   browsers have no clipboard for the page, and *Copy* did nothing on a new token, an invite link, an
   attachment and *Copy raw*. Every copy button now shares one way that works there; if a browser
   still refuses, it says so and shows the text selected. (PB-66)
+- **Done and Revoke answer to a finger, and keep the keyboard in the window.** They have a 44px zone on
+  a phone, looking the same, and leave the focus on the list of tokens (of people, in *Team*). (PB-66)
 - **Comments show their format.** Bold, lists, links, code and tables of a comment, and of what an
   issue waits for, showed as raw Markdown. They read as the description does, with the same
   protections (no images, HTML as text), every line stays a line, and a wide table scrolls inside
