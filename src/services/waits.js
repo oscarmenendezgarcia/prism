@@ -27,7 +27,6 @@ const TEXT_MAX = 500;
 const fail = (code, message) => ({ error: { code, message } });
 const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)}…` : text);
 
-
 /** Also gives a wait to each claim blocked before there were any. Runs on every start. */
 function addWaitsSchema(db) {
   db.exec(`

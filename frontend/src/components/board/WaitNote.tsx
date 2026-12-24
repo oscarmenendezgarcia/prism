@@ -15,14 +15,17 @@ export function WaitNote({ wait }: { wait: IssueWait }) {
   const me = useAuthStore((s) => s.status?.user);
   const yours = isYours(wait, me);
   return (
-    <p
+    <div
       data-testid="wait-note"
       data-yours={yours || undefined}
       title={waitLine(wait, me)}
-      className={`mt-[7px] px-2.5 py-[7px] rounded-note ${waitBoxTone(yours)} text-[12.5px] leading-[1.4] line-clamp-2 break-words`}
+      className={`mt-[7px] px-2.5 py-[7px] rounded-note ${waitBoxTone(yours)} text-[12.5px] leading-[1.4]`}
     >
-      <b className={`font-bold ${waitLeadTone(yours)}`}>{waitLead(wait, me)}{wait.text ? ':' : ''}</b>
-      {wait.text ? ` ${wait.text}` : ''}
-    </p>
+      {/* Apart from the padding, where a third line would show. */}
+      <p className="line-clamp-2 break-words">
+        <b className={`font-bold ${waitLeadTone(yours)}`}>{waitLead(wait, me)}{wait.text ? ':' : ''}</b>
+        {wait.text ? ` ${wait.text}` : ''}
+      </p>
+    </div>
   );
 }

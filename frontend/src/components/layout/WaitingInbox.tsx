@@ -11,7 +11,7 @@ import { useDismiss } from '@/hooks/useDismiss';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { waitLead } from '@/utils/waits';
-import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_IDLE, BAR_BUTTON_WAITING, BAR_ICON, BAR_PANEL } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_WAITING, BAR_ICON, BAR_PANEL } from './barButton';
 
 /** Who wants what of you. */
 function askedBy(issue: WaitingIssue): string {
@@ -52,7 +52,7 @@ export function WaitingInbox({ open, onOpenChange }: { open: boolean; onOpenChan
         aria-haspopup="dialog"
         aria-label={total > 0 ? `Waiting for you · ${total}` : 'Waiting for you'}
         data-testid="waiting-button"
-        className={`${BAR_BUTTON} ${total > 0 ? `${BAR_BUTTON_WAITING} ${BAR_BUTTON_COUNT}` : BAR_BUTTON_IDLE}`}
+        className={`${BAR_BUTTON} ${total > 0 ? `${BAR_BUTTON_WAITING} ${BAR_BUTTON_COUNT}` : `${BAR_BUTTON_IDLE} ${BAR_BUTTON_ICON}`}`}
       >
         <span className={`${BAR_ICON} ${total > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">hourglass_top</span>
         <span className="hidden sm:inline">Waiting for you</span>{total > 0 && <span className="tabular-nums"><span className="hidden sm:inline"> · </span>{total}</span>}

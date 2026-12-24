@@ -11,7 +11,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
-import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from './barButton';
 
 const NAME_MAX = 80;
 
@@ -182,7 +182,7 @@ export function SavedFilters({ open, onOpenChange }: { open: boolean; onOpenChan
         aria-haspopup="dialog"
         aria-label={current ? `Saved filters: ${current.name}` : 'Saved filters'}
         data-testid="saved-filters-button"
-        className={`${BAR_BUTTON} ${current ? BAR_BUTTON_ON : BAR_BUTTON_IDLE}`}
+        className={`${BAR_BUTTON} ${BAR_BUTTON_ICON} ${current ? BAR_BUTTON_ON : BAR_BUTTON_IDLE}`}
       >
         <span className={`${BAR_ICON} ${current ? '' : 'text-text-secondary'}`} aria-hidden="true">bookmark</span>
         <span className="hidden sm:inline max-w-[9rem] truncate">{current?.name ?? 'Saved'}</span>

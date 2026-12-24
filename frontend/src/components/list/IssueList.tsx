@@ -142,7 +142,7 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
         </button>
         {/* What the columns hidden at this width would say. */}
         <span className={`${task.waitingFor ? '2xl:hidden' : hasAgent ? 'lg:hidden' : 'sm:hidden'} flex items-center gap-1.5 text-[11px] text-text-secondary whitespace-nowrap overflow-hidden`}>
-          <span className="sm:hidden flex items-center gap-1.5 min-w-0">
+          <span className={`sm:hidden flex items-center gap-1.5 ${task.waitingFor ? 'flex-shrink-0' : 'min-w-0'}`}>
             <span className="tabular-nums">{task.key}</span>
             {status && <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />}
             <span className="truncate">{status?.name}</span>

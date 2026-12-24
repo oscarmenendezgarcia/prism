@@ -14,7 +14,7 @@ import { filterTokens, type FilterToken } from '@/utils/filterTokens';
 import { FilterPanel } from './FilterPanel';
 import { SavedFilters } from './SavedFilters';
 import { WaitingInbox } from './WaitingInbox';
-import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_COUNT, BAR_BUTTON_ON, BAR_ICON } from './barButton';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON } from './barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
   { id: 'board', label: 'Board', icon: 'view_kanban' },
@@ -105,7 +105,7 @@ export function FilterBar() {
           aria-haspopup="dialog"
           aria-label={count > 0 ? `Filter · ${count}` : 'Filter'}
           data-testid="filter-button"
-          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} ${BAR_BUTTON_COUNT}` : BAR_BUTTON_IDLE}`}
+          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} ${BAR_BUTTON_COUNT}` : `${BAR_BUTTON_IDLE} ${BAR_BUTTON_ICON}`}`}
         >
           <span className={`${BAR_ICON} ${count > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">filter_list</span>
           <span className="hidden sm:inline">Filter</span>{count > 0 && <span><span className="hidden sm:inline"> · </span>{count}</span>}
