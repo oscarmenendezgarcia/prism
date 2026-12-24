@@ -52,7 +52,8 @@ export function WorkerLine({ task }: { task: Task }) {
             <span data-testid="worker-progress" title={progress}>{progress}</span>
           </p>
         ) : view === 'stale' ? (
-          <p data-testid="worker-status" className={`mt-[3px] text-[12.5px] leading-[1.4] ${WORKER_STATE_TONE.stale}`}>{state}</p>
+          // Read out above, with the name.
+          <p data-testid="worker-status" aria-hidden="true" className={`mt-[3px] text-[12.5px] leading-[1.4] ${WORKER_STATE_TONE.stale}`}>{state}</p>
         ) : null}
       </div>
     );

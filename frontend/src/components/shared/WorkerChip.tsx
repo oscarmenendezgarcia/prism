@@ -7,18 +7,17 @@
 import type { WorkerIdentity } from '@/types';
 import { HARNESS_TONES, MARK_INK, WORKER_STATE_DOT, workerName, workerTitle, type WorkerView } from '@/utils/workers';
 
-interface WorkerChipProps {
+/** The state and its words (workerStateText). Left out for whoever delivered: the chip is then authorship, with no dot. */
+type ChipState = { view: WorkerView; state: string } | { view?: undefined; state?: undefined };
+
+type WorkerChipProps = ChipState & {
   worker: WorkerIdentity;
-  /** Left out for whoever delivered: the chip is then authorship, with no dot. */
-  view?: WorkerView;
-  /** The state in words (workerStateText). */
-  state?: string;
   /** For list rows. */
   compact?: boolean;
   /** More lines for the tooltip, such as since when. */
   details?: string[];
   className?: string;
-}
+};
 
 /** The monogram of a harness on its tone. `avatar` is the size of a comment's avatar. */
 export function WorkerMark({ worker, size = 'chip' }: { worker: WorkerIdentity; size?: 'compact' | 'chip' | 'avatar' }) {
