@@ -14,7 +14,6 @@ export function useVisibleArea(ref: RefObject<HTMLElement | null>, on: boolean):
     const viewport = window.visualViewport;
     const element = ref.current;
     if (!on || !viewport || !element) return;
-    // Undoes the zoom, which makes it smaller but is not a keyboard.
     const inSight = () => viewport.height * viewport.scale;
     const follow = () => {
       element.style.setProperty('--visible-top', `${viewport.scale === 1 ? viewport.offsetTop : 0}px`);
