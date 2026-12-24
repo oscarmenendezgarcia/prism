@@ -74,7 +74,7 @@ space. With a single space they use that one. The other tools use the default sp
 | `kanban_clear_board` | `spaceId` with several spaces | — | Delete all tasks in a space |
 | `kanban_agent_rules` | — | — | Prism's rules for agents, the same text as `GET /api/v1/agent-instructions`. Call it once before the first task of a session when the harness did not put the `instructions` in the context (Hermes, pi) |
 | `kanban_find_issues` | — | `status`, `assignee`, `type`, `priority`, `epic`, `label` (lists; an empty `assignee` or `epic` means none), `due` (`overdue`, `week`, `none`), `q`, `claimable`, `waiting`, `harness`, `workingFor`, `sort`, `dir`, `offset`, `limit` (def 100, max 200), `spaceId` | Find issues by what they are, in the order asked for. Returns `{ tasks, total }` |
-| `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Full-text search (FTS5/BM25) across **all spaces** — title + description. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
+| `kanban_search_tasks` | `q` | `limit` (def 20, max 50) | Tasks of **all spaces**, done ones too, with every word of `q` in the title or the description, best match first. Returns `{ task, spaceId, spaceName, column }` per hit. Prefer this over iterating `kanban_get_task` when you don't know the spaceId. |
 
 ### Space tools
 

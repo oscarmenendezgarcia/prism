@@ -196,25 +196,31 @@ describe('getTaskById — cross-space ID lookup', () => {
   });
 });
 
-describe('searchAllTasks — malformed FTS5 query resilience', () => {
+describe('search: what is typed is words, never FTS5 syntax', () => {
   let store;
 
   beforeEach(() => {
     store = createStore(':memory:');
     store.upsertSpace(makeSpace('space-a', 'Alpha'));
     store.insertTask(makeTask('t1', 'Deploy app', null), 'space-a', 'todo');
+    store.insertTask(makeTask('t2', 'List the spaces in notes.md', 'An up-to-date list'), 'space-a', 'done');
   });
 
-  it('should_return_empty_array_on_malformed_fts5_query_without_throwing', () => {
-    // Unmatched quote triggers FTS5 syntax error.
-    let threw = false;
-    let result;
-    try {
-      result = store.searchAllTasks('"unclosed');
-    } catch {
-      threw = true;
+  /** The issues a search finds, the same in one space as in all of them. */
+  const found = (query) => {
+    const ids = store.searchAllTasks(query).map(({ task }) => task.id);
+    assert.deepEqual(store.searchTasks('space-a', query).map(({ id }) => id), ids);
+    return ids;
+  };
+
+  it('finds a file name, and words with a hyphen, a slash or a quote', () => {
+    for (const query of ['notes.md', 'notes.md spaces', 'up-to-date', 'notes/md', 'the "spaces', 'spaces — list']) {
+      assert.deepEqual(found(query), ['t2'], query);
     }
-    assert.ok(!threw, 'searchAllTasks should not throw on malformed query');
-    assert.deepEqual(result, []);
+  });
+
+  it('every word has to be there, and a sign alone finds nothing', () => {
+    assert.deepEqual(found('notes.md kitchen'), []);
+    assert.deepEqual(found('"'), []);
   });
 });

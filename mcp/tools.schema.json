@@ -705,7 +705,7 @@
     "type": "function",
     "function": {
       "name": "kanban_search_tasks",
-      "description": "Search tasks by text across all spaces. Matches against task title and description using full-text search (FTS5, BM25 ranking). Returns results with the task object, spaceId, spaceName, and column for each match. Use this instead of iterating kanban_get_task over all spaces when you do not know the spaceId.",
+      "description": "Search tasks by text across all spaces. Finds the tasks, done ones too, that have every word of the query in the title or the description, best match first: one or two words find more than a sentence. Returns results with the task object, spaceId, spaceName, and column for each match. Use this instead of iterating kanban_get_task over all spaces when you do not know the spaceId.",
       "parameters": {
         "type": "object",
         "properties": {
