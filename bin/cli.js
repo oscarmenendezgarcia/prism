@@ -22,14 +22,14 @@
  */
 
 const path    = require('path');
-const { version } = require(path.join(__dirname, '..', 'package.json'));
+const { version, description } = require(path.join(__dirname, '..', 'package.json'));
 
 // ---------------------------------------------------------------------------
 // Usage text
 // ---------------------------------------------------------------------------
 
 const USAGE = `
-prism — local-first issue tracker with agents as assignees
+prism — ${description}
 
 Usage:
   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]

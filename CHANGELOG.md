@@ -29,6 +29,8 @@
   longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
 - **Work without a pull request is handed in too.** `prUrl` is optional in `kanban_submit_task`
   and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
+- **`prism --help` says what Prism is with the same words as the README and npm.** It reads them from
+  `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
 - **A search finds file names and words with a hyphen.** What was typed went to the database as a
