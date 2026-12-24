@@ -1018,7 +1018,7 @@ describe('the rules Prism serves to agents', () => {
     assert.equal(res.status, 200);
     assert.equal(res.json.text, `${baseInstructions()}\n`);
     for (const said of ['kanban_list_spaces', 'spaceId', 'kanban_create_task', 'kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task',
-      'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', 'kanban_search_tasks', 'dependsOn', 'parentId', 'dueDate',
+      'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', 'kanban_find_issues', 'dependsOn', 'parentId', 'dueDate',
       '/claim', '/progress', '/block', '/submit', '/move']) {
       assert.ok(res.json.text.includes(said), said);
     }
@@ -1027,7 +1027,7 @@ describe('the rules Prism serves to agents', () => {
     assert.ok(baseInstructions().length <= 3072, `${baseInstructions().length} characters`);
   });
 
-  test('Prism allows what they say of more work on a delivered card, and of who approves it', async () => {
+  test('Prism allows what they say: a delivered card is taken again from To do, and one that depends on it waits until it is Done', async () => {
     const agent = await t.agentFor(t.bea);
     const say = async (method, url, body, status = 200) => {
       const res = await agent.call(method, url, { body });

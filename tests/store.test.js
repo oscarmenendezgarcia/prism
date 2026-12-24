@@ -387,13 +387,6 @@ describe('Store — searchTasks (FTS5)', () => {
     assert.ok(results.length <= 1, 'Results must not exceed limit');
   });
 
-  it('should_return_empty_array_on_malformed_fts_query', () => {
-    // Unmatched quote is a malformed FTS5 expression — should not throw.
-    const results = store.searchTasks('fts-space', '"unclosed');
-    assert.ok(Array.isArray(results));
-    assert.deepEqual(results, []);
-  });
-
   it('should_return_task_objects_in_standard_shape', () => {
     const results = store.searchTasks('fts-space', 'search');
     assert.ok(results.length >= 1);

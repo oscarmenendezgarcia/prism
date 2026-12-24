@@ -446,7 +446,7 @@ export function releaseTask({ id, spaceId, reason }) {
 // ---------------------------------------------------------------------------
 
 /**
- * Search tasks by text across all spaces using FTS5 BM25 ranking.
+ * Search tasks across all spaces: those with every word of the query, best match first.
  * Calls GET /tasks/search?q=<query>[&limit=<n>].
  *
  * @param {{ q: string, limit?: number }} params

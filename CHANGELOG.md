@@ -30,7 +30,7 @@
 - **A search finds file names and words with a hyphen.** What was typed went to the database as a
   query in its own language, where the dot of `notes.md` is an error: ⌘K, *Depends on* and
   `kanban_search_tasks` found nothing and did not say why. Now it is words, and an issue has to
-  have them all. (PB-53)
+  have them all; `*` and `OR` no longer mean anything. (PB-53)
 - **An issue made without saying its space no longer lands in General unseen.** With several spaces,
   `kanban_create_task`, `kanban_add_artifact`, `kanban_clear_board` and `POST`/`DELETE /api/v1/tasks`
   without one do nothing and answer `SPACE_REQUIRED`, with the ids to choose from; with one space

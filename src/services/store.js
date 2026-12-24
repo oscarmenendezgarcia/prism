@@ -2151,7 +2151,7 @@ function createStore(dataDir) {
   /**
    * Full-text search over task title and description within a single space.
    *
-   * Uses FTS5 MATCH operator; results are ordered by relevance (rank).
+   * Every word has to be there (wordsQuery); results are ordered by relevance (rank).
    * Returns an empty array when query is blank or contains only whitespace.
    *
    * @param {string} spaceId
@@ -2173,7 +2173,7 @@ function createStore(dataDir) {
   /**
    * Full-text search over task title and description across ALL spaces.
    *
-   * Uses FTS5 MATCH operator; results are ordered by relevance (BM25 rank).
+   * Every word has to be there (wordsQuery); results are ordered by relevance (BM25 rank).
    * Returns an empty array when query is blank or contains only whitespace.
    *
    * @param {string} query           - The words to look for.

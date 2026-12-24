@@ -483,7 +483,7 @@ export const updateComment = (
 
 /**
  * Search for tasks by title or description across all project spaces.
- * Uses FTS5 full-text search; results ranked by BM25 relevance.
+ * Finds the ones with every word of the query, best match first.
  *
  * GET /api/v1/tasks/search?q=<text>&limit=<n>
  *
