@@ -39,6 +39,10 @@
 ### Changed
 - **The theme is in Settings**, in the account menu: light, dark or system. The button of the
   header is gone; the pages before signing in keep theirs. (PB-62)
+- **API tokens are in Settings too**, under the theme: yours in *API tokens*, those of your agents in
+  *Agent tokens*. They work as before; a token just made comes into view, selected to copy. (PB-64)
+- **The settings of a space are in its ⋮**, as *Space settings* (it was *Edit*). The gear at the end
+  of the row of spaces opened the same dialog, and is gone. (PB-64)
 - **The rules for agents say how to go on with delivered work.** What fixes or completes it goes on
   the same card, back in To do; something new, on a card that depends on it. They also say when to
   use `dependsOn`, `parentId` and `dueDate`, what to do when someone else has to approve the work,

@@ -3,7 +3,7 @@
  * the spaces they choose, and says which harness it is. Prism cannot check the harness, only the member.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
@@ -20,7 +20,8 @@ interface HarnessOption { id: WorkerHarnessId; label: string }
 /** How an agent connects to Prism through MCP. */
 export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TOKEN=<the token> node mcp/mcp-server.js`;
 
-export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChanged: () => Promise<unknown> }) {
+export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
+  const headingId = useId();
   const showToast = useAppStore((s) => s.showToast);
   const spaces = useAppStore((s) => s.spaces);
   const [harnesses, setHarnesses] = useState<HarnessOption[]>([]);
@@ -57,13 +58,13 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
   const spaceNames = (token: ApiToken) => (token.spaceIds ? token.spaceIds.map((id) => spaces.find((s) => s.id === id)?.name ?? 'Deleted space').join(', ') : 'Every space');
 
   return (
-    <section aria-label="Agent tokens" data-testid="agent-tokens" className="mt-8">
-      <h2 className="text-lg font-semibold text-text-primary">Agents</h2>
+    <section aria-labelledby={headingId} data-testid="agent-tokens">
+      <h3 id={headingId} className="text-sm font-semibold text-text-primary">Agent tokens</h3>
       <p className="mt-1 mb-4 text-sm text-text-secondary">
         A token for an agent that works on issues for you, from Claude Code, Codex, pi and others. It acts as you in the spaces you choose, never above member, and shows on the board as «Harness · You». Prism takes the harness as you declare it: it cannot check it.
       </p>
 
-      {secret && <TokenSecret secret={secret} onDone={() => setSecret(null)} />}
+      {secret && <TokenSecret key={secret} secret={secret} onDone={() => setSecret(null)} />}
 
       <form className="flex flex-col gap-3 mb-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <div className="flex flex-wrap items-center gap-2">
@@ -97,7 +98,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
       </form>
 
       <ul className="flex flex-col divide-y divide-border/40 border-y border-border/40">
-        {tokens.map((token) => {
+        {tokens?.map((token) => {
           const tone = HARNESS_TONES[token.harness ?? 'other'] ?? HARNESS_TONES.other;
           return (
             <li key={token.id} className="flex items-center gap-3 py-2.5" data-testid="agent-token-row">
@@ -121,7 +122,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens: ApiToken[]; onChang
             </li>
           );
         })}
-        {tokens.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
+        {tokens?.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
       </ul>
 
       <div className="mt-4">

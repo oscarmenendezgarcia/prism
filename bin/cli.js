@@ -55,7 +55,7 @@ prism init:
 prism init --harness <h> --token-file <path>:
   Connects ONE agent: writes the Prism MCP server where its harness reads it for
   that agent alone, with the path of its token file (never the token). Make the
-  agent token in Prism (user menu → API tokens → agent token) and save it to a
+  agent token in Prism (user menu → Settings → Agent tokens) and save it to a
   file only you can read: (umask 077; cat > ~/.config/prism/<agent>.token)
   --harness claude      --scope local (default: this project, in ~/.claude.json),
                         project (./.mcp.json) or user (every session of this user)

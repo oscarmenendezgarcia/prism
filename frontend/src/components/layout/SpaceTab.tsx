@@ -161,8 +161,9 @@ export function SpaceTab({
         className={[
           'material-symbols-outlined leading-none text-text-tertiary self-center',
           'hover:text-text-primary transition-opacity duration-fast rounded-full',
-          // An inactive tab keeps the kebab in the gap after it, so the names stay 22px apart.
-          active ? 'text-[20px]' : 'absolute -right-[19px] text-base opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+          // An inactive tab keeps the kebab in the gap after it, so the names stay 22px apart. The active
+          // one's is the only way to the space's settings: on any touch screen it takes a finger.
+          active ? 'text-[20px] pointer-coarse:touch-hit' : 'absolute -right-[19px] text-base opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
         ].join(' ')}
       >
         more_vert

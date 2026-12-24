@@ -11,7 +11,6 @@
 import React, { useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { SpaceTabs } from '@/components/layout/SpaceTabs';
-import { SpaceSettingsButton } from '@/components/layout/SpaceSettingsButton';
 import { FilterBar } from '@/components/layout/FilterBar';
 import { IssueList } from '@/components/list/IssueList';
 import { Board } from '@/components/board/Board';
@@ -152,10 +151,7 @@ function AppContent() {
       <Header />
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="flex items-stretch flex-shrink-0">
-          <div className="flex-1 min-w-0"><SpaceTabs /></div>
-          <SpaceSettingsButton />
-        </div>
+        <SpaceTabs />
         <FilterBar />
         <div className="flex-1 overflow-hidden relative">
           {view === 'list' ? <IssueList /> : view === 'artifacts' ? <ArtifactsView /> : <Board />}

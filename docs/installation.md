@@ -93,7 +93,7 @@ It writes no MCP configuration. Each agent is connected on its own, with its own
 a file only you can read, where its harness reads it for that agent alone:
 
 ```bash
-(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from user menu → API tokens
+(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from user menu → Settings → Agent tokens
 prism init --harness claude --token-file ~/.config/prism/ares.token            # from the agent's folder
 prism init --harness hermes --profile ares --token-file ~/.config/prism/ares.token
 prism init --harness pi --token-file ~/.config/prism/ares.token --url http://localhost:4000

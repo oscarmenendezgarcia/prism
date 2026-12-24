@@ -10,7 +10,7 @@
  *
  * Behaviour preserved:
  *   - Switch space → loads board.
- *   - Kebab → Edit (rename) / Delete (disabled when last space).
+ *   - Kebab → Space settings / Pin / Delete (disabled when last space): the way to a space's settings.
  *   - Add space button.
  *   - ARIA role="tablist" / role="tab" / aria-selected.
  */
@@ -140,7 +140,7 @@ export function SpaceTabs() {
 
   function handleMenuSelect(itemId: string) {
     const { spaceId } = menuState;
-    if (itemId === 'rename') {
+    if (itemId === 'settings') {
       const space = spaces.find((s) => s.id === spaceId);
       if (space) openSpaceModal('rename', space);
     } else if (itemId === 'delete') {
@@ -161,7 +161,7 @@ export function SpaceTabs() {
   const isLastSpace = spaces.length <= 1;
   const isTargetPinned = (spaces.find((s) => s.id === menuState.spaceId)?.pinned) ?? false;
   const menuItems = [
-    { id: 'rename', label: 'Edit', icon: 'edit' },
+    { id: 'settings', label: 'Space settings', icon: 'settings' },
     { id: isTargetPinned ? 'unpin' : 'pin', label: isTargetPinned ? 'Unpin' : 'Pin', icon: 'push_pin' },
     { id: 'delete', label: 'Delete', icon: 'delete', danger: true, disabled: isLastSpace },
   ];
@@ -181,7 +181,7 @@ export function SpaceTabs() {
     <nav
       ref={containerRef as React.RefCallback<HTMLElement>}
       // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
-      className="flex items-end gap-1.5 h-13 sm:h-15 sm:pb-1.5 pl-page overflow-hidden"
+      className="flex flex-shrink-0 items-end gap-1.5 h-13 sm:h-15 sm:pb-1.5 px-page overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
@@ -244,7 +244,7 @@ export function SpaceTabs() {
         </Tooltip>
       )}
 
-      {/* Context menu (portal) — for Edit / Delete from kebab */}
+      {/* Context menu (portal) — what the kebab opens */}
       <ContextMenu
         open={menuState.open}
         anchorRect={menuState.anchorRect}

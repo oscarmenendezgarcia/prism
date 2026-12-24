@@ -293,7 +293,7 @@ async function run(flags = {}) {
   // ── Step 4: each agent connects on its own ──────────────────────────────
   log(`[init] agents     : connect each one with its own token file:`);
   log(`[init]              prism init --harness claude|hermes|pi|codex --token-file <file>${port !== 3000 ? ` --url http://localhost:${port}` : ''}`);
-  log('[init]              (make the token in Prism: user menu → API tokens → agent token)');
+  log('[init]              (make the token in Prism: user menu → Settings → Agent tokens)');
 
   // ── Summary ─────────────────────────────────────────────────────────────
   if (warnings.length > 0) {
