@@ -63,7 +63,7 @@ describe('bin/cli.js', () => {
   it('--help prints usage to stdout and exits 0', () => {
     const result = runCli(['--help']);
     assert.equal(result.status, 0, `expected exit 0, got ${result.status}\n${result.stderr}`);
-    assert.ok(result.stdout.includes('prism'), 'help output should mention "prism"');
+    assert.ok(result.stdout.startsWith(`prism — ${PKG.description}\n`), 'help output should open with what Prism is, as package.json says it');
     assert.ok(result.stdout.includes('start'), 'help output should mention "start"');
     assert.ok(result.stdout.includes('init'),  'help output should mention "init"');
   });
