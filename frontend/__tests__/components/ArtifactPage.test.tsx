@@ -118,7 +118,8 @@ describe('the page of a source', () => {
     vi.mocked(api.getArtifactHtml).mockImplementationOnce((_space, _id, signal) =>
       new Promise((_resolve, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)); }));
     render(<ArtifactPage />);
-    await screen.findByText('Loading document');
+    // The page says it is loading before it asks for the document.
+    await waitFor(() => expect(api.getArtifactHtml).toHaveBeenCalled());
     const signal = vi.mocked(api.getArtifactHtml).mock.calls[0][2]!;
     act(() => useAppStore.getState().openArtifact(REPORT.id, { kind: 'artifacts' }));
     expect(await screen.findByText('Informe')).toBeInTheDocument();
