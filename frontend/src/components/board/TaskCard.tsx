@@ -18,7 +18,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanDelete, useCanEdit } from '@/stores/useAuthStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
-import { IDLE_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
+import { IDLE_SIGNAL_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
 import { plainText } from '@/utils/plainText';
 import { getGradient, getInitial } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
@@ -100,9 +100,9 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const type = typeOf(task.type);
   const overdue = isOverdue(task);
   // Whoever filters by fewer days sees how long each one has been idle.
-  const idleFrom = useAppStore((s) => Math.min(s.filters.idleDays ?? IDLE_DAYS, IDLE_DAYS));
+  const signalFrom = useAppStore((s) => Math.min(s.filters.idleDays ?? IDLE_SIGNAL_DAYS, IDLE_SIGNAL_DAYS));
   const idleDays = daysIdle(task);
-  const isIdle = idleDays >= idleFrom;
+  const isIdle = idleDays >= signalFrom;
   // An issue for any agent of a harness shows its monogram, as the chip does.
   const assignedHarness = harnessNamed(KNOWN_HARNESSES, task.assigned);
   const agent = assignedHarness ? null : agentOf(task.assigned);
@@ -320,7 +320,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               </span>
             )}
             {isIdle && (
-              <span className="inline-flex items-center gap-0.5 tabular-nums" title="No activity since then: no change, progress or comment" data-testid="idle-days">
+              <span className="inline-flex items-center gap-0.5 tabular-nums" title="Time without a change, progress or a comment" data-testid="idle-days">
                 <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">schedule</span>
                 <span aria-hidden="true">Idle {idleDays}d</span>
                 <span className="sr-only">Idle for {idleDays} {idleDays === 1 ? 'day' : 'days'}</span>

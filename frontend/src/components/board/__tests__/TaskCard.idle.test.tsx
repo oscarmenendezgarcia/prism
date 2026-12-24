@@ -37,6 +37,11 @@ describe('TaskCard — days without activity', () => {
     expect(signal(idleFor(8))).toBe('Idle for 8 days');
   });
 
+  it('says so also while an agent holds it, as the filter finds it', () => {
+    const worker = { harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, state: 'blocked', blockReason: 'Which key?', lastSeenAt: NOW.toISOString() } as never;
+    expect(signal(idleFor(9, { worker }))).toBe('Idle for 9 days');
+  });
+
   it('is not said of a done issue, of an epic, or without the date', () => {
     expect(signal(idleFor(9, { category: 'done' }))).toBeNull();
     expect(signal(idleFor(9, { type: 'epic' }))).toBeNull();

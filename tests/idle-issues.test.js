@@ -100,7 +100,9 @@ describe('issues without activity', () => {
     // Its claim ends now that someone looks, days after the agent went quiet.
     at(6);
     assert.deepEqual(await idle(5), ['Dropped by its agent', 'Other']);
-    assert.equal((await get(card)).category, 'todo');
+    const released = await get(card);
+    assert.equal(released.category, 'todo');
+    assert.equal(released.lastActivityAt, iso(0));
     await on(other, 'PATCH', '/rank', { rank: 1 });
     assert.equal((await get(other)).lastActivityAt, iso(0));
   });

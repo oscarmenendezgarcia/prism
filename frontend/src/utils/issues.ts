@@ -122,14 +122,14 @@ export function formatDueDate(dueDate: string): string {
 }
 
 /** From how many days without activity a card says so, when no filter asks for fewer. */
-export const IDLE_DAYS = 7;
+export const IDLE_SIGNAL_DAYS = 7;
 
 /**
- * How many whole days an open issue has gone without activity. None for an epic, whose issues
- * are what moves, nor while an agent holds it, whose line says since when.
+ * How many whole days an open issue has gone without activity, by the same rule as the filter of
+ * the server (idleDays). None for an epic: what moves is what it holds.
  */
 export function daysIdle(task: Task): number {
-  if (!task.lastActivityAt || task.category === 'done' || task.type === 'epic' || task.worker) return 0;
+  if (!task.lastActivityAt || task.category === 'done' || task.type === 'epic') return 0;
   return Math.floor((Date.now() - Date.parse(task.lastActivityAt)) / 86_400_000);
 }
 
