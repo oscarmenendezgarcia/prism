@@ -1,9 +1,9 @@
 /**
- * App header — brand, search, theme, and New issue.
+ * App header — brand, search, New issue, what waits for you, and your account.
  */
 
 import { Button } from '@/components/shared/Button';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { Notifications } from '@/components/layout/Notifications';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { useAppStore } from '@/stores/useAppStore';
 import { IS_MAC } from '@/utils/platform';
@@ -67,8 +67,7 @@ export function Header() {
         </button>
       </div>
 
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <ThemeToggle />
+      <div className="flex items-center gap-2.5 flex-shrink-0">
         {canEdit && (
           <Button
             variant="primary"
@@ -82,6 +81,7 @@ export function Header() {
             <span className="hidden sm:inline">New issue</span>
           </Button>
         )}
+        <Notifications />
         <UserMenu />
       </div>
     </header>

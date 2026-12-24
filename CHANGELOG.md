@@ -6,7 +6,7 @@
 - **An issue says whom it waits for.** Work can be handed in for a review (`reviewer` in
   `kanban_submit_task`, *Reviewer* on the card): it stays in In review until that person or bot
   approves it, or sends it back with the reason to whoever did it. A block can name who has to
-  answer (`waitsFor` in `kanban_block_task`). *Waiting for you*, beside the filters, lists what
+  answer (`waitsFor` in `kanban_block_task`). The bell in the header, *Notifications*, lists what
   waits for you in every space; a bot has the same in one call, `kanban_waiting_for_me`, and
   answers with `kanban_answer_task`. Only the reviewer or an admin approves, never an agent its
   own work, and the history says who did. Without a reviewer nothing changes. (PB-54, PB-55)
@@ -32,6 +32,8 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **The theme is in Settings**, in the account menu: light, dark or system. The button of the
+  header is gone; the pages before signing in keep theirs. (PB-62)
 - **The rules for agents say how to go on with delivered work.** What fixes or completes it goes on
   the same card, back in To do; something new, on a card that depends on it. They also say when to
   use `dependsOn`, `parentId` and `dueDate`, what to do when someone else has to approve the work,

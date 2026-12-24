@@ -4,6 +4,7 @@
 
 import { useRef, useState } from 'react';
 import { ContextMenu } from '@/components/shared/ContextMenu';
+import { SettingsModal } from '@/components/modals/SettingsModal';
 import { TeamModal } from '@/components/modals/TeamModal';
 import { TokensModal } from '@/components/modals/TokensModal';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -16,8 +17,11 @@ export function UserMenu() {
   const signOut = useAuthStore((s) => s.signOut);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [teamOpen, setTeamOpen] = useState(false);
-  const [tokensOpen, setTokensOpen] = useState(false);
+  const [dialog, setDialog] = useState<'settings' | 'team' | 'tokens' | null>(null);
+  const closeDialog = () => {
+    setDialog(null);
+    buttonRef.current?.focus();
+  };
 
   if (!user) return null;
 
@@ -48,19 +52,20 @@ export function UserMenu() {
           </>
         )}
         items={[
+          { id: 'settings', label: 'Settings', icon: 'settings' },
           ...(user.role === 'admin' ? [{ id: 'team', label: 'Team', icon: 'group' }] : []),
           { id: 'tokens', label: 'API tokens', icon: 'key' },
           { id: 'sign-out', label: 'Sign out', icon: 'logout' },
         ]}
         onSelect={(id) => {
-          if (id === 'team') setTeamOpen(true);
-          if (id === 'tokens') setTokensOpen(true);
+          if (id === 'settings' || id === 'team' || id === 'tokens') setDialog(id);
           if (id === 'sign-out') void signOut();
         }}
         onClose={() => setAnchor(null)}
       />
-      {teamOpen && <TeamModal onClose={() => setTeamOpen(false)} />}
-      {tokensOpen && <TokensModal onClose={() => setTokensOpen(false)} />}
+      {dialog === 'settings' && <SettingsModal onClose={closeDialog} />}
+      {dialog === 'team' && <TeamModal onClose={closeDialog} />}
+      {dialog === 'tokens' && <TokensModal onClose={closeDialog} />}
     </>
   );
 }
