@@ -97,24 +97,27 @@ export function Notifications() {
             <p className="px-2.5 pb-2.5 text-[13px] leading-[1.45] text-text-secondary">Nothing waits for you. Work to review and questions from your team show up here.</p>
           ) : (
             <ul className="flex flex-col">
-              {issues.map((issue) => ({ issue, says: waitPreview(issue) })).map(({ issue, says }) => (
-                <li key={issue.id}>
-                  <button
-                    type="button"
-                    onClick={() => void openIssue(issue)}
-                    data-testid="notification"
-                    className="flex flex-col gap-0.5 w-full max-sm:min-h-touch px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary press"
-                  >
-                    <span className="flex items-baseline gap-2 w-full text-xs text-text-secondary">
-                      <span className="font-semibold text-warning-on truncate">{askedBy(issue)}</span>
-                      <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
-                    </span>
-                    <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
-                    {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
-                    <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
-                  </button>
-                </li>
-              ))}
+              {issues.map((issue) => {
+                const says = waitPreview(issue);
+                return (
+                  <li key={issue.id}>
+                    <button
+                      type="button"
+                      onClick={() => void openIssue(issue)}
+                      data-testid="notification"
+                      className="flex flex-col gap-0.5 w-full max-sm:min-h-touch px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary press"
+                    >
+                      <span className="flex items-baseline gap-2 w-full text-xs text-text-secondary">
+                        <span className="font-semibold text-warning-on truncate">{askedBy(issue)}</span>
+                        <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
+                      </span>
+                      <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
+                      {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
+                      <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {total > issues.length && <p className="px-2.5 py-2 text-xs text-text-secondary">And {total - issues.length} more.</p>}
