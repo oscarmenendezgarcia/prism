@@ -1018,12 +1018,41 @@ describe('the rules Prism serves to agents', () => {
     assert.equal(res.status, 200);
     assert.equal(res.json.text, `${baseInstructions()}\n`);
     for (const said of ['kanban_list_spaces', 'spaceId', 'kanban_create_task', 'kanban_claim_task', 'kanban_report_progress', 'kanban_block_task', 'kanban_submit_task',
-      'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', '/claim', '/progress', '/block', '/submit', '/move']) {
+      'kanban_move_task', 'kanban_add_artifact', 'kanban_read_artifact', 'sourceArtifactId', 'kanban_search_tasks', 'dependsOn', 'parentId', 'dueDate',
+      '/claim', '/progress', '/block', '/submit', '/move']) {
       assert.ok(res.json.text.includes(said), said);
     }
     assert.equal((await t.api('GET', '/api/v1/agent-instructions', { cookie: t.carlos.cookie })).status, 200);
     // Claude Code cuts a server's instructions at 4,096 characters: room for what an installation adds.
     assert.ok(baseInstructions().length <= 3072, `${baseInstructions().length} characters`);
+  });
+
+  test('Prism allows what they say of more work on a delivered card, and of who approves it', async () => {
+    const agent = await t.agentFor(t.bea);
+    const say = async (method, url, body, status = 200) => {
+      const res = await agent.call(method, url, { body });
+      assert.equal(res.status, status, `${method} ${url}: ${JSON.stringify(res.json)}`);
+      return res.json;
+    };
+    const tasks = `/api/v1/spaces/${t.space.id}/tasks`;
+    const card = await say('POST', tasks, { title: 'Report', type: 'chore' }, 201);
+    const deliver = async (work) => {
+      await say('POST', t.url(card, '/claim'), {});
+      return say('POST', t.url(card, '/submit'), work);
+    };
+
+    // Delivered, Done or in review, the same agent takes it again once it is in To do.
+    assert.equal((await deliver({ summary: 'Written' })).category, 'done');
+    await say('POST', t.url(card, '/claim'), {}, 409);
+    await say('PUT', t.url(card, '/move'), { to: 'todo' });
+    assert.equal((await deliver({ prUrl: 'https://github.com/acme/web/pull/7', summary: 'A PR now' })).statusId, 'in-review');
+    await say('PUT', t.url(card, '/move'), { to: 'todo' });
+
+    // A card that depends on it, for something new or for whoever approves it, waits until it is Done.
+    const next = await say('POST', tasks, { title: 'Approve it', type: 'chore', assigned: 'Bea', dependsOn: [card.key] }, 201);
+    await say('POST', t.url(next, '/claim'), {}, 409);
+    await deliver({ summary: 'Corrected' });
+    await say('POST', t.url(next, '/claim'), {});
   });
 
   test('nobody writes them through the API', async () => {
