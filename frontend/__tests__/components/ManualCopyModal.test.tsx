@@ -22,9 +22,14 @@ describe('ManualCopyModal', () => {
     render(<><Modal open instant onClose={closeUnder}><button type="button">Copy</button></Modal><ManualCopyModal /></>);
     const copy = screen.getByRole('button', { name: 'Copy' });
     act(() => useAppStore.getState().setManualCopy('prism_secret'));
-    fireEvent.keyDown(screen.getByLabelText('Text to copy'), { key: 'Escape' });
+    // A click on its text leaves the focus on the page: Escape is for the one on top all the same.
+    screen.getByLabelText('Text to copy').blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByLabelText('Text to copy')).toBeNull();
     expect(closeUnder).not.toHaveBeenCalled();
     expect(copy).toHaveFocus();
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(closeUnder).toHaveBeenCalledOnce();
   });
 });
