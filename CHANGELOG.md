@@ -62,6 +62,10 @@
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **Copy copies over `http://` too.** Without HTTPS, as at home or by the name of the machine,
+  browsers have no clipboard for the page, and *Copy* did nothing on a new token, an invite link, an
+  attachment and *Copy raw*. Every copy button now shares one way that works there; if a browser
+  still refuses, it says so and shows the text selected. (PB-66)
 - **Comments show their format.** Bold, lists, links, code and tables of a comment, and of what an
   issue waits for, showed as raw Markdown. They read as the description does, with the same
   protections (no images, HTML as text), every line stays a line, and a wide table scrolls inside

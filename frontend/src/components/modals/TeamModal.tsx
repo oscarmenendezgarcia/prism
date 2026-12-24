@@ -12,6 +12,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { Invite, Role, User } from '@/types';
 import { getGradient, getInitials } from '@/utils/avatar';
+import { copyText } from '@/utils/clipboard';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 const ROLES: { id: Role; label: string }[] = [
@@ -24,13 +25,11 @@ const FIELD = 'bg-surface border border-border rounded-lg px-2 py-1 text-sm text
 const LINK = 'text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm whitespace-nowrap';
 const DANGER_LINK = 'text-xs font-medium text-error hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm whitespace-nowrap';
 
-/** A link to hand over. Without HTTPS the browser refuses to copy, and it can be selected by hand. */
+/** A link to hand over. */
 function LinkBox({ title, path, note, onDismiss }: { title: string; path: string; note: string; onDismiss: () => void }) {
   const url = `${window.location.origin}${path}`;
   const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => {});
-  };
+  const copy = async () => { if (await copyText(url)) setCopied(true); };
   return (
     <div className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/[0.06]" data-testid="link-box">
       <div className="flex items-center gap-2">

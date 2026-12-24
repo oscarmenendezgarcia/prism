@@ -5,6 +5,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/shared/Button';
+import { copyText } from '@/utils/clipboard';
 
 export const TOKEN_FIELD = 'bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50';
 
@@ -14,7 +15,7 @@ export function TokenSecret({ secret, onDone }: { secret: string; onDone: () => 
   const [copied, setCopied] = useState(false);
   // The whole box: the focus alone brings only the field, without the warning above it.
   useEffect(() => { boxRef.current?.scrollIntoView({ block: 'nearest' }); }, []);
-  const copy = () => { navigator.clipboard?.writeText(secret).then(() => setCopied(true)).catch(() => {}); };
+  const copy = async () => { if (await copyText(secret)) setCopied(true); };
   return (
     <div ref={boxRef} className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/[0.06]" data-testid="token-secret">
       <div className="flex items-center gap-2">
