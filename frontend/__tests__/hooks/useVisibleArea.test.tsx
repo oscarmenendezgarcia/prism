@@ -33,9 +33,13 @@ describe('useVisibleArea', () => {
 
   it('does not shrink the dialog for someone who zooms in', () => {
     const change = phone(700);
-    render(<Modal open onClose={() => {}} atTop>x</Modal>);
+    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView');
+    render(<Modal open onClose={() => {}} atTop><input aria-label="Field" /></Modal>);
+    screen.getByLabelText('Field').focus();
     change({ height: 350, offsetTop: 100, scale: 2 });
     expect(seen()).toEqual(['0px', '700px']);
+    expect(reveal).not.toHaveBeenCalled();
+    reveal.mockRestore();
   });
 
   it('keeps the field being typed in in sight when the keyboard takes room, and only then', () => {

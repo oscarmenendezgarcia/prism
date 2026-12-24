@@ -37,7 +37,7 @@ interface ModalProps {
 
 /** 12px from the edge on a phone, with as much below; an eighth of the window where there is a mouse. */
 const AT_TOP =
-  'relative top-in-sight mt-3 max-h-[calc(var(--visible-height,100dvh)-1.5rem)] ' +
+  'relative top-in-sight mt-3 max-h-[calc(var(--visible-height,100%)-1.5rem)] ' +
   'sm:pointer-fine:mt-[12.5dvh] sm:pointer-fine:max-h-[75dvh]';
 
 export function Modal({

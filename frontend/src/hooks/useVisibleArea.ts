@@ -14,18 +14,20 @@ export function useVisibleArea(ref: RefObject<HTMLElement | null>, on: boolean):
     const viewport = window.visualViewport;
     const element = ref.current;
     if (!on || !viewport || !element) return;
+    // Undoes the zoom, which makes it smaller but is not a keyboard.
+    const inSight = () => viewport.height * viewport.scale;
     const follow = () => {
       element.style.setProperty('--visible-top', `${viewport.scale === 1 ? viewport.offsetTop : 0}px`);
-      element.style.setProperty('--visible-height', `${viewport.height * viewport.scale}px`);
+      element.style.setProperty('--visible-height', `${inSight()}px`);
     };
-    let height = viewport.height;
+    let height = inSight();
     const resize = () => {
       follow();
       // What got shorter must not hide the field being typed in.
-      if (viewport.height < height && element.contains(document.activeElement)) {
+      if (inSight() < height && element.contains(document.activeElement)) {
         document.activeElement?.scrollIntoView({ block: 'nearest' });
       }
-      height = viewport.height;
+      height = inSight();
     };
     follow();
     viewport.addEventListener('resize', resize);

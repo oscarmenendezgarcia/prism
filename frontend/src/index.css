@@ -523,12 +523,8 @@ html.dark {
   height: 56px;
 }
 
-/* Heights that depend on the window are in dvh, or in % of a layer that covers it: never in vh or
-   h-screen, which on a phone measure the window as if the browser's bars were hidden, so that a
-   tall dialog ends up under them.
-
-   top-in-sight: where the part of the window that useVisibleArea measures begins. Never further
-   down than it fits: with the keyboard open some iPhones have already moved the layer there. */
+/* Where the part of the window that useVisibleArea measures begins. Never further down than it
+   fits: with the keyboard open some iPhones have already moved the layer there. */
 @utility top-in-sight {
   top: clamp(0px, var(--visible-top, 0px), 100% - var(--visible-height, 100%));
 }

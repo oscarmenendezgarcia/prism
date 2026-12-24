@@ -14,9 +14,9 @@ export const BAR_BUTTON_WAITING = 'bg-warning-container text-warning-on';
 /** The icon of one of those buttons. */
 export const BAR_ICON = 'material-symbols-outlined text-[17px] leading-none';
 
-/** What one of those buttons opens, right below the row, down to 8px from the end of what is in
- *  sight at most: it starts at 9.875rem on a phone, and at 10.5rem where the row is wider. */
+/** What one of those buttons opens, right below the row, down to 0.5rem from the end of what is in
+ *  sight at most. It starts at 9.875rem on a phone, and at 10.5rem from sm (top-10 in the row). */
 export const BAR_PANEL =
   'fixed sm:absolute inset-x-2 sm:inset-x-auto top-[9.875rem] sm:top-10 sm:left-0 z-40 ' +
-  'max-h-[calc(100dvh-10.375rem)] sm:max-h-[min(70dvh,100dvh-11rem)] overflow-y-auto ' +
+  'max-h-[calc(100dvh-9.875rem-0.5rem)] sm:max-h-[min(70dvh,100dvh-10.5rem-0.5rem)] overflow-y-auto ' +
   'rounded-2xl bg-surface-elevated shadow-lg animate-pop-in origin-top sm:origin-[1.125rem_top]';
