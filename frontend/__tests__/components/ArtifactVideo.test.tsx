@@ -173,8 +173,12 @@ describe('a video in its page', () => {
   });
 
   it('nor is one shown that would only be heard', async () => {
-    fireEvent.loadedMetadata(await show(LOOSE, { size: [0, 0] }));
+    const video = await show(LOOSE, { size: [0, 0] });
+    press('Play');
+    fireEvent.loadedMetadata(video);
     expect(await screen.findByRole('alert')).toHaveTextContent('cannot play this video');
+    expect(video.paused).toBe(true);
+    expect(room()).toHaveAttribute('data-lights', 'on');
   });
 
   it('one that did not come is not blamed on the browser, and can be asked for again', async () => {
@@ -194,7 +198,7 @@ describe('a video in its page', () => {
     video.currentTime = 42;
     press('Play');
     expect(room()).toHaveAttribute('data-lights', 'off');
-    failWith(video, 2);   // and the browser goes on saying that it is not paused
+    failWith(video, 2);   // which pauses nothing by itself
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     expect(room()).toHaveAttribute('data-lights', 'on');
     expect(room()).not.toHaveClass('dark');
@@ -272,7 +276,7 @@ describe('full screen', () => {
   };
   afterEach(() => { Reflect.deleteProperty(document, 'fullscreenElement'); });
 
-  it('the page keeps its name, on a phone that has no full screen of its own for a video', async () => {
+  it('the page keeps its name, where the title is on the video', async () => {
     await inFullscreen(await start(LOOSE, { screenIs: PHONE, size: [1080, 1920] }));
     expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument();
     expect(screen.getByTestId('artifact-page')).toHaveAccessibleName('launch');
