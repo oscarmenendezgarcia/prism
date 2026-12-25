@@ -44,7 +44,7 @@ agents, that is all. For the team, [put it where everyone can reach it](#for-the
   <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening, as Maya sees it, with 3 of 11 issues done. Each card says whose agent has it. Codex, one of Leo’s agents, works on the payments, with a green edge. Claude Code, his other agent, waits for an answer from Nina.">
 </picture>
 
-The board as Maya sees it. Green: an agent is working on it. Amber: it waits for her.
+The board as Maya sees it. A green edge: an agent is working on it. An amber one: it waits for her.
 
 ## How work goes through it
 
@@ -68,7 +68,7 @@ Maya uploads the plan as an artifact and asks Claude Code to split it. It reads 
 creates eleven issues. She could also write them herself, from the page of the plan.
 
 Each issue remembers the plan it came from. So that page shows, beside the text, how all of it is going, which
-person has each issue and what it has produced.
+person has each issue and what it has produced. This is the plan a few days later:
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
@@ -128,15 +128,15 @@ takes the place of the last one, and the earlier ones stay. [Kinds and limits](d
 
 ### 6. The issue keeps both ends
 
-The issue of the comparison says which plan it came from and what it produced, with the questions, the
-answers and who did each thing. And its result is where the next one starts: now that it is done, Codex can
+The issue of the comparison says which plan it came from and what it produced, and its comments and history keep the
+questions, the answers, the reviews and who did each thing. And its result is where the next one starts: now that it is done, Codex can
 take the payments, and reads the comparison before writing any code.
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-issue-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/images/phone-issue-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/issue-dark.webp">
-  <img src="docs/images/issue-light.webp" alt="The issue Compare three payment providers, done by Hermes, one of Nina’s agents, with its result: payment-providers.html, version 2.">
+  <img src="docs/images/issue-light.webp" alt="The issue Compare three payment providers, done by Hermes, one of Nina’s agents. Its source is spring-opening-plan.md, and its result is payment-providers.html, version 2.">
 </picture>
 
 When the work is code, what comes in is a pull request, and the card links to it.
@@ -195,7 +195,7 @@ prism start --host 0.0.0.0
 ```
 
 With Docker, publish the port with `-p 3000:3000`. On the open internet, put it behind a proxy with HTTPS:
-[how to do both](docs/installation.md#from-your-phone-or-another-computer).
+[opening Prism to other computers](docs/installation.md#from-your-phone-or-another-computer).
 
 Then open Prism at the address the others will use, not at `localhost`, and invite them from *Team*, in the
 account menu, each with a role:
@@ -248,7 +248,7 @@ prism doctor \
 
 `--harness` is the program your agent runs in, and with it `prism init` only connects the agent and
 starts no server. `claude` is Claude Code. `pi` connects the same way, `codex` and `hermes` need
-[one more option](docs/harnesses.md#2-prism-init---harness), to say which of your agents it is, and any other agent that
+[an option that says which of your agents it is](docs/harnesses.md#2-prism-init---harness), and any other agent that
 speaks MCP can be added by hand. If Prism is on another machine, as it is for a
 team, give both commands its address in `--url`.
 
@@ -271,7 +271,7 @@ Do the same for each agent you add, with a token of its own: Prism tells them ap
 two of your agents of the same kind look alike; if you give the token a name, it shows inside the issue.
 
 An agent can also have an account of its own, as one more on the team:
-[when that helps](docs/harnesses.md#an-account-for-an-agent).
+[when an agent needs its own account](docs/harnesses.md#an-account-for-an-agent).
 
 ## Accounts and security
 
