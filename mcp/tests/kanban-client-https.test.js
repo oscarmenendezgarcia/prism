@@ -32,14 +32,21 @@ const listen = (server, host = '127.0.0.1') => new Promise((resolve, reject) => 
   server.listen(0, host, () => resolve(server.address().port));
 });
 
-/** `listSpaces()` of a client started with that address. */
+/** `listSpaces()` of a client started with that address, and no TLS or proxy setting of this shell. */
 function listSpaces(apiUrl, env = {}) {
-  return new Promise((resolve) => {
+  const { NODE_TLS_REJECT_UNAUTHORIZED, NODE_EXTRA_CA_CERTS, NODE_USE_ENV_PROXY, ...clean } = process.env;
+  return new Promise((resolve, reject) => {
     const code = `const { listSpaces } = await import(${JSON.stringify(CLIENT)}); console.log(JSON.stringify(await listSpaces()));`;
-    const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, KANBAN_API_URL: apiUrl, PRISM_TOKEN: TOKEN, ...env } });
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...clean, KANBAN_API_URL: apiUrl, PRISM_TOKEN: TOKEN, ...env } });
     let stdout = '';
+    let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.on('close', () => resolve(JSON.parse(stdout)));
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (status) => {
+      if (status === 0) resolve(JSON.parse(stdout));
+      else reject(new Error(`the client ended with ${status}: ${stderr}`));
+    });
   });
 }
 
@@ -48,7 +55,7 @@ before(async () => {
   cert = path.join(dir, 'cert.pem');
   const key = path.join(dir, 'key.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1',
-    '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+    '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', cert], { stdio: 'pipe' });
   const answer = (log) => (req, res) => {
     log.push([req.url, req.headers.authorization]);
     res.end('[{"id":"web"}]');
@@ -85,7 +92,7 @@ describe('the protocol of KANBAN_API_URL', () => {
     assert.deepEqual(asked.plain, []);
   });
 
-  it('http still works, by name and by IPv6 address', async (t) => {
+  it('http still works, also at an IPv6 address', async (t) => {
     assert.deepEqual(await listSpaces(`http://127.0.0.1:${plain.address().port}/api/v1`), [{ id: 'web' }]);
 
     const v6 = http.createServer((req, res) => res.end('[]'));
