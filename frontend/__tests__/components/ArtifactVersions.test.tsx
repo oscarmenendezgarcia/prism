@@ -12,7 +12,7 @@ import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
-import { DETAILS, ISSUE, PLAN, PLAN_V1_DETAIL, PLAN_V2, PLAN_V2_DETAIL, REPORT, SPACE } from '../helpers/artifacts';
+import { DETAILS, ISSUE, PLAN, PLAN_V1_DETAIL, PLAN_V2, PLAN_V2_DETAIL, REPORT, SPACE, fresh } from '../helpers/artifacts';
 import type { Task } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -35,7 +35,7 @@ beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
   signIn('member');
   const details = { ...DETAILS, [PLAN.id]: PLAN_V1_DETAIL, [PLAN_V2.id]: PLAN_V2_DETAIL };
-  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(details[id]));
+  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(fresh(details[id])));
 });
 
 const openPage = async (id: string) => {
@@ -72,7 +72,7 @@ describe('the page of a document with versions', () => {
     const file = new File(['<h1>v3</h1>'], 'plan.html');
     const third = { ...PLAN_V2, id: 'art-plan-3', version: 3 };
     vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: third, created: true, sameName: [] });
-    vi.mocked(api.getArtifact).mockResolvedValue({ ...PLAN_V2_DETAIL, id: third.id, version: 3 });
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...PLAN_V2_DETAIL, id: third.id, version: 3 }));
     fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [file] } });
     await waitFor(() => expect(pageId()).toBe(third.id));
     expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { replaces: PLAN_V2.id });
@@ -93,10 +93,10 @@ describe('the page of a document with versions', () => {
   it('one refused because another came first says so, and the page shows that it was replaced', async () => {
     const versions = await openPage(PLAN_V2.id);
     vi.mocked(api.uploadArtifact).mockRejectedValue(new Error('It was already replaced.'));
-    vi.mocked(api.getArtifact).mockResolvedValue({ ...PLAN_V2_DETAIL, replacedBy: { ...PLAN_V1_DETAIL.replacedBy!, id: 'art-plan-3', version: 3 } });
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...PLAN_V2_DETAIL, replacedBy: { ...PLAN_V1_DETAIL.replacedBy!, id: 'art-plan-3', version: 3 } }));
     fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('It was already replaced.'));
-    expect(await screen.findByTestId('artifact-replaced')).toHaveTextContent('The last one is version 3.');
+    expect(await screen.findByTestId('artifact-replaced')).toHaveTextContent('Version 3 is here. This is still version 2.');
     expect(pageId()).toBe(PLAN_V2.id);
   });
 
@@ -114,7 +114,7 @@ describe('where the document shows', () => {
   const props = { spaceId: 'space-1', canEdit: false, onChanged: vi.fn() };
 
   it('the library says which version it is, from the second on', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [PLAN_V2, REPORT], used: 0, quota: 1 });
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN_V2, REPORT], used: 0, quota: 1 }));
     render(<ArtifactsView />);
     const [plan, report] = await screen.findAllByTestId('artifact-row');
     expect(plan).toHaveTextContent('v2 · HTML');
@@ -134,7 +134,7 @@ describe('where the document shows', () => {
 
   it('what an issue made, replaced later by another, shows the last one and the one it made', async () => {
     const onOpen = vi.fn();
-    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [{ ...PLAN, replacedBy: PLAN_V1_DETAIL.replacedBy }], used: 0, quota: 1 });
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [{ ...PLAN, replacedBy: PLAN_V1_DETAIL.replacedBy }], used: 0, quota: 1 }));
     render(<IssueResults {...props} task={ISSUE} onOpen={onOpen} />);
     fireEvent.click(await screen.findByTestId('artifact-card'));
     expect(onOpen).toHaveBeenLastCalledWith(PLAN_V2.id);
@@ -142,7 +142,7 @@ describe('where the document shows', () => {
   });
 
   it('the card of the board opens the last version of its source and of its result', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [{ ...PLAN, replacedBy: PLAN_V1_DETAIL.replacedBy }], used: 0, quota: 1 });
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [{ ...PLAN, replacedBy: PLAN_V1_DETAIL.replacedBy }], used: 0, quota: 1 }));
     render(<TaskCard task={FROM_V1} column="done" />);
     fireEvent.click(screen.getByTestId('card-source'));
     expect(pageId()).toBe(PLAN_V2.id);

@@ -10,7 +10,7 @@ import { FilterBar } from '../../src/components/layout/FilterBar';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
-import { PLAN, REPORT, SPACE, WIREFRAME } from '../helpers/artifacts';
+import { PLAN, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
 
 vi.mock('../../src/api/client', () => ({
   getUsers:       vi.fn().mockResolvedValue([]),
@@ -26,7 +26,7 @@ beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], view: 'artifacts' } as never);
   useAuthStore.setState({ status: null } as never);
   vi.clearAllMocks();
-  vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [PLAN, REPORT, WIREFRAME], used: 164 * 1024, quota: 1 });
+  vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT, WIREFRAME], used: 164 * 1024, quota: 1 }));
 });
 
 const table = () => screen.getByRole('table');
@@ -111,7 +111,7 @@ describe('the library', () => {
   });
 
   it('says what it is for when the space has none', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [], used: 0, quota: 1 });
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [], used: 0, quota: 1 }));
     render(<ArtifactsView />);
     expect(await screen.findByTestId('artifacts-empty')).toHaveTextContent('No artifacts in this space yet');
   });

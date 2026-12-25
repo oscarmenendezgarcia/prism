@@ -3,6 +3,9 @@
  * to. On a phone the document takes the whole screen, and the issues are in a sheet that a bar at
  * the bottom opens. Its back button goes where it was opened from: the library, the board, or the
  * issue whose detail opened it.
+ *
+ * While it is open, its issues, their progress and its versions follow what others do. The
+ * document stays as it was opened: a new version is announced, and opened by whoever wants it.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,10 +18,11 @@ import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { countByStatus, publishedLine } from '@/utils/artifacts';
-import type { ArtifactCard, ArtifactDetail, ArtifactOrigin } from '@/types';
+import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -45,31 +49,24 @@ export function ArtifactPage(): React.ReactElement | null {
   const spaceId = useAppStore((s) => s.activeSpaceId);
   const createOpen = useAppStore((s) => s.createModalOpen);
   const canEdit = useCanEdit();
-  const [artifact, setArtifact] = useState<ArtifactDetail | null>(null);
-  const [failed, setFailed] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [reload, setReload] = useState(0);
   const container = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
 
   const id = page?.id ?? null;
 
-  useEffect(() => {
-    if (!id) return undefined;
-    setFailed(false);
-    let live = true;
-    api.getArtifact(spaceId, id)
-      .then((detail) => { if (live) setArtifact(detail); })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [spaceId, id, reload]);
+  const { data: shown, failed, refresh } = usePolled(id && `${spaceId}/${id}`, (etag) => api.getArtifact(spaceId, id!, etag));
+
+  // Whether it was already an old version when it was opened, or was replaced while it was read.
+  const [opened, setOpened] = useState<{ id?: string; old: boolean }>({ old: false });
+  if (opened.id !== shown?.id) setOpened({ id: shown?.id, old: shown?.replacedBy != null });
 
   // An issue made from it while the page was open belongs in its list.
   const wasCreating = useRef(createOpen);
   useEffect(() => {
-    if (wasCreating.current && !createOpen) setReload((n) => n + 1);
+    if (wasCreating.current && !createOpen) refresh();
     wasCreating.current = createOpen;
-  }, [createOpen]);
+  }, [createOpen, refresh]);
 
   // Opening: the keyboard comes into the page. Closing towards the board or the library: back
   // to what opened it. Towards an issue, its detail takes the keyboard itself.
@@ -86,7 +83,6 @@ export function ArtifactPage(): React.ReactElement | null {
   }, [open]);
 
   useEffect(() => { setSheetOpen(false); }, [id]);
-  useEffect(() => { if (!open) setArtifact(null); }, [open]);
 
   useFocusTrap(container, open && !sheetOpen);
 
@@ -106,7 +102,6 @@ export function ArtifactPage(): React.ReactElement | null {
   if (!page) return null;
 
   const { closeArtifact, openDetailPanel, openArtifact, openCreateFromArtifact } = useAppStore.getState();
-  const shown = artifact && artifact.id === page.id ? artifact : null;
   const cameFrom = cameFromOf(page.origin);
 
   const openIssue = (card: ArtifactCard) => {
@@ -135,7 +130,7 @@ export function ArtifactPage(): React.ReactElement | null {
   const links = shown && (
     <div className="flex flex-col gap-6">
       <ArtifactLinks artifact={shown} cameFrom={cameFrom} onOpenIssue={openIssue} onOpenArtifact={openAnother} />
-      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} onRefused={() => setReload((n) => n + 1)} />
+      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} onRefused={refresh} />
     </div>
   );
   const newIssueButton = canEdit && shown && (
@@ -199,12 +194,13 @@ export function ArtifactPage(): React.ReactElement | null {
             <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">error</span>
               <p className="text-sm text-text-secondary">This artifact could not be opened. It may have been deleted.</p>
-              <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => setReload((n) => n + 1)}>Try again</Button>
+              <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={refresh}>Try again</Button>
             </div>
           ) : shown ? (
             <>
-              <ReplacedNotice artifact={shown} onOpen={openAnother} />
+              {opened.old && <ReplacedNotice artifact={shown} onOpen={openAnother} />}
               <div className="flex-1 min-h-0"><ArtifactViewer spaceId={spaceId} artifact={shown} /></div>
+              {!opened.old && <ReplacedNotice artifact={shown} arrived onOpen={openAnother} />}
             </>
           ) : (
             <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading the artifact</span></div>

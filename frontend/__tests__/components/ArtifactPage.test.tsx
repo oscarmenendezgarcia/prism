@@ -14,7 +14,7 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { isolatedDocument } from '../../src/utils/isolatedDocument';
-import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME } from '../helpers/artifacts';
+import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
 
 vi.mock('../../src/api/client', () => ({
   getUsers:           vi.fn().mockResolvedValue([]),
@@ -49,8 +49,8 @@ beforeEach(() => {
   } as never);
   useAuthStore.setState({ status: null } as never);
   vi.clearAllMocks();
-  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(DETAILS[id]));
-  vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [REPORT], used: 0, quota: 1 });
+  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(fresh(DETAILS[id])));
+  vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }));
   vi.mocked(api.getArtifactHtml).mockResolvedValue(PLAN_HTML);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });

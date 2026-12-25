@@ -8,7 +8,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
 import * as api from '../../src/api/client';
-import { ISSUE, PLAN, REPORT, SPACE } from '../helpers/artifacts';
+import { ISSUE, PLAN, REPORT, SPACE, fresh } from '../helpers/artifacts';
 import type { Task } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -22,7 +22,7 @@ beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], mutatingTaskIds: new Set<string>() } as never);
   vi.clearAllMocks();
-  vi.mocked(api.listArtifacts).mockResolvedValue({ artifacts: [REPORT], used: 0, quota: 1 });
+  vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }));
 });
 
 describe('the foot of a card', () => {

@@ -4,8 +4,10 @@
  * issue came from; for anything else, that nothing uses it yet. Every issue opens.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { ArtifactIconTile, ProgressBar, ProgressLegend, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
+import { orderOf, useCardMotion } from '@/hooks/useCardMotion';
+import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { assigneeLabel } from '@/utils/agents';
 import { artifactTypeLabel, countByStatus, groupByStatus, statusOf } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactDetail } from '@/types';
@@ -36,7 +38,7 @@ function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: bo
       onClick={onOpen}
       aria-current={cameFrom || undefined}
       data-testid="artifact-issue"
-      className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+      className={`w-full flex items-start gap-2.5 px-2.5 py-2 scroll-my-1 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
         cameFrom ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-surface-variant'
       }`}
     >
@@ -58,6 +60,11 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
   const statuses = useSpaceStatuses();
   const { cards, producer } = artifact;
   const counts = countByStatus(cards.tasks);
+  const groups = groupByStatus(cards.tasks, statuses);
+  const root = useRef<HTMLDivElement>(null);
+  const byStatus = Object.fromEntries(groups.map(({ status, items }) => [status.id, items]));
+  useKeepPlace(root, orderOf(byStatus));
+  useCardMotion(root, byStatus, artifact.id);
 
   if (!producer && cards.total === 0) {
     return (
@@ -69,7 +76,7 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
   }
 
   return (
-    <div className="flex flex-col gap-6" data-testid="artifact-links">
+    <div ref={root} className="flex flex-col gap-6" data-testid="artifact-links">
       {producer && (
         <section className="flex flex-col gap-2" aria-labelledby="artifact-result-of">
           <h2 id="artifact-result-of" className={LABEL}>Result of</h2>
@@ -105,14 +112,15 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
             <ProgressBar counts={counts} size="full" />
             <ProgressLegend counts={counts} />
           </div>
-          {groupByStatus(cards.tasks, statuses).map(({ status, items }) => (
+          {groups.map(({ status, items }) => (
             <section key={status.id} aria-label={`${status.name}, ${items.length}`} data-testid="artifact-issue-group">
               <h3 className={`${SECTION_LABEL} px-2 mb-1`} aria-hidden="true">
                 {status.name} <span className="ml-1 text-text-secondary">{items.length}</span>
               </h3>
               <ul className="flex flex-col">
                 {items.map((card) => (
-                  <li key={card.id}>
+                  // Paper under it, for when it travels over the others.
+                  <li key={card.id} data-id={card.id} data-column={status.id} className="list-none rounded-xl bg-background">
                     <IssueRow card={card} cameFrom={card.id === cameFrom} onOpen={() => onOpenIssue(card)} />
                   </li>
                 ))}

@@ -11,7 +11,7 @@
 
 'use strict';
 
-const { sendJSON, sendError, readActor, readWorker } = require('../utils/http');
+const { sendJSON, sendJSONWithETag, sendError, readActor, readWorker } = require('../utils/http');
 const { MAX_BYTES, typeOfName } = require('../services/artifacts');
 
 /**
@@ -129,7 +129,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
       const taskId = taskIdOf(store, spaceId, query.get('taskId'));
       const listed = artifacts.list(spaceId, { taskId });
       // The newest LIST_LIMIT, each with how it is linked; `truncated` says there are older ones the list left out.
-      return sendJSON(res, 200, {
+      return sendJSONWithETag(req, res, {
         artifacts: artifacts.withLinks(spaceId, listed),
         truncated: artifacts.count(spaceId, { taskId }) > listed.length,
         ...artifacts.usage(spaceId),
@@ -172,7 +172,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
   if (part) return sendError(res, 404, 'NOT_FOUND', `Route '${method} ${req.url.split('?')[0]}' not found`);
 
   if (method === 'GET') {
-    return sendJSON(res, 200, {
+    return sendJSONWithETag(req, res, {
       ...artifact, versions: artifacts.versionsOf(artifact), cards: artifacts.cardsFrom(artifact), producer: artifacts.producerOf(spaceId, artifact),
     });
   }

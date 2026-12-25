@@ -10,7 +10,7 @@ import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
-import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME } from '../helpers/artifacts';
+import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
 import type { Task } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -46,9 +46,9 @@ beforeEach(() => {
   useAuthStore.setState({ status: null } as never);
   stubWidth(false);
   vi.clearAllMocks();
-  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(DETAILS[id]));
+  vi.mocked(api.getArtifact).mockImplementation((_space: string, id: string) => Promise.resolve(fresh(DETAILS[id])));
   vi.mocked(api.listArtifacts).mockImplementation((_space: string, taskId?: string) =>
-    Promise.resolve({ artifacts: taskId === ISSUE.id ? [REPORT] : taskId ? [] : [PLAN, REPORT, WIREFRAME], used: 0, quota: 1 }));
+    Promise.resolve(fresh({ artifacts: taskId === ISSUE.id ? [REPORT] : taskId ? [] : [PLAN, REPORT, WIREFRAME], used: 0, quota: 1 })));
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
