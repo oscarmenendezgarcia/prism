@@ -100,10 +100,18 @@ already in your context as the instructions of its MCP server, read them first w
 |---|---|---|
 | Claude Code 2.1 | `claude -p` with the MCP server, on 2.0 (10/12/2026) | Found, claimed, reported, blocked, reported again and submitted; the history shows each step as the agent, with harness and model |
 | pi 1.5 | The MCP entry `prism init` writes, started from a packaged global install, on 2.0 (10/12/2026) | The same loop end to end: found, claimed with a model and a branch, reported, blocked with a reason, unblocked by the next report, submitted with the PR. The card read «pi · Oscar» and the history attributed all eight steps to the agent |
-| OpenCode, Hermes | The `mcp add` commands above, from each CLI's `--help` | The commands are from each CLI's own help; neither has been run against a board — this machine has no model provider signed in for them |
+| Hermes 1.0, with `qwen3.8-flash-next` running on our own machine | 32 short sessions, half with code and half without, each on a new Prism (23/12/2026). In 16 of them the agent's own instructions had one more line, the one below, in Spanish | With the line, 16 of 16 claimed an issue before working and handed it in. Without it, 4 of 16 handed in an issue |
+| Hermes 1.0, with the same model | 8 short sessions of reviews and waiting (24/12/2026) | 8 of 8: it asked for a review by name, sent back work with a mistake and the reason, and blocked its issue when only someone else had the answer |
+| OpenCode | The `mcp add` command above, from its `--help` | Not run against a board |
+| `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, 22 tools) confirm the server; Codex is not installed there, so its writer is tested on the file only. No configuration holds the token |
 | Codex | From Codex's documentation | Not installed here; not run against a board |
+
+The line that made the difference, for the instructions of your agent (its `AGENTS.md`, `CLAUDE.md` or
+the like), whatever its model:
+
+> All work has an issue in Prism. Before starting, find it or create it (`kanban_create_task`) and claim
+> it (`kanban_claim_task`). When you finish, hand it in with `kanban_submit_task` and a summary.
 
 What «the loop» means, checked each time against the board and its history rather than the
 agent's own words: `kanban_find_issues` with `claimable` → `kanban_claim_task` →
 `kanban_report_progress` → `kanban_block_task` → `kanban_report_progress` → `kanban_submit_task`.
-| `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, 22 tools) confirm the server; Codex is not installed there, so its writer is tested on the file only. No configuration holds the token |

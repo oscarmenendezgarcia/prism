@@ -21,9 +21,8 @@ Say what is affected, how to reproduce it, and the version. You will get an answ
 **Where it listens.** Prism listens on `127.0.0.1` by default. There it refuses requests whose
 `Host` header does not name this machine or a name in `ALLOWED_HOSTS` (against DNS rebinding).
 On any address, it refuses browser requests whose `Origin` is neither same-origin nor in
-`ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or Docker, which publishes
-the port on every interface of the host) exposes the sign-in page to whoever can reach it; put
-it behind HTTPS.
+`ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or a Docker port published
+without `127.0.0.1:`) exposes the sign-in page to whoever can reach it; put it behind HTTPS.
 
 **Accounts.** Apart from signing in, making the first account, and opening an invitation or a
 reset link, every request to the API needs an account. The first account, the admin, is made

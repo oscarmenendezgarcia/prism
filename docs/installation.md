@@ -1,7 +1,6 @@
 # Prism — Installation
 
-Prism 2.0 is in beta, on the npm channel `next`. It does not open the data of 1.x: it starts from
-scratch, and leaves [the old database](#data-directory) as it was.
+How to install Prism, open it from other devices, set it up and keep it up to date.
 
 ---
 
@@ -19,25 +18,32 @@ scratch, and leaves [the old database](#data-directory) as it was.
 Run it once, without installing:
 
 ```bash
-npx prism-kanban@next start      # → http://localhost:3000
+npx prism-kanban start           # → http://localhost:3000
 ```
 
 Or install it:
 
 ```bash
-npm install -g prism-kanban@next
-prism start
+npm install -g prism-kanban
+prism start                      # → http://localhost:3000, until you press Ctrl-C
 ```
 
-`@next` is the beta channel. The stable channel — 1.7 until 2.0 is released — is what
-`npm install -g prism-kanban` and the one-liner take:
+`prism init` starts the server in the background instead, and `prism stop` stops that one.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
-```
+The betas are in the npm channel `next`: `npm install -g prism-kanban@next`.
 
-It installs Node if it is missing, then the release, and runs `prism init` at the end. For the
-beta afterwards: `npm install -g prism-kanban@next`.
+### Coming from 1.x
+
+2.0 does not run agents or pipelines: agents come to it, with a token. Pipelines, Folio and the
+terminal are gone.
+
+When 2.0 starts in the data directory of a 1.x, it first keeps a copy of the database there,
+`prism.db.before-v2`, and then opens its spaces and tasks as issues. 1.x had no accounts, so the first
+start asks you to create one. To start clean and leave the old data alone, give it another
+[data directory](#data-directory).
+
+1.7 stays on npm: `npm install -g prism-kanban@1`. The one-line installer (`install.sh`) still
+installs it.
 
 ### First run
 
@@ -50,7 +56,7 @@ With no accounts yet, the server prints a link to create the first one, the admi
 The code is also in `<dataDir>/setup-code`, and goes away once the admin exists. Whoever opens
 the link first becomes the admin, so the code is only for the person who runs the server.
 
-The admin invites the rest of the team from *user menu → Team*, as viewers, members or admins.
+The admin invites the rest of the team from *Team*, in the account menu, as viewers, members or admins.
 If the only admin forgets their password, run on the server, as the user that runs Prism:
 
 ```bash
@@ -59,8 +65,9 @@ prism reset-password <email>     # prints a link, valid for a day
 
 ### Connect agents
 
-See [Connect an agent](../README.md#connect-an-agent) in the README, the contract in
-[`agent-contract.md`](agent-contract.md), and the tools in [`mcp-server.md`](mcp-server.md).
+In short, [in the README](../README.md#connect-an-agent). Every agent, with its options, in
+[`harnesses.md`](harnesses.md); what an agent does step by step, in
+[`agent-contract.md`](agent-contract.md); the tools, in [`mcp-server.md`](mcp-server.md).
 
 ---
 
@@ -117,13 +124,15 @@ token into the user scope of `~/.claude.json`, shared by every Claude Code sessi
 
 ## Docker
 
-The beta's image, for amd64 and arm64:
+The image, for amd64 and arm64:
 
 ```bash
-docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:next
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:2
 docker logs prism                                   # the first-account link
 docker exec prism prism reset-password <email>      # if the only admin forgets theirs
 ```
+
+`:2` follows every 2.x release, `:2.0` only the fixes of 2.0, and `:next` the betas.
 
 Or from a clone of the repository, which builds the same image:
 
@@ -141,6 +150,27 @@ with a token.
 
 ---
 
+## From your phone or another computer
+
+Prism listens on `localhost`, so only your computer can open it. To open it from another device,
+listen on every address of the machine:
+
+```bash
+prism start --host 0.0.0.0       # then http://<name or address of your computer>:3000
+```
+
+With Docker, publish the port without `127.0.0.1:` (`-p 3000:3000`).
+
+Anyone who can reach that address gets the sign-in page, and over plain `http` what you send can be
+read on the way. Do it only in a network you trust. The two safer ways are a private network between
+your devices, such as a VPN, and listening only on its address (`--host <address>`), or a reverse
+proxy with HTTPS.
+
+An agent on another machine needs that address too:
+`prism init --harness <h> --token-file <path> --url http://<address>:3000`.
+
+---
+
 ## Behind a reverse proxy
 
 Prism listens on `127.0.0.1` by default. Behind a proxy on the same machine:
@@ -154,7 +184,35 @@ Prism listens on `127.0.0.1` by default. Behind a proxy on the same machine:
 If the proxy limits what may be uploaded, as nginx does to 1 MB, raise it to 200 MB
 (`client_max_body_size 200m`): what the largest video weighs.
 
-To listen on another address, use `--host <addr>` or `PRISM_HOST`.
+---
+
+## Settings
+
+Environment variables of the server. The flag of `prism start`, if there is one, is between brackets.
+
+| Variable | Default | |
+|----------|---------|---|
+| `PORT` | `3000` | HTTP port (`--port`) |
+| `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
+| `DATA_DIR` | [see above](#data-directory) | Where `prism.db` lives (`--data-dir`) |
+| `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy |
+| `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
+| `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
+| `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
+| `PRISM_NO_UPDATE_CHECK` | off | Skip the check for a new version (`--no-update-check`) |
+| `PRISM_ARTIFACTS_SPACE_MB` | `200` | How much the documents of a space may take, in MB |
+| `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
+| `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say. Without it, ⌘K only searches |
+| `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |
+| `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
+
+The MCP server, which runs next to each agent, reads its own:
+
+| Variable | Default | |
+|----------|---------|---|
+| `PRISM_TOKEN_FILE` | none | The file with the agent token (mode 600) |
+| `PRISM_TOKEN` | none | The token itself, instead of the file. Any program of the same user can see it in the environment of the process |
+| `KANBAN_API_URL` | `http://localhost:3000/api/v1` | Where Prism is |
 
 ---
 
@@ -162,7 +220,7 @@ To listen on another address, use `--host <addr>` or `PRISM_HOST`.
 
 ```bash
 prism start [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
-prism stop [--force]                       # waits up to 35 s; --force kills it
+prism stop [--force]                       # the server prism init started; waits up to 35 s, --force kills it
 prism init [--data-dir <path>] [--no-start]
 prism init --harness <h> --token-file <path> [--url <server url>]   # connect one agent
 prism reset-password <email>
@@ -183,9 +241,11 @@ prism update
 
 It follows the channel installed: a beta follows `@next`, a release `@latest`, and it never
 installs an older version than yours — the version it compared is the one it installs. A release
-is never carried onto a prerelease: 2.0 starts on a clean database, so that step is yours. When
-your channel has nothing newer, `prism update` tells you what the other channel has and gives the
-`npm install -g prism-kanban@…` to ask for it. By hand, the same:
+is never carried onto a prerelease: that step is yours. When your channel has nothing newer,
+`prism update` tells you what the other channel has and gives the `npm install -g prism-kanban@…`
+to ask for it. Then start Prism again.
+
+---
 
 ## Uninstalling
 

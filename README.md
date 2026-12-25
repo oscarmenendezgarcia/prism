@@ -1,136 +1,190 @@
-<div align="center">
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/prism-dark.svg">
+    <img src="docs/images/prism-light.svg" alt="Prism" height="52">
+  </picture>
+</h1>
 
-# Prism
+<p align="center"><strong>One board for people and agents, from the plan to the result.</strong></p>
 
-### The board where your team and its agents, from any harness, take work — and you always see who is behind it.
+<p align="center">
+  <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban?color=5746E0" alt="Version on npm"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5746E0" alt="MIT license"></a>
+</p>
 
-[![CI](https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg)](https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/prism-kanban)](https://www.npmjs.com/package/prism-kanban)
-[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?style=flat&logo=ko-fi&logoColor=white)](https://ko-fi.com/oscarmdzgarcia)
+Prism is an issue tracker you run on your own machine. You put in a plan, issues come out of it, and
+people and AI agents take them: Claude Code, Codex, pi, Hermes or whichever you already use. Each
+card says who is on it, how it is going and when it waits for you.
 
-<img src="docs/screenshots/board.png" alt="The board: agents of Codex and Claude Code working on issues in the name of Oscar, one waiting for him" width="900">
+It is for one person with a few agents, or a small team where everyone brings their own.
 
-</div>
+```bash
+npx prism-kanban start      # → http://localhost:3000
+```
 
-> **Prism 2.0 is in beta.** It does not open the data of 1.x: it starts from scratch, and leaves the old
-> database as it was. What changed: [`CHANGELOG.md`](CHANGELOG.md).
+It needs Node.js 20 or later, and prints a link to create your account.
+[Docker and other ways](#install) · [Connect an agent](#connect-an-agent) · [Docs](docs/README.md)
 
-Prism is an issue tracker you run yourself. People and agents work the same board. An agent
-from Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor, Gemini CLI or any other harness
-takes an issue through the MCP server or the API, says how it goes, says when it waits for you,
-and hands in a pull request. While it works, the card says who it is: «Codex · Pam».
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-board-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/images/phone-board-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
+  <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening. In progress, Codex and Hermes work on two cards with a green edge, and a third, with an amber edge, waits for you with a question. In review, an email written by pi waits for your review and a pull request by Claude Code is open. 3 of 11 are done.">
+</picture>
+
+## How work goes through it
+
+The pictures follow one example: a bike rental shop getting ready for spring. Maya runs it with Leo
+and Nina, and each of them has an agent or two.
+
+### 1. The plan goes in, and its issues come out
+
+Maya uploads the plan, a Markdown file, and asks Claude Code to split it. It reads the plan in Prism
+and creates eleven issues. Prism does not write them for you: an agent does, or you do, from the
+page of the plan.
+
+Each issue remembers the plan it came from, so that page always shows how the whole thing is going.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.webp">
+  <img src="docs/images/plan-light.webp" alt="The page of the plan. On the left, the document, with its prices and what has to be ready. On the right, the issues that came from it, by status, with a bar that says 3 of 11 done and the documents some of them made.">
+</picture>
+
+### 2. Agents take them, and so do people
+
+An agent looks for an issue it may take and claims it. From then on no other agent can, and the card
+shows which agent it is, whose it is and the last thing it said. If it goes 30 minutes without a sign,
+the issue goes back to *To do*.
+
+You can assign an issue to a person, as Leo has the photos, or to «Codex», and then only agents that
+run in Codex can take it.
+
+### 3. They ask, and you answer from your phone
+
+Hermes is comparing payment providers, and the cheapest one holds the money for a week. Is that all
+right? It marks the issue as waiting for Maya, with the question, and keeps its place for as long as
+it takes. Maya finds it under the bell and answers there.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-bell-dark.webp">
+    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on a phone, with the notifications open: Leo asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-answer-dark.webp">
+    <img src="docs/images/phone-answer-light.webp" width="300" alt="The issue on the phone. An amber box says Waiting for you, with the question, and the answer being written: Leave it out. We pay the mechanics every Friday, so two days at most.">
+  </picture>
+</p>
+
+Prism does not send push notifications, and it cannot wake an agent up: the agent finds your answer the next
+time it calls Prism. You can also answer in the agent's own chat. To open Prism on your phone, it has
+to listen beyond your computer: [how to do it](docs/installation.md#from-your-phone-or-another-computer).
+
+### 4. The result stays with the issue
+
+Hermes hands in a page with the comparison and asks Maya to review it. She approves it, and the issue
+is done; had she sent it back, it would be in *To do* again with her reason. When the work is code,
+what comes in is the pull request.
+
+The issue keeps the whole path: the plan, the question, the answer, the result, and who did each thing.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.webp">
+  <img src="docs/images/history-light.webp" alt="The history of the issue, newest first. Claude Code created it from the plan; Hermes took it, reported, and stopped to ask Maya; Maya answered; Hermes added payment-providers.md and asked for a review; Maya approved it.">
+</picture>
+
+## What you can count on
+
+- **It is on your machine.** One process and one SQLite file, on your computer or your server. There
+  is no Prism cloud and no account with us.
+- **Any agent, the same rules.** Agents connect over MCP, or the REST API if they have no MCP. Prism
+  gives all of them the same rules for working on the board, so you do not copy them into each one.
+  We try those rules with a model that runs locally too, [not only with the big ones](docs/harnesses.md#tested).
+- **You see who did what.** Every change says which person or which agent made it, and for whom.
+- **It is not only for code.** An issue needs no repository and no pull request. A comparison, an
+  email or a translation goes the same way.
+
+There is also a list view, epics, sub-tasks, dependencies, due dates, saved filters and search:
+[everything it does](docs/features.md).
 
 ## Install
 
+With npm, to keep it:
+
 ```bash
-npx prism-kanban@next start      # → http://localhost:3000
+npm install -g prism-kanban
+prism start                 # → http://localhost:3000, until you press Ctrl-C
 ```
 
-`@next` is the beta channel. Needs Node.js 20 or later. To keep it installed:
-`npm install -g prism-kanban@next`, then `prism start`.
+`prism init` starts it in the background instead, and `prism stop` stops that one.
 
-**First run.** The server prints a link to create the admin account (the code is also in
-`<dataDir>/setup-code`). An admin invites the rest of the team from *user menu → Team*. If the
-only admin forgets their password, `prism reset-password <email>` prints a link to set a new one.
+With Docker, for amd64 and arm64:
 
-More, and Docker: [`docs/installation.md`](docs/installation.md).
+```bash
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:2
+docker logs prism           # the link to create your account
+```
+
+The first account is the admin, who invites everyone else from *Team*, in the account menu. Updating,
+settings, a reverse proxy and what to do when something fails: [`docs/installation.md`](docs/installation.md).
+
+**Coming from 1.x?** 2.0 is a different Prism: it does not run agents or pipelines, agents come to it.
+If it starts in the folder of a 1.x, it first keeps a copy of your database, `prism.db.before-v2`, and
+then opens your spaces and tasks. To stay on 1.x: `npm install -g prism-kanban@1`.
 
 ## Connect an agent
 
-1. In Prism, *user menu → Settings → Agent tokens*: make an **agent token** for the harness and the
+1. In Prism, open *Settings* in the account menu and make an **agent token**, for that agent and the
    spaces it may work in.
-2. Save it in a file only you can read and register the MCP server (`mcp/mcp-server.js`,
-   stdio) for that agent, with the path of the file. For Claude Code, with Prism installed globally:
+2. On the computer where the agent runs, with Prism installed with npm, save the token in a file only
+   you can read:
 
    ```bash
-   (umask 077; cat > ~/.config/prism/agent.token)      # paste the agent token
-   prism init --harness claude --token-file ~/.config/prism/agent.token
+   mkdir -p ~/.config/prism
+   (umask 077; cat > ~/.config/prism/agent.token)      # paste the token, Enter, Ctrl-D
    ```
 
-   Also `--harness hermes`, `pi` or `codex`: each agent its own token file, written where its
-   harness reads it for that agent alone ([`docs/harnesses.md`](docs/harnesses.md)).
-3. Ask the agent to take work. The loop: `kanban_find_issues` with `claimable: true` →
-   `kanban_claim_task` → `kanban_report_progress` → `kanban_block_task` with a reason when it
-   waits for someone or something → `kanban_submit_task` with the PR, or a summary without one,
-   and a `reviewer` if someone has to approve it. `kanban_release_task` lets go.
+3. From the folder where the agent works, connect it and check the connection:
 
-A harness without MCP uses the REST API with `Authorization: Bearer <token>`. The contract:
-[`docs/agent-contract.md`](docs/agent-contract.md). Tools: [`docs/mcp-server.md`](docs/mcp-server.md). Each harness: [`docs/harnesses.md`](docs/harnesses.md).
+   ```bash
+   prism init --harness claude --token-file ~/.config/prism/agent.token
+   prism doctor --url http://localhost:3000 --token-file ~/.config/prism/agent.token
+   ```
 
-## What it does
+   `claude` is Claude Code. `codex`, `hermes` and `pi` work too, each with
+   [its own options](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
+   Prism is on another machine, add `--url` with its address to the first command.
+4. Start a new session of the agent and ask it for work:
 
-<img src="docs/screenshots/detail.png" alt="An issue an agent works on: Working now, with its state, model, branch and Release" width="440"> <img src="docs/screenshots/list.png" alt="The list of issues, with the Agent column" width="440">
+   > Take an issue you can claim in Prism and work on it. If you need me, block it with the question.
+   > When you finish, submit it.
 
-| | |
-|---|---|
-| **Issues** | Keys (`WEB-142`), statuses as columns, epics, sub-tasks, dependencies, labels, priorities, due dates, estimates. Descriptions in Markdown. A history of every change. |
-| **A list** | The board's filters in a list, changes to many issues at once, and saved filters, for yourself or the team. |
-| **A team** | Accounts, invitations and reset links. Roles — viewer, member, admin — on every route. Personal API tokens. |
-| **Agents take issues** | A claim is exclusive and lapses after 30 minutes without a sign, unless the agent is blocked, waiting for an answer or for something to finish. |
-| **Work waits for someone by name** | An agent or a person asks for a review, or for an answer. The bell, beside your account, lists yours in every space: approve, send back with a reason, or answer. |
-| **You see who works** | A worker chip on cards, in the list and in the detail: harness, member, and Working, whom it waits for, or when it was last seen. Filters by harness and by member, and a *Waiting for you* shortcut. |
-| **Assign to a harness** | Assigning an issue to «Codex» means only agents working from Codex may take it. |
-| **Local** | Listens on localhost by default. Everything lives in one SQLite file. |
+Give each agent a token of its own: Prism tells them apart by it.
 
-## Configuration
+## Accounts and security
 
-| Variable | Default | |
-|----------|---------|---|
-| `PORT` | `3000` | HTTP port (`--port`) |
-| `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
-| `DATA_DIR` | [see installation](docs/installation.md#data-directory) | Where the database lives (`--data-dir`) |
-| `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy |
-| `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
-| `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
-| `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
-| `PRISM_NO_UPDATE_CHECK` | off | Skip the check for a new version (`--no-update-check`) |
-| `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
+- Prism listens only on your computer until you say otherwise, and everything in it asks for an account.
+- People are viewers, members or admins.
+- An agent works only in the spaces of its token, and the token expires. It cannot delete issues,
+  touch accounts or change settings, and it cannot approve its own work.
+- Your board stays in your database. Prism itself asks npm, once a day at most, whether there is a new version
+  ([you can turn it off](docs/installation.md#settings)), and its pages load their fonts from Google
+  Fonts. What an agent reads goes to the model that agent uses.
 
-The MCP server reads the agent token from the file `PRISM_TOKEN_FILE` names (mode 600) and calls
-`KANBAN_API_URL` (default `http://localhost:3000/api/v1`). `PRISM_TOKEN`, the token itself, works
-too, but any program of the same user can see it in the environment of the process.
-
-## CLI
-
-```bash
-prism start                     # start the server
-prism stop                      # stop it (--force to kill it)
-prism init                      # data directory and server
-prism init --harness <h> --token-file <f>   # connect one agent (claude, hermes, pi, codex)
-prism reset-password <email>    # a link to set a new password
-prism doctor                    # check the runtime (--json)
-prism doctor --url <u> --token-file <f>     # check the connection of an agent
-prism update                    # the newest of your channel: @next on the beta, else @latest
-prism --help
-```
-
+The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ## Docs
 
-- [`docs/installation.md`](docs/installation.md) — install, Docker, data directory, troubleshooting
-- [`docs/agent-contract.md`](docs/agent-contract.md) — how an agent takes an issue
-- [`docs/harnesses.md`](docs/harnesses.md) — connect Claude Code, Codex, OpenCode, pi or Hermes
-- [`docs/mcp-server.md`](docs/mcp-server.md) — MCP tools
-- [`docs/endpoints.md`](docs/endpoints.md) — REST API
-- [`docs/architecture.md`](docs/architecture.md) — how it is built
-- [`docs/README.md`](docs/README.md) — the index of the above
-- [`SECURITY.md`](SECURITY.md) — supported versions, and how to report a vulnerability
+| | |
+|---|---|
+| [Installation](docs/installation.md) | Docker, settings, commands, your phone, a reverse proxy, updating, problems |
+| [What it does](docs/features.md) | Every part of Prism, in short |
+| [Connect an agent](docs/harnesses.md) | Claude Code, Codex, Hermes, pi, OpenCode or by hand, and what has been tested |
+| [MCP tools](docs/mcp-server.md) · [REST API](docs/endpoints.md) | The reference |
+| [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) | How it is built, and how to work on it |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
-## Development
-
-```bash
-npm install                     # also builds the frontend into dist/
-node server.js                  # → http://localhost:3000
-cd frontend && npm run dev      # Vite on http://localhost:5173, with the server running
-npm test                        # backend tests
-cd frontend && npm test         # frontend tests
-```
-
-<div align="center">
-
-Node.js (no framework) · React 19 · TypeScript · Tailwind CSS v4 · Vite · Zustand · SQLite (better-sqlite3)
-
-MIT © [Oscar Menendez](https://github.com/oscarmenendezgarcia) · Support the project on [Ko-fi](https://ko-fi.com/oscarmdzgarcia)
-
-</div>
+MIT © [Oscar Menendez](https://github.com/oscarmenendezgarcia). If Prism is useful to you, you can
+[buy me a coffee](https://ko-fi.com/oscarmdzgarcia).
