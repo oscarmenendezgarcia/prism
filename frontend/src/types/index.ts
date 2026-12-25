@@ -333,7 +333,7 @@ export interface ArtifactDetail extends Artifact {
   /** The issues that came from any of them, by number. */
   cards: { tasks: ArtifactCard[]; done: number; total: number };
   /** The issue that produced it, and the artifact that issue came from. */
-  producer: (ArtifactCard & { source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;
+  producer: (ArtifactCard & { waitingFor: IssueWait | null; source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;
   /** Whether who is signed in may delete its document. Issues that come from it may still stop it. */
   canDelete: boolean;
 }

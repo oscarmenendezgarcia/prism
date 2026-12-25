@@ -18,12 +18,16 @@ interface BottomSheetProps {
   onClose: () => void;
   /** What a screen reader calls it. */
   label: string;
+  /** Dark whatever the theme, over something that is. */
+  dark?: boolean;
+  /** Closed, what is in it stays as it was left, such as an answer half written. */
+  keeps?: boolean;
   children: React.ReactNode;
 }
 
 const FLICK_PX_PER_MS = 0.11;
 
-export function BottomSheet({ open, onClose, label, children }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, label, dark = false, keeps = false, children }: BottomSheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -80,16 +84,8 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
         { duration: duration('--duration-sheet'), easing: ease('--ease-drawer') },
       );
     }
-    // Before anything else hears it: Escape closes the sheet, not the page under it.
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      close.current();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
     const el = sheet.current;
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
       drag.current = null;
       // Back to what opened it, unless the focus went somewhere else on purpose (a dialog).
       const focused = document.activeElement;
@@ -98,7 +94,21 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
     };
   }, [open]);
 
-  if (!mounted) return null;
+  // Before anything else hears it: Escape closes the sheet, not the page under it. Also while it goes
+  // down, so that a second press does not close what the first one was not for.
+  useEffect(() => {
+    if (!mounted) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      // A field with its own use for it hears it first.
+      if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]')) return;
+      e.stopPropagation();
+      close.current();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [mounted]);
+
+  if (!mounted && !keeps) return null;
 
   // ── Drag the handle down to close ──────────────────────────────────────────
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -139,12 +149,12 @@ export function BottomSheet({ open, onClose, label, children }: BottomSheetProps
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex flex-col justify-end">
+    <div hidden={!mounted} className={`fixed inset-0 z-[120] flex flex-col justify-end text-text-primary ${dark ? 'dark' : ''}`}>
       <div ref={backdrop} className="absolute inset-0 bg-scrim animate-backdrop-in" aria-hidden="true" onClick={onClose} data-testid="sheet-backdrop" />
       <div
         ref={sheet}
         role="dialog"
-        aria-modal="true"
+        aria-modal={open || undefined}
         aria-label={label}
         tabIndex={-1}
         className="relative max-h-[85dvh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none"

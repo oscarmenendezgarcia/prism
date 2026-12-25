@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifactBytes');
 const { videoType } = require('../utils/videoType');
+const { waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 
 const MB = 1024 * 1024;
 const NAME_MAX_LEN = 200;
@@ -204,8 +205,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     // What the tasks that came from an artifact produced, in one query for all of them.
     resultsOfCardsFrom: db.prepare(`SELECT a.id, a.name, a.task_id FROM artifacts a JOIN tasks t ON t.id = a.task_id
       JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE sa.doc_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at, a.rowid`),
-    task: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, t.source_artifact_id, s.key AS space_key
-      FROM tasks t JOIN spaces s ON s.id = t.space_id WHERE t.space_id = ? AND t.id = ?`),
+    task: db.prepare(`SELECT t.id, t.number, t.title, t.column AS category, t.status_id, t.assigned, t.source_artifact_id, s.key AS space_key, ${WAIT_COLUMNS}
+      FROM tasks t JOIN spaces s ON s.id = t.space_id ${WAIT_JOIN} WHERE t.space_id = ? AND t.id = ?`),
     resultsOfTask: db.prepare(`SELECT a.id, a.name FROM artifacts a WHERE a.space_id = ? AND a.task_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at, a.rowid`),
     doneOfCardsFrom: db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(t.column = 'done'), 0) AS done
       FROM tasks t JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE sa.doc_id = ?`),
@@ -437,8 +438,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
   const resultsOf = (spaceId, taskId) => stmts.resultsOfTask.all(spaceId, taskId);
 
   /**
-   * The task that produced an artifact, if one did, with what else it produced and the last
-   * version of the document it came from, with how its tasks are going.
+   * The task that produced an artifact, if one did, with whom it waits for, what else it produced
+   * and the last version of the document it came from, with how its tasks are going.
    */
   function producerOf(spaceId, artifact) {
     if (!artifact.resultOf) return null;
@@ -449,6 +450,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
     const progress = cameFrom ? stmts.doneOfCardsFrom.get(cameFrom.documentId) : null;
     return {
       ...taskOfRow(row),
+      waitingFor: waitOf(row),
       results: resultsOf(spaceId, row.id),
       source: source ? { id: source.id, name: source.name, mime: source.mime, size: source.size, done: progress.done, total: progress.total } : null,
     };

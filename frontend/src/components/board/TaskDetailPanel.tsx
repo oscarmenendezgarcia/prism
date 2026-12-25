@@ -26,6 +26,7 @@ import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
+import { isUnderDialog } from '@/utils/dialogs';
 import { isOverdue, parentIssueOf, PRIORITIES, priorityOf, statusDotClass, TYPES } from '@/utils/issues';
 import { BADGE_CLASSES, BADGE_TEXT } from '@/components/shared/Badge';
 import { Select } from '@/components/shared/Select';
@@ -253,7 +254,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
         // the topmost layer, not the panel behind it.
         const hasOpenModal = document.querySelector(
           '[id="markdown-modal-title"], [id="attachment-modal-title"], [data-testid="agent-picker-menu"]'
-        ) || [...document.querySelectorAll('[aria-modal="true"]')].some((el) => el !== panelRef.current);
+        ) || isUnderDialog(panelRef.current);
         if (hasOpenModal) return;
         // A field that uses Escape to cancel itself gets it first.
         if ((e.target as HTMLElement).closest?.('[data-escape-local]')) return;

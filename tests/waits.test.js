@@ -14,6 +14,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const { startServer } = require('../server');
+const { addArtifact } = require('./helpers/artifacts');
 
 const PASSWORD = 'correct horse battery';
 
@@ -125,6 +126,17 @@ describe('handing in for a review', () => {
     assert.ok(history.some(([who, what, whose, why]) => who === 'Hefesto' && what === 'returned' && whose === 'Codex · Iris' && why === 'The rollback is missing'));
     assert.ok(history.some(([who, what, whose]) => who === 'Hefesto' && what === 'approved' && whose === 'Codex · Iris'));
     assert.deepEqual([...await t.iris.waiting(), ...await t.hefesto.waiting()], []);
+  });
+
+  test('the page of what it made says so too, for whoever has to look at it there', async () => {
+    const card = await t.taken('Clip');
+    const { artifact } = addArtifact(t.server._store, { spaceId: t.space.id, name: 'clip.md', bytes: Buffer.from('# Clip'), createdBy: 'Iris', taskId: card.id, as: 'result' });
+    const page = async () => (await t.hefesto.ok('GET', `/spaces/${t.space.id}/artifacts/${artifact.id}`)).producer;
+    assert.equal((await page()).waitingFor, null);
+    const handed = await t.iris.ok('POST', t.at(card, '/submit'), { summary: 'Watch it', reviewer: 'Hefesto' });
+    assert.deepEqual((await page()).waitingFor, handed.waitingFor);
+    await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: true });
+    assert.equal((await page()).waitingFor, null);
   });
 
   test('without a reviewer nothing changes: done, or in review with a pull request', async () => {
