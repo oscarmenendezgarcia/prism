@@ -193,8 +193,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     const forHarness = harnessOfIssue(task.assigned);
     if (forHarness && forHarness.id !== worker.harness) return `This issue is for ${forHarness.label}.`;
     if (isWorkOver(task, statuses)) return 'This issue is no longer open for work.';
-    const fixer = waits.sentBackToAnother(task.id, worker);
-    if (fixer) return `This issue was sent back to ${fixer}, who has to fix it. A person can release it for others.`;
+    const sentBack = waits.sentBackProblem(task.id, worker);
+    if (sentBack) return sentBack;
     if ((task.dependsOn ?? []).length > 0 && stmts.openDeps.get(JSON.stringify(task.dependsOn)).n > 0) return 'This issue waits for others that are not done.';
     return null;
   }

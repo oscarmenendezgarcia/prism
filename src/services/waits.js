@@ -207,10 +207,10 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     stmts.clear.run(id);
   }
 
-  /** To whom alone an issue was sent back, by name, when it is not to this agent. */
-  function sentBackToAnother(taskId, worker) {
-    const row = stmts.sentBackToAnother.get({ taskId, ...agentParams(worker) });
-    return row ? sideName(waitOf(row).member) : null;
+  /** Why an agent may not take an issue, nor move or assign it so that others may: it was sent back to another agent. */
+  function sentBackProblem(taskId, worker) {
+    const row = worker && stmts.sentBackToAnother.get({ taskId, ...agentParams(worker) });
+    return row ? `This issue was sent back to ${sideName(waitOf(row).member)}, who has to fix it. A person can release it for others.` : null;
   }
 
   /**
@@ -337,7 +337,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     };
   }
 
-  return { get, set, note, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackToAnother, release, approvalProblem, answer, listFor };
+  return { get, set, note, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, approvalProblem, answer, listFor };
 }
 
 module.exports = {

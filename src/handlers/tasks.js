@@ -859,6 +859,9 @@ function createApp(spaceId, store) {
       const unapproved = target.category === 'done' && store.approvalProblem(taskId, readMember(req, body));
       if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `This issue waits for a review, and moving it to done approves it. ${unapproved.message}`);
 
+      const sentBack = store.sentBackProblem(taskId, readWorker(req));
+      if (sentBack) return sendError(res, 409, 'SENT_BACK', sentBack);
+
       // Atomic single-UPDATE move.
       const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req), actorMeta: readWorker(req) });
       if (!updatedTask) {
@@ -1130,6 +1133,8 @@ function createApp(spaceId, store) {
       if ('assigned' in body) {
         const trimmed = body.assigned.trim();
         patch.assigned = trimmed.length > 0 ? canonicalAssignee(trimmed) : undefined;
+        const sentBack = patch.assigned !== existing.assigned && store.sentBackProblem(taskId, readWorker(req));
+        if (sentBack) return sendError(res, 409, 'SENT_BACK', sentBack);
       }
 
       if ('priority' in body) patch.priority = body.priority;

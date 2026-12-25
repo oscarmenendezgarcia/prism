@@ -2494,6 +2494,7 @@ function createStore(dataDir) {
     // Whom an issue waits for
     answerWait: waits.answer,
     approvalProblem: waits.approvalProblem,
+    sentBackProblem: waits.sentBackProblem,
     listWaitingFor: waits.listFor,
     // People
     accounts,

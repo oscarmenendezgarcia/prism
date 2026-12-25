@@ -463,6 +463,23 @@ describe('which agent it was', () => {
     assert.equal((await hermes.ok('POST', t.at(card, '/claim'), {})).waitingFor, undefined);
   });
 
+  test('no other agent gets around it by moving the issue or assigning it; the one that has it may, and so may a person', async () => {
+    const card = await sentBack(hermes, 'Not to be got around');
+    for (const other of [pi, t.hefesto]) {
+      for (const [path, body] of [['/move', { to: 'in-progress' }], ['/move', { to: 'done' }], ['', { assigned: 'pi' }], ['', { assigned: '' }]]) {
+        const { status, json } = await other.call('PUT', t.at(card, path), body);
+        assert.deepEqual([status, json.error.code], [409, 'SENT_BACK'], `${path} ${JSON.stringify(body)}`);
+      }
+      assert.equal((await other.ok('PUT', t.at(card), { priority: 'high' })).priority, 'high', 'the rest it may change');
+    }
+    assert.equal((await t.see(card)).waitingFor.kind, 'returned');
+    await hermes.ok('PUT', t.at(card, '/move'), { to: 'in-progress' });
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    const other = await sentBack(hermes, 'Moved by a person');
+    await nina.ok('PUT', t.at(other, '/move'), { to: 'in-progress' });
+    assert.equal((await t.see(other)).waitingFor, undefined);
+  });
+
   test('an answer is only for the agent that asked, and a person is not told of her own', async () => {
     const card = await asked(hermes, 'Asked to Bea');
     await answer(card);
