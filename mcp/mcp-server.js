@@ -108,20 +108,31 @@ function errorResponse(code, message) {
   };
 }
 
-/** Whether this session already heard of what waits for its agent. */
-let toldWaiting = false;
+/** What this session already heard of, of all that waits for its agent. */
+let told = new Set();
+
+/** What tells apart two things that wait: an issue asked about again, or sent back twice, is new each time. */
+const waitKey = ({ id, kind, since }) => `${id} ${kind} ${since}`;
+
+/** Remembers all that waits as heard of, and gives what was not. What waits no more is forgotten. */
+function takeUntold(waiting) {
+  const untold = waiting.filter((wait) => !told.has(waitKey(wait)));
+  told = new Set(waiting.map(waitKey));
+  return untold;
+}
 
 /**
- * Ends the first good answer of the session with a line when something waits for the agent:
- * Prism cannot call it, so this is the soonest it can know. Nothing is said when nothing waits,
- * nor when Prism does not know of this (an older one).
+ * Ends a good answer with a line when something waits for the agent that it was not told yet in this
+ * session: Prism cannot call it, so this is the soonest it can know. Each thing is said once. Nothing
+ * is said when Prism does not answer or does not know of this (an older one).
  */
 async function withWaiting(response) {
-  if (toldWaiting) return response;
-  toldWaiting = true;
-  const { total } = await listWaiting();
-  if (!total) return response;
-  const text = `${total === 1 ? '1 issue waits' : `${total} issues wait`} for you in Prism: call kanban_waiting_for_me.`;
+  const isFirst = told.size === 0;
+  const { waiting } = await listWaiting();
+  if (!waiting) return response;
+  const { length } = takeUntold(waiting);
+  if (!length) return response;
+  const text = `${length}${isFirst ? '' : ' more'} ${length === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`;
   return { ...response, content: [...response.content, { type: 'text', text }] };
 }
 
@@ -466,9 +477,9 @@ const NEXT_STEP = {
 registerTool(
   'kanban_waiting_for_me',
   withTiming('kanban_waiting_for_me', async () => {
-    toldWaiting = true;
     const found = await listWaiting();
     if (found.error) return found;
+    takeUntold(found.waiting);
     return {
       total: found.total,
       waiting: found.waiting.map(({ key, title, spaceId, spaceName, kind, from, question, text, since }) => ({ key, title, spaceId, spaceName, kind, from: from.name, fromAgent: from.agent?.name, question, text, since, next: NEXT_STEP[kind] })),

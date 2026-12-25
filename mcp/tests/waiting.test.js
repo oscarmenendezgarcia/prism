@@ -86,7 +86,7 @@ describe('two bots', () => {
 
     const hefesto = await session('Hefesto');
     assert.deepEqual((await hefesto('kanban_list_spaces')).also, ['1 issue waits for you in Prism: call kanban_waiting_for_me.']);
-    assert.deepEqual((await hefesto('kanban_list_spaces')).also, [], 'once a session');
+    assert.deepEqual((await hefesto('kanban_list_spaces')).also, [], 'each thing is said once');
     const { data: { total, waiting: [found] } } = await hefesto('kanban_waiting_for_me');
     assert.deepEqual([total, found.key, found.spaceId, found.kind, found.from, found.text], [1, id, spaceId, 'review', 'Iris', 'In plan.md']);
     assert.match(found.next, /kanban_get_task .* kanban_answer_task with approved: true, or approved: false/);
@@ -137,6 +137,38 @@ describe('two bots', () => {
     assert.match(data.waiting[0].next, /kanban_report_progress/);
     assert.equal((await later('kanban_report_progress', { id, spaceId, text: 'On 8901' })).data.waitingFor, undefined);
     assert.equal((await later('kanban_submit_task', { id, spaceId, summary: 'Served on 8901' })).data.category, 'done', 'without a reviewer, done as before');
+  });
+
+  it('what comes later is said too, once each; what was read in the list is not', async () => {
+    const iris = await session('Iris');
+    const hefesto = await session('Hefesto');
+    const asks = async (title) => {
+      const { data: { key: id } } = await iris('kanban_create_task', { title, type: 'chore', spaceId });
+      await iris('kanban_claim_task', { id, spaceId });
+      await iris('kanban_block_task', { id, spaceId, reason: `${title}?`, waitsFor: 'Hefesto' });
+      return id;
+    };
+    const said = async (call) => (await call('kanban_list_spaces')).also;
+    const [FIRST, MORE] = ['1 issue waits', '1 more issue waits'].map((start) => [`${start} for you in Prism: call kanban_waiting_for_me.`]);
+    assert.deepEqual([await said(iris), await said(hefesto)], [[], []], 'nothing waits');
+
+    const first = await asks('One');
+    assert.deepEqual([await said(hefesto), await said(hefesto)], [FIRST, []]);
+    const second = await asks('Two');
+    assert.deepEqual([await said(hefesto), await said(hefesto)], [MORE, []]);
+    const third = await asks('Three');
+    await hefesto('kanban_waiting_for_me');
+    assert.deepEqual(await said(hefesto), [], 'it was in the list');
+
+    await hefesto('kanban_answer_task', { id: first, spaceId, text: 'Yes' });
+    assert.deepEqual([await said(iris), await said(iris)], [FIRST, []]);
+    await hefesto('kanban_answer_task', { id: second, spaceId, text: 'No' });
+    assert.deepEqual(await said(iris), MORE);
+
+    await iris('kanban_report_progress', { id: first, spaceId, text: 'On it' });
+    await iris('kanban_block_task', { id: first, spaceId, reason: 'And now?', waitsFor: 'Hefesto' });
+    assert.deepEqual(await said(hefesto), MORE, 'the same issue, asking again');
+    for (const id of [first, second, third]) await iris('kanban_release_task', { id, spaceId });
   });
 
   it('a process: nobody is asked, and the next progress note goes on', async () => {

@@ -3,7 +3,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WaitNote } from '../../src/components/board/WaitNote';
 import { WaitPanel } from '../../src/components/board/WaitPanel';
 import { ReviewerSelect } from '../../src/components/board/ReviewerSelect';
@@ -249,6 +249,67 @@ describe('Notifications', () => {
     fireEvent.click(bell());
     const rows = screen.getAllByTestId('notification').map((row) => row.textContent);
     for (const [i, text] of ['Hermes · Iris asks for your review', 'Hermes · Iris asks', 'Hermes has not picked it up', 'Hermes has no agent token left', 'Iris asks'].entries()) expect(rows[i]).toMatch(new RegExp(`^${text}just now`));
+  });
+
+  const openWith = (...issues: object[]) => {
+    useWaitingStore.setState({ issues: issues as never, total: issues.length });
+    render(<Notifications />);
+    fireEvent.click(bell());
+  };
+
+  it('approves from the list only after asking, and a double tap finds Cancel', async () => {
+    openWith({ ...issue, from: { ...IRIS, agent: HERMES } }, { ...issue, id: 't2', key: 'PB-2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    expect(api.answerWait).not.toHaveBeenCalled();
+    const asked = screen.getByRole('group', { name: 'Approve PB-1?' });
+    expect(asked).toHaveTextContent('Approve the work of Hermes · Iris? It will be done.');
+    expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Approve']);
+    expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    fireEvent.keyDown(within(asked).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve PB-1' })).toHaveFocus());
+
+    vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [{ ...issue, id: 't2', key: 'PB-2' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.getAllByTestId('notification')).toHaveLength(1));
+    expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s2', 't1', { approved: true }]]);
+    expect(showToast).toHaveBeenCalledWith('PB-1 approved', 'success');
+    await waitFor(() => expect(screen.getByTestId('notification')).toHaveFocus());
+  });
+
+  it('says so before you approve your own work', () => {
+    openWith({ ...issue, from: OSCAR });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    expect(screen.getByRole('group')).toHaveTextContent('Approve your own work?');
+  });
+
+  it('a question already answered in the chat is closed with one press, and its agent is told where the answer is', async () => {
+    openWith({ ...issue, kind: 'question', member: null, text: 'Which port?' });
+    fireEvent.click(screen.getByRole('button', { name: 'Already answered: PB-1' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.'));
+    expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s2', 't1', { text: 'Already answered in your chat. If you do not have the answer there, ask again.' }]]);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+  });
+
+  it('says why when it could not be done, and offers it again', async () => {
+    vi.mocked(api.answerWait).mockRejectedValue(new Error('It moved on'));
+    vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [issue] });
+    openWith(issue);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('It moved on', 'error'));
+    expect(screen.getByRole('button', { name: 'Approve PB-1' })).toBeEnabled();
+  });
+
+  it('offers nothing on what an agent has to pick up, nor to who cannot write', () => {
+    openWith({ ...issue, ...sentBack('late') });
+    expect(screen.queryByRole('button', { name: /Approve|Already/ })).toBeNull();
+    signIn(OSCAR, 'viewer');
+    act(() => useWaitingStore.setState({ issues: [{ ...issue, kind: 'question', member: null }], total: 1 }));
+    expect(screen.queryByRole('button', { name: /Already/ })).toBeNull();
   });
 
   it('has no number when nothing waits, and says so', () => {

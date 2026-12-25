@@ -1,36 +1,22 @@
 /**
  * The bell of the header: what waits for you, in every space, with how many there are, and the
- * list under it. Opening one goes to its issue, where it is reviewed or answered, and it is gone
- * once it is.
+ * list under it. Opening one goes to its issue, where it is reviewed or answered; the simplest is
+ * done from the list (NotificationRow). It is gone once it is.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { User, WaitingIssue } from '@/types';
+import type { WaitingIssue } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { useNow } from '@/hooks/useNow';
-import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { sideName, waitLead, waitPreview } from '@/utils/waits';
+import { NotificationRow } from './NotificationRow';
 import { PANEL } from '@/components/shared/panel';
 import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 
 /** The most the badge has room for. */
 const BADGE_MAX = 99;
-
-/** Who wants what of you, or which agent of yours has something waiting. */
-function askedBy(issue: WaitingIssue, me: User | null | undefined): string {
-  switch (issue.kind) {
-    case 'review': return `${sideName(issue.from)} asks for your review`;
-    case 'question': return `${sideName(issue.from)} asks`;
-    default: {
-      const agent = issue.member?.agent;
-      if (!agent) return waitLead(issue, me);
-      return agent.turn === 'gone' ? `${agent.name} has no agent token left` : `${agent.name} has not picked it up`;
-    }
-  }
-}
 
 export function Notifications() {
   const [open, setOpen] = useState(false);
@@ -44,6 +30,7 @@ export function Notifications() {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const titleId = useId();
   useDismiss(open, () => setOpen(false), rootRef, buttonRef);
   useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
@@ -55,6 +42,12 @@ export function Notifications() {
     setActiveSpace(issue.spaceId);
     await loadBoard();
     openDetailPanel({ id: issue.id, key: issue.key, title: issue.title, type: 'chore', createdAt: '', updatedAt: '' });
+  };
+
+  /** One was answered: the focus goes to the one that takes its place, or to the list. */
+  const settled = async (index: number) => {
+    await useWaitingStore.getState().refresh();
+    requestAnimationFrame(() => (listRef.current?.children[index]?.querySelector('button') ?? panelRef.current)?.focus());
   };
 
   return (
@@ -100,28 +93,10 @@ export function Notifications() {
           {issues.length === 0 ? (
             <p className="px-2.5 pb-2.5 text-[13px] leading-[1.45] text-text-secondary">Nothing waits for you. Work to review and questions from your team show up here.</p>
           ) : (
-            <ul className="flex flex-col">
-              {issues.map((issue) => {
-                const says = waitPreview(issue);
-                return (
-                  <li key={issue.id}>
-                    <button
-                      type="button"
-                      onClick={() => void openIssue(issue)}
-                      data-testid="notification"
-                      className="flex flex-col gap-0.5 w-full max-sm:min-h-touch px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary press"
-                    >
-                      <span className="flex items-baseline gap-2 w-full text-xs text-text-secondary">
-                        <span className="font-semibold text-warning-on min-w-0 break-words">{askedBy(issue, me)}</span>
-                        <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
-                      </span>
-                      <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
-                      {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
-                      <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
-                    </button>
-                  </li>
-                );
-              })}
+            <ul ref={listRef} className="flex flex-col">
+              {issues.map((issue, index) => (
+                <NotificationRow key={issue.id} issue={issue} me={me} now={now} onOpen={() => void openIssue(issue)} onSettled={() => void settled(index)} />
+              ))}
             </ul>
           )}
           {total > issues.length && <p className="px-2.5 py-2 text-xs text-text-secondary">And {total - issues.length} more.</p>}

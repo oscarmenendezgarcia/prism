@@ -1,0 +1,113 @@
+/**
+ * One of the notifications: what waits, which opens its issue, and under it what can be done without
+ * opening it. Approving asks first, because it cannot be told from a stray tap; Cancel comes where the
+ * finger already is, so a double tap approves nothing.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import type { User, WaitingIssue } from '@/types';
+import * as api from '@/api/client';
+import { Button } from '@/components/shared/Button';
+import { useAppStore } from '@/stores/useAppStore';
+import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { isOwnWork, mayAnswer, sideName, waitLead, waitPreview } from '@/utils/waits';
+
+/** What the agent reads as the answer, when it was given where Prism does not see it. */
+const ANSWERED_IN_CHAT = 'Already answered in your chat. If you do not have the answer there, ask again.';
+
+type Me = User | null | undefined;
+
+/** Who wants what of you, or which agent of yours has something waiting. */
+function askedBy(issue: WaitingIssue, me: Me): string {
+  switch (issue.kind) {
+    case 'review': return `${sideName(issue.from)} asks for your review`;
+    case 'question': return `${sideName(issue.from)} asks`;
+    default: {
+      const agent = issue.member?.agent;
+      if (!agent) return waitLead(issue, me);
+      return agent.turn === 'gone' ? `${agent.name} has no agent token left` : `${agent.name} has not picked it up`;
+    }
+  }
+}
+
+interface NotificationRowProps {
+  issue: WaitingIssue;
+  me: Me;
+  now: number;
+  onOpen: () => void;
+  /** Once it was answered here, or someone else had done it. */
+  onSettled: () => void;
+}
+
+export function NotificationRow({ issue, me, now, onOpen, onSettled }: NotificationRowProps) {
+  const showToast = useAppStore((s) => s.showToast);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const approveRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (asking) cancelRef.current?.focus(); }, [asking]);
+
+  const says = waitPreview(issue);
+  const isReview = issue.kind === 'review';
+
+  const send = async (answer: { approved?: boolean; text?: string }, done: string) => {
+    setBusy(true);
+    try {
+      await api.answerWait(issue.spaceId, issue.id, answer);
+      showToast(done, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'It could not be done', 'error');
+      setBusy(false);
+      setAsking(false);
+    }
+    onSettled();
+  };
+
+  const stopAsking = () => {
+    setAsking(false);
+    requestAnimationFrame(() => approveRef.current?.focus());
+  };
+
+  return (
+    <li className="flex flex-col">
+      <button
+        type="button"
+        onClick={onOpen}
+        data-testid="notification"
+        className="flex flex-col gap-0.5 w-full max-sm:min-h-touch px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary press"
+      >
+        <span className="flex items-baseline gap-2 w-full text-xs text-text-secondary">
+          <span className="font-semibold text-warning-on min-w-0 break-words">{askedBy(issue, me)}</span>
+          <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
+        </span>
+        <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
+        {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
+        <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
+      </button>
+
+      {mayAnswer(issue, me) && (
+        <div className="px-2.5 pt-1.5 pb-3">
+          {!isReview ? (
+            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} onClick={() => void send({ text: ANSWERED_IN_CHAT }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
+          ) : !asking ? (
+            <Button ref={approveRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" aria-label={`Approve ${issue.key}`} onClick={() => setAsking(true)}>Approve</Button>
+          ) : (
+            <div
+              role="group"
+              aria-label={`Approve ${issue.key}?`}
+              className="flex flex-col gap-2"
+              // The first Escape is for the question, not for the list.
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); stopAsking(); } }}
+            >
+              <p className="text-xs leading-[1.4] text-text-primary">{isOwnWork(issue, me) ? 'Approve your own work? It will be done.' : `Approve the work of ${sideName(issue.from)}? It will be done.`}</p>
+              <div className="flex gap-2">
+                <Button ref={cancelRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={stopAsking}>Cancel</Button>
+                <Button variant="primary" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={() => void send({ approved: true }, `${issue.key} approved`)}>Approve</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

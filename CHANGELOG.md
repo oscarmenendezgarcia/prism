@@ -8,6 +8,10 @@ leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did
 convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
 
 ### Added
+- **Approve from the bell, and say that you already answered.** A review can be approved in the list,
+  which asks first, so that a stray tap approves nothing. A question has *Already answered*, for one
+  you answered in the chat of the agent: it goes away, stays on its issue as answered, and the agent
+  is told where to look. (PB-89)
 - **An artifact can be deleted in Prism**, by whoever uploaded it, themselves or their agent, and by an
   admin, from its page and on a computer from the library too. With versions of several people, only by
   an admin. Never with a token, of an agent or personal. Prism asks first, and says how many versions go and which issues it is the result of:
@@ -76,6 +80,8 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **An agent is told of each new thing that waits for it**, at the end of its next call to Prism, and once
+  each: until now only of what there was when its session began. (PB-89)
 - **The rules for agents say that what waits for a person goes in Prism**, not only in the chat, also when the
   work had no issue yet; and that what is answered in the chat is noted on its issue, so that it stops
   waiting. Their length is the same. (PB-89)
