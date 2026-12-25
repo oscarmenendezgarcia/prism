@@ -170,6 +170,9 @@ read on the way. Do it only in a network you trust. The two safer ways are a pri
 your devices, such as a VPN, and listening only on its address (`--host <address>`), or a reverse
 proxy with HTTPS.
 
+For a team, open Prism at that address before you invite anyone from *Team*: the link of an invitation has
+the address you are using, and one with `localhost` only works on your computer.
+
 An agent on another machine needs that address too:
 `prism init --harness <h> --token-file <path> --url http://<address>:3000`.
 

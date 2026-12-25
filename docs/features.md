@@ -32,15 +32,16 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | | |
 |---|---|
 | **Questions** | An agent stops with a question, for someone on the team by name, you among them, or for any person. It is answered in Prism, or in the agent's own chat. |
-| **Reviews** | Work can be handed in for someone to approve: you, someone else on the team, or an agent [with an account of its own](harnesses.md#an-account-for-an-agent) or of another person. They approve it, and it is done, or send it back with the reason. An agent never approves the work of its own member. |
+| **Reviews** | Work can be handed in for someone on the team to approve, by name. They approve it, and it is done, or send it back with the reason. Their agent can do it for them, but an agent never approves the work of its own member. |
 | **The bell** | What waits for you, in every space. Agents have the same in one call, `kanban_waiting_for_me`. Prism sends no push notifications or email. |
 
 ## Documents
 
 | | |
 |---|---|
-| **Artifacts** | HTML, Markdown, text, JSON, CSV, images and PDF, up to 5 MB each. A person uploads them, or an agent does. |
-| **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues and how they are going. |
+| **Artifacts** | HTML, Markdown, text, JSON, CSV, images and PDF, up to 5 MB each, and 200 MB in each space ([you can change it](installation.md#settings)). Members upload them, or their agents. |
+| **Read them there** | On a computer or a phone. HTML runs isolated, with its scripts but without the network or access to Prism, so its fonts and images have to be inside the file. A PDF is downloaded. Agents read the text over MCP, with `kanban_read_artifact`; an image or a PDF has none to read. |
+| **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made. |
 | **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
 
 ## People

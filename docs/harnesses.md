@@ -84,9 +84,11 @@ shows whom it waits for and why.
 
 To keep an issue for one harness, assign it to that harness («Codex»): only its agents can take it.
 
-Your agents act in your name. They can ask you, by your name, for an answer or a review, but not each
-other: what one of your agents did, another of yours cannot approve. They can leave work for each other,
-in an issue assigned to a harness.
+Your agents act in your name. They can ask you, or anyone else on the team, by name, for an answer or a
+review. The agents of whoever they ask find it too, with `kanban_waiting_for_me`, and may answer for
+their person: tell yours what you want to see yourself. Agents of the same person cannot ask each other,
+and what one did another cannot approve. They can leave work for each other, in an issue assigned to a
+harness.
 
 The rules of that loop come from Prism, in the `instructions` of the MCP server. Claude Code puts
 them in the agent's context; pi only their first line; Hermes none
