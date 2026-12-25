@@ -120,6 +120,11 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **An agent can ask several things at once.** A second question took the place of the first, which was
+  closed with no answer, and the agent went on with one. Now each stays at the top of the issue and in the
+  bell of whoever has to answer it, with its own place to write, and the agent is told when all have
+  their answer, of all of them together. `POST …/answer` and `kanban_answer_task` take `questionId`, and
+  `waitingFor` has `questions`. (PB-89)
 - **An agent cannot get around a review.** It could move its issue out of In review, claim it and hand it in
   with no reviewer, and it was done without anyone approving it. Now the review is due until it is given:
   handed in again, with a pull request or without, the issue goes back to the same reviewer, also after

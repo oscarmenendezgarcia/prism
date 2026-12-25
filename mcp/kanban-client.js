@@ -454,8 +454,8 @@ export function submitTask({ id, spaceId, prUrl, summary, reviewer }) {
   return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }), ...(reviewer && { reviewer }) });
 }
 
-export function answerTask({ id, spaceId, approved, text }) {
-  return request('POST', `${taskPath(spaceId, id)}/answer`, { approved, text });
+export function answerTask({ id, spaceId, approved, text, questionId }) {
+  return request('POST', `${taskPath(spaceId, id)}/answer`, { approved, text, questionId });
 }
 
 /** All that waits for whoever the token is of, in every space it reaches: up to the most Prism gives at once. */

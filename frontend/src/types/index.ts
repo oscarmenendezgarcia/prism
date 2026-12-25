@@ -138,6 +138,17 @@ export interface WaitSide {
   agent: WaitAgent | null;
 }
 
+/** Something an agent asked, besides what else it may have asked before it goes on. */
+export interface AskedQuestion {
+  /** The comment that asks. */
+  id: string;
+  /** Null for any person. */
+  member: WaitSide | null;
+  text: string;
+  since: string;
+  answer: { text: string; by: string } | null;
+}
+
 /**
  * Whom an issue waits for, and who passed it on: to review it, to answer a question, to go on now
  * that it has the answer, or to fix what was sent back. A process is for no one: something has to
@@ -155,6 +166,8 @@ export interface IssueWait {
   questionId?: string;
   /** What was asked, with its answer. */
   question?: string;
+  /** All the agent asked since it last went on. The wait is a question while any has no answer, and shows the first. */
+  questions?: AskedQuestion[];
 }
 
 /** An issue that waits for whoever is signed in, in any space. */

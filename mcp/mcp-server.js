@@ -138,9 +138,10 @@ async function withWaiting(response) {
     return response;
   }
   const isFirst = told.size === 0;
-  const { length } = takeUntold(waiting);
-  if (!length) return response;
-  const text = `${length}${isFirst ? '' : ' more'} ${length === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`;
+  // An issue with several questions is one.
+  const { size } = new Set(takeUntold(waiting).map(({ id }) => id));
+  if (!size) return response;
+  const text = `${size}${isFirst ? '' : ' more'} ${size === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`;
   return { ...response, content: [...response.content, { type: 'text', text }] };
 }
 
@@ -477,10 +478,21 @@ registerTool(
 /** What whoever an issue waits for can do about it, in the words of the tools. */
 const NEXT_STEP = {
   review:   'Read the issue with kanban_get_task (its comments, prUrl and artifacts) and check the work. Then call kanban_answer_task with approved: true, or approved: false and what has to change in text.',
-  question: 'Answer it: kanban_answer_task with your answer in text.',
+  question: 'Answer it: kanban_answer_task with this questionId and your answer in text.',
   answered: 'What you asked, in question, has its answer, in text. If you hold the issue, go on and call kanban_report_progress; if not, leave it.',
+  allAnswered: 'All you asked has its answer, in answers. If you hold the issue, go on and call kanban_report_progress; if not, leave it.',
   returned: 'Your work was sent back, with the reason in text: kanban_claim_task, read all its comments, fix it and submit it again.',
 };
+
+/** What an agent reads of something that waits for it. Several questions come with all their answers. */
+function waitForAgent({ key, title, spaceId, spaceName, kind, from, question, questions = [], questionId, text, since }) {
+  const issue = { key, title, spaceId, spaceName, kind, from: from.name, fromAgent: from.agent?.name };
+  if (kind === 'answered' && questions.length > 1) {
+    const answers = questions.map((asked) => ({ question: asked.text, answer: asked.answer.text, from: asked.answer.by }));
+    return { ...issue, answers, since, next: NEXT_STEP.allAnswered };
+  }
+  return { ...issue, ...(kind === 'question' && { questionId }), question, text, since, next: NEXT_STEP[kind] };
+}
 
 registerTool(
   'kanban_waiting_for_me',
@@ -490,14 +502,14 @@ registerTool(
     takeUntold(found.waiting);
     return {
       total: found.total,
-      waiting: found.waiting.map(({ key, title, spaceId, spaceName, kind, from, question, text, since }) => ({ key, title, spaceId, spaceName, kind, from: from.name, fromAgent: from.agent?.name, question, text, since, next: NEXT_STEP[kind] })),
+      waiting: found.waiting.map(waitForAgent),
     };
   })
 );
 
 registerTool(
   'kanban_answer_task',
-  withTiming('kanban_answer_task', async ({ id, spaceId, approved, text }) => answerTask({ id, spaceId, approved, text }))
+  withTiming('kanban_answer_task', async ({ id, spaceId, approved, text, questionId }) => answerTask({ id, spaceId, approved, text, questionId }))
 );
 
 registerTool(

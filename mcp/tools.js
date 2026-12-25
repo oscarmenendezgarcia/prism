@@ -357,6 +357,7 @@ export const tools = {
   kanban_block_task: {
     description:
       'Say that you have to stop and wait, and what for. When a person or bot has to answer, give their name in `waitsFor`: they find your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. ' +
+      'With several things to ask, block once for each: every question stays until it is answered, and you find the answers together once you have them all. ' +
       'Only when nobody has to answer and something has to finish, such as tests, a build or a download, give `waitsFor: "process"`: nobody is asked. ' +
       'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
     params: {
@@ -386,12 +387,13 @@ export const tools = {
   },
   kanban_answer_task: {
     description:
-      'Answer an issue that waits for you (kanban_waiting_for_me). Work to review: `approved` true moves it to Done; false sends it back to whoever did it, with what has to change in `text`. A question: your answer in `text`.',
+      'Answer an issue that waits for you (kanban_waiting_for_me). Work to review: `approved` true moves it to Done; false sends it back to whoever did it, with what has to change in `text`. A question: your answer in `text`, and its `questionId`.',
     params: {
       id:       workIdSchema,
       spaceId:  spaceIdSchema,
       approved: z.boolean().optional().describe('Only for work to review, where it is required: true approves it, false sends it back.'),
       text:     z.string().optional().describe('Your answer, or what has to change (max 5000 characters). Optional when you approve.'),
+      questionId: z.string().optional().describe('Of a question: which one you answer, as kanban_waiting_for_me gives it. Required when the issue has several for you.'),
     },
   },
   kanban_release_task: {

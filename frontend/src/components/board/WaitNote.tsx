@@ -10,7 +10,7 @@ import { isYours, waitBoxTone, waitLead, waitLeadTone, waitLine, waitPreview } f
 export function WaitNote({ wait }: { wait: IssueWait }) {
   const me = useAuthStore((s) => s.status?.user);
   const yours = isYours(wait, me);
-  const text = waitPreview(wait);
+  const text = waitPreview(wait, me);
   return (
     <div
       data-testid="wait-note"

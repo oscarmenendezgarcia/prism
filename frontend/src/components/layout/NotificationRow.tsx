@@ -4,7 +4,7 @@
  * tap nor a double one approves anything.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { User, WaitingIssue } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
@@ -43,14 +43,15 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
   const showToast = useAppStore((s) => s.showToast);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saysId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const approveRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (asking) cancelRef.current?.focus(); }, [asking]);
 
-  const says = waitPreview(issue);
+  const says = waitPreview(issue, me);
   const isReview = issue.kind === 'review';
 
-  const send = async (answer: { approved?: boolean; text?: string }, done: string) => {
+  const send = async (answer: api.WaitAnswer, done: string) => {
     setBusy(true);
     try {
       await api.answerWait(issue.spaceId, issue.id, answer);
@@ -81,14 +82,14 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
           <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
         </span>
         <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>
-        {says && <span className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
+        {says && <span id={saysId} className="text-xs leading-[1.4] text-text-secondary line-clamp-2 break-words">{says}</span>}
         <span className="w-full truncate text-xs text-text-tertiary tabular-nums">{issue.key} · {issue.spaceName}</span>
       </button>
 
       {mayAnswer(issue, me) && (
         <div className="px-2.5 pt-1.5 pb-4">
           {!isReview ? (
-            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} onClick={() => void send({ text: ANSWERED_IN_CHAT }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
+            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} aria-describedby={saysId} onClick={() => void send({ text: ANSWERED_IN_CHAT, questionId: issue.questionId }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
           ) : !asking ? (
             <Button ref={approveRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" aria-label={`Approve ${issue.key}`} onClick={() => setAsking(true)}>Approve</Button>
           ) : (

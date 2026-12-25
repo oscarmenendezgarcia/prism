@@ -237,7 +237,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
   }
 
   /** What the agent that holds an issue says, kept as a comment on it. */
-  const comment = (spaceId, taskId, worker, claim, text, as) => waits.comment(spaceId, taskId, { ...worker.member, worker: withMeta(claim, worker) }, text, as);
+  const comment = (spaceId, taskId, worker, claim, text) => waits.comment(spaceId, taskId, { ...worker.member, worker: withMeta(claim, worker) }, text);
 
   /** A note on how it goes. A blocked agent is working again after one. */
   function progress(spaceId, taskId, worker, text) {
@@ -257,7 +257,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
 
   /**
    * The agent cannot go on without someone: whom it names, or any person, who can also answer it
-   * in the agent's own harness. Or, for PROCESS (teammates.js), until something finishes.
+   * in the agent's own harness. It may ask several, and goes on with all their answers. Or, for PROCESS (teammates.js), until something finishes.
    *
    * @param {{ reason: string, waitsFor?: { id: string|null, name: string }|null }} question
    */
@@ -269,8 +269,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
-      const questionId = waitsFor === PROCESS ? null : comment(spaceId, taskId, worker, own.claim, reason, { type: 'question' });
-      waits.set(taskId, 'question', { member: waitsFor, from: asSide(worker.member, worker), text: reason, questionId });
+      if (waitsFor === PROCESS) waits.waitForProcess(taskId, { from: asSide(worker.member, worker), text: reason });
+      else waits.ask(spaceId, taskId, { ...worker.member, worker: withMeta(own.claim, worker) }, { text: reason, member: waitsFor });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();
