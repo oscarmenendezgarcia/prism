@@ -100,6 +100,7 @@ prism init                      # data directory and server
 prism init --harness <h> --token-file <f>   # connect one agent (claude, hermes, pi, codex)
 prism reset-password <email>    # a link to set a new password
 prism doctor                    # check the runtime (--json)
+prism doctor --url <u> --token-file <f>     # check the connection of an agent
 prism update                    # the newest of your channel: @next on the beta, else @latest
 prism --help
 ```

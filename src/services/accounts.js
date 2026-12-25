@@ -390,7 +390,7 @@ function createAccounts(db) {
       if (!personal.last_used_at || now - Date.parse(personal.last_used_at) > SESSION_TOUCH_MS) {
         stmts.touchToken.run(new Date(now).toISOString(), personal.id);
       }
-      const person = publicUser(user);
+      const person = { ...publicUser(user), tokenExpiresAt: personal.expires_at };
       if (personal.kind === 'agent') {
         // Whoever made it answers for it, but an agent never goes above a member.
         return {

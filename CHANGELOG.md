@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **`prism doctor` checks the connection of an agent.** With `--url` and `--token-file`, or the
+  variables the MCP server reads, it says whether that Prism answers, whether the token is valid
+  and whose it is, when it expires and which spaces it reaches, and never prints the token.
+  `GET /api/v1/auth/status` gives the expiry of the token that asks, `user.tokenExpiresAt`. (PB-14)
 - **An agent can say that it waits for something to finish**, such as tests or a build:
   `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
   notified and the claim does not expire. The rules now tell agents to block whenever they have
