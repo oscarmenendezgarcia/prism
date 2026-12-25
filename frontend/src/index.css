@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   DARK MODE — preserve html.dark class-based switcher.
+   DARK MODE — a class: on <html> the whole of Prism, on an element what is inside it.
    Must come before @theme so the variant is available throughout the file.
 ───────────────────────────────────────────────────────────────────────────── */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -12,7 +12,7 @@
    THEME — CSS-first token declaration (Tailwind v4)
    «B · Papel» (decided by Oscar, 22/12/2026): white and airy, colour only where
    something happens (an agent works, someone waits for you). Light is the
-   default; html.dark below is the same design with other values.
+   default; .dark below is the same design with other values.
 
    Naming convention:
      --color-* → bg-*, text-*, border-* utilities
@@ -217,6 +217,8 @@
   --transition-duration-slow:  220ms;
   --transition-duration-exit:  120ms;
   --transition-duration-sheet: 280ms;
+  /* The lights of the room of a video: slow enough to be seen going down. */
+  --transition-duration-lights: 500ms;
   /* ease-out for what enters, leaves or answers a press: it moves at once and settles.
      ease-in-out for what travels on screen. drawer for the sheet (iOS-like). Never ease-in. */
   --ease-out:      cubic-bezier(0.23, 1, 0.32, 1);
@@ -245,10 +247,11 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    DARK — «B · Papel» in dark: the same tokens with other values, no rule of its
-   own. Applied when html.dark is present (chosen in Settings).
+   own. On <html> when it is chosen in Settings, and on the room of a video while
+   it plays, whatever was chosen.
 ───────────────────────────────────────────────────────────────────────────── */
 
-html.dark {
+.dark {
   /* Base surfaces */
   --color-background:        #121117;
   --color-surface:           #1C1B24;
@@ -420,7 +423,7 @@ html.dark {
   }
 
   /* Native controls (date icon, select lists) follow the theme. */
-  html.dark { color-scheme: dark; }
+  .dark { color-scheme: dark; }
 
   /* Selection and caret carry the palette too. */
   ::selection { background-color: var(--color-selection); }
@@ -602,6 +605,19 @@ html.dark {
   &:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
   }
+}
+
+/* How far a video has got, and the way to move along it: a range whose track is full up to
+   --played, which whoever moves it sets. In the colour of the text around it. */
+@utility seek-bar {
+  appearance: none;
+  background: transparent;
+  touch-action: none;
+  --track: linear-gradient(to right, currentColor var(--played, 0%), color-mix(in srgb, currentColor 26%, transparent) var(--played, 0%));
+  &::-webkit-slider-runnable-track { height: 5px; border-radius: var(--radius-full); background: var(--track); }
+  &::-moz-range-track { height: 5px; border-radius: var(--radius-full); background: var(--track); }
+  &::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: var(--radius-full); background: currentColor; }
+  &::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: var(--radius-full); background: currentColor; }
 }
 
 /* 44px for the thumb is a zone to hit, not a size to see (Oscar, 22/12/2026): growing the box
