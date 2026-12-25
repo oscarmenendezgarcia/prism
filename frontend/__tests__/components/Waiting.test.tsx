@@ -12,21 +12,24 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { useWaitingStore } from '../../src/stores/useWaitingStore';
 import { daysIdle } from '../../src/utils/issues';
-import type { IssueWait, Role, Task } from '../../src/types';
+import type { IssueWait, Role, Task, WaitAgent } from '../../src/types';
 import * as api from '../../src/api/client';
 
-vi.mock('../../src/api/client', () => ({ answerWait: vi.fn(), askReview: vi.fn(), getWaiting: vi.fn() }));
+vi.mock('../../src/api/client', () => ({ answerWait: vi.fn(), askReview: vi.fn(), getWaiting: vi.fn(), releaseClaim: vi.fn() }));
 
-const OSCAR = { id: 'oscar', name: 'Oscar' };
-const IRIS = { id: 'iris', name: 'Iris' };
-const HEFESTO = { id: 'hefesto', name: 'Hefesto' };
+const OSCAR = { id: 'oscar', name: 'Oscar', agent: null };
+const IRIS = { id: 'iris', name: 'Iris', agent: null };
+const HEFESTO = { id: 'hefesto', name: 'Hefesto', agent: null };
 const REVIEW: IssueWait = { kind: 'review', member: OSCAR, from: IRIS, text: 'Plan in plan.md', since: new Date().toISOString() };
+const HERMES: WaitAgent = { harness: 'hermes', harnessLabel: 'Hermes', label: null, name: 'Hermes' };
+/** Sent back by Hefesto to the Hermes of whoever is looking. */
+const sentBack = (turn: WaitAgent['turn']): IssueWait => ({ ...REVIEW, kind: 'returned', member: { ...OSCAR, agent: { ...HERMES, turn } }, from: HEFESTO, text: 'No rollback' });
 const signIn = (who: { id: string; name: string }, role: Role = 'member') =>
   useAuthStore.setState({ status: { needsSetup: false, user: { ...who, email: '', role, active: true } } } as never);
 
-const onAnswered = vi.fn();
+const onChanged = vi.fn();
 const showToast = vi.fn();
-const panel = (wait: IssueWait) => render(<WaitPanel wait={wait} spaceId="s1" taskId="t1" onAnswered={onAnswered} />);
+const panel = (wait: IssueWait) => render(<WaitPanel wait={wait} spaceId="s1" taskId="t1" onChanged={onChanged} />);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,6 +53,22 @@ describe('WaitNote', () => {
     expect(screen.getByTestId('wait-note')).toHaveTextContent('Hefesto sent it back: No rollback');
   });
 
+  it('is amber for the member of an agent only once the agent did not take its turn', () => {
+    const { rerender } = render(<WaitNote wait={sentBack('expected')} />);
+    expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-yours');
+    for (const turn of ['late', 'gone'] as const) {
+      rerender(<WaitNote wait={sentBack(turn)} />);
+      expect(screen.getByTestId('wait-note')).toHaveAttribute('data-yours');
+    }
+  });
+
+  it('says You for what whoever is looking did, and names the agent that did it for someone', () => {
+    const { rerender } = render(<WaitNote wait={{ ...sentBack('expected'), from: OSCAR }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('You sent it back: No rollback');
+    rerender(<WaitNote wait={{ ...sentBack('expected'), kind: 'answered', from: { ...HEFESTO, agent: HERMES } }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('Hermes · Hefesto answered: No rollback');
+  });
+
   it('a wait for a process says so in grey, to everyone', () => {
     render(<WaitNote wait={{ ...REVIEW, kind: 'process', member: null, text: 'The tests to finish' }} />);
     expect(screen.getByTestId('wait-note')).toHaveTextContent(/^Waiting: The tests to finish$/);
@@ -69,7 +88,7 @@ describe('WaitPanel', () => {
     panel(REVIEW);
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('Done by Iris');
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(onAnswered).toHaveBeenCalled());
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { approved: true });
   });
 
@@ -86,7 +105,7 @@ describe('WaitPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send back…' }));
     fireEvent.change(screen.getByLabelText('What has to change'), { target: { value: ' No rollback ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send back' }));
-    await waitFor(() => expect(onAnswered).toHaveBeenCalled());
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { approved: false, text: 'No rollback' });
   });
 
@@ -94,7 +113,7 @@ describe('WaitPanel', () => {
     panel({ ...REVIEW, kind: 'question', member: null, text: 'Which port?' });
     fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: '8901' } });
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-    await waitFor(() => expect(onAnswered).toHaveBeenCalled());
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { approved: undefined, text: '8901' });
   });
 
@@ -116,7 +135,7 @@ describe('WaitPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('It moved on', 'error'));
     expect(screen.getByLabelText('Your answer')).toHaveValue('8901');
-    expect(onAnswered).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it('offers no answer to others, except an admin, who is told for whom', () => {
@@ -138,18 +157,49 @@ describe('WaitPanel', () => {
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('Hefesto answered');
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('names the agent whose work it is, also when it is one of yours', async () => {
+    panel({ ...REVIEW, from: { ...OSCAR, agent: HERMES } });
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('Done by Hermes · Oscar');
+    fireEvent.click(screen.getByRole('button', { name: 'Send back…' }));
+    fireEvent.change(screen.getByLabelText('What has to change'), { target: { value: 'No' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Sent back to Hermes · Oscar', 'success'));
+  });
+
+  it('frees for others what was sent back to an agent, for who can write', async () => {
+    vi.mocked(api.releaseClaim).mockResolvedValue({} as never);
+    const { unmount } = panel(sentBack('late'));
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('Only Hermes · Oscar can take it, until someone releases it.');
+    fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(api.releaseClaim).toHaveBeenCalledWith('s1', 't1');
+    unmount();
+    signIn(OSCAR, 'viewer');
+    panel(sentBack('late'));
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('has nothing to free when the agent is gone, or what was sent back is to a person', () => {
+    const { unmount } = panel(sentBack('gone'));
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('Hermes · Oscar has no agent token left: any agent can take it.');
+    expect(screen.queryByRole('button')).toBeNull();
+    unmount();
+    panel({ ...sentBack('late'), member: OSCAR });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });
 
 describe('ReviewerSelect', () => {
   const TASK = { id: 't1', title: 'Plan', type: 'chore', category: 'in-progress', createdAt: '', updatedAt: '' } as Task;
-  const select = (task: Task) => render(<ReviewerSelect id="r" task={task} spaceId="s1" className="" emptyClassName="" onChanged={onAnswered} />);
+  const select = (task: Task) => render(<ReviewerSelect id="r" task={task} spaceId="s1" className="" emptyClassName="" onChanged={onChanged} />);
 
   it('asks whoever is chosen, among those who can', async () => {
     useAuthStore.setState({ people: [{ ...HEFESTO, role: 'member', active: true }, { id: 'c', name: 'Carlos', role: 'viewer', active: true }, { id: 'z', name: 'Gone', role: 'member', active: false }] } as never);
     select(TASK);
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'Hefesto']);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Hefesto' } });
-    await waitFor(() => expect(onAnswered).toHaveBeenCalled());
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.askReview).toHaveBeenCalledWith('s1', 't1', 'Hefesto');
   });
 
@@ -184,6 +234,15 @@ describe('Notifications', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(setActiveSpace).toHaveBeenCalledWith('s2');
     await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', key: 'PB-1' })));
+  });
+
+  it('says which agent asks, and which of yours did not pick up what is for it', () => {
+    const from = { ...IRIS, agent: HERMES };
+    useWaitingStore.setState({ issues: [{ ...issue, from }, { ...issue, id: 't2', kind: 'question', from }, { ...issue, ...sentBack('late'), id: 't3' }, { ...issue, id: 't4', kind: 'question' }], total: 4 });
+    render(<Notifications />);
+    fireEvent.click(bell());
+    const rows = screen.getAllByTestId('notification').map((row) => row.textContent);
+    for (const [i, text] of ['Hermes · Iris asks for your review', 'Hermes · Iris asks', 'Hermes has not picked it up', 'Iris asks'].entries()) expect(rows[i]).toMatch(new RegExp(`^${text}just now`));
   });
 
   it('has no number when nothing waits, and says so', () => {

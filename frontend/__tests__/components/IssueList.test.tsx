@@ -57,7 +57,7 @@ describe('IssueList', () => {
       harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
       branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 12 * 60_000).toISOString(), expiresAt: '',
     } as never;
-    const waitingFor = { kind: 'question', member: null, from: { id: 'm1', name: 'Pam' }, text: 'Which database?', since: new Date(Date.now() - 12 * 60_000).toISOString() } as const;
+    const waitingFor = { kind: 'question', member: null, from: { id: 'm1', name: 'Pam', agent: null }, text: 'Which database?', since: new Date(Date.now() - 12 * 60_000).toISOString() } as const;
     answer([issue(1, { worker, waitingFor }), issue(2)]);
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');

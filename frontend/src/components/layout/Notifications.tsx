@@ -5,25 +5,26 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { WaitingIssue } from '@/types';
+import type { User, WaitingIssue } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { waitLead, waitPreview } from '@/utils/waits';
+import { sideName, waitLead, waitPreview } from '@/utils/waits';
 import { PANEL } from '@/components/shared/panel';
 import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 
 /** The most the badge has room for. */
 const BADGE_MAX = 99;
 
-/** Who wants what of you. */
-function askedBy(issue: WaitingIssue): string {
+/** Who wants what of you, or which agent of yours has something waiting. */
+function askedBy(issue: WaitingIssue, me: User | null | undefined): string {
   switch (issue.kind) {
-    case 'review': return `${issue.from.name} asks for your review`;
-    case 'question': return `${issue.from.name} asks`;
-    default: return waitLead(issue, null);
+    case 'review': return `${sideName(issue.from)} asks for your review`;
+    case 'question': return `${sideName(issue.from)} asks`;
+    default: return issue.member?.agent ? `${issue.member.agent.name} has not picked it up` : waitLead(issue, me);
   }
 }
 
@@ -31,6 +32,7 @@ export function Notifications() {
   const [open, setOpen] = useState(false);
   const issues = useWaitingStore((s) => s.issues);
   const total = useWaitingStore((s) => s.total);
+  const me = useAuthStore((s) => s.status?.user);
   const setActiveSpace = useAppStore((s) => s.setActiveSpace);
   const loadBoard = useAppStore((s) => s.loadBoard);
   const openDetailPanel = useAppStore((s) => s.openDetailPanel);
@@ -106,7 +108,7 @@ export function Notifications() {
                       className="flex flex-col gap-0.5 w-full max-sm:min-h-touch px-2.5 py-2 rounded-xl text-left hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary press"
                     >
                       <span className="flex items-baseline gap-2 w-full text-xs text-text-secondary">
-                        <span className="font-semibold text-warning-on truncate">{askedBy(issue)}</span>
+                        <span className="font-semibold text-warning-on min-w-0 break-words">{askedBy(issue, me)}</span>
                         <time dateTime={issue.since} className="ml-auto flex-shrink-0">{formatRelativeTime(issue.since, now)}</time>
                       </span>
                       <span className="text-[13.5px] font-semibold leading-[1.35] text-text-primary line-clamp-2 break-words">{issue.title}</span>

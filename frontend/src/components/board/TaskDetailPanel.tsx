@@ -965,8 +965,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   wait={detailTask.waitingFor}
                   spaceId={activeSpaceId}
                   taskId={issue.id}
-                  // What had the focus goes with the answer.
-                  onAnswered={() => { refreshIssue(); panelRef.current?.focus(); }}
+                  // What had the focus goes with it.
+                  onChanged={() => { refreshIssue(); panelRef.current?.focus(); }}
                 />
               )}
 

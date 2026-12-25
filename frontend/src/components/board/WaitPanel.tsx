@@ -1,7 +1,8 @@
 /**
  * Whom an issue waits for, at the top of its detail, with the answer for whoever may give it: a
  * review is approved or sent back with what has to change, and a question is answered. So may be
- * what waits for a process, though nobody has to.
+ * what waits for a process, though nobody has to. What was sent back to an agent says so, with a
+ * way to free it for others.
  */
 
 import { useId, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { isYours, mayAnswer, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
+import { isYours, mayAnswer, mayRelease, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 const TEXT_MAX = 5000;
 
@@ -24,11 +25,11 @@ interface WaitPanelProps {
   wait: IssueWait;
   spaceId: string;
   taskId: string;
-  /** Once it is answered. */
-  onAnswered: () => void;
+  /** Once it is answered or freed. */
+  onChanged: () => void;
 }
 
-export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps) {
+export function WaitPanel({ wait, spaceId, taskId, onChanged }: WaitPanelProps) {
   const me = useAuthStore((s) => s.status?.user);
   const showToast = useAppStore((s) => s.showToast);
   const now = useNow(60_000);
@@ -42,22 +43,26 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
   const isReview = wait.kind === 'review';
   const writing = sendingBack || !isReview;
 
-  const answer = async (approved: boolean | undefined, done: string) => {
+  const fixer = wait.kind === 'returned' ? wait.member?.agent && wait.member : null;
+
+  const send = async (call: () => Promise<unknown>, done: string) => {
     // Off while it is sent, the control pressed loses the focus.
     const pressed = document.activeElement;
     setBusy(true);
     try {
-      await api.answerWait(spaceId, taskId, { approved, ...(writing && { text: text.trim() }) });
+      await call();
       showToast(done, 'success');
       void useWaitingStore.getState().refresh();
-      onAnswered();
+      onChanged();
     } catch (err) {
-      // Only now: once answered there is nothing to press again.
+      // Only now: once done there is nothing to press again.
       setBusy(false);
-      showToast(err instanceof Error ? err.message : 'It could not be answered', 'error');
+      showToast(err instanceof Error ? err.message : 'It could not be done', 'error');
       requestAnimationFrame(() => { if (pressed instanceof HTMLElement) pressed.focus(); });
     }
   };
+
+  const answer = (approved: boolean | undefined, done: string) => send(() => api.answerWait(spaceId, taskId, { approved, ...(writing && { text: text.trim() }) }), done);
 
   const stopSendingBack = () => {
     setSendingBack(false);
@@ -72,11 +77,16 @@ export function WaitPanel({ wait, spaceId, taskId, onAnswered }: WaitPanelProps)
           <time dateTime={wait.since} title={formatTimestamp(wait.since)} className="ml-auto flex-shrink-0 text-xs">{formatRelativeTime(wait.since, now)}</time>
         </p>
         {wait.text && <MarkdownViewer content={wait.text} variant="comment" />}
-        {isReview && <p className="text-xs break-words">{wait.from.id === me?.id ? 'This is your own work: the history will say that you approved it.' : `Done by ${wait.from.name}`}</p>}
+        {isReview && <p className="text-xs break-words">{wait.from.id === me?.id && !wait.from.agent ? 'This is your own work: the history will say that you approved it.' : `Done by ${sideName(wait.from)}`}</p>}
+        {fixer && <p className="text-xs break-words">{fixer.agent?.turn === 'gone' ? `${sideName(fixer)} has no agent token left: any agent can take it.` : `Only ${sideName(fixer)} can take it, until someone releases it.`}</p>}
       </div>
 
+      {mayRelease(wait, me) && (
+        <Button variant="outlined" className="self-start max-sm:touch-hit" disabled={busy} onClick={() => void send(() => api.releaseClaim(spaceId, taskId), 'Released: any agent can take it')}>Release</Button>
+      )}
+
       {mayAnswer(wait, me) && (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void answer(isReview ? false : undefined, isReview ? `Sent back to ${wait.from.name}` : 'Answered'); }}>
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void answer(isReview ? false : undefined, isReview ? `Sent back to ${sideName(wait.from)}` : 'Answered'); }}>
           {writing && (
             <label htmlFor={fieldId} className="flex flex-col gap-1.5 text-xs font-semibold">
               {isReview ? 'What has to change' : 'Your answer'}
