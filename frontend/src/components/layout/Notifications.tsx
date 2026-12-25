@@ -95,8 +95,8 @@ export function Notifications() {
           ) : (
             <ul ref={listRef} role="list" className="flex flex-col">
               {issues.map((issue, index) => (
-                // Asked again, it is another one: what was about to be approved is not this.
-                <NotificationRow key={`${issue.id} ${issue.since}`} issue={issue} me={me} now={now} onOpen={() => void openIssue(issue)} onSettled={() => settled(index)} />
+                // Asked again, it is another one: what was about to be approved is not this. An issue has one for each question.
+                <NotificationRow key={`${issue.questionId ?? issue.id} ${issue.since}`} issue={issue} me={me} now={now} onOpen={() => void openIssue(issue)} onSettled={() => settled(index)} />
               ))}
             </ul>
           )}

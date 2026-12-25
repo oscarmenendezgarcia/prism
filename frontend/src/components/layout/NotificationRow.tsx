@@ -47,10 +47,10 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
   const approveRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (asking) cancelRef.current?.focus(); }, [asking]);
 
-  const says = waitPreview(issue);
+  const says = waitPreview(issue, me);
   const isReview = issue.kind === 'review';
 
-  const send = async (answer: { approved?: boolean; text?: string }, done: string) => {
+  const send = async (answer: Parameters<typeof api.answerWait>[2], done: string) => {
     setBusy(true);
     try {
       await api.answerWait(issue.spaceId, issue.id, answer);
@@ -88,7 +88,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
       {mayAnswer(issue, me) && (
         <div className="px-2.5 pt-1.5 pb-4">
           {!isReview ? (
-            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} onClick={() => void send({ text: ANSWERED_IN_CHAT }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
+            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} onClick={() => void send({ text: ANSWERED_IN_CHAT, questionId: issue.questionId }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
           ) : !asking ? (
             <Button ref={approveRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" aria-label={`Approve ${issue.key}`} onClick={() => setAsking(true)}>Approve</Button>
           ) : (

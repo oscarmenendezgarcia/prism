@@ -159,8 +159,8 @@ export const releaseClaim = (spaceId: string, taskId: string, reason?: string): 
 export const askReview = (spaceId: string, taskId: string, reviewer: string): Promise<Task> =>
   apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/submit`, { method: 'POST', body: JSON.stringify({ reviewer }) });
 
-/** Answer what an issue waits for: its review, approved or not, or a question, with a text. */
-export const answerWait = (spaceId: string, taskId: string, answer: { approved?: boolean; text?: string }): Promise<Task> =>
+/** Answer what an issue waits for: its review, approved or not, or a question, with a text, and which one. */
+export const answerWait = (spaceId: string, taskId: string, answer: { approved?: boolean; text?: string; questionId?: string }): Promise<Task> =>
   apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) });
 
 /** All that waits for whoever is signed in, the longest wait first. */

@@ -48,6 +48,7 @@ import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 import * as api from '@/api/client';
 import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
+import { openQuestions } from '@/utils/waits';
 
 // ---------------------------------------------------------------------------
 // Shared input style for the details column's editable fields
@@ -495,8 +496,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const parentIssue = parentIssueOf(issue);
   const epics = allEpics.filter((epic) => epic.id !== issue.id);
   // What is asked now is at the top, with its answer to give.
-  const askedNow = detailTask.waitingFor?.kind === 'question' ? detailTask.waitingFor.questionId : undefined;
-  const comments = (detailTask.comments ?? []).filter((comment) => comment.id !== askedNow);
+  const askedNow = new Set(detailTask.waitingFor && openQuestions(detailTask.waitingFor).map((question) => question.questionId));
+  const comments = (detailTask.comments ?? []).filter((comment) => !askedNow.has(comment.id));
   const saveIssue = (patch: UpdateTaskPayload) => {
     if (detailLoaded) void updateTask(issue.id, patch);
   };

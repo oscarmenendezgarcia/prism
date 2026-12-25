@@ -117,6 +117,50 @@ describe('WaitPanel', () => {
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { approved: undefined, text: '8901' });
   });
 
+  /** Two for whoever is looking, one of them already answered, and one for Hefesto. */
+  const ASKED = (id: string, member: IssueWait['member'], text: string, answer: string | null = null) => ({ id, member, text, since: REVIEW.since, answer: answer ? { text: answer, by: 'Oscar' } : null });
+  const SEVERAL: IssueWait = { ...REVIEW, kind: 'question', member: HEFESTO, text: 'Size?', questionId: 'q1', questions: [ASKED('q0', OSCAR, 'Old?', 'Yes'), ASKED('q1', HEFESTO, 'Size?'), ASKED('q2', OSCAR, 'Colour?'), ASKED('q3', null, 'Paper?')] };
+
+  it('each of several questions has its own place to answer, for whom it is; the others keep what was written', async () => {
+    const { rerender } = panel(SEVERAL);
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('2 questions wait for you');
+    const asked = () => screen.getAllByTestId('to-answer');
+    expect(asked().map((one) => one.textContent?.replace('just now', ''))).toEqual(['For HefestoSize?', 'For youColour?Your answerAnswer', 'For youPaper?Your answerAnswer']);
+    expect(within(asked()[1]).getByLabelText('Your answer')).toHaveAccessibleDescription('Colour?');
+
+    fireEvent.change(within(asked()[2]).getByLabelText('Your answer'), { target: { value: 'Recyc' } });
+    fireEvent.change(within(asked()[1]).getByLabelText('Your answer'), { target: { value: 'Blue' } });
+    fireEvent.click(within(asked()[1]).getByRole('button', { name: 'Answer' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s1', 't1', { text: 'Blue', questionId: 'q2' }]]);
+    rerender(<WaitPanel wait={{ ...SEVERAL, questions: SEVERAL.questions!.filter((q) => q.id !== 'q2') }} spaceId="s1" taskId="t1" onChanged={onChanged} />);
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Recyc');
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('Waiting for you');
+  });
+
+  it('several answers are shown each with what was asked', () => {
+    panel({ ...REVIEW, kind: 'answered', from: OSCAR, text: 'Blue', question: 'Colour?', questions: [ASKED('q1', OSCAR, 'Size?', 'A4'), ASKED('q2', OSCAR, 'Colour?', 'Blue')] });
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent(/All 2 questions are answered.*Size\?.*A4.*Colour\?.*Blue/);
+  });
+
+  it('a card tells whoever looks about theirs, or whom it waits for', () => {
+    const { rerender } = render(<WaitNote wait={SEVERAL} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('2 questions wait for you: Colour?');
+    expect(screen.getByTestId('wait-note')).toHaveAttribute('data-yours');
+    rerender(<WaitNote wait={{ ...SEVERAL, questions: [SEVERAL.questions![1]] }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('Waiting for Hefesto: Size?');
+    expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-yours');
+  });
+
+  it('what was written to send work back is there after cancelling', () => {
+    panel(REVIEW);
+    fireEvent.click(screen.getByRole('button', { name: 'Send back…' }));
+    fireEvent.change(screen.getByLabelText('What has to change'), { target: { value: 'No roll' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send back…' }));
+    expect(screen.getByLabelText('What has to change')).toHaveValue('No roll');
+  });
+
   it('any person who can write may answer what waits for a process', () => {
     const wait: IssueWait = { ...REVIEW, kind: 'process', member: null, text: 'The tests to finish' };
     const { unmount } = panel(wait);
@@ -299,6 +343,13 @@ describe('Notifications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
     act(() => useWaitingStore.setState({ issues: [{ ...issue, since: new Date(Date.now() + 1000).toISOString() }] }));
     expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('two questions of the same issue are two, and each is closed on its own', async () => {
+    openWith({ ...issue, kind: 'question', member: OSCAR, text: 'Size?', questionId: 'q1' }, { ...issue, kind: 'question', member: OSCAR, text: 'Colour?', questionId: 'q2' });
+    expect(screen.getAllByTestId('notification')).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Already answered: PB-1' })[1]);
+    await waitFor(() => expect(api.answerWait).toHaveBeenCalledWith('s2', 't1', expect.objectContaining({ questionId: 'q2' })));
   });
 
   it('says why when it could not be done, and offers it again', async () => {
