@@ -42,8 +42,12 @@ When 2.0 starts in the data directory of a 1.x, it first keeps a copy of the dat
 start asks you to create one. To start clean and leave the old data alone, give it another
 [data directory](#data-directory).
 
-1.7 stays on npm: `npm install -g prism-kanban@1`. The one-line installer (`install.sh`) still
-installs it.
+1.7 stays on npm: `npm install -g prism-kanban@1`. The one-line installer still installs it, with Node
+if it is missing, and runs `prism init` at the end:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
+```
 
 ### First run
 
