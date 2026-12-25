@@ -85,13 +85,16 @@ const IS_ITS_TURN = '(tw.member_id = @memberId AND tw.member_harness = @harness 
 const SENT_BACK_TO_ANOTHER = `(tw.kind = 'returned' AND ${IS_FOR_AN_AGENT} AND NOT ${IS_ITS_TURN})`;
 const agentParams = ({ member, harness, label }) => ({ memberId: member.id, harness, label: label ?? null });
 
-/** Whether the member of one side has more agents from the harness of theirs: then its name tells it apart. */
+/**
+ * Whether the member of one side has more agents from the harness of theirs: then its name tells
+ * it apart. Also by a key that expired, since what that agent asked may still be waiting.
+ */
 const isOneOfSeveral = (side) => `EXISTS (SELECT 1 FROM api_tokens k WHERE k.kind = 'agent' AND k.user_id = tw.${side}_id
   AND k.harness = tw.${side}_harness AND k.label IS NOT tw.${side}_label)`;
 const sideColumns = (side) => `tw.${side}_id AS w_${side}_id, tw.${side}_name AS w_${side}_name, tw.${side}_harness AS w_${side}_harness,
   tw.${side}_label AS w_${side}_label, ${isOneOfSeveral(side)} AS w_${side}_several`;
 /** The wait of an issue, as the lists read it along with the issue. */
-const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_AGENT} AS w_member_can_come,
+const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_AGENT} AS w_agent_can_come,
   ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
 /**
@@ -120,8 +123,9 @@ const sideName = ({ name, agent }) => (agent ? `${agent.name} · ${name}` : name
 function sideOf(row, side) {
   const [id, name, harness, label] = ['id', 'name', 'harness', 'label'].map((column) => row[`w_${side}_${column}`]);
   if (id == null) return null;
-  const from = harness && harnessLabel(harness);
-  return { id, name, agent: harness && { harness, harnessLabel: from, label, name: (row[`w_${side}_several`] && label) || from } };
+  if (harness == null) return { id, name, agent: null };
+  const byHarness = harnessLabel(harness);
+  return { id, name, agent: { harness, harnessLabel: byHarness, label, name: (row[`w_${side}_several`] && label) || byHarness } };
 }
 
 /**
@@ -129,7 +133,7 @@ function sideOf(row, side) {
  * in the time of a lease, or `gone` when it has no key to do it with.
  */
 function turnOf(row) {
-  if (!row.w_member_can_come) return 'gone';
+  if (!row.w_agent_can_come) return 'gone';
   return Date.parse(row.w_created_at) + leaseMs() > Date.now() ? 'expected' : 'late';
 }
 
@@ -319,8 +323,9 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
    * @returns {{ total: number, waiting: object[] }}
    */
   function listFor({ member, spaceIds, limit }) {
+    const { worker } = member;
     const rows = stmts.listFor.all({
-      ...agentParams({ harness: null, ...member.worker, member }), isPerson: member.worker ? 0 : 1,
+      ...agentParams({ member, harness: worker?.harness ?? null, label: worker?.label }), isPerson: worker ? 0 : 1,
       lateSince: new Date(Date.now() - leaseMs()).toISOString(), spaceIds: JSON.stringify(spaceIds), limit,
     });
     return {

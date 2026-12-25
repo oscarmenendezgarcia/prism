@@ -165,7 +165,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     return stmts.renew.run(now, expiresAt, tokenId, now).changes;
   }
 
-  /** The claim of the worker, now under the key it calls with, or what to answer if there is none for it. */
+  /** The claim of the worker, or what to answer if there is none for it. It goes on under the key the worker calls with. */
   function ownClaim(taskId, worker) {
     const claim = liveClaim(taskId);
     if (!claim) return { error: fail('NOT_CLAIMED', 'Nobody has this issue. Claim it first: a claim ends when the issue is handed in or moved to done, or for lack of signs of life.').error };
@@ -212,10 +212,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const task = getTask(spaceId, taskId);
       const { now, expiresAt } = times();
       if (held) {
-        if (!isOf(held, worker)) {
-          return fail('CLAIMED', `${harnessLabel(held.harness)} · ${held.member_name} has this issue.`, { worker: workerOfClaim(held) });
-        }
-        stmts.setToken.run(worker.tokenId, taskId);
+        const own = ownClaim(taskId, worker);
+        if (own.error) return { error: own.error };
         stmts.details.run(model ?? null, branch ?? null, now, expiresAt, taskId);
         return { task: getTask(spaceId, taskId) };
       }

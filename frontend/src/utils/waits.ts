@@ -13,8 +13,11 @@ export const sideName = ({ name, agent }: WaitSide) => (agent ? `${agent.name} �
 /** Who did something, as the start of a sentence. */
 const doer = (side: WaitSide, me: Me) => (!side.agent && side.id === me?.id ? 'You' : sideName(side));
 
-/** Whether it waits for whoever is looking: by name, or for any person. What an agent of theirs is to take, only once it did not. */
-export const isYours = (wait: IssueWait, me: Me) => (wait.member === null ? wait.kind !== 'process' : wait.member.id === me?.id && wait.member.agent?.turn !== 'expected');
+/** Whether it waits for whoever is looking: by name, or for any person. What is for an agent of theirs waits for the agent, and for them once it is late. */
+export function isYours({ kind, member }: IssueWait, me: Me): boolean {
+  if (member === null) return kind !== 'process';
+  return member.id === me?.id && member.agent?.turn !== 'expected';
+}
 
 /** Whether it takes a review or an answer: what is answered or sent back is for whoever asked to go on. */
 export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind !== 'returned';
@@ -22,8 +25,8 @@ export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind
 /** Whether whoever is looking may answer: the rule of the server (services/waits.js). What waits for no one by name, any person. */
 export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (wait.member === null || isYours(wait, me) || me?.role === 'admin');
 
-/** Whether only one agent may take it, and whoever is looking may free it for others. */
-export const mayRelease = (wait: IssueWait, me: Me) => wait.kind === 'returned' && Boolean(wait.member?.agent) && wait.member?.agent?.turn !== 'gone' && me?.role !== 'viewer';
+/** The agent an issue was sent back to, with its member. */
+export const fixerOf = ({ kind, member }: IssueWait) => (kind === 'returned' && member?.agent ? { name: sideName(member), isGone: member.agent.turn === 'gone' } : null);
 
 /** «Waiting for Hefesto to review», without what it says. */
 export function waitLead(wait: IssueWait, me: Me): string {

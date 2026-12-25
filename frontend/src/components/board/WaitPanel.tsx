@@ -17,7 +17,7 @@ import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { isYours, mayAnswer, mayRelease, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
+import { fixerOf, isYours, mayAnswer, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 const TEXT_MAX = 5000;
 
@@ -43,7 +43,7 @@ export function WaitPanel({ wait, spaceId, taskId, onChanged }: WaitPanelProps) 
   const isReview = wait.kind === 'review';
   const writing = sendingBack || !isReview;
 
-  const fixer = wait.kind === 'returned' ? wait.member?.agent && wait.member : null;
+  const fixer = fixerOf(wait);
 
   const send = async (call: () => Promise<unknown>, done: string) => {
     // Off while it is sent, the control pressed loses the focus.
@@ -78,10 +78,10 @@ export function WaitPanel({ wait, spaceId, taskId, onChanged }: WaitPanelProps) 
         </p>
         {wait.text && <MarkdownViewer content={wait.text} variant="comment" />}
         {isReview && <p className="text-xs break-words">{wait.from.id === me?.id && !wait.from.agent ? 'This is your own work: the history will say that you approved it.' : `Done by ${sideName(wait.from)}`}</p>}
-        {fixer && <p className="text-xs break-words">{fixer.agent?.turn === 'gone' ? `${sideName(fixer)} has no agent token left: any agent can take it.` : `Only ${sideName(fixer)} can take it, until someone releases it.`}</p>}
+        {fixer && <p className="text-xs break-words">{fixer.isGone ? `${fixer.name} has no agent token left: any agent can take it.` : `Only ${fixer.name} can take it, until someone releases it.`}</p>}
       </div>
 
-      {mayRelease(wait, me) && (
+      {fixer && !fixer.isGone && me?.role !== 'viewer' && (
         <Button variant="outlined" className="self-start max-sm:touch-hit" disabled={busy} onClick={() => void send(() => api.releaseClaim(spaceId, taskId), 'Released: any agent can take it')}>Release</Button>
       )}
 
