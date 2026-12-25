@@ -2,9 +2,9 @@
 
 ## [Unreleased]
 
-**Coming from 1.x.** 2.0 does open the data of a 1.x, though the notes of 2.0.0-beta.1 say that it starts
-clean: it keeps a copy, `prism.db.before-v2`, and opens the spaces and tasks as issues. How to try it apart,
-and how to go back to 1.7: `docs/installation.md`.
+**Coming from 1.x.** Started in the folder of a 1.x, 2.0 keeps a copy of its database, `prism.db.before-v2`,
+and opens its spaces and tasks as issues. The notes of 2.0.0-beta.1, below, said there was no migration. How
+to try 2.0 apart, and how to go back to 1.7: `docs/installation.md`.
 
 ### Added
 - **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by

@@ -29,9 +29,9 @@ pi, Hermes or others.
   builds the payments.
 - **Questions and reviews have a name on them**, and reach that person.
 
-**2.0 is in beta.** What you read here works, and some of it may change before 2.0.0. The stable version is still
-1.7: [try the beta apart from it](#coming-from-1x), or go back whenever you want. And
-[tell us how it goes](#tell-us-how-it-goes).
+**2.0 is in beta.** What you read here works, and some of it may change before 2.0.0: [tell us how it
+goes](#tell-us-how-it-goes). The stable version is still 1.7. If you use it, [try the beta apart](#coming-from-1x):
+the command below opens the data of your 1.7 and converts it, though it keeps a copy to go back.
 
 ```bash
 npx prism-kanban@next start
@@ -224,9 +224,9 @@ npx prism-kanban@next start \
   --data-dir ~/prism-beta
 ```
 
-Without them it uses the folder of your 1.7. Stop the 1.7 first. The beta keeps a copy of the database,
-`prism.db.before-v2`, and then opens your spaces and tasks. With that copy you can
-[go back to 1.7](docs/installation.md#going-back-to-17), and find it as you left it.
+To move your 1.7 to the beta instead, stop it first, so that the two do not write to the same database, and
+start the beta without those options. It keeps a copy, `prism.db.before-v2`, and then opens your spaces and
+tasks. With that copy you can [go back to 1.7](docs/installation.md#going-back-to-17) and find it as you left it.
 
 ## Connect an agent
 

@@ -38,6 +38,10 @@ Or with one line, which also installs Node.js if it is missing, and starts Prism
 curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/v2/install.sh | sh
 ```
 
+**If you use 1.7**, read [Coming from 1.x](#coming-from-1x) before: all of these open its data and convert it. To
+keep the installer away from it, end the line with `| sh -s -- --port 3001 --data-dir ~/prism-beta`. The
+`prism` command becomes the one of 2.0 all the same.
+
 ### Coming from 1.x
 
 2.0 does not run agents or pipelines: agents come to it, with a token. Pipelines, Folio and the
@@ -49,19 +53,19 @@ To try it apart, with a clean database and your 1.7 as it is, even running:
 npx prism-kanban@next start --port 3001 --data-dir ~/prism-beta
 ```
 
-Without `--data-dir` it uses the same [data directory](#data-directory) as 1.7. **Stop 1.7 before**: 2.0
-changes the database when it starts, and what a 1.7 still running writes after that is not in the copy. 2.0
-first keeps that copy, `prism.db.before-v2`, and then opens the spaces and tasks as issues. 1.x had no
-accounts, so the first start asks you to create one.
+Without `--data-dir` it uses the same [data directory](#data-directory) as 1.7, and moves it to 2.0. **Stop 1.7
+before**, or both write to the same database. 2.0 first keeps a copy, `prism.db.before-v2`, and then opens the
+spaces and tasks as issues. 1.x had no accounts, so the first start asks you to create one.
 
 ### Going back to 1.7
 
-Stop 2.0, and put the copy back in its place, in the [data directory](#data-directory):
+Stop 2.0, with Ctrl-C or `prism stop`, and put the copy back in its place. If your
+[data directory](#data-directory) is another one, `prism doctor` says which:
 
 ```bash
 cd ~/.local/share/prism
 rm -f prism.db-wal prism.db-shm
-mv prism.db prism.db.v2
+mv -i prism.db prism.db.v2
 mv prism.db.before-v2 prism.db
 npm install -g prism-kanban@1
 prism start
