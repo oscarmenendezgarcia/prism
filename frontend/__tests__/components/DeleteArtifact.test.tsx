@@ -33,6 +33,8 @@ async function askOnPage(detail: ArtifactDetail, origin: ArtifactOrigin = { kind
   useAppStore.getState().openArtifact(detail.id, origin);
   render(<ArtifactPage />);
   const bin = await screen.findByRole('button', { name: `Delete ${detail.name}` });
+  // It takes the keyboard on the frame after it opens.
+  await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
   bin.focus();
   fireEvent.click(bin);
   if (detail.cards.total === 0) await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
