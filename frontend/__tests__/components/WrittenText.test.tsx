@@ -38,7 +38,7 @@ describe('read whole, it has its format', () => {
     ['a question', [{ ...COMMENT, type: 'question' as const }]],
     ['an answer', [{ ...COMMENT, text: 'Which?', type: 'question' as const }, { ...COMMENT, id: 'c2', type: 'answer' as const, parentId: 'c1' }]],
   ])('%s in the comments', (_, comments) => {
-    render(<CommentsSection spaceId="s1" taskId="t1" comments={comments} onCommentCreated={vi.fn()} onCommentUpdated={vi.fn()} />);
+    render(<CommentsSection spaceId="s1" taskId="t1" comments={comments} onCommentCreated={vi.fn()} />);
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByTestId('comments-section').textContent).not.toMatch(SYMBOLS);
   });

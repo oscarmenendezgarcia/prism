@@ -95,7 +95,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const closeDetailPanel     = useAppStore((s) => s.closeDetailPanel);
   const updateTask           = useAppStore((s) => s.updateTask);
   const addComment           = useAppStore((s) => s.addComment);
-  const patchComment         = useAppStore((s) => s.patchComment);
   const detailLoaded         = useAppStore((s) => s.detailLoaded);
   const detailFailed         = useAppStore((s) => s.detailFailed);
   const allEpics             = useAppStore((s) => s.epics);
@@ -445,14 +444,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     [detailTask, addComment],
   );
 
-  const handleCommentUpdated = useCallback(
-    async (commentId: string, patch: { resolved?: boolean; text?: string }) => {
-      if (!detailTask) return;
-      await patchComment(detailTask.id, commentId, patch);
-    },
-    [detailTask, patchComment],
-  );
-
   const handleCopyKey = useCallback(async (key: string) => {
     if (!(await copyText(key))) return;
     setIsCopied(true);
@@ -503,7 +494,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const isEpic = issue.type === 'epic';
   const parentIssue = parentIssueOf(issue);
   const epics = allEpics.filter((epic) => epic.id !== issue.id);
-  const comments = detailTask.comments ?? [];
+  // What is asked now is at the top, with its answer to give.
+  const askedNow = detailTask.waitingFor?.kind === 'question' ? detailTask.waitingFor.question?.id : undefined;
+  const comments = (detailTask.comments ?? []).filter((comment) => comment.id !== askedNow);
   const saveIssue = (patch: UpdateTaskPayload) => {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
@@ -1103,7 +1096,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   taskId={detailTask.id}
                   comments={comments}
                   onCommentCreated={handleCommentCreated}
-                  onCommentUpdated={handleCommentUpdated}
                 />}
               </div>
                 )}

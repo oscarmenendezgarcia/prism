@@ -59,12 +59,11 @@ describe('what each role sees', () => {
 
   it('a viewer reads comments and cannot write one', () => {
     signIn('viewer');
-    const props = { spaceId: 's', taskId: 't', onCommentCreated: vi.fn(), onCommentUpdated: vi.fn() };
+    const props = { spaceId: 's', taskId: 't', onCommentCreated: vi.fn() };
     const comments = [{ id: 'c', author: 'Bea', text: 'Which one?', type: 'question' as const, resolved: false, createdAt: '2026-01-01T00:00:00Z' }];
     render(<CommentsSection {...props} comments={comments} />);
     expect(screen.getByText('Which one?')).toBeInTheDocument();
     expect(screen.queryByTestId('add-comment-form')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /resolve/i })).not.toBeInTheDocument();
   });
 
   it('only an admin finds Team in the menu', () => {

@@ -230,23 +230,12 @@ interface AppState {
 
   /**
    * Post a new comment on a task.
-   * Appends to detailTask.comments, and updates what the card says about its questions.
+   * Appends to detailTask.comments.
    * Throws on API failure (so CommentsSection can show the error).
    */
   addComment: (
     taskId: string,
     payload: { author: string; text: string; type: Comment['type']; parentId?: string },
-  ) => Promise<void>;
-
-  /**
-   * Update an existing comment (resolve / re-open / edit text).
-   * Updates detailTask.comments.
-   * Throws on API failure.
-   */
-  patchComment: (
-    taskId: string,
-    commentId: string,
-    patch: { resolved?: boolean; text?: string },
   ) => Promise<void>;
 
   // ── Epic filter ───────────────────────────────────────────────────────────
@@ -997,17 +986,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       applyToComments(taskId, (comments) => [...comments, comment]);
     } catch (err) {
       showToast(`Failed to post comment: ${(err as Error).message}`, 'error');
-      throw err;
-    }
-  },
-
-  patchComment: async (taskId, commentId, patch) => {
-    const { activeSpaceId, showToast } = get();
-    try {
-      const updated = await writeComment(() => api.updateComment(activeSpaceId, taskId, commentId, patch), taskId);
-      applyToComments(taskId, (comments) => comments.map((c) => (c.id === commentId ? updated : c)));
-    } catch (err) {
-      showToast(`Failed to update comment: ${(err as Error).message}`, 'error');
       throw err;
     }
   },

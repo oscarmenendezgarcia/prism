@@ -456,13 +456,6 @@ export interface CreateCommentPayload {
   parentId?: string;
 }
 
-/** Payload for PATCH /spaces/:spaceId/tasks/:taskId/comments/:commentId */
-export interface UpdateCommentPayload {
-  text?: string;
-  type?: 'note' | 'question' | 'answer';
-  resolved?: boolean;
-}
-
 /**
  * Create a new comment on a task.
  * POST /api/v1/spaces/:spaceId/tasks/:taskId/comments
@@ -474,21 +467,6 @@ export const createComment = (
 ): Promise<Comment> =>
   apiFetch<Comment>(`/spaces/${spaceId}/tasks/${taskId}/comments`, {
     method: 'POST',
-    body: JSON.stringify(payload),
-  });
-
-/**
- * Update an existing comment (resolve, edit text, or change type).
- * PATCH /api/v1/spaces/:spaceId/tasks/:taskId/comments/:commentId
- */
-export const updateComment = (
-  spaceId: string,
-  taskId: string,
-  commentId: string,
-  payload: UpdateCommentPayload,
-): Promise<Comment> =>
-  apiFetch<Comment>(`/spaces/${spaceId}/tasks/${taskId}/comments/${commentId}`, {
-    method: 'PATCH',
     body: JSON.stringify(payload),
   });
 

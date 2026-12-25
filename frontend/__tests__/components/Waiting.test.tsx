@@ -158,6 +158,15 @@ describe('WaitPanel', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('an answer comes with what was asked, and a question says it once', () => {
+    const question = { id: 'c1', text: '**Which** port?' };
+    const { unmount } = panel({ ...REVIEW, kind: 'question', text: question.text, question });
+    expect(screen.getAllByText(/port\?/)).toHaveLength(1);
+    unmount();
+    panel({ ...REVIEW, kind: 'answered', from: HEFESTO, text: '8901', question });
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent(/Hefesto answered.*Which port\?.*8901/);
+  });
+
   it('names the agent whose work it is, also when it is one of yours', async () => {
     panel({ ...REVIEW, from: { ...OSCAR, agent: HERMES } });
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('Done by Hermes · Oscar');

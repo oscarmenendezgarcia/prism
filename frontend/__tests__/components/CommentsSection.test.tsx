@@ -1,6 +1,6 @@
 /**
  * Unit tests for CommentsSection component.
- * Covers: empty state, note/question/answer rendering, threading, resolve toggle,
+ * Covers: empty state, note/question/answer rendering, threading,
  *         add-comment form (type selector, submit, ⌘↵ shortcut), disabled state.
  */
 
@@ -31,12 +31,6 @@ const QUESTION: Comment = {
   createdAt: '2026-04-16T11:00:00.000Z',
 };
 
-const RESOLVED_QUESTION: Comment = {
-  ...QUESTION,
-  id: 'c-q-resolved',
-  resolved: true,
-};
-
 const ANSWER: Comment = {
   id: 'c-a-1',
   author: 'user',
@@ -59,7 +53,6 @@ function makeProps(comments: Comment[] = [], overrides = {}) {
     taskId: 'task-1',
     comments,
     onCommentCreated: vi.fn().mockResolvedValue(undefined),
-    onCommentUpdated: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -75,11 +68,6 @@ describe('CommentsSection — empty state', () => {
     expect(screen.queryByText('No comments yet')).toBeNull();
     // Input is still present
     expect(screen.getByPlaceholderText(/write a comment/i)).toBeInTheDocument();
-  });
-
-  it('does not render unresolved badge when no questions exist', () => {
-    render(<CommentsSection {...makeProps()} />);
-    expect(screen.queryByTestId('unresolved-badge')).toBeNull();
   });
 
   it('renders the add-comment form', () => {
@@ -100,85 +88,19 @@ describe('CommentsSection — rendering comments', () => {
     expect(screen.queryByTestId('comment-type-badge')).toBeNull();
   });
 
-  it('renders an unresolved question with amber "question" badge', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.getByText('What is the SLA requirement?')).toBeInTheDocument();
-    // The type-badge pill (not the form type-selector button)
-    expect(screen.getByTestId('comment-type-badge')).toHaveTextContent('question');
+  it('says which is a question, answered or not, and offers nothing on it', () => {
+    render(<CommentsSection {...makeProps([QUESTION, { ...QUESTION, id: 'c-q-2', resolved: true }])} />);
+    expect(screen.getAllByTestId('comment-type-badge').map((badge) => badge.textContent)).toEqual(['Question', 'Question']);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('renders a resolved question with "resolved" badge', () => {
-    render(<CommentsSection {...makeProps([RESOLVED_QUESTION])} />);
-    // Badge switches to "resolved" text — not "question"
-    const badge = screen.getByTestId('comment-type-badge');
-    expect(badge).toHaveTextContent('resolved');
-    expect(badge).not.toHaveTextContent('question');
+  it('puts each answer under its question, whatever was said in between', () => {
+    const second: Comment = { ...QUESTION, id: 'c-q-2', text: 'And the budget?' };
+    render(<CommentsSection {...makeProps([QUESTION, NOTE, second, ANSWER, { ...ANSWER, id: 'c-a-2', parentId: 'c-q-2', text: 'None' }])} />);
+    expect(screen.getAllByTestId('comment-bubble').map((bubble) => bubble.lastElementChild!.lastElementChild!.textContent!.trim()))
+      .toEqual([QUESTION.text, ANSWER.text, NOTE.text, second.text, 'None']);
   });
 
-  it('renders an answer indented under its parent question', () => {
-    render(<CommentsSection {...makeProps([QUESTION, ANSWER])} />);
-    expect(screen.getByText('p99 < 200 ms')).toBeInTheDocument();
-  });
-
-});
-
-// ---------------------------------------------------------------------------
-// Unresolved question badge
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — unresolved badge', () => {
-  it('shows unresolved badge count when there are pending questions', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    const badge = screen.getByTestId('unresolved-badge');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('1 pending');
-  });
-
-  it('hides badge when all questions are resolved', () => {
-    render(<CommentsSection {...makeProps([RESOLVED_QUESTION])} />);
-    expect(screen.queryByTestId('unresolved-badge')).toBeNull();
-  });
-
-  it('counts only unresolved questions', () => {
-    render(<CommentsSection {...makeProps([QUESTION, RESOLVED_QUESTION])} />);
-    const badge = screen.getByTestId('unresolved-badge');
-    expect(badge).toHaveTextContent('1 pending');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Resolve toggle
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — resolve toggle', () => {
-  it('calls onCommentUpdated with resolved=true when the resolve button is clicked', async () => {
-    const onCommentUpdated = vi.fn().mockResolvedValue(undefined);
-    render(
-      <CommentsSection {...makeProps([QUESTION], { onCommentUpdated })} />,
-    );
-    const resolveBtn = screen.getByRole('button', { name: /^resolve$/i });
-    fireEvent.click(resolveBtn);
-    await waitFor(() => {
-      expect(onCommentUpdated).toHaveBeenCalledWith(QUESTION.id, { resolved: true });
-    });
-  });
-
-  it('calls onCommentUpdated with resolved=false when un-resolve button clicked', async () => {
-    const onCommentUpdated = vi.fn().mockResolvedValue(undefined);
-    render(
-      <CommentsSection {...makeProps([RESOLVED_QUESTION], { onCommentUpdated })} />,
-    );
-    const unResolveBtn = screen.getByRole('button', { name: /mark as unresolved/i });
-    fireEvent.click(unResolveBtn);
-    await waitFor(() => {
-      expect(onCommentUpdated).toHaveBeenCalledWith(RESOLVED_QUESTION.id, { resolved: false });
-    });
-  });
-
-  it('does not render resolve button for notes', () => {
-    render(<CommentsSection {...makeProps([NOTE])} />);
-    expect(screen.queryByRole('button', { name: /^resolve$/i })).toBeNull();
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -243,29 +165,6 @@ describe('CommentsSection — disabled state', () => {
     render(<CommentsSection {...makeProps([], { disabled: true })} />);
     const textarea = screen.getByRole('textbox', { name: /write a comment/i });
     expect(textarea).toBeDisabled();
-  });
-
-  it('hides the resolve button when disabled=true', () => {
-    render(<CommentsSection {...makeProps([QUESTION], { disabled: true })} />);
-    expect(screen.queryByRole('button', { name: /^resolve$/i })).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Questions of the old executor: shown, never answered here
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — questions of the old executor', () => {
-  it('offers no answer form, even under an open question', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.getByText(QUESTION.text)).toBeInTheDocument();
-    expect(screen.queryByTestId('answer-form')).toBeNull();
-    expect(screen.queryByRole('button', { name: /answer/i })).toBeNull();
-  });
-
-  it('offers only to comment: no Request changes', () => {
-    render(<CommentsSection {...makeProps([NOTE])} />);
-    expect(screen.queryByRole('button', { name: /request changes/i })).toBeNull();
   });
 });
 
