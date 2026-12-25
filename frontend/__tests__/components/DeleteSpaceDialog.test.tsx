@@ -186,7 +186,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     });
   });
 
-  it('disables both buttons while submitting', async () => {
+  it('neither button does anything while submitting, and the keyboard stays in the dialog', async () => {
     mockGetTotals.mockResolvedValue({ todo: 0, 'in-progress': 0, done: 0 });
     const mockDeleteSpace = vi.fn().mockReturnValue(new Promise(() => {}));
     useAppStore.setState({
@@ -196,12 +196,19 @@ describe('DeleteSpaceDialog — Delete action', () => {
     } as any);
 
     render(<DeleteSpaceDialog />);
-    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
+    const button = screen.getByRole('button', { name: /^delete$/i });
+    button.focus();
+    fireEvent.click(button);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: /deleting/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /cancel/i })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('button', { name: /deleting/i })).toHaveAttribute('aria-disabled', 'true');
     });
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(mockDeleteSpace).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().deleteSpaceDialog?.open).toBe(true);
   });
 
   it('re-enables submit button when deleteSpace throws', async () => {
@@ -219,7 +226,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^delete$/i })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /^delete$/i })).not.toHaveAttribute('aria-disabled');
     });
   });
 });

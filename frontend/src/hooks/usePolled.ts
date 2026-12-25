@@ -1,7 +1,7 @@
 /**
  * Something the server has, kept up to date while it is on screen: asked for at once, and again on
  * every poll of the board. An answer that nothing changed renders nothing. When one fails, what
- * was last seen stays, and the next poll tries again.
+ * was last seen stays, and the next poll tries again; but what was deleted does not stay.
  */
 
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -13,6 +13,8 @@ interface Held<T> {
   /** Null when it could not be read yet. */
   data: T | null;
   etag: string | null;
+  /** It was there, or was to be, and the server no longer has it. */
+  gone?: boolean;
 }
 
 interface PolledOptions {
@@ -25,13 +27,14 @@ interface PolledOptions {
 /**
  * @param key  What is asked for: another one starts over, and null asks for nothing and forgets.
  * @param read Asks for it, given the version that is already here.
- * @returns `failed` only while there is nothing to show because it could not be read.
+ * @returns `failed` only while there is nothing to show because it could not be read, and `gone`
+ *   when that is because the server says there is no such thing.
  */
 export function usePolled<T>(
   key: string | null,
   read: (etag: string | null) => Promise<Fresh<T>>,
   { paused = false, refreshOn }: PolledOptions = {},
-): { data: T | null; failed: boolean; refresh: () => void } {
+): { data: T | null; failed: boolean; gone: boolean; refresh: () => void } {
   const [held, setHeld] = useState<Held<T> | null>(null);
   // After a write, for example. What was on its way was asked before it, and is dropped.
   const [refreshes, refresh] = useReducer((n: number) => n + 1, 0);
@@ -53,8 +56,14 @@ export function usePolled<T>(
         if (!live || request < applied) return;
         applied = request;
         if (fresh) setHeld({ key, ...fresh });
-      } catch {
-        if (live) setHeld((now) => (now?.key === key ? now : { key, data: null, etag: null }));
+      } catch (err) {
+        if (!live) return;
+        const gone = (err as { status?: number }).status === 404;
+        if (gone) applied = Math.max(applied, request);
+        setHeld((now) => {
+          const stays = now?.key === key && (now.gone || !gone);
+          return stays ? now : { key, data: null, etag: null, gone };
+        });
       }
     };
     void ask();
@@ -66,5 +75,5 @@ export function usePolled<T>(
   }, [key, paused, refreshOn, refreshes]);
 
   const mine = held?.key === key ? held : null;
-  return { data: mine?.data ?? null, failed: mine !== null && mine.data === null, refresh };
+  return { data: mine?.data ?? null, failed: mine !== null && mine.data === null, gone: mine?.gone ?? false, refresh };
 }

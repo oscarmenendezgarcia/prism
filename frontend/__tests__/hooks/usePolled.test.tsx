@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { usePolled } from '../../src/hooks/usePolled';
-import type { Fresh } from '../../src/api/client';
+import { ApiError, type Fresh } from '../../src/api/client';
 
 const polls = new Set<() => void>();
 vi.mock('../../src/hooks/usePolling', () => ({
@@ -103,6 +103,22 @@ describe('usePolled', () => {
     read.mockRejectedValue(new Error('offline'));
     await poll();
     expect(result.current).toMatchObject({ data: 'uno', failed: false });
+  });
+
+  it('what the server no longer has does not stay, nor comes back with a late answer', async () => {
+    const answers: Array<{ resolve: (fresh: Fresh<string>) => void; reject: (err: unknown) => void }> = [];
+    const read = vi.fn(() => new Promise<Fresh<string>>((resolve, reject) => { answers.push({ resolve, reject }); }));
+    const { result } = renderHook(() => usePolled('a', read));
+    await act(async () => answers[0].resolve({ data: 'uno', etag: null }));
+    await poll();
+    await poll();
+    await act(async () => answers[2].reject(new ApiError('Not found', 404)));
+    await act(async () => answers[1].resolve({ data: 'uno', etag: null }));
+    expect(result.current).toMatchObject({ data: null, failed: true, gone: true });
+    // Without the network afterwards, it is no less gone.
+    await poll();
+    await act(async () => answers[3].reject(new Error('offline')));
+    expect(result.current.gone).toBe(true);
   });
 
   it('asks at once when what it hangs from changes', async () => {

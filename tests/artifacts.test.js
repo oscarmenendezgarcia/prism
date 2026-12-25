@@ -270,6 +270,7 @@ describe('artifacts of a space', () => {
     const refused = await api('DELETE', `${A}/${artifact.id}`);
     assert.equal(refused.status, 409);
     assert.equal(refused.json.error.code, 'ARTIFACT_IN_USE');
+    assert.match(refused.json.error.message, new RegExp(`${task.key}\\b`), 'it says which');
     await api('PUT', `/api/v1/spaces/default/tasks/${task.id}`, { body: { sourceArtifactId: null } });
     assert.equal((await api('DELETE', `${A}/${artifact.id}`)).status, 200);
     assert.equal((await api('GET', `${A}/${artifact.id}`)).status, 404);

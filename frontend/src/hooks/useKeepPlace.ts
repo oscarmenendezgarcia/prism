@@ -2,6 +2,7 @@
  * Keeps someone where they are in a list that changes on its own. The rows they are looking at stay
  * put when others come in or go above them (Safari has no scroll anchoring). The row that has the
  * keyboard keeps it when it goes to another group, where React makes it anew, and stays in sight.
+ * When that row is deleted, the list takes the keyboard, if it can (`tabIndex={-1}`).
  */
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
@@ -51,7 +52,7 @@ export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, order: stri
     if (scroller && still) scroller.scrollTop += still.el.getBoundingClientRect().top - still.top;
     if (!focused) return;
     const control = rootRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused.id)}"] button`);
-    if (document.activeElement === document.body) control?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) (control ?? rootRef.current)?.focus({ preventScroll: true });
     if (focused.inSight) control?.scrollIntoView({ block: 'nearest' });
   }, [order, rootRef]);
 }

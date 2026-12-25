@@ -158,6 +158,19 @@ describe('the page of a document, left open', () => {
     expect(column().getByTestId('artifact-progress')).toHaveTextContent('1 of 5 done');
   });
 
+  it('deleted by someone, says so and offers the way back, with nothing left to press on it', async () => {
+    await show(<ArtifactPage />);
+    fireEvent.click(screen.getByTestId('artifact-links-bar'));
+    vi.mocked(api.getArtifact).mockRejectedValue(new api.ApiError('Not found', 404, 'ARTIFACT_NOT_FOUND'));
+    await poll();
+    expect(screen.getByRole('alert')).toHaveTextContent('This artifact was deleted.');
+    expect(screen.getByTestId('artifact-page')).not.toHaveAttribute('inert');
+    expect(screen.queryByTestId('artifact-frame')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Download/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Back to Artifacts' }));
+    expect(useAppStore.getState().artifactPage).toBeNull();
+  });
+
   it('opened without the network, says so and opens by itself when it comes back', async () => {
     vi.mocked(api.getArtifact).mockRejectedValue(new Error('Failed to fetch'));
     await show(<ArtifactPage />);

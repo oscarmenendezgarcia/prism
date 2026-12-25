@@ -309,8 +309,8 @@ export interface ArtifactListItem extends Artifact {
 
 /** An artifact on its own page. */
 export interface ArtifactDetail extends Artifact {
-  /** Every version of its document, the last one first. */
-  versions: ArtifactVersion[];
+  /** Every version of its document, the last one first, with the issue that produced each. */
+  versions: Array<ArtifactVersion & { producer: ArtifactIssue | null }>;
   /** The issues that came from any of them, by number. */
   cards: { tasks: ArtifactCard[]; done: number; total: number };
   /** The issue that produced it, and the artifact that issue came from. */

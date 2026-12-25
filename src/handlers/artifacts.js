@@ -182,7 +182,9 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     });
   }
   if (method === 'DELETE') {
-    const result = artifacts.remove(spaceId, id);
+    const result = artifacts.remove(spaceId, id, {
+      allVersions: query.get('versions') === 'all', actor: readActor(req), actorMeta: readWorker(req),
+    });
     if (result.error) return sendFailure(res, result.error);
     return sendJSON(res, 200, result);
   }

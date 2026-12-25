@@ -18,6 +18,8 @@ export const BAR_BUTTON_IDLE = 'text-text-primary hover:bg-surface-variant';
 export const BAR_BUTTON_ON = 'bg-primary-container text-on-primary-container';
 /** At rest, one that is only an icon or a number. */
 export const BAR_BUTTON_QUIET = 'text-text-secondary hover:bg-surface-variant hover:text-text-primary';
+/** The same, for what deletes. */
+export const BAR_BUTTON_DANGER = 'text-text-secondary hover:bg-error-container hover:text-error';
 /** In the header: at rest; and darker under the pointer or with what it opens in sight. */
 export const BAR_BUTTON_FILLED = 'bg-surface-variant hover:bg-border aria-expanded:bg-border';
 

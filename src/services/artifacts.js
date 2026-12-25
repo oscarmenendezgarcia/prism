@@ -24,6 +24,8 @@ const DEFAULT_SPACE_COUNT = 2000;
 const DISK_RESERVE_BYTES = 64 * MB;
 /** How many a list returns at most: the newest, which is what anyone is looking for. */
 const LIST_LIMIT = 1000;
+/** How many issues a refusal names: enough to know which they are, and short enough to read. */
+const KEYS_SAID = 10;
 
 /**
  * A video is a screen recording or a short clip: 200 MB are 90 seconds of 1080p as an iPhone
@@ -184,7 +186,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     bySha: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.sha256 = ?`),
     // Other documents whose last version has this name.
     sameName: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.name = ? AND a.doc_id != ? AND n.id IS NULL ORDER BY a.created_at DESC`),
-    versions: db.prepare('SELECT id, name, version, created_by, created_at FROM artifacts WHERE doc_id = ? ORDER BY version DESC'),
+    versions: db.prepare(`SELECT a.id, a.name, a.version, a.created_by, a.created_at, a.task_id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
+      FROM artifacts a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN spaces s ON s.id = t.space_id WHERE a.doc_id = ? ORDER BY a.version DESC`),
     makeVersion: db.prepare('UPDATE artifacts SET doc_id = ?, version = ? WHERE id = ?'),
     // The last version of each document.
     list: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND n.id IS NULL ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
@@ -211,7 +214,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
       FROM tasks t JOIN artifacts sa ON sa.id = t.source_artifact_id WHERE t.space_id = ? GROUP BY sa.doc_id, t.status_id, t.column`),
     producers: db.prepare(`SELECT a.id AS artifact_id, t.id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
       FROM artifacts a JOIN tasks t ON t.id = a.task_id JOIN spaces s ON s.id = t.space_id WHERE a.space_id = ?`),
-    countCardsFrom: db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE space_id = ? AND source_artifact_id = ?'),
+    keysOfCardsFrom: db.prepare(`SELECT COALESCE(s.key || '-' || t.number, t.title) FROM tasks t JOIN spaces s ON s.id = t.space_id
+      WHERE t.source_artifact_id = ? ORDER BY t.number`).pluck(),
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
 
@@ -312,7 +316,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
       let row = stmts.bySha.get(spaceId, sha256);
       const created = !row;
       const previous = replaces ? stmts.get.get(spaceId, replaces) : null;
-      if (replaces && !previous) return fail('ARTIFACT_NOT_FOUND', `Artifact '${replaces}', the one to replace, is not one of this space.`);
+      if (replaces && !previous) return fail('ARTIFACT_NOT_FOUND', `Artifact '${replaces}', the one to replace, is not one of this space. It may have been deleted.`);
       // Sent twice, it already is the version it asks to be.
       const isNext = previous && row?.doc_id === previous.doc_id && row.version > previous.version;
       if (previous && !isNext) {
@@ -474,15 +478,34 @@ function createArtifacts({ db, getTask, recordHistory }) {
     });
   }
 
-  /** Delete an artifact that nothing comes from. Results go with it. */
-  function remove(spaceId, id) {
+  /**
+   * Delete an artifact that no task comes from, or its whole document. Each task that produced
+   * some of what goes keeps in its history that it was deleted, also when it made other versions.
+   *
+   * @param {string} spaceId
+   * @param {string} id - With allVersions, the last version of the document: whoever deletes it
+   *   has seen what there is, and a version added meanwhile does not go unseen.
+   * @param {{ allVersions?: boolean, actor?: string, actorMeta?: object }} [opts]
+   * @returns {{ deleted: object, versions: number } | { error: object }}
+   */
+  function remove(spaceId, id, { allVersions = false, actor, actorMeta } = {}) {
     return db.transaction(() => {
       const row = stmts.get.get(spaceId, id);
       if (!row) return fail('ARTIFACT_NOT_FOUND', `Artifact '${id}' not found.`);
-      const n = stmts.countCardsFrom.get(spaceId, id).n;
-      if (n > 0) return fail('ARTIFACT_IN_USE', `${n} task${n === 1 ? '' : 's'} came from this artifact. Unlink them first.`);
-      stmts.remove.run(spaceId, id);
-      return { deleted: rowToArtifact(row) };
+      if (allVersions && row.n_id != null) {
+        return fail('VERSION_CONFLICT', `This document has a newer version, ${row.n_version}. Look at it before deleting them all.`);
+      }
+      const going = allVersions ? stmts.versions.all(row.doc_id) : [row];
+      const keys = going.flatMap((version) => stmts.keysOfCardsFrom.all(version.id));
+      if (keys.length > 0) {
+        const more = keys.length > KEYS_SAID ? ` and ${keys.length - KEYS_SAID} more` : '';
+        return fail('ARTIFACT_IN_USE', `It cannot be deleted while issues come from it: ${keys.slice(0, KEYS_SAID).join(', ')}${more}. Unlink them first.`);
+      }
+      // A task shows one result for each document: the last version it made.
+      const results = new Map([...going].reverse().filter((version) => version.task_id).map((version) => [version.task_id, version.name]));
+      for (const [taskId, name] of results) recordHistory(taskId, actor, 'artifact', name, null, actorMeta);
+      for (const version of going) stmts.remove.run(spaceId, version.id);
+      return { deleted: rowToArtifact(row), versions: going.length };
     })();
   }
 
@@ -492,9 +515,10 @@ function createArtifacts({ db, getTask, recordHistory }) {
     get,
     setSource,
     documentText,
-    /** Every version of the document of an artifact, the last one first. */
+    /** Every version of the document of an artifact, the last one first, with the task that produced each. */
     versionsOf: ({ documentId }) => stmts.versions.all(documentId).map((row) => ({
       id: row.id, name: row.name, version: row.version, createdBy: row.created_by, createdAt: row.created_at,
+      producer: row.task_id ? taskOfRow({ ...row, id: row.task_id }) : null,
     })),
     cardsFrom,
     producerOf,

@@ -8,6 +8,11 @@ leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did
 convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
 
 ### Added
+- **An artifact can be deleted in Prism**, by an admin, from its page and on a computer from the
+  library too. Prism asks first, and says how many versions go and which issues it is the result of:
+  they stay, and their history says who deleted it. One that issues come from is not deleted, and
+  the dialog lists them, to open and unlink. Whoever had it open is told. `DELETE …/artifacts/:id`
+  still deletes one version; with `?versions=all`, the whole document. (PB-82)
 - **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by
   a person or an agent and watched in Prism. MP4, MOV and WebM, up to 200 MB; everything else stays
   at 5 MB. It is a kind like the others, with its versions, its source and result, and its

@@ -45,6 +45,8 @@ describe('IssueHistory — lines', () => {
     ['parentId', 'WEB-1', 'WEB-2', 'You changed parent WEB-1 → WEB-2'],
     ['parentId', 'WEB-1', null, 'You changed parent WEB-1 to none'],
     ['dependsOn', null, 'WEB-3, WEB-4', 'You changed dependencies WEB-3, WEB-4'],
+    ['artifact', null, 'plan.md', 'You added the result plan.md'],
+    ['artifact', 'plan.md', null, 'You deleted the result plan.md'],
     ['somethingNew', 'x', 'y', 'You changed somethingNew x → y'],
   ])('%s from %s to %s', async (field, oldValue, newValue, expected) => {
     expect(await lineFor(entry(field, oldValue, newValue))).toBe(expected);

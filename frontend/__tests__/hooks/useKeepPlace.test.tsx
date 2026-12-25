@@ -15,7 +15,7 @@ function List({ groups }: { groups: Record<string, string[]> }) {
   useKeepPlace(root, JSON.stringify(groups));
   return (
     <div data-testid="box" style={{ overflowY: 'auto' }}>
-      <div ref={root}>
+      <div ref={root} tabIndex={-1} data-testid="list">
         {Object.entries(groups).map(([name, ids]) => (
           <ul key={name}>{ids.map((id) => <li key={id} data-id={id}><button type="button">{id}</button></li>)}</ul>
         ))}
@@ -84,5 +84,12 @@ describe('useKeepPlace', () => {
     screen.getByLabelText('other').focus();
     view.rerender(<><input aria-label="other" /><List groups={{ todo: ['b', 'a'], done: [] }} /></>);
     expect(screen.getByLabelText('other')).toHaveFocus();
+  });
+
+  it('when the row with the keyboard is deleted, the list takes it', () => {
+    const view = render(<List groups={{ todo: ['a', 'b'] }} />);
+    screen.getByRole('button', { name: 'a' }).focus();
+    view.rerender(<List groups={{ todo: ['b'] }} />);
+    expect(screen.getByTestId('list')).toHaveFocus();
   });
 });

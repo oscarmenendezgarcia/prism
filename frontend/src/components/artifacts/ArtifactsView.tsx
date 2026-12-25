@@ -8,13 +8,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
+import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit } from '@/stores/useAuthStore';
+import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
 import { artifactKind, formatBytes } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
@@ -72,8 +73,12 @@ export function ArtifactsView() {
   const pageOpen = useAppStore((s) => s.artifactPage !== null);
   const openArtifact = useAppStore((s) => s.openArtifact);
   const canEdit = useCanEdit();
+  const canDelete = useIsAdmin();
   const [filter, setFilter] = useState<Filter>('all');
   const [progress, setProgress] = useState<number | null>(null);
+  // The one to delete stays while its dialog goes away.
+  const [doomed, setDoomed] = useState<ArtifactListItem | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   // The page of one covers it. Again on coming back: issues may have been made from it, or moved on.
@@ -97,7 +102,7 @@ export function ArtifactsView() {
 
   return (
     // The page's margin on the scroller; the content keeps its width on a wide screen.
-    <div ref={root} className="h-full overflow-y-auto px-page" data-testid="artifacts-view">
+    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto px-page focus:outline-hidden" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* What to show, how much there is, and adding one */}
@@ -165,6 +170,7 @@ export function ArtifactsView() {
                     <th scope="col" className="w-[34%] px-4 py-3 font-semibold">Linked issues</th>
                     <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Added by</th>
                     <th scope="col" className="w-[13%] px-4 py-3 font-semibold">Added</th>
+                    {canDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -174,7 +180,7 @@ export function ArtifactsView() {
                       data-id={artifact.id}
                       onClick={() => open(artifact)}
                       data-testid="artifact-row"
-                      className="border-b border-border-subtle last:border-b-0 cursor-pointer hover:bg-surface-sunken transition-colors duration-fast"
+                      className="group border-b border-border-subtle last:border-b-0 cursor-pointer hover:bg-surface-sunken transition-colors duration-fast"
                     >
                       <td className="px-4 py-3">
                         <span className="flex items-center gap-3 min-w-0">
@@ -197,6 +203,15 @@ export function ArtifactsView() {
                       <td className="px-4 py-3 text-xs text-text-secondary whitespace-nowrap">
                         <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>{formatRelativeTime(artifact.createdAt)}</time>
                       </td>
+                      {canDelete && (
+                        <td className="pr-3">
+                          <DeleteArtifactButton
+                            name={artifact.name}
+                            onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
+                            className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -230,6 +245,15 @@ export function ArtifactsView() {
           </>
         )}
         {shown?.truncated && <p className="text-xs text-text-tertiary text-center">The newest {artifacts.length}. Older ones are not listed.</p>}
+        {doomed && (
+          <DeleteArtifactDialog
+            key={doomed.id}
+            artifact={doomed}
+            open={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            onDeleted={() => { setDeleteOpen(false); refresh(); }}
+          />
+        )}
       </div>
     </div>
   );
