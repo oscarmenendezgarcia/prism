@@ -100,7 +100,7 @@ describe('personal tokens', () => {
     assert.equal(seen.secret, undefined);
     assert.equal(seen.token_hash, undefined);
 
-    const db = new (require('better-sqlite3'))(path.join(t.root, 'data', 'prism.db'), { readonly: true });
+    const db = new (require('better-sqlite3'))(path.join(t.root, 'data', 'prism-2.db'), { readonly: true });
     assert.ok(!JSON.stringify(db.prepare('SELECT * FROM api_tokens').all()).includes(secret));
     db.close();
 
@@ -169,7 +169,7 @@ describe('personal tokens', () => {
 
   test('an expired one stops', async () => {
     const { secret, id } = await make(t.member);
-    const db = new (require('better-sqlite3'))(path.join(t.root, 'data', 'prism.db'));
+    const db = new (require('better-sqlite3'))(path.join(t.root, 'data', 'prism-2.db'));
     db.prepare(`UPDATE api_tokens SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?`).run(id);
     db.close();
     assert.equal((await t.api('GET', url, { token: secret })).status, 401);

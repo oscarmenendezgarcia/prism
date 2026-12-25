@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+**2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way
+to bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
+leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did open that file and
+convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
+
 ### Added
 - **`prism doctor` checks the connection of an agent.** With `--url` and `--token-file`, or the
   variables the MCP server reads, it says whether that Prism answers, whether the token is valid
@@ -82,6 +87,10 @@
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **A port in use stops the start before anything else.** `prism start` opened the database first, and with
+  a 1.7 on that port it converted its data under it. Now it says that the port is taken, ends, and makes or
+  touches no file. `prism init` says it at once too, and that a 1.x is running in the same folder, where it
+  waited for 6 seconds or said that Prism was already running. (PB-75)
 - **An agent reaches a Prism behind HTTPS, encrypted.** With an `https://` address the MCP server
   spoke plain `http` to port 80, with the agent's token in the request. It now goes over TLS, checks
   the certificate and never falls back to `http`. If an agent of yours was set up with an `https://`
@@ -123,6 +132,10 @@
   it in. An issue in review no longer goes back either when its agent goes quiet. (PB-39)
 - **The MCP server says the right version.** `serverInfo.version` comes from the package, not
   a number written in the code (it said 2.3.0 in 2.0.0-beta.1). (PB-12)
+
+### Removed
+- **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`, and the script that
+  changed the card types of 1.2. (PB-75)
 
 ## [2.0.0-beta.1] — 2026-12-10
 

@@ -983,8 +983,7 @@ function isEnabled() {
 }
 
 /**
- * Pick up where the last server left off, when the executor is on. Runs from the pipeline versions end here: they
- * stay on record, but nothing can continue them.
+ * Pick up where the last server left off, when the executor is on.
  *
  * @param {string} dataDir
  * @param {object} store
@@ -996,14 +995,9 @@ function init(dataDir, store) {
   fs.mkdirSync(process.env.PIPELINE_RUNS_DIR || path.join(dataDir, 'runs'), { recursive: true });
 
   const workingDirs = new Set();
-  const stopped = [];
   for (const stored of store.listActiveRuns()) {
     try {
       if (stored.workingDirectory) workingDirs.add(stored.workingDirectory);
-      if (!isTaskRun(stored)) {
-        stopped.push(...endOldRun(stored));
-        continue;
-      }
       recoverRun(stored);
     } catch (err) {
       log('run.recover_error', { runId: stored.runId, message: err.message });
@@ -1011,9 +1005,7 @@ function init(dataDir, store) {
   }
 
   if (workingDirs.size > 0) {
-    // After the old agents exit, since the sweep saves and removes their worktrees.
-    const sweep = Promise.all(stopped.map(waitForExit))
-      .then(() => worktreeManager.reapOrphans(dataDir, [...workingDirs], store))
+    const sweep = worktreeManager.reapOrphans(dataDir, [...workingDirs], store)
       .catch((err) => {
         log('worktree.error', { op: 'reap_orphans', message: err.message });
       })
@@ -1022,23 +1014,6 @@ function init(dataDir, store) {
       });
     startupSweep = sweep;
   }
-}
-
-/**
- * End a run from a pipeline version, along with an agent of it that survived the upgrade.
- *
- * @param {object} run
- * @returns {number[]} The process groups signalled.
- */
-function endOldRun(run) {
-  const pids = !run.worktree ? [] : (run.stageStatuses ?? [])
-    .filter((stage) => stage.status === 'running')
-    .map((stage) => killLeftover(run, stage.pid))
-    .filter(Boolean);
-  run.status = 'interrupted';
-  writeRun(run);
-  log('run.legacy_interrupted', { runId: run.runId });
-  return pids;
 }
 
 function recoverRun(run) {

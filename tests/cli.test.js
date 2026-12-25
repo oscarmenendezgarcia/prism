@@ -133,7 +133,7 @@ describe('bin/cli.js', () => {
       });
       assert.equal(result.status, 0, result.stderr);
       assert.match(result.stdout, new RegExp(`ready on port ${port}`));
-      assert.ok(fs.existsSync(path.join(tmp, 'prism.db')), 'the server must open its database in --data-dir');
+      assert.ok(fs.existsSync(path.join(tmp, 'prism-2.db')), 'the server must open its database in --data-dir');
     } finally {
       const pidFile = path.join(tmp, 'prism.pid');
       if (fs.existsSync(pidFile)) {

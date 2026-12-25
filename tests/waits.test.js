@@ -311,7 +311,7 @@ describe('waiting for an answer', () => {
     assert.ok(!(await filtered()).includes(card.key), 'it waits for no answer');
     assert.ok((await t.history(card)).some((h) => h.join() === 'Iris,blocked,process,The tests to finish'));
     // An older Prism reads it as a question to any person: more than needed, never less.
-    const db = new Database(path.join(t.dataDir, 'prism.db'), { readonly: true });
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'), { readonly: true });
     assert.deepEqual(db.prepare('SELECT kind, member_id, member_name FROM task_waits WHERE task_id = ?').raw().get(card.id), ['question', null, 'process']);
     db.close();
 
@@ -397,7 +397,7 @@ describe('what waits does not come loose', () => {
     const idle = async () => (await t.ana.ok('GET', `/spaces/${t.space.id}/issues?idleDays=3&sort=key&dir=asc`)).tasks.map((x) => x.title);
     const back = await t.inReview('Sent back');
     await t.hefesto.ok('POST', t.at(back, '/answer'), { approved: false, text: 'No' });
-    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
     db.exec("UPDATE tasks SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE task_history SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE comments SET created_at = '2026-01-01T00:00:00.000Z'");
     db.close();
     const found = await idle();
@@ -572,7 +572,7 @@ describe('which agent it was', () => {
 
   test('what does not say which agent it was, from before, is for the member and all her agents', async () => {
     const card = await sentBack(hermes, 'From before');
-    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
     db.prepare('UPDATE task_waits SET member_harness = NULL, from_harness = NULL WHERE task_id = ?').run(card.id);
     db.close();
     assert.deepEqual((await t.see(card)).waitingFor.member, { id: nina.id, name: 'Nina', agent: null });
@@ -586,7 +586,7 @@ describe('data from before', () => {
   test('the table of an older version gets its columns, and what waited goes on', async () => {
     const t = await team();
     const card = await t.inReview('Waiting since before');
-    const file = path.join(t.dataDir, 'prism.db');
+    const file = path.join(t.dataDir, 'prism-2.db');
     const db = new Database(file);
     for (const column of ['member_harness', 'member_label', 'from_harness', 'from_label']) db.exec(`ALTER TABLE task_waits DROP COLUMN ${column}`);
     for (const start of [1, 2]) {
@@ -603,7 +603,7 @@ describe('data from before', () => {
     const t = await team();
     const [review, question, kept] = [await t.inReview('Review'), await t.taken('Question'), await t.inReview('Kept')];
     await t.iris.ok('POST', t.at(question, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
-    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
     db.prepare("UPDATE tasks SET column = 'done', status_id = 'done' WHERE id = ?").run(review.id);
     db.prepare('DELETE FROM task_claims WHERE task_id = ?').run(question.id);
     require('../src/services/waits').addWaitsSchema(db);
@@ -616,7 +616,7 @@ describe('data from before', () => {
     const t = await team();
     const card = await t.taken('Old block');
     await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which key?' });
-    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
     db.exec('DROP TABLE task_waits');
     const before = db.prepare('SELECT id, status_id, column, assigned, updated_at FROM tasks').all();
     db.close();
@@ -631,7 +631,7 @@ describe('data from before', () => {
       assert.deepEqual([waitingFor.kind, waitingFor.member, waitingFor.from.agent.name, waitingFor.from.name, waitingFor.text], ['question', null, 'Codex', 'Iris', 'Which key?'], `start ${run}`);
       store.close();
     }
-    const again = new Database(path.join(t.dataDir, 'prism.db'));
+    const again = new Database(path.join(t.dataDir, 'prism-2.db'));
     assert.deepEqual(again.prepare('SELECT id, status_id, column, assigned, updated_at FROM tasks').all(), before);
     assert.equal(again.prepare('SELECT COUNT(*) AS n FROM task_waits').get().n, 1);
     again.close();

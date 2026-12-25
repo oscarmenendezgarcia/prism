@@ -172,7 +172,7 @@ test('artifacts from before versions are each the first of their document', () =
     old.upsertSpace({ id: 's', name: 'S', key: 'S', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
     const { artifact } = old.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('a'), createdBy: 'Pam' });
     old.close();
-    const db = new Database(path.join(dir, 'prism.db'));
+    const db = new Database(path.join(dir, 'prism-2.db'));
     db.exec('DROP INDEX idx_artifacts_doc; ALTER TABLE artifacts DROP COLUMN doc_id; ALTER TABLE artifacts DROP COLUMN version');
     db.close();
     const store = createStore(dir);

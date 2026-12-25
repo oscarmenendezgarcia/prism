@@ -696,7 +696,7 @@ describe('the lease', () => {
   test('a claim left on a done issue by an older Prism ends without moving it', async () => {
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
     const [quiet, released] = [await t.issue('Left, quiet'), await t.issue('Left, released')];
-    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
     try {
       for (const task of [quiet, released]) {
         await agent.call('POST', t.url(task, '/claim'), { body: {} });

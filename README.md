@@ -13,8 +13,8 @@
 
 </div>
 
-> **Prism 2.0 is in beta.** It is a new install: there is no migration from 1.x. 1.7 stays on npm
-> as `prism-kanban@1`. What changed: [`CHANGELOG.md`](CHANGELOG.md).
+> **Prism 2.0 is in beta.** It does not open the data of 1.x: it starts from scratch, and leaves the old
+> database as it was. What changed: [`CHANGELOG.md`](CHANGELOG.md).
 
 Prism is an issue tracker you run yourself. People and agents work the same board. An agent
 from Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor, Gemini CLI or any other harness
@@ -79,7 +79,7 @@ A harness without MCP uses the REST API with `Authorization: Bearer <token>`. Th
 |----------|---------|---|
 | `PORT` | `3000` | HTTP port (`--port`) |
 | `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
-| `DATA_DIR` | [see installation](docs/installation.md#data-directory) | Where `prism.db` lives (`--data-dir`) |
+| `DATA_DIR` | [see installation](docs/installation.md#data-directory) | Where the database lives (`--data-dir`) |
 | `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy |
 | `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |

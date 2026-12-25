@@ -71,7 +71,7 @@ The first run prints a link to create the admin account (the code is also in `<d
 ## Stack
 
 - **Backend:** Node.js native HTTP (no framework) — `server.js`
-- **Persistence:** SQLite — `data/prism.db` (via `better-sqlite3`). Auto-migrated from JSON on first run. Managed by `src/services/store.js` + `src/services/migrator.js`.
+- **Persistence:** SQLite — `data/prism-2.db` (via `better-sqlite3`), managed by `src/services/store.js`. `prism.db` is of a 1.x, never touched, or of 2.0.0-beta.1, opened where it is: `src/utils/databaseFile.js` decides.
 - **Frontend:** React 19 + TypeScript + Tailwind CSS v4 + Vite + Zustand (`frontend/`)
 - **Build output:** `dist/` (served by backend in production)
 - **Frontend tests:** `cd frontend && npm test` (Vitest + React Testing Library)

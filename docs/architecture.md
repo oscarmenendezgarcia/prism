@@ -6,8 +6,9 @@
 
 - **Backend:** Node.js native HTTP, no framework — `server.js`, routes in `src/routes/index.js`,
   handlers in `src/handlers/`
-- **Persistence:** SQLite via `better-sqlite3`, one file: `<dataDir>/prism.db` —
-  `src/services/store.js`
+- **Persistence:** SQLite via `better-sqlite3`, one file: `<dataDir>/prism-2.db` —
+  `src/services/store.js`. `prism.db` is of a 1.x, and is left alone, or of the first beta of 2.0,
+  and is opened (`src/utils/databaseFile.js`)
 - **Frontend:** React 19 + TypeScript + Tailwind CSS v4 + Vite + Zustand (`frontend/`), built
   into `dist/` and served by the backend
 - **MCP server:** `mcp/mcp-server.js` (stdio), a client of the REST API through

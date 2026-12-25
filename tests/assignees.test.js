@@ -17,8 +17,6 @@ const os   = require('os');
 const path = require('path');
 
 const { startServer } = require('../server');
-const { createStore } = require('../src/services/store');
-const { agentFromOldName } = require('../src/utils/agents');
 
 const PASSWORD = 'correct horse battery';
 
@@ -171,7 +169,7 @@ describe('assigning', () => {
 
   test('a name from before accounts stays until someone says who it was', async () => {
     const issue = (await create()).json;
-    const db = new (require('better-sqlite3'))(path.join(root, 'data', 'prism.db'));
+    const db = new (require('better-sqlite3'))(path.join(root, 'data', 'prism-2.db'));
     db.prepare('UPDATE tasks SET assigned = ? WHERE id = ?').run(JSON.stringify('Beatriz'), issue.id);
     db.close();
 
@@ -189,49 +187,6 @@ describe('assigning', () => {
 
     assert.equal((await api('GET', `${url}/${issue.id}`, { cookie: member })).json.assigned, 'Bea Ruiz');
     assert.deepEqual((await api('GET', '/api/v1/assignees/unlinked', { cookie: admin })).json, []);
-  });
-});
-
-describe('upgrading', () => {
-  for (const [old, agent] of [
-    ['Claude Code', 'claude'], ['claude-code', 'claude'], ['claude', 'claude'], ['developer-agent', 'claude'], ['Sonnet', 'claude'],
-    ['opencode', 'opencode'], ['Hermes', 'hermes'], ['pi', 'pi'],
-    ['Ana López', null], ['Piero', null], ['agent smith', null], ['Sales Agent', null], ['Bond-Agent', null], ['Pi', null], [5, null], [['claude'], null],
-  ]) {
-    test(`"${old}" means ${agent ?? 'a person'}`, () => assert.equal(agentFromOldName(old), agent));
-  }
-
-  test('names the agents in old issues by their id, once, and leaves people alone', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-upgrade-'));
-    try {
-      const first = createStore(dir);
-      first.close();
-      const db = new (require('better-sqlite3'))(path.join(dir, 'prism.db'));
-      const add = db.prepare(`INSERT INTO tasks (id, space_id, column, status_id, number, title, type, assigned, rank, created_at, updated_at) VALUES (?, 'default', 'todo', 'todo', ?, 't', 'chore', ?, 1, 'x', 'x')`);
-      db.pragma('foreign_keys = OFF');
-      db.prepare(`INSERT OR IGNORE INTO spaces (id, name, created_at, updated_at) VALUES ('default', 'G', 'x', 'x')`).run();
-      add.run('a', 1, JSON.stringify('Claude Code'));
-      add.run('b', 2, JSON.stringify('Ana López'));
-      add.run('c', 3, JSON.stringify('developer-agent'));
-      db.prepare(`UPDATE tasks SET assigned = 'not json' WHERE id = 'b'`).run();
-      add.run('d', 4, JSON.stringify('Sales Agent'));
-      add.run('e', 5, JSON.stringify('Ana López'));
-      db.pragma('user_version = 3');
-      db.close();
-
-      const store = createStore(dir);
-      store.close();
-      const after = new (require('better-sqlite3'))(path.join(dir, 'prism.db'), { readonly: true });
-      const assigned = (id) => JSON.parse(after.prepare('SELECT assigned FROM tasks WHERE id = ?').get(id).assigned);
-      assert.equal(assigned('a'), 'claude');
-      assert.equal(assigned('e'), 'Ana López');
-      assert.equal(assigned('d'), 'Sales Agent');
-      assert.equal(after.prepare(`SELECT assigned FROM tasks WHERE id = 'b'`).get().assigned, 'not json');
-      assert.equal(assigned('c'), 'claude');
-      after.close();
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

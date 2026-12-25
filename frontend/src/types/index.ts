@@ -70,8 +70,7 @@ export interface AttachmentContent {
 }
 
 /**
- * Semantic task type — v1.2.0.
- * Replaces the legacy 'task' | 'research' enum (see scripts/migrate-card-types.js).
+ * Semantic task type.
  */
 export type TaskType = 'feature' | 'bug' | 'tech-debt' | 'chore' | 'epic';
 

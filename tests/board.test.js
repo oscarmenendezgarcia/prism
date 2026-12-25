@@ -775,7 +775,7 @@ describe('the store does not read the whole space to draw a board', () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-board-plan-'));
     const store = createStore(dataDir);
     const Database = require('better-sqlite3');
-    const db = new Database(path.join(dataDir, 'prism.db'), { readonly: true });
+    const db = new Database(path.join(dataDir, 'prism-2.db'), { readonly: true });
     try {
       const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map((r) => r.name);
       for (const name of ['idx_tasks_board', 'idx_tasks_parent_progress', 'idx_tasks_epics']) assert.ok(indexes.includes(name), name);

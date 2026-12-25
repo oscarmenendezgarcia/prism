@@ -9,12 +9,11 @@
  *
  * Usage:
  *   const { createStore } = require('./store');
- *   const store = createStore(dataDir);       // opens/creates data/prism.db
+ *   const store = createStore(dataDir);       // opens/creates its database (utils/databaseFile.js)
  *   const store = createStore(':memory:');    // in-memory DB for unit tests
  */
 
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
@@ -23,7 +22,7 @@ const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
-const { agentFromOldName } = require('../utils/agents');
+const { locateDatabase, startsFromScratch } = require('../utils/databaseFile');
 const { currentActor } = require('../utils/requestActor');
 
 /** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
@@ -31,6 +30,9 @@ const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 
 const { FILTER_JOINS, LAST_ACTIVITY, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
 const DEFAULT_PRIORITY = 'medium';
+
+/** Bumped when a version changes what the data means. */
+const SCHEMA_VERSION = 5;
 
 /** A new space's statuses. Their ids stay when renamed: the API and agents use them. */
 const DEFAULT_STATUSES = [
@@ -60,6 +62,12 @@ CREATE TABLE IF NOT EXISTS spaces (
   project_claude_md TEXT,
   agent_nicknames   TEXT,
   folio_backend     TEXT,
+  stage_models      TEXT,
+  hooks             TEXT,
+  pinned            INTEGER NOT NULL DEFAULT 0,
+  pinned_rank       INTEGER,
+  key               TEXT,
+  next_number       INTEGER NOT NULL DEFAULT 1,
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL
 );
@@ -74,8 +82,17 @@ CREATE TABLE IF NOT EXISTS tasks (
   assigned    TEXT,
   pipeline    TEXT,
   attachments TEXT,
-  comments    TEXT,
-  arc         TEXT,
+  stage_models TEXT,
+  depends_on  TEXT,
+  rank        REAL DEFAULT 0,
+  number      INTEGER,
+  status_id   TEXT,
+  priority    TEXT NOT NULL DEFAULT '${DEFAULT_PRIORITY}',
+  labels      TEXT,
+  parent_id   TEXT,
+  due_date    TEXT,
+  estimate    REAL,
+  created_by  TEXT,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL
 );
@@ -125,14 +142,7 @@ CREATE TRIGGER IF NOT EXISTS tasks_fts_update AFTER UPDATE ON tasks BEGIN
   INSERT INTO tasks_fts(rowid, title, description)
     VALUES (new.rowid, new.title, COALESCE(new.description, ''));
 END;
-`;
 
-/** How many cards a column shows until asked for more, and how much of a description a card gets. */
-const BOARD_DEFAULT_LIMIT = 100;
-const BOARD_DONE_LIMIT = 50;
-const BOARD_DESCRIPTION_CHARS = 400;
-
-const ISSUE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS statuses (
   space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
   id       TEXT NOT NULL,
@@ -158,6 +168,7 @@ CREATE TABLE IF NOT EXISTS comments (
   parent_id      TEXT,
   resolved       INTEGER NOT NULL DEFAULT 0,
   change_request INTEGER NOT NULL DEFAULT 0,
+  author_id      TEXT,
   created_at     TEXT NOT NULL,
   updated_at     TEXT
 );
@@ -194,6 +205,11 @@ CREATE INDEX IF NOT EXISTS idx_tasks_board         ON tasks(space_id, status_id,
 CREATE INDEX IF NOT EXISTS idx_tasks_parent_progress ON tasks(parent_id, space_id, column);
 CREATE INDEX IF NOT EXISTS idx_tasks_epics         ON tasks(space_id) WHERE type = 'epic';
 `;
+
+/** How many cards a column shows until asked for more, and how much of a description a card gets. */
+const BOARD_DEFAULT_LIMIT = 100;
+const BOARD_DONE_LIMIT = 50;
+const BOARD_DESCRIPTION_CHARS = 400;
 
 // ---------------------------------------------------------------------------
 // JSON column helpers
@@ -424,67 +440,6 @@ function statusSlug(name, isTaken) {
 // Upgrades
 // ---------------------------------------------------------------------------
 
-/**
- * Bumped when a version changes what the data means.
- * 2: pipelines and Folio retired. 3: tasks became issues. 4: accounts. 5: agents as assignees.
- */
-const SCHEMA_VERSION = 5;
-const ISSUES_SCHEMA_VERSION = 3;
-
-/**
- * Keep a copy of a database from before an upgrade, once, so someone going back has their
- * data as it was. A new database has nothing to keep, and a backup that fails stops the
- * upgrade rather than risk the data.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} dbPath
- */
-function backUpBeforeUpgrade(db, dbPath) {
-  const version = db.pragma('user_version', { simple: true });
-  if (dbPath === ':memory:' || version >= SCHEMA_VERSION) return;
-
-  const hasData = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'spaces'").get();
-  if (hasData) {
-    const backupPath = `${dbPath}.before-v${Math.max(version + 1, 2)}`;
-    // Written aside and renamed, so that what has this name is always a whole copy.
-    if (!fs.existsSync(backupPath) || fs.statSync(backupPath).size === 0) {
-      const partial = `${backupPath}.partial`;
-      fs.rmSync(partial, { force: true });
-      db.prepare('VACUUM INTO ?').run(partial);
-      fs.chmodSync(partial, 0o600);
-      fs.renameSync(partial, backupPath);
-      console.log(`[store] upgrade: kept a copy of the database in ${backupPath}`);
-    }
-  }
-}
-
-/**
- * Add what an issue needs: columns, then the tables that hang from them.
- * Safe to run on every start.
- *
- * @param {import('better-sqlite3').Database} db
- */
-function addIssueSchema(db) {
-  addColumns(db, 'spaces', { key: 'TEXT', next_number: 'INTEGER NOT NULL DEFAULT 1' });
-  addColumns(db, 'tasks', {
-    number:    'INTEGER',
-    status_id: 'TEXT',
-    priority:  `TEXT NOT NULL DEFAULT '${DEFAULT_PRIORITY}'`,
-    labels:    'TEXT',
-    parent_id: 'TEXT',
-    due_date:  'TEXT',
-    estimate:  'REAL',
-  });
-  db.exec(ISSUE_SCHEMA_SQL);
-}
-
-/** Who created an issue or wrote a comment, for those that have someone to say so. */
-function addAccountColumns(db) {
-  const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
-  if (!has('tasks', 'created_by')) db.exec('ALTER TABLE tasks ADD COLUMN created_by TEXT');
-  if (!has('comments', 'author_id')) db.exec('ALTER TABLE comments ADD COLUMN author_id TEXT');
-}
-
 /** What an external agent needs: its kind of token, the claim it holds, and who signs what. */
 function addAgentSchema(db) {
   // The access of a token has a CHECK that cannot change, so a kind is a column of its own.
@@ -567,110 +522,6 @@ function addCommandBarSchema(db) {
   }
 }
 
-/** Assignees were free text. Those that meant an agent now say which one, the same way. */
-function nameAgentsByTheirId(db) {
-  const setAssigned = db.prepare('UPDATE tasks SET assigned = ? WHERE assigned = ?');
-  for (const { assigned } of db.prepare('SELECT DISTINCT assigned FROM tasks WHERE assigned IS NOT NULL').all()) {
-    let name;
-    try {
-      name = JSON.parse(assigned);
-    } catch {
-      continue; // Not what this app writes. It stays as it is.
-    }
-    const agent = agentFromOldName(name);
-    if (agent) setAssigned.run(JSON.stringify(agent), assigned);
-  }
-}
-
-/**
- * Turn tasks into issues: number them by creation order, give each space its statuses,
- * make every arc an epic holding its tasks, and move comments to their own table.
- * All of it commits together, along with the version, so a crash leaves the old data whole.
- *
- * @param {import('better-sqlite3').Database} db
- */
-function migrateToIssues(db) {
-  const insertStatus  = db.prepare('INSERT OR IGNORE INTO statuses (space_id, id, name, category, position) VALUES (?, ?, ?, ?, ?)');
-  const insertKey     = db.prepare('INSERT INTO space_keys (key, space_id) VALUES (?, ?)');
-  const setSpace      = db.prepare('UPDATE spaces SET key = ?, next_number = ? WHERE id = ?');
-  const setNumber     = db.prepare('UPDATE tasks SET number = ?, status_id = column WHERE id = ?');
-  const insertComment = db.prepare(`
-    INSERT INTO comments (id, task_id, author, text, type, parent_id, resolved, change_request, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const isKeyTaken = (key) => !!db.prepare('SELECT 1 FROM space_keys WHERE key = ?').get(key);
-  const seenComments = new Set();
-
-  db.transaction(() => {
-    // These updates go through the search index's triggers, which fail if it is out of step.
-    db.exec("INSERT INTO tasks_fts(tasks_fts) VALUES ('rebuild')");
-
-    for (const space of db.prepare('SELECT id, name, key FROM spaces ORDER BY created_at, rowid').all()) {
-      const key = space.key ?? suggestKey(space.name, isKeyTaken);
-      if (!space.key) insertKey.run(key, space.id);
-      DEFAULT_STATUSES.forEach((status, i) => insertStatus.run(space.id, status.id, status.name, status.category, i));
-
-      const tasks = db.prepare('SELECT * FROM tasks WHERE space_id = ? ORDER BY created_at, rowid').all(space.id);
-      let number = 0;
-      for (const task of tasks) {
-        setNumber.run(++number, task.id);
-
-        let comments = [];
-        try {
-          comments = task.comments ? JSON.parse(task.comments) : [];
-        } catch {
-          comments = null;
-        }
-        // Anything but a list of comments stays in the old column, where it can still be read.
-        const readable = Array.isArray(comments)
-          && comments.every((c) => c && typeof c === 'object' && typeof c.text === 'string');
-        if (!readable) {
-          console.warn(`[store] upgrade: task ${task.id} has unreadable comments, left as they were`);
-          continue;
-        }
-        for (const comment of comments) {
-          const id = comment.id && !seenComments.has(comment.id) ? comment.id : crypto.randomUUID();
-          seenComments.add(id);
-          insertComment.run(
-            id, task.id,
-            typeof comment.author === 'string' ? comment.author : 'unknown',
-            comment.text,
-            typeof comment.type === 'string' ? comment.type : 'note',
-            typeof comment.parentId === 'string' ? comment.parentId : null,
-            comment.resolved ? 1 : 0, comment.changeRequest ? 1 : 0,
-            typeof comment.createdAt === 'string' ? comment.createdAt : task.created_at,
-            typeof comment.updatedAt === 'string' ? comment.updatedAt : null,
-          );
-        }
-        db.prepare('UPDATE tasks SET comments = NULL WHERE id = ?').run(task.id);
-      }
-
-      // Each arc becomes an epic, after the tasks so that their numbers follow creation order.
-      const arcs = new Map();
-      for (const task of tasks) {
-        const arc = task.arc?.trim();
-        if (arc) arcs.set(arc, [...(arcs.get(arc) ?? []), task]);
-      }
-      for (const [arc, members] of arcs) {
-        const columns = members.map((t) => t.column);
-        const column = columns.every((c) => c === 'done') ? 'done'
-          : columns.every((c) => c === 'todo') ? 'todo' : 'in-progress';
-        const { rank } = db.prepare('SELECT COALESCE(MAX(rank), 0) AS rank FROM tasks WHERE space_id = ? AND column = ?').get(space.id, column);
-        const id = crypto.randomUUID();
-        const createdAt = members[0].created_at;
-        db.prepare(`
-          INSERT INTO tasks (id, space_id, column, status_id, number, title, type, rank, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 'epic', ?, ?, ?)
-        `).run(id, space.id, column, column, ++number, arc, rank + 1000, createdAt, createdAt);
-        const setParent = db.prepare('UPDATE tasks SET parent_id = ?, arc = NULL WHERE id = ?');
-        for (const task of members) setParent.run(id, task.id);
-      }
-
-      setSpace.run(key, number + 1, space.id);
-    }
-    db.pragma(`user_version = ${ISSUES_SCHEMA_VERSION}`);
-  })();
-}
-
 // ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
@@ -682,124 +533,24 @@ function migrateToIssues(db) {
  * @returns {Store}
  */
 function createStore(dataDir) {
-  const dbPath = dataDir === ':memory:'
-    ? ':memory:'
-    : path.join(dataDir, 'prism.db');
+  const { file: dbPath, oldFile } = dataDir === ':memory:' ? { file: ':memory:', oldFile: null } : locateDatabase(dataDir);
+  if (oldFile) console.log(`[store] ${startsFromScratch(oldFile)}`);
 
   const db = new Database(dbPath);
   // It holds password hashes. SQLite gives its side files the same permissions.
   if (dbPath !== ':memory:') fs.chmodSync(dbPath, 0o600);
 
-  backUpBeforeUpgrade(db, dbPath);
-
   // Apply schema (idempotent — uses IF NOT EXISTS).
   // exec() runs multi-statement SQL; also applies the PRAGMAs.
   db.exec(SCHEMA_SQL);
-
-  // Additive migration: folio_backend column (T-001 — folio backend selection).
-  // Guarded by PRAGMA table_info so it runs once and is idempotent on existing DBs.
-  {
-    const cols = db.pragma('table_info(spaces)');
-    if (!cols.some((c) => c.name === 'folio_backend')) {
-      db.exec('ALTER TABLE spaces ADD COLUMN folio_backend TEXT');
-      console.log('[store] migration: added folio_backend column to spaces');
-    }
-  }
-
-  // Additive migration: pinned + pinned_rank columns (space pinning).
-  // Guarded by PRAGMA table_info; idempotent on existing DBs with the column.
-  {
-    const cols = db.pragma('table_info(spaces)');
-    if (!cols.some((c) => c.name === 'pinned')) {
-      db.exec('ALTER TABLE spaces ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
-      db.exec('ALTER TABLE spaces ADD COLUMN pinned_rank INTEGER');
-      console.log('[store] migration: added pinned + pinned_rank columns to spaces');
-    }
-  }
-
-  // Additive migration: arc column (arc field on tasks).
-  {
-    const cols = db.pragma('table_info(tasks)');
-    if (!cols.some((c) => c.name === 'arc')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN arc TEXT');
-      console.log('[store] migration: added arc column to tasks');
-    }
-  }
-
-  // Additive migration: stage_models column on spaces (MODEL-1 per-stage model routing).
-  {
-    const cols = db.pragma('table_info(spaces)');
-    if (!cols.some((c) => c.name === 'stage_models')) {
-      db.exec('ALTER TABLE spaces ADD COLUMN stage_models TEXT');
-      console.log('[store] migration: added stage_models column to spaces');
-    }
-  }
-
-  // Additive migration: hooks column on spaces (commands to run when an agent finishes).
-  {
-    const cols = db.pragma('table_info(spaces)');
-    if (!cols.some((c) => c.name === 'hooks')) {
-      db.exec('ALTER TABLE spaces ADD COLUMN hooks TEXT');
-      console.log('[store] migration: added hooks column to spaces');
-    }
-  }
-
-  // Additive migration: stage_models column on tasks (MODEL-1 per-stage model routing).
-  {
-    const cols = db.pragma('table_info(tasks)');
-    if (!cols.some((c) => c.name === 'stage_models')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN stage_models TEXT');
-      console.log('[store] migration: added stage_models column to tasks');
-    }
-  }
-
-  // Additive migration: depends_on column (QOL-3 — task dependencies).
-  {
-    const cols = db.pragma('table_info(tasks)');
-    if (!cols.some((c) => c.name === 'depends_on')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN depends_on TEXT');
-      console.log('[store] migration: added depends_on column to tasks');
-    }
-  }
-
-  // Additive migration: rank column (QOL-1 — manual task ordering).
-  {
-    const cols = db.pragma('table_info(tasks)');
-    if (!cols.some((c) => c.name === 'rank')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN rank REAL DEFAULT 0');
-      const groups = db.prepare(
-        "SELECT DISTINCT space_id, column FROM tasks"
-      ).all();
-      const getIds = db.prepare(
-        "SELECT id FROM tasks WHERE space_id = ? AND column = ? ORDER BY created_at ASC"
-      );
-      const setRank = db.prepare("UPDATE tasks SET rank = ? WHERE id = ?");
-      db.transaction(() => {
-        for (const { space_id, column } of groups) {
-          const ids = getIds.all(space_id, column);
-          ids.forEach((row, i) => setRank.run((i + 1) * 1000.0, row.id));
-        }
-      })();
-      console.log('[store] migration: added rank column, seeded from created_at order');
-    }
-  }
-
-  addIssueSchema(db);
-  if (db.pragma('user_version', { simple: true }) < ISSUES_SCHEMA_VERSION) migrateToIssues(db);
-
   db.exec(ACCOUNTS_SQL);
   db.exec(API_TOKENS_SQL);
-  addAccountColumns(db);
   addAgentSchema(db);
   addWaitsSchema(db);
   addArtifactSchema(db);
   addCommandBarSchema(db);
-  if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) {
-    db.transaction(() => {
-      nameAgentsByTheirId(db);
-      db.pragma(`user_version = ${SCHEMA_VERSION}`);
-    })();
-  }
+  // Last, so that what has it is whole. A database of a newer version keeps its own.
+  if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
   const accounts = createAccounts(db);
 
   console.log(`[store] open — WAL mode confirmed, schema ready (${dbPath})`);
