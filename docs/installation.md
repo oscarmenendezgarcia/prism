@@ -198,7 +198,7 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
 | `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
 | `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
-| `PRISM_ARTIFACTS_SPACE_MB` | `200` | How much the documents of a space may take, in MB |
+| `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents and videos of a space may take, in MB |
 | `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
 | `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say; what you ask it to do is sent there. Without it, ⌘K only searches |
 | `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |

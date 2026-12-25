@@ -72,7 +72,8 @@ Maya uploads the plan as an artifact and asks Claude Code to split it. It reads 
 creates eleven issues. She could also write them herself, from the page of the plan.
 
 Each issue remembers the plan it came from. So that page shows, beside the text, how all of it is going, which
-person has each issue and what it has produced. This is the plan a few days later:
+person has each issue and what it has produced, and keeps up to date while it is open. This is the plan a few
+days later:
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
@@ -125,10 +126,10 @@ test mode? Hermes adds it and uploads **version 2**. Leo opens it, and approves 
   <img src="docs/images/result-light.webp" alt="The page of payment-providers.html, open inside Prism: Tidepay is recommended, with a table that compares the three providers and says which have a test mode, and the cost of a booking with each.">
 </picture>
 
-An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a PDF. All but
-the PDF open right there, on a phone too. Web pages run isolated: they cannot read Prism or load anything from
-outside. A new version
-takes the place of the last one, and the earlier ones stay. [Kinds and limits](docs/features.md#documents).
+An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a video, a PDF. They
+open right there, on a phone too, except a PDF or a video your browser cannot play, which you download. Web
+pages run isolated: they cannot read Prism or load anything from outside. A new version takes the place of the
+last one, and the earlier ones stay. [Kinds and limits](docs/features.md#documents).
 
 ### 6. The issue keeps both ends
 
