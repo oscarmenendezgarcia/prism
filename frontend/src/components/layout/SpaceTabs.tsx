@@ -2,7 +2,7 @@
  * SpaceTabs — responsive space tab bar with overflow handling.
  *
  * Architecture:
- *   - useOverflowItems measures which spaces fit the container width.
+ *   - useOverflowItems measures which spaces fit in the row.
  *   - Visible spaces render as <SpaceTab> components.
  *   - Overflow spaces are reached via <SpaceOverflowMenu> (+N button).
  *   - Active space is always pinned to the visible set (never hidden in overflow).
@@ -41,7 +41,6 @@ export function SpaceTabs() {
   // ---------------------------------------------------------------------------
   // Ordering: pinned spaces always come first, in the order they were pinned
   // (pinnedRank). Non-pinned keep their existing relative order (stable sort).
-  // The width-based overflow then naturally keeps the pinned ones as visible tabs.
   // ---------------------------------------------------------------------------
   const orderedSpaces = [...spaces].sort((a, b) => {
     const ap = a.pinned ? 0 : 1;
@@ -54,33 +53,20 @@ export function SpaceTabs() {
   // ---------------------------------------------------------------------------
   // Overflow measurement
   // ---------------------------------------------------------------------------
-  // Forced-visible = the active space + every pinned space. Pinned tabs must win
-  // the visible slots over non-pinned ones (otherwise a short non-pinned space
-  // like "General" can take a slot while a pinned space sits in overflow).
-  const forcedVisibleIds = orderedSpaces
-    .filter((s) => s.pinned || s.id === activeSpaceId)
-    .map((s) => s.id);
-
-  // The set of pinned spaces drives whether tabs show a pin icon — i.e. their
-  // rendered width. Feed it as measureKey so pin/unpin forces a fresh measure
-  // pass (same ids, different widths) instead of computing with stale widths.
-  const pinnedSetKey = orderedSpaces.filter((s) => s.pinned).map((s) => s.id).join('\0');
-
-  const { containerRef, setItemRef, visible, overflow, measuring } =
+  // Pinned tabs must win the visible slots over non-pinned ones (otherwise a short
+  // non-pinned space like "General" can take a slot while a pinned space sits in overflow).
+  const pinnedOrder = orderedSpaces.filter((s) => s.pinned).map((s) => s.id);
+  const { rowRef, setItemRef, moreRef, visible, overflow, measuring } =
     useOverflowItems<Space>(orderedSpaces, {
-      pinnedIds: forcedVisibleIds,
-      activeId: activeSpaceId ?? undefined,
-      measureKey: pinnedSetKey,
-      // 107 = overflowBtn "NN ⌄" (55) + addBtn (36) + 2 gaps of 8; the nav's padding (the
-      // page margin) is taken off the width by the hook.
-      reservedTrailingPx: 107,
-      gapPx: 22,
+      activeId: activeSpaceId,
+      pinnedIds: pinnedOrder,
+      // What a tab shows besides: its name, and its kebab for an admin.
+      measureKey: JSON.stringify([orderedSpaces.map((s) => s.name), isAdmin]),
     });
 
   // ---------------------------------------------------------------------------
   // Pinned drag-and-drop reorder state
   // ---------------------------------------------------------------------------
-  const pinnedOrder = orderedSpaces.filter((s) => s.pinned).map((s) => s.id);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
@@ -171,29 +157,25 @@ export function SpaceTabs() {
   // Render
   // ---------------------------------------------------------------------------
 
-  // During the measure pass, render all tabs invisible so the hook can read widths.
-  // After measurement, render only the visible set.
-  const shown: Space[] = measuring ? orderedSpaces : visible;
   // The active space is the page's title and comes first: first in the DOM too, so Tab meets it
   // where the eye does (CSS order would leave the keyboard in the old order).
-  const tabsToRender: Space[] = [...shown.filter((s) => s.id === activeSpaceId), ...shown.filter((s) => s.id !== activeSpaceId)];
+  const tabsToRender: Space[] = [...visible.filter((s) => s.id === activeSpaceId), ...visible.filter((s) => s.id !== activeSpaceId)];
 
   return (
     <nav
-      ref={containerRef as React.RefCallback<HTMLElement>}
       // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
       className="flex flex-shrink-0 items-end gap-2 h-14 sm:h-16 pb-1 px-page overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
-      {/* Tab strip — invisible during measure pass to prevent flash */}
+      {/* Tab strip — while measuring it has every tab, out of sight */}
       <div
+        ref={rowRef}
         className={[
           // flex-1: the strip fills the remaining width so the trailing controls
           // (+N / divider / +) are pushed to the far right edge — the bar reads as
-          // two anchors (nav left, actions right). min-w-0 lets it still yield
-          // width to the shrink-0 buttons in the rare overshoot (force-pin) so the
-          // + is never clipped past the nav's overflow-hidden edge.
+          // two anchors (nav left, actions right). min-w-0: it is as wide as the room
+          // they leave, whatever it has in it, which is what the hook measures.
           'flex flex-1 items-baseline min-w-0 gap-[22px]',
           measuring ? 'invisible' : '',
         ].join(' ')}
@@ -218,11 +200,12 @@ export function SpaceTabs() {
         ))}
       </div>
 
-      {/* Overflow button (+N) — only shown after measurement and when there is overflow */}
-      {!measuring && overflow.length > 0 && (
+      {/* Overflow button (+N) — also while measuring, which needs its width */}
+      {overflow.length > 0 && (
         <SpaceOverflowMenu
+          triggerRef={moreRef}
           spaces={overflow}
-          activeSpaceId={activeSpaceId ?? ''}
+          activeSpaceId={activeSpaceId}
           onSelect={handleOverflowSelect}
           onUnpin={isAdmin ? unpinSpace : undefined}
           filterThreshold={6}

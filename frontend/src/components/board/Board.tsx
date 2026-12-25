@@ -250,12 +250,15 @@ export function Board() {
     );
   }, [reorderTask, rebalanceColumn]); // stable — Zustand actions never change
 
-  const taskCounts = Object.fromEntries(statuses.map((s) => [s.id, own(columnTotals, s.id) ?? own(tasks, s.id)?.length ?? 0]));
+  // One that has arrived has every status, even with no cards.
+  const isLoading = Object.keys(tasks).length === 0;
+  const taskCounts = Object.fromEntries(statuses.map((s) => [s.id, isLoading ? undefined : own(columnTotals, s.id) ?? own(tasks, s.id)?.length ?? 0]));
 
   // F1/ADR-1: show the onboarding guide when the active space has zero tasks.
   // No persistence — visibility is derived purely from store state. A filter with nothing to
   // show says nothing about the space.
-  const isBoardEmpty = !hasFilters(filters)
+  const isBoardEmpty = !isLoading
+    && !hasFilters(filters)
     && Object.values(tasks).every((list) => list.length === 0)
     && Object.values(columnTotals).every((total) => total === 0);
 
@@ -281,6 +284,7 @@ export function Board() {
 
       {/* Shared SR-only aria-live region for keyboard reorder announcements. */}
       <Announcer />
+      <p role="status" className="sr-only">{isLoading ? 'Loading issues' : ''}</p>
 
       <main
         ref={mainRef}
@@ -315,6 +319,7 @@ export function Board() {
               status={statuses.find((s) => s.id === col)}
               statuses={statuses}
               tasks={own(tasks, col) ?? NO_TASKS}
+              isLoading={isLoading}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}

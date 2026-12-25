@@ -20,6 +20,8 @@ interface ColumnProps {
   /** All the statuses of the space, in order. */
   statuses?: Status[];
   tasks: Task[];
+  /** The board has not arrived: that there are no tasks says nothing yet. */
+  isLoading?: boolean;
   onDragStart?: (e: React.DragEvent, taskId: string, sourceColumn: ColumnType) => void;
   onDragOver?: (e: React.DragEvent, targetColumn: ColumnType) => void;
   onDragLeave?: (e: React.DragEvent, targetColumn: ColumnType) => void;
@@ -34,7 +36,7 @@ interface ColumnProps {
   onKeyboardReorder?: (taskId: string, column: ColumnType, direction: 'up' | 'down') => void;
 }
 
-export const Column = memo(function Column({ column, status, statuses = [], tasks, onDragStart, onDragOver, onDragLeave, onDragEnd, onDrop, onDragOverTask, onKeyboardReorder }: ColumnProps) {
+export const Column = memo(function Column({ column, status, statuses = [], tasks, isLoading = false, onDragStart, onDragOver, onDragLeave, onDragEnd, onDrop, onDragOverTask, onKeyboardReorder }: ColumnProps) {
   const label = status?.name ?? column;
 
   // Subscribe to column-level drag-over — re-renders only when this column's
@@ -153,7 +155,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           className="text-[13.5px] font-semibold text-text-tertiary"
           aria-live="polite"
         >
-          {total}
+          {isLoading ? null : total}
         </span>
       </div>
 
@@ -170,7 +172,9 @@ export const Column = memo(function Column({ column, status, statuses = [], task
         className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
-        {tasks.length === 0 ? (
+        {isLoading ? (
+          <div className="h-24 shrink-0 rounded-card bg-surface-variant/60 animate-pulse" aria-hidden="true" data-testid="column-loading" />
+        ) : tasks.length === 0 ? (
           // From sm on the column is as tall as the longest one: the note of an empty column sits in
           // the middle of what is seen of it at the top of the board, as when each column was as
           // tall as the board. 100cqh is the board's height (<main> is a size container); the

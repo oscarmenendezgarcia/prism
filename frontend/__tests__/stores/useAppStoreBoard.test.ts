@@ -294,6 +294,38 @@ describe('moving a card', () => {
   });
 });
 
+describe('changing space', () => {
+  const inSpace = (id: string) => (space: string) => Promise.resolve(boardAnswer({ todo: [card(`${space}-${id}`)], done: [] }));
+  const cards = () => useAppStore.getState().tasks.todo?.map((t) => t.id);
+
+  it('shows the board of the new one while a move in the old one is still on its way', async () => {
+    vi.mocked(api.getBoard).mockImplementation(inSpace('a'));
+    await useAppStore.getState().loadBoard();
+    let answer!: () => void;
+    vi.mocked(api.moveTask).mockReturnValue(new Promise((resolve) => { answer = () => resolve(undefined as never); }));
+    const move = useAppStore.getState().moveTask('s-a', 'done');
+    useAppStore.getState().setActiveSpace('other');
+    await useAppStore.getState().loadBoard();
+    expect(cards()).toEqual(['other-a']);
+    answer();
+    await move;
+    expect(cards()).toEqual(['other-a']);
+  });
+
+  it('says nothing of a board that could not be loaded once nobody looks at it', async () => {
+    let fail!: () => void;
+    vi.mocked(api.getBoard).mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error('Load failed')); }));
+    const load = useAppStore.getState().loadBoard();
+    useAppStore.getState().setActiveSpace('other');
+    fail();
+    await load;
+    expect(useAppStore.getState().showToast).not.toHaveBeenCalled();
+    vi.mocked(api.getBoard).mockRejectedValueOnce(new Error('Load failed'));
+    await useAppStore.getState().loadBoard();
+    expect(useAppStore.getState().showToast).toHaveBeenCalledWith('Failed to load tasks: Load failed', 'error');
+  });
+});
+
 describe('the panel', () => {
   it('gets the whole issue on opening, in place of the card', async () => {
     const short = card('a', { description: 'cut', descriptionTruncated: true });

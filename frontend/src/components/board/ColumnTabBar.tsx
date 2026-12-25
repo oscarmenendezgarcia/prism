@@ -11,7 +11,8 @@ import { statusDotClass } from '@/utils/issues';
 interface ColumnTabBarProps {
   statuses: Status[];
   activeColumn: Column | undefined;
-  taskCounts: Record<Column, number>;
+  /** Undefined until the board arrives. */
+  taskCounts: Record<Column, number | undefined>;
   onSelect: (col: Column) => void;
 }
 

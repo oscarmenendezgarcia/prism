@@ -157,6 +157,25 @@ describe('a new query that fails', () => {
   });
 });
 
+describe('leaving a space and coming back', () => {
+  it('asks again, and does not wait for a poll from before, which would say that nothing changed', async () => {
+    vi.mocked(api.getIssues).mockResolvedValue(page(0, 3, 3));
+    store().restart();
+    await flush();
+    let poll!: () => void;
+    vi.mocked(api.getIssues).mockReturnValueOnce(new Promise((resolve) => { poll = () => resolve(null); }));
+    void store().refresh();
+    useAppStore.setState({ activeSpaceId: 'other' });
+    store().restart();
+    useAppStore.setState({ activeSpaceId: 's' });
+    store().restart();
+    poll();
+    await flush();
+    expect(store().total).toBe(3);
+    expect(store().rows[0].id).toBe('t0');
+  });
+});
+
 describe('selecting', () => {
   it('a new query clears it', async () => {
     vi.mocked(api.getIssues).mockResolvedValue(page(0, 1, 1));

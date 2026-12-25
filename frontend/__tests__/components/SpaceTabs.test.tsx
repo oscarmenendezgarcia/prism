@@ -37,8 +37,9 @@ vi.mock('../../src/api/client', () => ({
  */
 vi.mock('../../src/hooks/useOverflowItems', () => ({
   useOverflowItems: (items: { id: string }[]) => ({
-    containerRef: vi.fn(),
+    rowRef:       vi.fn(),
     setItemRef:   () => () => {},
+    moreRef:      { current: null },
     visible:      items,
     overflow:     [],
     measuring:    false,
@@ -231,8 +232,9 @@ describe('SpaceTabs — context menu (kebab)', () => {
     // Re-mock overflow items for single space
     vi.doMock('../../src/hooks/useOverflowItems', () => ({
       useOverflowItems: (items: { id: string }[]) => ({
-        containerRef: vi.fn(),
+        rowRef:       vi.fn(),
         setItemRef:   () => () => {},
+    moreRef:      { current: null },
         visible:      items,
         overflow:     [],
         measuring:    false,

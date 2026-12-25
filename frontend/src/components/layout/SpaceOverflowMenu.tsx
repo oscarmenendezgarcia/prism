@@ -18,6 +18,8 @@ import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from '@/components/shared/barButton';
 
 export interface SpaceOverflowMenuProps {
+  /** The button, which whoever renders it measures. */
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** Spaces that did not fit the visible tab bar */
   spaces: Space[];
   activeSpaceId: string;
@@ -29,6 +31,7 @@ export interface SpaceOverflowMenuProps {
 }
 
 export function SpaceOverflowMenu({
+  triggerRef,
   spaces,
   activeSpaceId,
   onSelect,
@@ -40,7 +43,6 @@ export function SpaceOverflowMenu({
   const [filter, setFilter] = useState('');
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
 
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const filterInputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -230,7 +232,7 @@ export function SpaceOverflowMenu({
         data-overflow-count={spaces.length}
         onClick={() => (open ? closeDropdown() : openDropdown())}
         className={[
-          BAR_BUTTON, BAR_BUTTON_COUNT,
+          BAR_BUTTON, BAR_BUTTON_COUNT, 'tabular-nums',
           open ? 'bg-surface-variant text-text-primary' : BAR_BUTTON_QUIET,
         ].join(' ')}
       >
