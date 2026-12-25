@@ -7,6 +7,7 @@
  *   - src/utils/doctor/checks.js  — every check function, pass + fail
  *   - bin/doctor.js               — formatText, formatJson
  *   - bin/cli.js (integration)    — `prism doctor --json` exit code + shape
+ *   The connection of an agent (--url, --token-file): tests/doctor-connection.test.js
  *
  * Run with: node --test tests/doctor.test.js
  */
@@ -478,6 +479,11 @@ describe('formatText', () => {
     assert.ok(!out.includes('failed'));
   });
 
+  it('prints no control characters of a message, which can come from a server', () => {
+    const out = formatText([{ name: 'spaces', status: 'pass', message: '1: We\x1b[2Jb\r\n\x9bx' }]);
+    assert.ok(out.includes('1: We [2Jb x'), JSON.stringify(out));
+  });
+
   it('includes check names in output', () => {
     const out = formatText(passingResults);
     assert.ok(out.includes('node-version'));
@@ -526,10 +532,12 @@ describe('formatJson', () => {
 
 describe('integration: prism doctor --json', () => {
   function runCli(args, env = {}) {
+    // Run by an agent, the tests would inherit its connection, and check that instead.
+    const { KANBAN_API_URL, PRISM_TOKEN, PRISM_TOKEN_FILE, ...clean } = process.env;
     return spawnSync(process.execPath, [CLI, ...args], {
       encoding: 'utf8',
       timeout:  10000,
-      env: { ...process.env, ...env },
+      env: { ...clean, ...env },
     });
   }
 

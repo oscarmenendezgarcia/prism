@@ -150,9 +150,11 @@ To listen on another address, use `--host <addr>` or `PRISM_HOST`.
 ```bash
 prism start [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
 prism stop [--force]                       # waits up to 35 s; --force kills it
-prism init [--token <agent token>] [--url <server url>] [--data-dir <path>] [--no-start]
+prism init [--data-dir <path>] [--no-start]
+prism init --harness <h> --token-file <path> [--url <server url>]   # connect one agent
 prism reset-password <email>
 prism doctor [--json]                      # Node, git, better-sqlite3, claude (a warning unless PRISM_EXECUTOR=1), data dir, server
+prism doctor --url <server url> --token-file <path>   # the connection of an agent
 prism update                               # the newest of your channel: @next on a beta, else @latest
 prism --version
 prism --help

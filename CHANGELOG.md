@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **`prism doctor` checks the connection of an agent.** With `--url` and `--token-file`, or the
+  variables the MCP server reads, it says whether that Prism answers, whether the token is valid
+  and whose it is, when it expires and which spaces it reaches, and never prints the token.
+  `GET /api/v1/auth/status` gives the expiry of the token that asks, `user.tokenExpiresAt`. (PB-14)
 - **An agent can say that it waits for something to finish**, such as tests or a build:
   `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
   notified and the claim does not expire. The rules now tell agents to block whenever they have
@@ -41,6 +45,9 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **`prism doctor` where `KANBAN_API_URL`, `PRISM_TOKEN` or `PRISM_TOKEN_FILE` is set** checks that
+  connection and not the machine, and says so. `--data-dir` keeps it on the machine; `--json` has
+  `target`, `connection` or `machine`. (PB-14)
 - **A quiet agent says when it was last seen.** *Last seen 28 min ago*, on the card, in the list and
   in the detail, where it said *No signal*, which read as a fault. When it shows does not change:
   after 10 minutes without a call. (PB-70)

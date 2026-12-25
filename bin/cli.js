@@ -11,6 +11,7 @@
  *   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>] [...]
  *   prism update  [--no-update-check]
  *   prism doctor  [--data-dir <path>] [--json]
+ *   prism doctor  --url <server url> --token-file <path> [--json]
  *   prism reset-password <email> [--data-dir <path>]
  *   prism --version
  *   prism --help
@@ -38,6 +39,7 @@ Usage:
   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>]
   prism update
   prism doctor  [--data-dir <path>] [--json]
+  prism doctor  --url <server url> --token-file <path> [--json]
   prism reset-password <email> [--data-dir <path>]
   prism --version
   prism --help
@@ -84,6 +86,13 @@ prism doctor:
   data-dir writability, and server status. Exit 0 unless a check fails, 1 if
   any does. A missing Claude CLI is only a warning unless PRISM_EXECUTOR=1.
   --json                Print machine-readable JSON instead of text
+
+prism doctor --url <server url> --token-file <path>:
+  Checks the connection of an agent instead, from the machine it runs on: whether
+  that Prism answers, whether the token is valid and whose it is, when it expires
+  and which spaces it reaches. Never prints the token. Without the flags it takes
+  what the MCP server does: KANBAN_API_URL, and PRISM_TOKEN or PRISM_TOKEN_FILE
+  (unless --data-dir asks for this machine).
 
 prism reset-password:
   Prints a link to set a new password, valid for a day. For when the only admin
