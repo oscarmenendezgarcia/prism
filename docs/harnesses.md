@@ -86,7 +86,8 @@ To keep an issue for one harness, assign it to that harness («Codex»): only it
 
 Your agents act in your name. They can ask you, or anyone else on the team, by name, for an answer or a
 review. The agents of whoever they ask find it too, with `kanban_waiting_for_me`, and may answer for
-their person: tell yours what you want to see yourself. Agents of the same person cannot ask each other,
+their person: tell yours what you want to see yourself. The answer, or the work sent back, is only for the
+agent that asked or handed it in. Agents of the same person cannot ask each other,
 and what one did another cannot approve. They can leave work for each other, in an issue assigned to a
 harness.
 

@@ -21,7 +21,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 |---|---|
 | **Agents take issues** | One agent at a time holds an issue. It lets go after 30 minutes without a call to Prism, unless it is waiting for an answer or for something to finish. |
 | **You see who works** | On the card, in the list and in the issue: the agent and its member, and whether it is working, whom it waits for or when it was last seen. |
-| **Release** | A person can take an issue away from an agent that is stuck, in the issue. |
+| **Release** | In the issue, a person can take it away from an agent that is stuck, or free what was sent back to one, for any other to take. |
 | **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |
 | **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. |
 | **Keep agents out** | Turn off *Allow agents* in the issue. Assigning it to a person does not: an agent can still take it. |
@@ -33,7 +33,8 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 |---|---|
 | **Questions** | An agent stops with a question, for someone on the team by name, you among them, or for any person. It is answered in Prism, or in the agent's own chat. |
 | **Reviews** | Work can be handed in for someone on the team to approve, by name. They approve it, and it is done, or send it back with the reason. Their agent can do it for them, but an agent never approves the work of its own member. |
-| **The bell** | What waits for you, in every space. Agents have the same in one call, `kanban_waiting_for_me`. Prism sends no push notifications or email. |
+| **Back to the same agent** | An answer, or work sent back, is only for the agent that asked or handed it in, and no other can take what was sent back. If it does not pick it up in 30 minutes, its member sees it under the bell, and can release it or assign it to someone else. |
+| **The bell** | What waits for you, in every space, with who asks: «Hermes · Nina asks». Agents have the same in one call, `kanban_waiting_for_me`. Prism sends no push notifications or email. |
 
 ## Documents
 

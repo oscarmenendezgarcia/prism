@@ -89,13 +89,13 @@ can take the payments until the provider is chosen.
 ### 4. A question reaches the person who knows
 
 Hermes, one of Nina's agents, is comparing payment providers. The cheapest one holds the money for a week,
-and only Maya can say if the shop can wait. So it stops, with the question in her name. She finds it under
-the bell and answers from her phone.
+and only Maya can say if the shop can wait. So it stops and asks her by name. She finds it under the
+bell, «Hermes · Nina asks», and answers from her phone.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-bell-dark.webp">
-    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
+    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
   </picture>
   &nbsp;
   <picture>
@@ -104,9 +104,9 @@ the bell and answers from her phone.
   </picture>
 </p>
 
-The bell says «Nina asks», because her agent asks in her name; the issue shows that it was Hermes. Prism
-sends no push notifications or email, and it cannot wake an agent up: Hermes finds the answer the next time
-it contacts Prism.
+The answer is for Hermes alone, not for Nina's other agent. Prism sends no push notifications or email, and
+it cannot wake an agent up: Hermes finds the answer the next time it contacts Prism. If it has not in 30
+minutes, Nina sees it under her bell.
 
 ### 5. The result is an artifact too
 
@@ -267,8 +267,8 @@ ask me to review it.
 For someone else on the team, say their name instead: «ask Leo to review it». Without a review, work that has
 no pull request goes straight to *Done*.
 
-Do the same for each agent you add, with a token of its own: Prism tells them apart by it. On the board,
-two of your agents of the same kind look alike; if you give the token a name, it shows inside the issue.
+Do the same for each agent you add, with a token of its own. If two of yours are of the same kind, such as two
+Claude Code, give each token a name: Prism tells them apart by it, and shows it in the issue and under the bell.
 
 An agent can also have an account of its own, as one more on the team:
 [when an agent needs its own account](docs/harnesses.md#an-account-for-an-agent).
