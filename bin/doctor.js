@@ -14,7 +14,8 @@
  * Exit codes:
  *   0 — no check failed (warnings do not count)
  *   1 — one or more checks failed (or uncaught internal error)
- *   2 — usage error (a flag without its value, or a URL that is not one)
+ *   2 — usage error (a flag without its value or that does not go with
+ *       another, or a URL that is not one)
  */
 
 const path = require('path');
@@ -104,10 +105,11 @@ function formatText(results, title = 'environment check') {
  *
  * @param {boolean} ok
  * @param {{ name: string, status: string, message: string, details?: object }[]} results
+ * @param {'machine'|'connection'} [target] - What was checked.
  * @returns {string}
  */
-function formatJson(ok, results) {
-  return JSON.stringify({ ok, checks: results });
+function formatJson(ok, results, target = 'machine') {
+  return JSON.stringify({ ok, target, checks: results });
 }
 
 // ---------------------------------------------------------------------------
@@ -122,12 +124,13 @@ const CONNECTION_VARS = ['KANBAN_API_URL', 'PRISM_TOKEN', 'PRISM_TOKEN_FILE'];
  * Each flag wins over its variable, and --token-file over PRISM_TOKEN too.
  *
  * @returns {Promise<{ apiUrl: string, credential: object, title: string } | null>}
- * @throws {Error} When a flag has no value, or the URL is not one.
+ * @throws {Error} When a flag has no value or does not go with another, or the URL is not one.
  */
 async function connectionFrom(flags, env) {
   const fromFlag = 'url' in flags;
   if ('tokenFile' in flags && !flags.tokenFile) throw new Error('--token-file needs the path of a file.');
   const asked = fromFlag || Boolean(flags.tokenFile);
+  if (asked && flags.dataDir) throw new Error('--data-dir checks this machine, and --url or --token-file a connection: use one or the other.');
   const vars = CONNECTION_VARS.filter((name) => env[name]);
   if (!asked && (flags.dataDir || !vars.length)) return null;
 
@@ -183,7 +186,7 @@ async function run(flags = {}) {
 
     // ── Format and output ─────────────────────────────────────────────────────
     if (flags.json) {
-      process.stdout.write(formatJson(ok, results) + '\n');
+      process.stdout.write(formatJson(ok, results, connection ? 'connection' : 'machine') + '\n');
     } else {
       process.stdout.write(formatText(results, connection?.title) + '\n');
     }

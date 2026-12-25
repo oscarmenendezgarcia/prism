@@ -55,8 +55,8 @@ function doctor(args, env = {}) {
 
 async function doctorJson(args, env) {
   const run = await doctor([...args, '--json'], env);
-  const { ok, checks } = JSON.parse(run.stdout);
-  return { ...run, ok, names: checks.map((c) => c.name), check: (name) => checks.find((c) => c.name === name) };
+  const { ok, target, checks } = JSON.parse(run.stdout);
+  return { ...run, ok, target, names: checks.map((c) => c.name), check: (name) => checks.find((c) => c.name === name) };
 }
 
 /** A server that answers every request in the same way. */
@@ -96,6 +96,7 @@ describe('prism doctor with a connection', () => {
     const token = makeToken();
     const run = await doctorJson(['--url', base, '--token-file', token.file]);
     assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.equal(run.target, 'connection');
     assert.deepEqual(run.names, ['node-version', 'prism-server', 'token-source', 'token', 'token-expiry', 'spaces']);
     assert.match(run.check('token').message, /Codex · Ana/);
     assert.match(run.check('token-expiry').message, new RegExp(`${token.expiresAt.slice(0, 10)} \\(in (89|90) days\\)`));
@@ -113,6 +114,7 @@ describe('prism doctor with a connection', () => {
     const env = { KANBAN_API_URL: base, PRISM_TOKEN_FILE: makeToken().file };
     assert.match((await doctor([], env)).stdout, /from KANBAN_API_URL, PRISM_TOKEN_FILE; for this machine, unset them or pass --data-dir/);
     const local = await doctorJson(['--data-dir', path.join(dir, 'local')], env);
+    assert.equal(local.target, 'machine');
     assert.ok(local.names.includes('data-dir-writable'));
     assert.ok(!local.names.includes('prism-server'));
   });
@@ -190,8 +192,8 @@ describe('prism doctor with a connection', () => {
     assert.ok(!(run.stdout + run.stderr).includes('prism_s'), run.stdout + run.stderr);
   });
 
-  test('a flag without its value, or a URL that is not one, is a usage error that quotes nothing', async () => {
-    for (const args of [['--url'], ['--token-file'], ['--url', 'ftp://ana:pa55@prism.lan']]) {
+  test('a flag without its value or with --data-dir, or a URL that is not one, is a usage error that quotes nothing', async () => {
+    for (const args of [['--url'], ['--token-file'], ['--url', base, '--data-dir', dir], ['--url', 'ftp://ana:pa55@prism.lan']]) {
       const run = await doctor(args);
       assert.equal(run.status, 2, args.join(' '));
       assert.ok(!run.stderr.includes('pa55'));

@@ -45,6 +45,9 @@
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **`prism doctor` where `KANBAN_API_URL`, `PRISM_TOKEN` or `PRISM_TOKEN_FILE` is set** checks that
+  connection and not the machine, and says so. `--data-dir` keeps it on the machine; `--json` has
+  `target`, `connection` or `machine`. (PB-14)
 - **A quiet agent says when it was last seen.** *Last seen 28 min ago*, on the card, in the list and
   in the detail, where it said *No signal*, which read as a fault. When it shows does not change:
   after 10 minutes without a call. (PB-70)
