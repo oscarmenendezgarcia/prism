@@ -43,7 +43,7 @@ export function ColumnTabBar({ statuses, activeColumn, taskCounts, onSelect }: C
           >
             <span className={`w-2 h-2 rounded-full flex-shrink-0 ${statusDotClass(status, statuses)}`} aria-hidden="true" />
             {label}
-            <span className="text-xs font-bold tabular-nums text-text-tertiary">
+            <span className="min-w-[1ch] text-xs font-bold tabular-nums text-text-tertiary">
               {taskCounts[column]}
             </span>
           </button>

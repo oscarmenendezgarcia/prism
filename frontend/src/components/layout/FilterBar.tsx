@@ -69,7 +69,8 @@ export function FilterBar() {
 
   const tokens = useTokens(filters);
   const count = filterCount(filters);
-  const boardTotal = Object.values(columnTotals).reduce((sum, n) => sum + n, 0);
+  const totals = Object.values(columnTotals);
+  const boardTotal = totals.reduce((sum, n) => sum + n, 0);
   const boardDone = statuses.filter((s) => s.category === 'done').reduce((sum, s) => sum + (own(columnTotals, s.id) ?? 0), 0);
 
   return (
@@ -153,7 +154,7 @@ export function FilterBar() {
             {listTotal.toLocaleString('en-US')}<span className="sr-only sm:not-sr-only"> {listTotal === 1 ? 'issue' : 'issues'}</span>
           </span>
         )
-      ) : (
+      ) : totals.length > 0 && (
         <BoardProgress done={boardDone} total={boardTotal} />
       )}
       </>}
