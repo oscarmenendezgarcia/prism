@@ -102,7 +102,7 @@ describe('TaskCard with an agent', () => {
   });
 
   it('should_not_say_it_waits_for_an_answer_once_it_has_it', () => {
-    const answered: IssueWait = { ...asks('Webhook'), kind: 'answered', member: { ...WORKER.member, agent: null }, from: { id: 'u', name: 'Oscar', agent: null } };
+    const answered: IssueWait = { ...asks('Webhook'), kind: 'answered', member: { ...WORKER.member, agent: { harness: 'codex', harnessLabel: 'Codex', label: null, name: 'Codex', turn: 'expected' } }, from: { id: 'u', name: 'Oscar', agent: null } };
     card({ ...TASK, waitingFor: answered, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('wait-note')).toHaveTextContent('You answered: Webhook');
     expect(screen.getByTestId('worker-chip')).toHaveTextContent('Codex · Pam, Answered, not resumed yet');

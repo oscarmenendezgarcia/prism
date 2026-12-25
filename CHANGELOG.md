@@ -111,7 +111,8 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
 
 ### Fixed
 - **Once you answer an agent, nothing says that it waits for an answer.** The issue, its card and its row
-  say «Answered, not resumed yet», in grey, until the agent goes on. (PB-90)
+  say «Answered, not resumed yet», in grey, until the agent goes on. Its claim, which does not end
+  meanwhile, is «Kept until the agent resumes». (PB-90)
 - **The question of an agent no longer goes away when you answer it.** It stays among the comments of the
   issue, whole, with who asked and when, and your answer under it. It also stays when the agent goes on
   without an answer, lets go of the issue or someone releases it. While it is open it is only at the top.

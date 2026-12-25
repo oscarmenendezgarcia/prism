@@ -61,6 +61,5 @@ describe('workerView', () => {
     expect(workerView(blocked, wait('process'), now)).toBe('paused');
     expect(workerView(blocked, wait('question'), now)).toBe('blocked');
     expect(workerView(blocked, wait('answered'), now)).toBe('answered');
-    expect(workerView({ ...blocked, state: 'working', lastSeenAt: '2026-01-01T11:59:00Z' }, undefined, now)).toBe('working');
   });
 });

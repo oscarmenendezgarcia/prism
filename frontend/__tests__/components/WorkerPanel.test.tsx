@@ -61,7 +61,7 @@ describe('WorkerPanel', () => {
 
   it('should_say_in_grey_that_the_agent_has_its_answer_and_did_not_resume', () => {
     const from = { id: 'm2', name: 'Bea', agent: null };
-    renderPanel({ ...TASK, waitingFor: { kind: 'answered', member: { ...WORKER.member, agent: null }, from, text: 'Harborpay', since: ago(1) }, worker: { ...WORKER, state: 'blocked', blockReason: 'Which one?', lastSeenAt: ago(5) } });
+    renderPanel({ ...TASK, waitingFor: { kind: 'answered', member: { ...WORKER.member, agent: { harness: 'codex', harnessLabel: 'Codex', label: null, name: 'Codex', turn: 'expected' } }, from, text: 'Harborpay', since: ago(1) }, worker: { ...WORKER, state: 'blocked', blockReason: 'Which one?', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Answered, not resumed yet · last seen 5 min ago$/);
     expect(screen.getByTestId('worker-state')).not.toHaveClass('text-warning-on');
     expect(screen.getByTestId('worker-panel')).not.toHaveClass('shadow-card-waiting');
