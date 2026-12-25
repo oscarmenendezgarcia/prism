@@ -40,11 +40,11 @@ afterEach(() => {
 
 interface RowProps { names: Record<string, string>; activeId?: string; pinnedIds?: string[] }
 
-let hiddenPaints = 0;
+let rendersMeasuring = 0;
 function Row({ names, activeId, pinnedIds }: RowProps) {
   const items = Object.entries(names).map(([id, name]) => ({ id, name }));
   const { rowRef, setItemRef, moreRef, visible, overflow, measuring } = useOverflowItems(items, { activeId, pinnedIds, measureKey: Object.values(names).join() });
-  hiddenPaints = measuring ? hiddenPaints + 1 : hiddenPaints;
+  rendersMeasuring = measuring ? rendersMeasuring + 1 : rendersMeasuring;
   return (
     <>
       <div ref={rowRef} data-testid="row" data-measuring={measuring || undefined} className="gap" style={{ columnGap: `${GAP}px` }}>
@@ -122,16 +122,16 @@ describe('useOverflowItems', () => {
 
   it('does not measure again when the observer calls with nothing changed, as it does on starting', () => {
     show(190);
-    hiddenPaints = 0;
+    rendersMeasuring = 0;
     act(() => resized.forEach((callback) => callback()));
-    expect(hiddenPaints).toBe(0);
+    expect(rendersMeasuring).toBe(0);
   });
 
-  it('is never left measuring, with the items hidden', () => {
-    hiddenPaints = 0;
+  it('measures once for each change, and is not left with the items hidden', () => {
     const { update } = show(120, { activeId: 'a' });
+    rendersMeasuring = 0;
     update({ activeId: 'b' });
-    expect(hiddenPaints).toBe(3); // Attached, measured, and measured again.
+    expect(rendersMeasuring).toBe(1);
     expect(screen.getByTestId('row').dataset.measuring).toBeUndefined();
   });
 });

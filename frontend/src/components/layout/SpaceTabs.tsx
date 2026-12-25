@@ -61,7 +61,7 @@ export function SpaceTabs() {
       activeId: activeSpaceId,
       pinnedIds: pinnedOrder,
       // What a tab shows besides: its name, and its kebab for an admin.
-      measureKey: JSON.stringify([orderedSpaces.map((s) => s.name), isAdmin]),
+      measureKey: [orderedSpaces.map((s) => s.name), isAdmin],
     });
 
   // ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@ export interface OverflowOptions {
   /** Items that take the room before the others, in the order of the list. */
   pinnedIds?: string[];
   /** Changes with whatever changes the width of an item, besides its id, being active or pinned. */
-  measureKey?: string;
+  measureKey?: unknown;
 }
 
 export interface OverflowResult<T> {
@@ -84,6 +84,7 @@ export function useOverflowItems<T extends { id: string }>(
   const key = JSON.stringify([items.map((i) => i.id), activeId, pinnedIds, measureKey]);
   const measuring = items.length > 0 && settled?.key !== key;
 
+  // After every render, as any of them may have started measuring.
   useLayoutEffect(() => {
     if (!measuring || !row) return;
     const ids = items.map((i) => i.id);
