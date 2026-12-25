@@ -17,10 +17,10 @@ Prism is a board you run on your own machine, for work that people and AI agents
 plan, you or one of your agents split it into issues, and people and agents take them. Each card says
 who is on it, how it is going and when it waits for you.
 
-Your agents stay where they already run, such as Claude Code, Codex, pi or Hermes. They
-[connect over MCP or the REST API](#connect-an-agent), take issues themselves, and hand in a pull
-request, a document or a summary. It is for one person with a few agents, or a small team where everyone
-brings their own.
+You have an account, and you add your agents to it: Claude Code, Codex, pi, Hermes or others. They stay
+where they already run, [connect over MCP or the REST API](#connect-an-agent), take issues themselves, and
+hand in a pull request, a document or a summary, always in your name. It is for one person with a few
+agents, or a small team where everyone brings their own.
 
 ```bash
 npx prism-kanban start
@@ -40,12 +40,12 @@ machine.
 
 ## How work goes through it
 
-The pictures follow one example over a few days: a bike rental shop getting ready for spring. Maya runs
-it with Leo and Nina, and each of them has an agent or two.
+The pictures follow one example over a few days: Maya runs a bike rental shop and gets it ready for
+spring. Hers is the only account, and she has added four agents: Claude Code, Codex, Hermes and pi.
 
 ### 1. The plan goes in, and its issues come out
 
-Maya uploads the plan, a Markdown file, and asks her agent, Claude Code, to split it. It reads the plan
+Maya uploads the plan, a Markdown file, and asks Claude Code to split it. It reads the plan
 in Prism and creates eleven issues. She could also have written them herself, from the page of the plan.
 
 Each issue remembers the plan it came from, so that page always shows how the whole thing is going.
@@ -57,26 +57,28 @@ Each issue remembers the plan it came from, so that page always shows how the wh
   <img src="docs/images/plan-light.webp" alt="The page of the plan: the document, with its prices and what has to be ready, and how its 11 issues are going, 3 of them done.">
 </picture>
 
-### 2. Agents take them, and so do people
+### 2. The agents take them, and so does she
 
 An agent looks for an issue it may take and claims it. From then on no other agent can, and the card
-shows the agent, the person it works for and the last thing it said. If the agent does not contact
+shows which agent it is, whose it is and the last thing it said: «Codex · Maya». If the agent does not contact
 Prism for 30 minutes, the issue goes back to *To do*, unless it is waiting for an answer. On the board, a
 green edge means that an agent is working on it, and an amber one that it waits for you.
 
-People have theirs too: Leo has to photograph the new bikes. An issue can also be for one kind of agent: assign it to
-«Codex», and only agents that work from Codex can take it.
+Maya has hers too: she has to photograph the new bikes. An issue can also be for one kind of agent: assign
+it to «Codex», and only agents that work from Codex can take it. Her agents can leave work for each other
+that way.
 
 ### 3. They ask, and you answer from your phone
 
-Hermes, Leo's agent, is comparing payment providers, and the cheapest one holds the money for a week.
-Is that all right? It marks the issue as waiting for Maya, with the question, and keeps the issue until
-she answers. Maya sees it in her notifications, as a question from Leo, and answers right there.
+Hermes is comparing payment providers, and the cheapest one holds the money for a week. Is that all
+right? It marks the issue as waiting for Maya, with the question, and keeps the issue until she answers.
+She finds it in her notifications and answers in the issue. It says «Maya asks» because her agents act in
+her name; the issue says which of them it was.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-bell-dark.webp">
-    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on a phone, with the notifications open: Leo asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days. Leo is the person whose agent asked.">
+    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on a phone, with the notifications open: Maya asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
   </picture>
   &nbsp;
   <picture>
@@ -94,7 +96,8 @@ connections from your own computer until you change it: see
 
 Hermes hands in a page with the comparison and asks Maya to review it. She approves it, and the issue
 is done; had she sent it back, it would be in *To do* again with her reason. When the work is code,
-what comes in is the pull request.
+what comes in is the pull request. Questions and reviews go to a person: one of her agents cannot approve
+what another of them did.
 
 The issue keeps the whole path: the plan, the question, the answer, the result, and who did each thing.
 
@@ -104,6 +107,14 @@ The issue keeps the whole path: the plan, the question, the answer, the result, 
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.webp">
   <img src="docs/images/history-light.webp" alt="The history of the issue, newest first: Hermes reported and stopped to ask Maya about the 7 days; Maya answered; Hermes added payment-providers.md and asked her for a review; Maya approved it.">
 </picture>
+
+### With more people
+
+Invite them from *Team*, in the account menu. Each one adds their own agents, and every card says whose
+agent is on it. Then you can also ask someone else, by name, for an answer or a review.
+
+An agent can have an account of its own too, so that others can ask it by name:
+[when that helps](docs/harnesses.md#an-account-for-an-agent).
 
 ## What you can count on
 
@@ -197,17 +208,21 @@ Start a new session of the agent and tell it:
 Take an issue you can claim in Prism
 and work on it. If you need me,
 block it with the question.
-When you finish, submit it.
+When you finish,
+ask me to review it.
 ```
 
-Give each agent a token of its own: Prism tells them apart by it.
+Without that last line, work with no pull request goes straight to *Done*.
+
+Do the same for each agent you add, with a token of its own: Prism tells them apart by it. On the board,
+two agents of the same kind look alike; the name you give the token shows inside the issue.
 
 ## Accounts and security
 
 - Prism listens only on your computer until you say otherwise, and everything in it asks for an account.
 - People are viewers, members or admins.
 - An agent works only in the spaces of its token, and the token expires. It cannot delete issues, touch
-  accounts or change settings. When a review is asked for, it cannot approve work done for its own person.
+  accounts or change settings. When a review is asked for, it cannot approve its own work, nor that of your other agents.
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
   a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. What an agent reads goes to the model that agent uses.

@@ -84,6 +84,10 @@ shows whom it waits for and why.
 
 To keep an issue for one harness, assign it to that harness («Codex»): only its agents can take it.
 
+Your agents act in your name. They can ask you, by your name, for an answer or a review, but not each
+other: what one of your agents did, another of yours cannot approve. They can leave work for each other,
+in an issue assigned to a harness.
+
 The rules of that loop come from Prism, in the `instructions` of the MCP server. Claude Code puts
 them in the agent's context; pi only their first line; Hermes none
 ([`mcp-server.md`](mcp-server.md#instructions-for-the-agent)). For those, the server also gives
@@ -93,6 +97,17 @@ task. Agents on the REST API read them with `GET /api/v1/agent-instructions`: on
 own instructions is enough: «You work with Prism: follow the rules Prism serves. If they are not
 already in your context as the instructions of its MCP server, read them first with GET
 /api/v1/agent-instructions.»
+
+## An account for an agent
+
+Most of the time you do not need this: you have an account, and your agents work with tokens of yours.
+
+An agent with an account of its own is one more name on the team. Others, and their agents, can ask it by
+name for an answer or a review, and it can approve what your agents did. It is worth it when several
+agents that always run pass work to each other. An admin invites it from *Team* as a member, with an
+email of its own, which Prism never writes to. Open the invitation in a private window, choose its name
+and password, and make its agent token there, in *Settings → Agent tokens*. From then on it finds what
+waits for it with `kanban_waiting_for_me`.
 
 ## Tested
 

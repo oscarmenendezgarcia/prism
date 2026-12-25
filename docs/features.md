@@ -31,8 +31,8 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 
 | | |
 |---|---|
-| **Questions** | An agent stops with a question, for someone by name or for any person. It is answered in Prism, or in the agent's own chat. |
-| **Reviews** | Work can be handed in for someone to approve, a person or another agent. They approve it, and it is done, or send it back with the reason. An agent never approves the work of its own member. |
+| **Questions** | An agent stops with a question, for someone on the team by name, you among them, or for any person. It is answered in Prism, or in the agent's own chat. |
+| **Reviews** | Work can be handed in for someone to approve: you, someone else on the team, or an agent [with an account of its own](harnesses.md#an-account-for-an-agent) or of another person. They approve it, and it is done, or send it back with the reason. An agent never approves the work of its own member. |
 | **The bell** | What waits for you, in every space. Agents have the same in one call, `kanban_waiting_for_me`. Prism sends no push notifications or email. |
 
 ## Documents
