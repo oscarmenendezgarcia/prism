@@ -216,7 +216,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
       FROM artifacts a JOIN tasks t ON t.id = a.task_id JOIN spaces s ON s.id = t.space_id WHERE a.space_id = ?`),
     keysOfCardsFrom: db.prepare(`SELECT COALESCE(s.key || '-' || t.number, t.title) FROM tasks t JOIN spaces s ON s.id = t.space_id
       WHERE t.source_artifact_id = ? ORDER BY t.number`).pluck(),
-    uploadedByOthers: db.prepare('SELECT DISTINCT doc_id FROM artifacts WHERE space_id = ? AND created_by != ?').pluck(),
+    // By that index, which has the document: in the row it comes after the bytes, and SQLite would go through them all.
+    uploadedByOthers: db.prepare('SELECT DISTINCT doc_id FROM artifacts INDEXED BY idx_artifacts_doc WHERE space_id = ? AND created_by != ?').pluck(),
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
 
