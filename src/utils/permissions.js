@@ -11,6 +11,7 @@ const RANK = { viewer: 0, member: 1, admin: 2 };
 
 const TASKS = '/api/v1(?:/spaces/[^/]+)?/tasks';
 const ISSUE = `${TASKS}/[^/]+`;
+const ARTIFACT = /^\/api\/v1\/spaces\/[^/]+\/artifacts\/[^/]+$/;
 
 /** [methods, path, the least role that may]. The first that matches decides. */
 const RULES = [
@@ -37,8 +38,9 @@ const RULES = [
   ['POST',           new RegExp(`^${ISSUE}/(claim|progress|block|submit|answer)$`), 'member'],
   ['DELETE',         new RegExp(`^${ISSUE}/claim$`), 'member'],
   ['POST',           /^\/api\/v1\/runs\/[^/]+\/(stop|resume)$/, 'member'],
-  // Uploading a document to a space. Deleting one stays an admin's.
+  // Uploading a document to a space, and deleting it: whose it is, the handler asks.
   ['POST',           /^\/api\/v1\/spaces\/[^/]+\/artifacts$/, 'member'],
+  ['DELETE',         ARTIFACT, 'member'],
   // The ⌘K bar: whoever edits issues asks its model, and says what became of the suggestion.
   // It writes to its log. Not for agent tokens, which never get there (AGENT_WRITES).
   ['POST',           /^\/api\/v1\/command-bar\/interpret(?:\/[^/]+\/verdict)?$/, 'member'],
@@ -143,6 +145,8 @@ function mayRequest(user, method, urlPath) {
   // Whatever a viewer may write of their own, a token for reading may not.
   if (user.readOnly && method !== 'GET' && method !== 'HEAD') return false;
   if (user.viaToken && ACCOUNT_ROUTES.test(urlPath)) return false;
+  // Nor what does not come back: an agent may hold the token of its person.
+  if (user.viaToken && method === 'DELETE' && ARTIFACT.test(urlPath)) return false;
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 

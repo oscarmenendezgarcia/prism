@@ -1,6 +1,6 @@
 /**
  * Deleting a document, from its page or from the library: what the dialog says before, who is
- * offered it, and what is on screen after. One that issues come from only says which they are.
+ * offered it (the server says), and what is on screen after. One that issues come from only says which they are.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ArtifactPage } from '../../src/components/artifacts/ArtifactPage';
 import { ArtifactsView } from '../../src/components/artifacts/ArtifactsView';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { ISSUE, PLAN, PLAN_DETAIL, PLAN_V1_DETAIL, PLAN_V2, REPORT, REPORT_DETAIL, SPACE, WIREFRAME, WIREFRAME_DETAIL, fresh } from '../helpers/artifacts';
 import type { ArtifactDetail, ArtifactOrigin } from '../../src/types';
@@ -23,7 +22,6 @@ vi.mock('../../src/api/client', async (original) => ({
   getArtifactText: vi.fn(async () => ({ text: '# Informe', truncated: false })),
 }));
 
-const signIn = (role: string) => useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role } } } as never);
 const answerWith = (detail: ArtifactDetail) => vi.mocked(api.getArtifact).mockResolvedValue(fresh(detail));
 const dialog = () => screen.getByRole('alertdialog');
 const confirm = () => within(dialog()).getByRole('button', { name: 'Delete' });
@@ -45,7 +43,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   useAppStore.setState(useAppStore.getInitialState());
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
-  signIn('admin');
   vi.mocked(api.deleteArtifact).mockResolvedValue({ deleted: WIREFRAME, versions: 1 });
   vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT, WIREFRAME], used: 0, quota: 1 }));
 });
@@ -121,9 +118,18 @@ describe('from its page', () => {
     expect(api.deleteArtifact).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['member', 'viewer'])('a %s is not offered it', async (role) => {
-    signIn(role);
-    answerWith(WIREFRAME_DETAIL);
+  it('when someone else adds a version meanwhile, only an admin can delete it, and the dialog says so', async () => {
+    await askOnPage(WIREFRAME_DETAIL);
+    vi.mocked(api.deleteArtifact).mockRejectedValue(new api.ApiError('This document has a newer version, 2.', 409, 'VERSION_CONFLICT'));
+    answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(dialog()).toHaveAccessibleName(`“${WIREFRAME.name}” cannot be deleted`));
+    expect(dialog()).toHaveAccessibleDescription('Someone else uploaded some of its versions, so only an admin can delete it.');
+    expect(within(dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('whoever may not is not offered it', async () => {
+    answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
     useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
     await screen.findByRole('link', { name: `Download ${WIREFRAME.name}` });
@@ -162,11 +168,17 @@ describe('from the library', () => {
     await waitFor(() => expect(dialog()).toHaveTextContent('Someone has already deleted it.'));
   });
 
-  it('a member is not offered it', async () => {
-    signIn('member');
+  it('is offered in the rows of what they may delete', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, { ...REPORT, canDelete: false }], used: 0, quota: 1 }));
     render(<ArtifactsView />);
-    await screen.findByTestId('artifacts-total');
-    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
+    expect(screen.getAllByRole('button', { name: /^Delete/ }).map((b) => b.getAttribute('aria-label'))).toEqual([`Delete ${PLAN.name}`]);
+  });
+
+  it('with nothing they may delete, there is no column for it', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT].map((a) => ({ ...a, canDelete: false })), used: 0, quota: 1 }));
+    render(<ArtifactsView />);
+    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
     expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Delete' })).toBeNull();
   });

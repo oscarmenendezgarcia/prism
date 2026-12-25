@@ -216,6 +216,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
       FROM artifacts a JOIN tasks t ON t.id = a.task_id JOIN spaces s ON s.id = t.space_id WHERE a.space_id = ?`),
     keysOfCardsFrom: db.prepare(`SELECT COALESCE(s.key || '-' || t.number, t.title) FROM tasks t JOIN spaces s ON s.id = t.space_id
       WHERE t.source_artifact_id = ? ORDER BY t.number`).pluck(),
+    uploadedByOthers: db.prepare('SELECT DISTINCT doc_id FROM artifacts WHERE space_id = ? AND created_by != ?').pluck(),
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
 
@@ -485,10 +486,11 @@ function createArtifacts({ db, getTask, recordHistory }) {
    * @param {string} spaceId
    * @param {string} id - With allVersions, the last version of the document: whoever deletes it
    *   has seen what there is, and a version added meanwhile does not go unseen.
-   * @param {{ allVersions?: boolean, actor?: string, actorMeta?: object }} [opts]
+   * @param {{ allVersions?: boolean, onlyBy: string|null, actor?: string, actorMeta?: object }} opts - onlyBy: who has to
+   *   have uploaded all that goes. Null, anyone.
    * @returns {{ deleted: object, versions: number } | { error: object }}
    */
-  function remove(spaceId, id, { allVersions = false, actor, actorMeta } = {}) {
+  function remove(spaceId, id, { allVersions = false, onlyBy, actor, actorMeta }) {
     return db.transaction(() => {
       const row = stmts.get.get(spaceId, id);
       if (!row) return fail('ARTIFACT_NOT_FOUND', `Artifact '${id}' not found.`);
@@ -496,6 +498,12 @@ function createArtifacts({ db, getTask, recordHistory }) {
         return fail('VERSION_CONFLICT', `This document has a newer version, ${row.n_version}. Look at it before deleting them all.`);
       }
       const going = allVersions ? stmts.versions.all(row.doc_id) : [row];
+      const others = onlyBy === null ? [] : going.filter((version) => version.created_by !== onlyBy);
+      if (others.length > 0) {
+        return fail('FORBIDDEN', others.length < going.length
+          ? 'Someone else uploaded some of its versions, so only an admin can delete it.'
+          : 'Only whoever uploaded an artifact or an admin can delete it.');
+      }
       const keys = going.flatMap((version) => stmts.keysOfCardsFrom.all(version.id));
       if (keys.length > 0) {
         const more = keys.length > KEYS_SAID ? ` and ${keys.length - KEYS_SAID} more` : '';
@@ -508,6 +516,9 @@ function createArtifacts({ db, getTask, recordHistory }) {
       return { deleted: rowToArtifact(row), versions: going.length };
     })();
   }
+
+  /** The documents of a space that someone else than `name` uploaded, or added a version to. */
+  const uploadedByOthers = (spaceId, name) => new Set(stmts.uploadedByOthers.all(spaceId, name));
 
   return {
     receive,
@@ -524,6 +535,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
     producerOf,
     resultsOf,
     withLinks,
+    uploadedByOthers,
     remove,
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),
     /** How many documents a list would hold without its limit. */

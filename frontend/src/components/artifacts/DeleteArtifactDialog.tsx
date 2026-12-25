@@ -1,7 +1,8 @@
 /**
  * Asks before deleting a document, with all its versions: what goes, and which issues lose their
  * result. One that issues come from is not deleted, and this says which they are; each opens, to
- * be unlinked. It follows what others do meanwhile, so that what it says is what goes.
+ * be unlinked. It follows what others do meanwhile, so that what it says is what goes: also when
+ * one of them adds a version, and it is no longer only of whoever was deleting it.
  */
 
 import React, { useState } from 'react';
@@ -59,13 +60,17 @@ export function DeleteArtifactDialog({ artifact, open, onClose, onDeleted }: Del
   const [deleting, setDeleting] = useState(false);
   const { data: detail, failed, gone, refresh } = usePolled(`${spaceId}/${id}`, (etag) => api.getArtifact(spaceId, id, etag), { paused: !open });
 
-  const { total } = (detail ?? artifact).cards;
+  const cannot = `“${name}” cannot be deleted`;
+  const { canDelete, cards: { total } } = detail ?? artifact;
+  if (!canDelete) {
+    return <DeleteDialog open={open} onClose={onClose} title={cannot} description="Someone else uploaded some of its versions, so only an admin can delete it." onDelete={null} />;
+  }
   if (total > 0) {
     return (
       <DeleteDialog
         open={open}
         onClose={onClose}
-        title={`“${name}” cannot be deleted`}
+        title={cannot}
         description={total === 1 ? 'An issue comes from it. Open it and unlink its source first.' : `${total} issues come from it. Open each one and unlink its source first.`}
         onDelete={null}
       >

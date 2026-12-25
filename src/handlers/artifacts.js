@@ -6,14 +6,15 @@
  *   GET    /spaces/:s/artifacts/:id          what it is, its versions, the tasks that came from them, and the task that produced it
  *   GET    /spaces/:s/artifacts/:id/content  its bytes, or a Range of them, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
- *   DELETE /spaces/:s/artifacts/:id          only if no task came from it
+ *   DELETE /spaces/:s/artifacts/:id          only if no task came from it, and what others uploaded, only an admin
  */
 
 'use strict';
 
 const { pipeline } = require('stream/promises');
 const { DISK_FULL } = require('../services/artifacts');
-const { sendJSON, sendJSONWithETag, sendError, readActor, readWorker } = require('../utils/http');
+const { sendJSON, sendJSONWithETag, sendError, readActor, readMember, readWorker } = require('../utils/http');
+const { mayRequest } = require('../utils/permissions');
 
 /**
  * What every response with the bytes of an artifact carries. Prism never shows them from here:
@@ -102,7 +103,7 @@ async function sendContent(req, res, artifacts, artifact) {
 
 const STATUS_OF = {
   VALIDATION_ERROR: 400, UNSUPPORTED_TYPE: 415, PAYLOAD_TOO_LARGE: 413, QUOTA_EXCEEDED: 507,
-  TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409, VERSION_CONFLICT: 409,
+  FORBIDDEN: 403, TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409, VERSION_CONFLICT: 409,
 };
 const sendFailure = (res, { code, message }) => sendError(res, STATUS_OF[code] ?? 400, code, message);
 
@@ -115,6 +116,24 @@ function taskIdOf(store, spaceId, ref) {
   if (store.getTask(spaceId, ref)) return ref;
   const found = store.getTaskByKey(ref);
   return found && found.spaceId === spaceId ? found.task.id : ref;
+}
+
+/** Whose uploads whoever asks may delete: their own, or null for anyone's, which is an admin's. */
+function deletesOnlyBy(req) {
+  const { name, isAdmin } = readMember(req);
+  return isAdmin ? null : name;
+}
+
+/**
+ * Which documents whoever asks may delete, with all their versions. Issues that come from one
+ * may still stop it.
+ *
+ * @returns {(artifact: { id: string, documentId: string }) => boolean}
+ */
+function deletable(req, artifacts, spaceId) {
+  const onlyBy = deletesOnlyBy(req);
+  const notTheirs = onlyBy === null ? new Set() : artifacts.uploadedByOthers(spaceId, onlyBy);
+  return ({ id, documentId }) => mayRequest(req.user, 'DELETE', `/api/v1/spaces/${spaceId}/artifacts/${id}`) && !notTheirs.has(documentId);
 }
 
 /**
@@ -134,9 +153,10 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     if (method === 'GET') {
       const taskId = taskIdOf(store, spaceId, query.get('taskId'));
       const listed = artifacts.list(spaceId, { taskId });
+      const canDelete = deletable(req, artifacts, spaceId);
       // The newest LIST_LIMIT, each with how it is linked; `truncated` says there are older ones the list left out.
       return sendJSONWithETag(req, res, {
-        artifacts: artifacts.withLinks(spaceId, listed),
+        artifacts: artifacts.withLinks(spaceId, listed).map((artifact) => ({ ...artifact, canDelete: canDelete(artifact) })),
         truncated: artifacts.count(spaceId, { taskId }) > listed.length,
         ...artifacts.usage(spaceId),
       });
@@ -179,11 +199,12 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
   if (method === 'GET') {
     return sendJSONWithETag(req, res, {
       ...artifact, versions: artifacts.versionsOf(artifact), cards: artifacts.cardsFrom(artifact), producer: artifacts.producerOf(spaceId, artifact),
+      canDelete: deletable(req, artifacts, spaceId)(artifact),
     });
   }
   if (method === 'DELETE') {
     const result = artifacts.remove(spaceId, id, {
-      allVersions: query.get('versions') === 'all', actor: readActor(req), actorMeta: readWorker(req),
+      allVersions: query.get('versions') === 'all', onlyBy: deletesOnlyBy(req), actor: readActor(req), actorMeta: readWorker(req),
     });
     if (result.error) return sendFailure(res, result.error);
     return sendJSON(res, 200, result);

@@ -11,7 +11,7 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 - **Transport:** stdio — the harness starts and stops the process
 - **`PRISM_TOKEN_FILE`:** the path of a file (mode 600) with the token it sends as
   `Authorization: Bearer`: an agent token (*user menu → Settings → Agent tokens*) to take issues; a personal
-  token works for everything else. A harness's configuration then holds only the path. Read once at
+  token works for everything else but accounts and deleting artifacts, which take someone signed in. A harness's configuration then holds only the path. Read once at
   start; a file others can read gets a warning on stderr (without the token). A file that is missing
   or holds more than a token leaves the server without one: every call is a 401, and the error the
   agent gets says why
