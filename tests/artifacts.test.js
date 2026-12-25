@@ -360,6 +360,34 @@ describe('artifacts of a space', () => {
       assert.equal(detail.producer, null);
     });
 
+    test('asked again with its ETag, answers 304 until something of it changes', async () => {
+      const plan = (await put('etag.html', '<h1>ETag</h1>')).json.artifact;
+      const card = await make({ title: 'Primera', sourceArtifactId: plan.id });
+      const detail = `${L}/${plan.id}`;
+      const known = {};
+      const ask = async (url) => {
+        const res = await api('GET', url, { headers: known[url] ? { 'If-None-Match': known[url] } : {} });
+        known[url] = res.headers.etag;
+        return res;
+      };
+      for (const url of [detail, L]) assert.equal((await ask(url)).status, 200);
+
+      const changes = {
+        'nothing': [async () => {}, 304, 304],
+        'a task made from it': [() => make({ title: 'Segunda', sourceArtifactId: plan.id }), 200, 200],
+        'its status': [() => move(card, 'in-progress'), 200, 200],
+        'who has it': [() => inSpace('PUT', `/tasks/${card.id}`, { body: { assigned: 'Fable' } }), 200, 304],
+        'what it made': [() => put('etag.md', '# ETag', `&taskId=${card.id}&as=result`), 200, 200],
+        'a new version': [() => put('etag.html', '<h1>ETag 2</h1>', `&replaces=${plan.id}`), 200, 200],
+      };
+      for (const [what, [change, ofDetail, ofList]] of Object.entries(changes)) {
+        await change();
+        const [page, list] = [await ask(detail), await ask(L)];
+        assert.deepEqual([page.status, list.status], [ofDetail, ofList], what);
+        if (page.status === 304) assert.equal(page.buffer.length, 0);
+      }
+    });
+
     test('the page of a result says which task made it, and where that task came from', async () => {
       const origin = (await put('origen.html', '<h1>Origen</h1>')).json.artifact;
       const maker = await make({ title: 'Hacedora', sourceArtifactId: origin.id, assigned: 'Iris' });
