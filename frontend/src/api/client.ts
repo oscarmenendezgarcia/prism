@@ -566,16 +566,23 @@ export const validateDirectory = (dirPath: string): Promise<ValidationResult> =>
 // Artifacts: documents of a space that tasks come from or produce
 // ---------------------------------------------------------------------------
 
-/** The last version of each document, newest first, with how it is linked. With taskId, the results of that task. */
-export const listArtifacts = (
-  spaceId: string,
-  taskId?: string,
-): Promise<{ artifacts: ArtifactListItem[]; used: number; quota: number; truncated?: boolean }> =>
-  apiFetch(`/spaces/${spaceId}/artifacts${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
+export interface ArtifactList {
+  artifacts: ArtifactListItem[];
+  used: number;
+  quota: number;
+  truncated?: boolean;
+}
 
-/** An artifact, the issues that came from it and the issue that produced it. */
-export const getArtifact = (spaceId: string, id: string): Promise<ArtifactDetail> =>
-  apiFetch(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`);
+/**
+ * The last version of each document, newest first, with how it is linked. With taskId, the results
+ * of that task. Null if it is still what `etag` says.
+ */
+export const listArtifacts = (spaceId: string, taskId?: string, etag?: string | null): Promise<Fresh<ArtifactList>> =>
+  getIfChanged<ArtifactList>(`/spaces/${spaceId}/artifacts${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`, etag);
+
+/** An artifact, the issues that came from it and the issue that produced it. Null if it is still what `etag` says. */
+export const getArtifact = (spaceId: string, id: string, etag?: string | null): Promise<Fresh<ArtifactDetail>> =>
+  getIfChanged<ArtifactDetail>(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`, etag);
 
 /** Upload a file, optionally as the source or the result of a task, or as the next version of an artifact. */
 export const uploadArtifact = (

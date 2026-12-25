@@ -8,6 +8,11 @@ leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did
 convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
 
 ### Added
+- **The page of a document follows what others do while it is open**: its issues, their status, who
+  has them, what they made, the progress and the versions, every 3 seconds with the board. The
+  document does not move: a new version is announced under it, and one press opens it. The library
+  and the source and results of an open issue do the same. `GET …/artifacts` and
+  `GET …/artifacts/:id` answer with an `ETag`, and 304 when nothing changed. (PB-77)
 - **`prism doctor` checks the connection of an agent.** With `--url` and `--token-file`, or the
   variables the MCP server reads, it says whether that Prism answers, whether the token is valid
   and whose it is, when it expires and which spaces it reaches, and never prints the token.

@@ -83,7 +83,9 @@ spaces; the harness is what the member declared. The contract is in
 
 The app polls the board (and the list, when it is open) every 3 seconds. The board loads what is on
 screen (`GET /spaces/:id/board`, a page per column) and answers with an `ETag`, so an unchanged
-board costs a 304.
+board costs a 304. A component that shows something else of the server, such as the page of a
+document, asks for it in the same poll while it is on screen, with `usePolled` and a route that
+answers with an `ETag`.
 
 ## Legacy agent executor
 

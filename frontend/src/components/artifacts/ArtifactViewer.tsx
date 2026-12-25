@@ -8,7 +8,7 @@
  * images in an <img>, and the rest (PDF) as a download.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { artifactContentUrl, getArtifactHtml, getArtifactText, TEXT_RENDER_LIMIT } from '@/api/client';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatBytes, viewOf } from '@/utils/artifacts';
@@ -125,7 +125,14 @@ function HtmlArtifact({ spaceId, artifact }: ArtifactViewerProps) {
   );
 }
 
-export function ArtifactViewer({ spaceId, artifact }: ArtifactViewerProps) {
+/**
+ * An artifact never changes. What its page learns while it is open, of its issues or of a new
+ * version, must not draw the document again under whoever reads it.
+ */
+const sameDocument = (before: ArtifactViewerProps, now: ArtifactViewerProps) =>
+  before.spaceId === now.spaceId && before.artifact.id === now.artifact.id;
+
+export const ArtifactViewer = memo(function ArtifactViewer({ spaceId, artifact }: ArtifactViewerProps) {
   const view = viewOf(artifact.name);
   if (view === 'html') return <HtmlArtifact key={artifact.id} spaceId={spaceId} artifact={artifact} />;
   if (view === 'markdown' || view === 'text') return <TextArtifact spaceId={spaceId} artifact={artifact} markdown={view === 'markdown'} />;
@@ -142,4 +149,4 @@ export function ArtifactViewer({ spaceId, artifact }: ArtifactViewerProps) {
       <div className="mt-3"><DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} /></div>
     </Placeholder>
   );
-}
+}, sameDocument);

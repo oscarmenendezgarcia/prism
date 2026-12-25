@@ -1,5 +1,6 @@
 /**
- * Makes the board's cards travel instead of jumping.
+ * Makes the cards of the board, and the rows of a document's issues, travel instead of jumping.
+ * Each says which it is and where: `data-id` and `data-column`.
  *
  * Each card's position is read just before React applies a new board and
  * compared with where it ends up. A card that changed column flies on a copy
@@ -9,14 +10,13 @@
  */
 
 import { useLayoutEffect, useMemo, useRef, type DragEvent, type RefObject } from 'react';
-import type { BoardTasks } from '@/types';
 import { useDragStore } from '@/stores/useDragStore';
 import { scrollerOf } from '@/utils/scroller';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 
 /** The board changes at once on a drop. If it did not, the card landed where it was. */
 const DROP_TTL_MS = 300;
-const CARD_SELECTOR = '[data-testid="task-card"]';
+const CARD_SELECTOR = '[data-id][data-column]';
 
 interface Seen {
   rect: DOMRect;
@@ -81,7 +81,8 @@ function fly(el: HTMLElement, id: string, from: { left: number; top: number }, t
     position: 'fixed', left: `${to.left}px`, top: `${top}px`, width: `${to.width}px`, height: `${to.height}px`,
     margin: '0', zIndex: '90', pointerEvents: 'none', transition: 'none', boxShadow: 'var(--shadow-md)',
   });
-  document.body.append(copy);
+  // Above the page, or above the layer it is in.
+  (el.closest('[role="dialog"]') ?? document.body).append(copy);
   flying.set(id, copy);
 
   // Let go of, it lands: it starts at once from the pointer and settles (ease-out).
@@ -141,10 +142,11 @@ function canAnimate(root: HTMLElement): boolean {
 }
 
 /**
+ * @param tasks The cards of each column, in order.
  * @param scope What the board is showing. When it changes the cards are other
  *              cards: they fade in together and nothing travels.
  */
-export function useCardMotion(rootRef: RefObject<HTMLElement | null>, tasks: BoardTasks, scope: string) {
+export function useCardMotion(rootRef: RefObject<HTMLElement | null>, tasks: Record<string, ReadonlyArray<{ id: string }>>, scope: string) {
   const order = useMemo(
     () => Object.entries(tasks).map(([column, list]) => `${column}:${list.map((t) => t.id).join(',')}`).join(';'),
     [tasks],

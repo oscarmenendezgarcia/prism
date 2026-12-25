@@ -5,6 +5,9 @@
 
 import type { Artifact, ArtifactCard, ArtifactDetail, ArtifactListItem, Status, Task } from '../../src/types';
 
+/** What a route that answers 304 gives when what it has is new. */
+export const fresh = <T>(data: T, etag: string | null = null): { data: T; etag: string | null } => ({ data, etag });
+
 export const STATUSES: Status[] = [
   { id: 'todo', name: 'To do', category: 'todo' },
   { id: 'in-progress', name: 'In progress', category: 'in-progress' },

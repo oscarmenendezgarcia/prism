@@ -1,0 +1,68 @@
+/**
+ * Something the server has, kept up to date while it is on screen: asked for at once, and again on
+ * every poll of the board. An answer that nothing changed renders nothing. When one fails, what
+ * was last seen stays, and the next poll tries again.
+ */
+
+import { useEffect, useReducer, useRef, useState } from 'react';
+import type { Fresh } from '@/api/client';
+import { onPoll } from '@/hooks/usePolling';
+
+interface Held<T> {
+  key: string;
+  /** Null when it could not be read yet. */
+  data: T | null;
+  etag: string | null;
+}
+
+interface PolledOptions {
+  /** Covered by something else: nothing is asked for, and what there was stays. */
+  paused?: boolean;
+  /** When this changes, so may have the answer: ask at once instead of on the next poll. */
+  hint?: string;
+}
+
+/**
+ * @param key  What is asked for: another one starts over, and null asks for nothing.
+ * @param read Asks for it, given the version that is already here.
+ */
+export function usePolled<T>(
+  key: string | null,
+  read: (etag: string | null) => Promise<Fresh<T>>,
+  { paused = false, hint }: PolledOptions = {},
+): { data: T | null; failed: boolean; refresh: () => void } {
+  const [held, setHeld] = useState<Held<T> | null>(null);
+  // After a write, for example. What was on its way was asked before it, and is dropped.
+  const [refreshes, refresh] = useReducer((n: number) => n + 1, 0);
+  const latest = useRef({ held, read });
+  latest.current = { held, read };
+
+  useEffect(() => {
+    if (key === null || paused) return undefined;
+    let live = true;
+    let sent = 0;
+    let applied = 0;
+    const ask = async () => {
+      const request = ++sent;
+      const { held: known, read: readNow } = latest.current;
+      try {
+        const fresh = await readNow(known?.key === key ? known.etag : null);
+        // On a slow network, a later one may have been answered first.
+        if (!live || request < applied) return;
+        applied = request;
+        if (fresh) setHeld({ key, ...fresh });
+      } catch {
+        if (live) setHeld((now) => (now?.key === key ? now : { key, data: null, etag: null }));
+      }
+    };
+    void ask();
+    const stop = onPoll(() => void ask());
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [key, paused, hint, refreshes]);
+
+  const mine = held?.key === key ? held : null;
+  return { data: mine?.data ?? null, failed: mine !== null && mine.data === null, refresh };
+}

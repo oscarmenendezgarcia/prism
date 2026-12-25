@@ -1,0 +1,71 @@
+/**
+ * Tests for useKeepPlace. jsdom has no layout, so a row's position comes from where it is in the
+ * DOM and how far its box is scrolled.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import React, { useRef } from 'react';
+import { render, screen } from '@testing-library/react';
+import { useKeepPlace } from '../../src/hooks/useKeepPlace';
+
+const ROW = 50;
+
+function List({ groups }: { groups: Record<string, string[]> }) {
+  const root = useRef<HTMLDivElement>(null);
+  useKeepPlace(root, JSON.stringify(groups));
+  return (
+    <div data-testid="box" style={{ overflowY: 'auto' }}>
+      <div ref={root}>
+        {Object.entries(groups).map(([name, ids]) => (
+          <ul key={name}>{ids.map((id) => <li key={id} data-id={id}><button type="button">{id}</button></li>)}</ul>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const box = screen.getByTestId('box');
+    const at = [...box.querySelectorAll('li')].indexOf(this as HTMLLIElement);
+    const top = at < 0 ? 0 : at * ROW - box.scrollTop;
+    return { top, bottom: top + ROW, height: ROW } as DOMRect;
+  });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+const box = () => screen.getByTestId('box');
+
+describe('useKeepPlace', () => {
+  it('what is being looked at stays put when something comes in above', () => {
+    const view = render(<List groups={{ todo: ['a', 'b', 'c', 'd'] }} />);
+    box().scrollTop = 2 * ROW;
+    view.rerender(<List groups={{ todo: ['x', 'y', 'a', 'b', 'c', 'd'] }} />);
+    expect(box().scrollTop).toBe(4 * ROW);
+  });
+
+  it('when the first row in sight goes elsewhere, the next one is what stays', () => {
+    const view = render(<List groups={{ doing: ['a'], todo: ['b', 'c', 'd'] }} />);
+    box().scrollTop = ROW;
+    view.rerender(<List groups={{ doing: ['a', 'b'], todo: ['c', 'd'] }} />);
+    expect(box().scrollTop).toBe(ROW);
+  });
+
+  it('at its beginning, what comes in is seen', () => {
+    const view = render(<List groups={{ todo: ['a'] }} />);
+    view.rerender(<List groups={{ todo: ['x', 'a'] }} />);
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it('takes the keyboard to a row that went to another group, and from nowhere else', () => {
+    const view = render(<><input aria-label="other" /><List groups={{ todo: ['a', 'b'], done: [] }} /></>);
+    screen.getByRole('button', { name: 'a' }).focus();
+    view.rerender(<><input aria-label="other" /><List groups={{ todo: ['b'], done: ['a'] }} /></>);
+    expect(screen.getByRole('button', { name: 'a' })).toHaveFocus();
+
+    screen.getByLabelText('other').focus();
+    view.rerender(<><input aria-label="other" /><List groups={{ todo: ['b', 'a'], done: [] }} /></>);
+    expect(screen.getByLabelText('other')).toHaveFocus();
+  });
+});

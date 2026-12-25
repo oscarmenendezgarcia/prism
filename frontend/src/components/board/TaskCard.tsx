@@ -131,10 +131,10 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
     }
     const spaceId = activeSpaceId;
     try {
-      const { artifacts } = await api.listArtifacts(spaceId, task.id);
+      const result = (await api.listArtifacts(spaceId, task.id))?.data.artifacts[0];
       // The space changed while it was asked for: that result is not of what is on screen.
       if (useAppStore.getState().activeSpaceId !== spaceId) return;
-      if (artifacts[0]) openArtifact((artifacts[0].replacedBy ?? artifacts[0]).id, { kind: 'board', taskId: task.id });
+      if (result) openArtifact((result.replacedBy ?? result).id, { kind: 'board', taskId: task.id });
       else useAppStore.getState().showToast('That result is no longer there.', 'error');
     } catch (err) {
       useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not open the result.', 'error');

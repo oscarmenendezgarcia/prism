@@ -1,18 +1,20 @@
 /**
  * In the detail of an issue: the document it came from, above its description, with how the
  * other issues of that document are going; and what it produced, below. Each opens the page of
- * its artifact. Either can be uploaded from here; the source can also be one the space has.
+ * its artifact. Either can be uploaded from here; the source can also be one the space has. Both
+ * follow what others do while the issue is open.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts';
-import type { Artifact, ArtifactDetail, ArtifactListItem, ArtifactRef, Task } from '@/types';
+import type { Artifact, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
 // At least 28px tall, and a thumb's zone on the phone: these are the only way to unlink a source and to replace it.
 const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
@@ -78,28 +80,24 @@ function useSpaceArtifacts(spaceId: string) {
   const [space, setSpace] = useState<ArtifactListItem[] | null>(null);
   const load = () => {
     if (space) return;
-    api.listArtifacts(spaceId).then((r) => setSpace(r.artifacts)).catch(() => setSpace([]));
+    api.listArtifacts(spaceId).then((fresh) => setSpace(fresh?.data.artifacts ?? [])).catch(() => setSpace([]));
   };
   return { space, load };
 }
 
 export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
   const source = task.source ?? null;
-  const [detail, setDetail] = useState<ArtifactDetail | null>(null);
   const { busy, status, begin, end, idle } = useBusy<'upload' | 'link'>();
   const { space, load } = useSpaceArtifacts(spaceId);
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // What the document is, and how its issues are going. The issue changed under us: forget what
-  // was known of the previous one, and drop whatever of its answers is still on its way.
-  useEffect(() => {
-    setDetail((known) => (known && known.id === source?.id ? known : null));
-    if (!source) return undefined;
-    let live = true;
-    api.getArtifact(spaceId, source.id).then((d) => { if (live) setDetail(d); }).catch(() => {});
-    return () => { live = false; };
-  }, [spaceId, task.id, source?.id, task.updatedAt, task.statusId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the document is, and how its issues are going. This one may be what changed.
+  const { data: detail } = usePolled(
+    source && `${spaceId}/${source.id}`,
+    (etag) => api.getArtifact(spaceId, source!.id, etag),
+    { hint: `${task.updatedAt} ${task.statusId}` },
+  );
 
   const upload = async (file: File | undefined) => {
     if (!file || !begin('upload', `Uploading ${file.name}…`)) return;
@@ -254,29 +252,17 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
 }
 
 export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
-  const [results, setResults] = useState<ArtifactListItem[] | null>(null);
-  const [tick, setTick] = useState(0);
   const { busy, status, begin, end, idle } = useBusy<'upload'>();
   const input = useRef<HTMLInputElement>(null);
-  const listedFor = useRef(task.id);
-
-  useEffect(() => {
-    // Another issue: what was listed was the previous one's. The same one, changed: keep it until the answer.
-    if (listedFor.current !== task.id) setResults(null);
-    listedFor.current = task.id;
-    let live = true;
-    api.listArtifacts(spaceId, task.id)
-      .then((r) => { if (live) setResults(r.artifacts); })
-      .catch(() => { if (live) setResults([]); });
-    return () => { live = false; };
-  }, [spaceId, task.id, task.updatedAt, tick]);
+  const { data, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { hint: task.updatedAt });
+  const results = data?.artifacts ?? null;
 
   const upload = async (file: File | undefined) => {
     if (!file || !begin('upload', `Uploading ${file.name}…`)) return;
     try {
       const answer = await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'result' });
       if (answer && !answer.alreadyResultOf) {
-        setTick((n) => n + 1);
+        refresh();
         onChanged();
       }
     } finally {

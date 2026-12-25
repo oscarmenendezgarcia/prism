@@ -77,6 +77,13 @@ describe('useCardMotion', () => {
     expect(document.body.querySelectorAll('[aria-hidden="true"]').length).toBe(0);
   });
 
+  it('in a dialog, the copy flies above it and not under', () => {
+    const inDialog = (tasks: unknown) => <div role="dialog"><Board tasks={tasks as never} /></div>;
+    const view = render(inDialog({ todo: [task('a')], done: [] }));
+    view.rerender(inDialog({ todo: [], done: [task('a')] }));
+    expect(view.getByRole('dialog').querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('does nothing when a poll brings the same order', () => {
     const view = start();
     animated.length = 0;

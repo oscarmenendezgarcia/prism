@@ -1,7 +1,8 @@
 /**
  * The artifacts of a space, next to its board and its list: every document, what kind it is,
  * who added it and when, and how it is linked to the issues — how the issues that came from it
- * are going, the issue that made it, or nothing. Each opens its page.
+ * are going, the issue that made it, or nothing. Each opens its page. It follows what others do
+ * while it is on screen.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -9,6 +10,8 @@ import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
+import { useKeepPlace } from '@/hooks/useKeepPlace';
+import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { ARTIFACT_ACCEPT, artifactKind, formatBytes } from '@/utils/artifacts';
@@ -68,23 +71,13 @@ export function ArtifactsView() {
   const pageOpen = useAppStore((s) => s.artifactPage !== null);
   const openArtifact = useAppStore((s) => s.openArtifact);
   const canEdit = useCanEdit();
-  const [listed, setListed] = useState<{ spaceId: string; artifacts: ArtifactListItem[]; used: number; truncated: boolean } | null>(null);
-  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [uploading, setUploading] = useState(false);
-  const [tick, setTick] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
 
-  // Again on coming back from a page: issues may have been made from it, or moved on.
-  useEffect(() => {
-    if (pageOpen) return undefined;
-    let live = true;
-    setFailed(false);
-    api.listArtifacts(spaceId)
-      .then((r) => { if (live) setListed({ spaceId, artifacts: r.artifacts, used: r.used, truncated: r.truncated === true }); })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [spaceId, pageOpen, tick]);
+  // The page of one covers it. Again on coming back: issues may have been made from it, or moved on.
+  const { data: shown, failed, refresh } = usePolled(spaceId, (etag) => api.listArtifacts(spaceId, undefined, etag), { paused: pageOpen });
 
   useEffect(() => { setFilter('all'); }, [spaceId]);
 
@@ -92,20 +85,20 @@ export function ArtifactsView() {
     if (!file || uploading) return;
     setUploading(true);
     try {
-      if (await uploadArtifactFile(spaceId, file)) setTick((n) => n + 1);
+      if (await uploadArtifactFile(spaceId, file)) refresh();
     } finally {
       setUploading(false);
     }
   };
 
-  const shown = listed?.spaceId === spaceId ? listed : null;
   const artifacts = shown?.artifacts ?? [];
   const visible = artifacts.filter(FILTERS.find((f) => f.id === filter)!.matches);
+  useKeepPlace(root, visible.map((a) => a.id).join(','));
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
 
   return (
     // The page's margin on the scroller; the content keeps its width on a wide screen.
-    <div className="h-full overflow-y-auto px-page" data-testid="artifacts-view">
+    <div ref={root} className="h-full overflow-y-auto px-page" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* What to show, how much there is, and adding one */}
@@ -162,10 +155,10 @@ export function ArtifactsView() {
         </div>
         <p role="status" className="sr-only">{uploading ? 'Uploading…' : ''}</p>
 
-        {failed && !shown ? (
+        {failed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
             <p className="text-sm text-text-secondary">The artifacts of this space could not be loaded.</p>
-            <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => setTick((n) => n + 1)}>Try again</Button>
+            <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={refresh}>Try again</Button>
           </div>
         ) : !shown ? (
           <div role="status" className="h-48 rounded-card bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading artifacts</span></div>
@@ -194,6 +187,7 @@ export function ArtifactsView() {
                   {visible.map((artifact) => (
                     <tr
                       key={artifact.id}
+                      data-id={artifact.id}
                       onClick={() => open(artifact)}
                       data-testid="artifact-row"
                       className="border-b border-border-subtle last:border-b-0 cursor-pointer hover:bg-surface-sunken transition-colors duration-fast"
@@ -228,7 +222,7 @@ export function ArtifactsView() {
             {/* Phone: a list */}
             <ul className="md:hidden flex flex-col gap-card-stack" aria-label="Artifacts">
               {visible.map((artifact) => (
-                <li key={artifact.id}>
+                <li key={artifact.id} data-id={artifact.id}>
                   <button
                     type="button"
                     onClick={() => open(artifact)}
