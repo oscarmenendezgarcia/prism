@@ -855,12 +855,12 @@ function createApp(spaceId, store) {
           'An agent is running this task. Stop it before moving the card.');
       }
 
+      const sentBack = store.sentBackProblem(taskId, readWorker(req));
+      if (sentBack) return sendError(res, 409, 'SENT_BACK', sentBack);
+
       // Moving it to done approves its review, which not everyone may do.
       const unapproved = target.category === 'done' && store.approvalProblem(taskId, readMember(req, body));
       if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `This issue waits for a review, and moving it to done approves it. ${unapproved.message}`);
-
-      const sentBack = store.sentBackProblem(taskId, readWorker(req));
-      if (sentBack) return sendError(res, 409, 'SENT_BACK', sentBack);
 
       // Atomic single-UPDATE move.
       const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req), actorMeta: readWorker(req) });

@@ -219,6 +219,119 @@ describe('handing in for a review', () => {
     assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { approved: true })).json.error.code, 'NOT_WAITING');
   });
 
+  /** Iris has it in review for Hefesto, takes it back and claims it again. */
+  async function takenBack(title) {
+    const card = await t.inReview(title);
+    await t.iris.ok('PUT', t.at(card, '/move'), { to: 'todo' });
+    await t.iris.ok('POST', t.at(card, '/claim'), {});
+    return card;
+  }
+  const reviewOf = ({ statusId, waitingFor }) => [statusId, waitingFor?.kind, waitingFor?.member.name, waitingFor?.from.name];
+  const FOR_HEFESTO = ['in-review', 'review', 'Hefesto', 'Iris'];
+
+  test('an agent that takes its work out of review and hands it in with no reviewer gives it back to the same one', async () => {
+    const plain = await takenBack('Handed in again');
+    assert.deepEqual(reviewOf(await t.iris.ok('POST', t.at(plain, '/submit'), { summary: 'Never mind the review' })), FOR_HEFESTO);
+    assert.ok((await t.hefesto.waiting()).some((w) => w.key === plain.key && w.text === 'Never mind the review'));
+
+    const pr = await takenBack('Again, with a PR');
+    assert.deepEqual(reviewOf(await t.iris.ok('POST', t.at(pr, '/submit'), { prUrl: 'https://github.com/a/b/pull/5' })), FOR_HEFESTO);
+    assert.equal((await t.iris.call('PUT', t.at(pr, '/move'), { to: 'done' })).json.error.code, 'REVIEW_PENDING', 'nor once merged');
+    assert.equal((await t.hefesto.ok('POST', t.at(pr, '/answer'), { approved: true })).category, 'done');
+
+    const back = await t.inReview('Sent back');
+    await t.hefesto.ok('POST', t.at(back, '/answer'), { approved: false, text: 'Not yet' });
+    await t.iris.ok('POST', t.at(back, '/claim'), {});
+    assert.deepEqual(reviewOf(await t.iris.ok('POST', t.at(back, '/submit'), { summary: 'Fixed' })), FOR_HEFESTO);
+  });
+
+  test('only a person gives a review to someone else: an agent is told who the reviewer is, and nothing is done', async () => {
+    const refused = async (who, card, reviewer) => {
+      const said = async () => { const { statusId, waitingFor, comments, updatedAt } = await t.see(card); return { statusId, waitingFor, comments, updatedAt }; };
+      const before = await said();
+      const res = await who.call('POST', t.at(card, '/submit'), { summary: 'For someone else', reviewer });
+      assert.deepEqual([res.status, res.json.error.code], [409, 'REVIEWER_KEPT']);
+      assert.match(res.json.error.message, /^Hefesto is the reviewer of this issue, and only a person can change that\. Nothing was done\. Hand it in without a reviewer, and it goes to Hefesto; .* say who in the summary/);
+      assert.deepEqual(await said(), before);
+    };
+    const waiting = await t.inReview('While it waits');
+    await refused(t.iris, waiting, 'Bea');
+    const back = await takenBack('Taken out of review');
+    await refused(t.iris, back, 'Bea');
+    await refused(t.iris, back, 'Iris');
+    assert.deepEqual(reviewOf(await t.iris.ok('POST', t.at(back, '/submit'), { summary: 'Ready', reviewer: 'hefesto' })), FOR_HEFESTO, 'the same one may be named');
+    const returned = await t.inReview('Returned');
+    await t.hefesto.ok('POST', t.at(returned, '/answer'), { approved: false, text: 'No' });
+    await t.iris.ok('POST', t.at(returned, '/claim'), {});
+    await refused(t.iris, returned, 'Ana');
+
+    // Iris in person, who asked through her agent.
+    const given = await t.people.iris.ok('POST', t.at(waiting, '/submit'), { reviewer: 'Bea' });
+    assert.deepEqual(reviewOf(given), ['in-review', 'review', 'Bea', 'Iris']);
+    await t.iris.ok('PUT', t.at(waiting, '/move'), { to: 'todo' });
+    await t.iris.ok('POST', t.at(waiting, '/claim'), {});
+    assert.equal((await t.iris.ok('POST', t.at(waiting, '/submit'), { summary: 'Again' })).waitingFor.member.name, 'Bea', 'and from then on it is the one she chose');
+  });
+
+  test('an agent with the account of a person is an agent: it does not change who reviews its work, nor pass over its own person', async () => {
+    const agent = await t.agentOf(t.ana);
+    const card = await t.issue('For its own person');
+    await agent.ok('POST', t.at(card, '/claim'), {});
+    await agent.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Ana' });
+    await agent.ok('PUT', t.at(card, '/move'), { to: 'todo' });
+    await agent.ok('POST', t.at(card, '/claim'), {});
+    assert.equal((await agent.call('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer: 'Hefesto' })).json.error.code, 'REVIEWER_KEPT');
+    assert.equal((await agent.call('PUT', t.at(card, '/move'), { to: 'done' })).json.error.code, 'REVIEW_PENDING');
+    const again = await agent.ok('POST', t.at(card, '/submit'), { summary: 'Ready' });
+    assert.deepEqual([again.statusId, again.waitingFor.member.name], ['in-review', 'Ana']);
+  });
+
+  test('nor does an agent move it to done, whatever it did with it before', async () => {
+    const refused = async (who, card) => {
+      const res = await who.call('PUT', t.at(card, '/move'), { to: 'done' });
+      assert.deepEqual([res.status, res.json.error.code], [409, 'REVIEW_PENDING']);
+      assert.match(res.json.error.message, /Hefesto has not approved it: hand it in, and it goes back to them\.$/);
+    };
+    const held = await takenBack('Straight to done');
+    await refused(t.iris, held);
+    await t.iris.ok('POST', t.at(held, '/block'), { reason: 'Which one?', waitsFor: 'Bea' });
+    await refused(t.iris, held);
+    await t.iris.ok('DELETE', t.at(held, '/claim'), {});
+    await refused(t.iris, held);
+
+    const between = await t.inReview('By the way of in progress');
+    await t.iris.ok('PUT', t.at(between, '/move'), { to: 'in-progress' });
+    await refused(t.iris, between);
+    const bea = await t.agentOf(t.bea);
+    await refused(bea, between);
+    await t.ana.ok('PUT', t.at(between), { assigned: 'Bea' });
+    await t.iris.ok('PUT', t.at(between, '/move'), { to: 'todo' });
+    await bea.ok('POST', t.at(between, '/claim'), {});
+    assert.deepEqual(reviewOf(await bea.ok('POST', t.at(between, '/submit'), { summary: 'By another agent' })), ['in-review', 'review', 'Hefesto', 'Bea']);
+  });
+
+  test('the agent of the reviewer finishes it, and a person moves it where they want', async () => {
+    const card = await t.inReview('The reviewer does it');
+    await t.iris.ok('PUT', t.at(card, '/move'), { to: 'todo' });
+    await t.hefesto.ok('POST', t.at(card, '/claim'), {});
+    assert.equal((await t.hefesto.ok('POST', t.at(card, '/submit'), { summary: 'I did it' })).category, 'done');
+
+    const closed = await t.inReview('Closed by a person');
+    await t.iris.ok('PUT', t.at(closed, '/move'), { to: 'todo' });
+    assert.equal((await t.bea.ok('PUT', t.at(closed, '/move'), { to: 'done' })).task.category, 'done');
+
+    const freed = await t.inReview('Out of review by a person');
+    await t.bea.ok('PUT', t.at(freed, '/move'), { to: 'todo' });
+    await t.iris.ok('POST', t.at(freed, '/claim'), {});
+    assert.equal((await t.iris.ok('POST', t.at(freed, '/submit'), { summary: 'Ready' })).category, 'done', 'nobody has to review it any more');
+
+    const approved = await t.inReview('Approved, and there is more');
+    await t.hefesto.ok('POST', t.at(approved, '/answer'), { approved: true });
+    await t.iris.ok('PUT', t.at(approved, '/move'), { to: 'todo' });
+    await t.iris.ok('POST', t.at(approved, '/claim'), {});
+    assert.equal((await t.iris.ok('POST', t.at(approved, '/submit'), { summary: 'More' })).category, 'done', 'that review was given');
+  });
+
   test('a person asks for a review too, of their work or of what an agent delivered', async () => {
     const card = await t.issue('By hand');
     const asked = await t.bea.ok('POST', t.at(card, '/submit'), { reviewer: 'Hefesto', summary: 'Have a look' });
@@ -661,6 +774,20 @@ describe('data from before', () => {
     db.prepare('DELETE FROM task_claims WHERE task_id = ?').run(question.id);
     require('../src/services/waits').addWaitsSchema(db);
     assert.deepEqual(db.prepare('SELECT task_id FROM task_waits').pluck().all(), [kept.id]);
+    db.close();
+    await t.close();
+  });
+
+  test('a review asked for before stays due, and what an older version closed owes none', async () => {
+    const t = await team();
+    const [asked, closed] = [await t.inReview('Asked for before'), await t.inReview('Closed by the older one')];
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
+    db.exec("DELETE FROM task_due_reviews WHERE task_id = (SELECT id FROM tasks WHERE title = 'Asked for before')");
+    db.prepare("UPDATE tasks SET column = 'done', status_id = 'done' WHERE id = ?").run(closed.id);
+    for (const start of [1, 2]) {
+      require('../src/services/waits').addWaitsSchema(db);
+      assert.deepEqual(db.prepare('SELECT task_id, reviewer_name, from_id FROM task_due_reviews').raw().all(), [[asked.id, 'Hefesto', t.iris.id]], `start ${start}`);
+    }
     db.close();
     await t.close();
   });

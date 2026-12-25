@@ -26,6 +26,11 @@
  *
  * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
  *
+ * A review asked for stays due until it is given or a person takes the issue out of review. An agent that
+ * takes it out, or that had its work sent back, cannot finish the issue without it, nor choose another
+ * reviewer: handed in again, it goes to the same one (dueReviewer). So that outlives the wait, in a
+ * table of its own. Prism does not know which accounts are of bots, so it is the same for any reviewer.
+ *
  * Every call that changes something answers `{ task }` or `{ error: { code, message } }`.
  */
 
@@ -50,8 +55,9 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
 /**
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
- * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, and
- * no comment of an external agent, which signs as a worker, that still asks what nobody has to answer.
+ * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, no
+ * comment of an external agent, which signs as a worker, that still asks what nobody has to answer,
+ * and a review due for each one asked for, and for nothing done.
  */
 function addWaitsSchema(db) {
   db.exec(`
@@ -66,6 +72,12 @@ function addWaitsSchema(db) {
       created_at  TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_task_waits_member ON task_waits(member_id);
+    CREATE TABLE IF NOT EXISTS task_due_reviews (
+      task_id       TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+      reviewer_id   TEXT NOT NULL,
+      reviewer_name TEXT NOT NULL,
+      from_id       TEXT NOT NULL
+    );
   `);
   addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT', question_id: 'TEXT' });
   db.exec(`
@@ -79,6 +91,9 @@ function addWaitsSchema(db) {
       SELECT task_id, 'question', member_id, member_name, harness, label, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
     UPDATE comments SET resolved = 1 WHERE type = 'question' AND resolved = 0 AND worker IS NOT NULL
       AND id NOT IN (SELECT question_id FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL);
+    DELETE FROM task_due_reviews WHERE task_id IN (SELECT id FROM tasks WHERE column = 'done');
+    INSERT OR REPLACE INTO task_due_reviews (task_id, reviewer_id, reviewer_name, from_id)
+      SELECT task_id, member_id, member_name, from_id FROM task_waits WHERE kind = 'review';
   `);
   keepOpenQuestions(db);
 }
@@ -195,6 +210,9 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
         from_id, from_name, from_harness, from_label, text, question_id, created_at)
       VALUES (@taskId, @kind, @memberId, @memberName, @memberHarness, @memberLabel, @fromId, @fromName, @fromHarness, @fromLabel, @text, @questionId, @now)`),
     clear: db.prepare('DELETE FROM task_waits WHERE task_id = ?'),
+    dueReview: db.prepare('SELECT reviewer_id, reviewer_name, from_id FROM task_due_reviews WHERE task_id = ?'),
+    setDueReview: db.prepare('INSERT OR REPLACE INTO task_due_reviews (task_id, reviewer_id, reviewer_name, from_id) VALUES (?, ?, ?, ?)'),
+    clearDueReview: db.prepare('DELETE FROM task_due_reviews WHERE task_id = ?'),
     sentBackToAnother: db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = @taskId AND ${SENT_BACK_TO_ANOTHER}`),
     closeQuestion: db.prepare('UPDATE comments SET resolved = 1 WHERE id = (SELECT question_id FROM task_waits WHERE task_id = ?)'),
     clearOfClaim: db.prepare("DELETE FROM task_waits WHERE task_id = ? AND kind IN ('question', 'answered')"),
@@ -229,6 +247,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       fromId: from.id, fromName: from.name, fromHarness: from.agent?.harness ?? null, fromLabel: from.agent?.label ?? null,
       text: text ? short(text) : null, questionId, now: new Date().toISOString(),
     });
+    if (kind === 'review') stmts.setDueReview.run(taskId, member.id, member.name, from.id);
   }
 
   /** The claim of the agent that asked ended, or it went on. What it asked stays as a comment. */
@@ -267,11 +286,13 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /**
    * The issue was moved. To done, its review is approved, by whoever moved it (the routes ask
-   * approvalProblem first); anywhere else, nobody has to review it any more. What was sent back
-   * waits only while it is to do. A question ends with its claim.
+   * approvalProblem first); anywhere else, nobody has to review it any more, or not until an agent
+   * hands it in again, if an agent moved it. What was sent back waits only while it is to do. A
+   * question ends with its claim.
    */
   function endOnMove(taskId, category, { actor, actorMeta } = {}) {
     const wait = get(taskId);
+    if (category === 'done' || (wait?.kind === 'review' && !actorMeta)) stmts.clearDueReview.run(taskId);
     if (wait?.kind === 'review') {
       stmts.clear.run(taskId);
       if (category === 'done') recordHistory(taskId, actor, 'approved', sideName(wait.from), null, actorMeta);
@@ -298,10 +319,29 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     return { code: 'NOT_YOURS_TO_ANSWER', message: wait.member ? `This issue waits for ${wait.member.name}: only ${wait.member.name} or an admin can answer.` : 'Only a person can answer this issue.' };
   }
 
-  /** Why someone may not move this issue to done: it waits for the review of someone else. */
+  /**
+   * Who has to review an issue before this agent may finish it, or null: nobody was asked, or the
+   * agent may give that review itself.
+   *
+   * @param {{ id: string, worker: object }} who
+   * @returns {{ id: string, name: string }|null}
+   */
+  function dueReviewer(taskId, who) {
+    const due = stmts.dueReview.get(taskId);
+    if (!due) return null;
+    const reviewer = { id: due.reviewer_id, name: due.reviewer_name };
+    return answerProblem({ kind: 'review', member: reviewer, from: { id: due.from_id } }, who) && reviewer;
+  }
+
+  /**
+   * Why someone may not move this issue to done: it waits for the review of someone else, or an
+   * agent took it out of that review. A person may take it out and close it.
+   */
   function approvalProblem(taskId, who) {
     const wait = get(taskId);
-    return wait?.kind === 'review' ? answerProblem(wait, who) : null;
+    if (wait?.kind === 'review') return answerProblem(wait, who);
+    const reviewer = who.worker && dueReviewer(taskId, who);
+    return reviewer ? { code: 'REVIEW_DUE', message: `${reviewer.name} has not approved it: hand it in, and it goes back to them.` } : null;
   }
 
   /**
@@ -384,7 +424,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     };
   }
 
-  return { get, set, comment, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, approvalProblem, answer, listFor };
+  return { get, set, comment, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, dueReviewer, approvalProblem, answer, listFor };
 }
 
 module.exports = {
