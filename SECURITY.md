@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 2.0 (beta) | Yes |
-| 1.7.x | Security fixes only, on the `v1.x` branch |
+| 2.x | Yes |
+| 1.7.x | Security fixes only |
 | Older | No |
 
 ## Reporting a vulnerability
@@ -44,7 +44,7 @@ tokens are stored only as SHA-256 hashes: a copy of the database gives no way in
 viewer. No token can manage accounts, invitations or tokens.
 
 **Agent tokens** act as the member who made them, and at most as a member, even when that
-member is an admin. They work only in the spaces chosen for them, and cannot delete issues or
+member is an admin. They work only in the spaces chosen for them (all of that member's, if none is chosen), and cannot delete issues or
 spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and
 tokens (`agentMayRequest`). A viewer's agent token only reads. They expire (30, 90 or 365 days)
 and stop working when their member's account is turned off.

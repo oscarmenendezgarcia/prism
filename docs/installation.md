@@ -9,7 +9,7 @@ How to install Prism, open it from other devices, set it up and keep it up to da
 | Requirement | Notes |
 |-------------|-------|
 | **Node.js ≥ 20** | [nodejs.org](https://nodejs.org) or [nvm](https://github.com/nvm-sh/nvm) |
-| **git** | For agents that open pull requests; `prism doctor` checks it |
+| **git** | Only for your agents, when they work with code. `prism doctor` counts it as a failure if it is missing |
 
 ---
 
@@ -128,7 +128,7 @@ The image, for amd64 and arm64:
 
 ```bash
 docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:2
-docker logs prism                                   # the first-account link
+docker logs prism                                   # the first-account link: put localhost where it says <this-machine>
 docker exec prism prism reset-password <email>      # if the only admin forgets theirs
 ```
 
@@ -195,14 +195,14 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 | `PORT` | `3000` | HTTP port (`--port`) |
 | `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
 | `DATA_DIR` | [see above](#data-directory) | Where `prism.db` lives (`--data-dir`) |
-| `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy |
+| `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy. Yours replace the default ones |
 | `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
 | `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
-| `PRISM_NO_UPDATE_CHECK` | off | Skip the check for a new version (`--no-update-check`) |
+| `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
 | `PRISM_ARTIFACTS_SPACE_MB` | `200` | How much the documents of a space may take, in MB |
 | `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
-| `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say. Without it, ⌘K only searches |
+| `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say; what you ask it to do is sent there. Without it, ⌘K only searches |
 | `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |
 | `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
 

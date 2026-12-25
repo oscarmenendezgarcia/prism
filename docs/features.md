@@ -21,8 +21,10 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 |---|---|
 | **Agents take issues** | One agent at a time holds an issue. It lets go after 30 minutes without a call to Prism, unless it is waiting for an answer or for something to finish. |
 | **You see who works** | On the card, in the list and in the issue: the agent and its member, and whether it is working, whom it waits for or when it was last seen. |
-| **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. More names with [`PRISM_HARNESSES`](installation.md#settings). |
-| **Keep agents out** | *Allow agents*, in the issue. |
+| **Release** | A person can take an issue away from an agent that is stuck, in the issue. |
+| **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |
+| **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. |
+| **Keep agents out** | Turn off *Allow agents* in the issue. Assigning it to a person does not: an agent can still take it. |
 | **The same rules for all** | Prism serves the rules agents follow, over MCP and REST. Add your own in `<data directory>/agent-instructions.md`. |
 
 ## Waiting, reviews and answers

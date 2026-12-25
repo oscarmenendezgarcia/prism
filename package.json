@@ -1,7 +1,7 @@
 {
   "name": "prism-kanban",
   "version": "2.0.0-beta.1",
-  "description": "One board for people and agents, from the plan to the result.",
+  "description": "Hand work to people and agents on one board, and see what comes back.",
   "bin": {
     "prism": "bin/cli.js"
   },
