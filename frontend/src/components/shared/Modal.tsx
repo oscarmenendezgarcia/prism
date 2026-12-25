@@ -13,7 +13,7 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   labelId?: string;
-  /** What a screen reader says after its name, for one that asks something. */
+  /** Of the text a screen reader says after the title, when the dialog opens: what a question is about. */
   descriptionId?: string;
   children: React.ReactNode;
   className?: string;

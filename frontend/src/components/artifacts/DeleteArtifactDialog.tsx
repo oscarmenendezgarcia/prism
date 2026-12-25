@@ -7,11 +7,35 @@
 import React, { useState } from 'react';
 import * as api from '@/api/client';
 import { IssueRow } from '@/components/artifacts/ArtifactLinks';
+import { BAR_BUTTON, BAR_BUTTON_DANGER, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { DeleteDialog } from '@/components/shared/DeleteDialog';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { taskOfCard } from '@/utils/artifacts';
 import type { ArtifactDetail, ArtifactListItem } from '@/types';
+
+interface DeleteArtifactButtonProps {
+  name: string;
+  onClick: React.MouseEventHandler;
+  className?: string;
+}
+
+/** What opens the dialog, for whoever may delete. */
+export function DeleteArtifactButton({ name, onClick, className = '' }: DeleteArtifactButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-label={`Delete ${name}`}
+      title="Delete"
+      data-testid="artifact-delete"
+      className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_DANGER} ${className}`}
+    >
+      <span className={BAR_ICON} aria-hidden="true">delete</span>
+    </button>
+  );
+}
 
 interface DeleteArtifactDialogProps {
   artifact: ArtifactListItem | ArtifactDetail;
@@ -45,21 +69,24 @@ export function DeleteArtifactDialog({ artifact, open, onClose, onDeleted }: Del
         description={total === 1 ? 'An issue comes from it. Open it and unlink its source first.' : `${total} issues come from it. Open each one and unlink its source first.`}
         onDelete={null}
       >
-        <ul className="w-full flex flex-col" aria-label="Issues from this document">
-          {detail?.cards.tasks.map((card) => (
-            <li key={card.id}>
-              <IssueRow card={card} cameFrom={false} onOpen={() => { onClose(); useAppStore.getState().openDetailPanel(taskOfCard(card)); }} />
-            </li>
-          ))}
-        </ul>
+        {detail && (
+          <ul className="w-full flex flex-col" aria-label="Issues from this document">
+            {detail.cards.tasks.map((card) => (
+              <li key={card.id}>
+                <IssueRow card={card} cameFrom={false} onOpen={() => { onClose(); useAppStore.getState().openDetailPanel(taskOfCard(card)); }} />
+              </li>
+            ))}
+          </ul>
+        )}
       </DeleteDialog>
     );
   }
 
   const remove = async () => {
+    if (!detail) return;
     setDeleting(true);
     try {
-      await api.deleteArtifact(spaceId, detail!.versions[0].id);
+      await api.deleteArtifact(spaceId, detail.versions[0].id);
       useAppStore.getState().showToast(`${name} deleted`);
       onDeleted();
     } catch (err) {

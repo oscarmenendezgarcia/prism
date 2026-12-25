@@ -60,7 +60,10 @@ export function usePolled<T>(
         if (!live) return;
         const gone = (err as { status?: number }).status === 404;
         if (gone) applied = Math.max(applied, request);
-        setHeld((now) => (now?.key === key && (now.gone || !gone) ? now : { key, data: null, etag: null, gone }));
+        setHeld((now) => {
+          const stays = now?.key === key && (now.gone || !gone);
+          return stays ? now : { key, data: null, etag: null, gone };
+        });
       }
     };
     void ask();

@@ -6,19 +6,19 @@
  *
  * While it is open, its issues, their progress and its versions follow what others do. The
  * document stays as it was opened: a new version is announced, and opened by whoever wants it.
- * One that someone deletes goes from here too, and the page says so.
+ * When someone deletes the document, the page says so in its place.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { ArtifactViewer } from '@/components/artifacts/ArtifactViewer';
 import { ArtifactLinks, linksSummary } from '@/components/artifacts/ArtifactLinks';
-import { DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
+import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
 import { ArtifactIconTile, ProgressBar, StatusDot } from '@/components/artifacts/ArtifactProgress';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
-import { BAR_BUTTON, BAR_BUTTON_DANGER, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
@@ -52,7 +52,7 @@ export function ArtifactPage(): React.ReactElement | null {
   const createOpen = useAppStore((s) => s.createModalOpen);
   const canEdit = useCanEdit();
   const canDelete = useIsAdmin();
-  const [sheetAsked, setSheetOpen] = useState(false);
+  const [sheetAsked, setSheetAsked] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -89,7 +89,7 @@ export function ArtifactPage(): React.ReactElement | null {
     };
   }, [open]);
 
-  useEffect(() => { setSheetOpen(false); setDeleteOpen(false); }, [id]);
+  useEffect(() => { setSheetAsked(false); setDeleteOpen(false); }, [id]);
 
   useFocusTrap(container, open && !sheetOpen);
 
@@ -112,12 +112,12 @@ export function ArtifactPage(): React.ReactElement | null {
   const cameFrom = cameFromOf(page.origin);
 
   const openIssue = (card: ArtifactCard) => {
-    setSheetOpen(false);
+    setSheetAsked(false);
     openDetailPanel(taskOfCard(card));
   };
   const newIssue = () => {
     if (!shown) return;
-    setSheetOpen(false);
+    setSheetAsked(false);
     openCreateFromArtifact(shown);
   };
   const readDocument = () => {
@@ -132,7 +132,7 @@ export function ArtifactPage(): React.ReactElement | null {
   };
 
   const openAnother = (next: string) => {
-    setSheetOpen(false);
+    setSheetAsked(false);
     openArtifact(next, page.origin);
     // What was pressed goes away with the document it was in, and the page takes the keyboard once
     // the sheet no longer holds it.
@@ -197,19 +197,7 @@ export function ArtifactPage(): React.ReactElement | null {
             <span className={BAR_ICON} aria-hidden="true">download</span>
           </a>
         )}
-        {shown && canDelete && (
-          <button
-            type="button"
-            onClick={() => setDeleteOpen(true)}
-            aria-haspopup="dialog"
-            aria-label={`Delete ${shown.name}`}
-            title="Delete"
-            data-testid="artifact-delete"
-            className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_DANGER}`}
-          >
-            <span className={BAR_ICON} aria-hidden="true">delete</span>
-          </button>
-        )}
+        {shown && canDelete && <DeleteArtifactButton name={shown.name} onClick={() => setDeleteOpen(true)} />}
       </header>
 
       {/* ── The document, and the issues beside it ── */}
@@ -250,7 +238,7 @@ export function ArtifactPage(): React.ReactElement | null {
       {shown && summary && (
         <button
           type="button"
-          onClick={() => setSheetOpen(true)}
+          onClick={() => setSheetAsked(true)}
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
           data-testid="artifact-links-bar"
@@ -266,7 +254,7 @@ export function ArtifactPage(): React.ReactElement | null {
         </button>
       )}
 
-      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Issues and versions">
+      <BottomSheet open={sheetOpen} onClose={() => setSheetAsked(false)} label="Issues and versions">
         <div className="px-4 pt-2 pb-4">{links}</div>
         {newIssueButton && <div className="px-4 pb-4">{newIssueButton}</div>}
       </BottomSheet>

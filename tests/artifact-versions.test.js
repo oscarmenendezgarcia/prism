@@ -194,6 +194,23 @@ describe('versions of a document', () => {
     assert.equal((await get(two.id)).versions.length, 2);
   });
 
+  test('deleting one version goes to the history of the issue that made it, which keeps the others', async () => {
+    const maker = await newTask();
+    const [one, two] = await documentOf(2, { taskId: maker.id, as: 'result' });
+    assert.equal((await call('DELETE', `/artifacts/${two.id}`)).status, 200);
+    const { history } = (await call('GET', `/tasks/${maker.id}/history`)).json;
+    assert.deepEqual([history[0].field, history[0].oldValue, history[0].newValue], ['artifact', two.name, null]);
+    assert.deepEqual((await list(`?taskId=${maker.id}`)).artifacts.map((a) => a.id), [one.id]);
+  });
+
+  test('a refusal names the first ten issues, and says how many more there are', async () => {
+    const [plan] = await documentOf(1);
+    const tasks = [];
+    for (let i = 0; i < 12; i += 1) tasks.push(await newTask({ sourceArtifactId: plan.id }));
+    const { message } = (await call('DELETE', `/artifacts/${plan.id}?versions=all`)).json.error;
+    assert.ok(message.includes(`${tasks[9].key} and 2 more.`), message);
+  });
+
   test('each issue that made some of a document keeps in its history that it was deleted', async () => {
     const [maker, other] = [await newTask(), await newTask()];
     const [, two] = await documentOf(2, { taskId: maker.id, as: 'result' });
@@ -203,7 +220,7 @@ describe('versions of a document', () => {
     for (const [task, name] of [[maker, two.name], [other, 'final.md']]) {
       const { history } = (await call('GET', `/tasks/${task.id}/history`)).json;
       assert.deepEqual(history.filter((h) => h.field === 'artifact' && h.newValue === null).map((h) => h.oldValue), [name]);
-      assert.equal((await call('GET', `/tasks/${task.id}`)).json.resultCount ?? 0, 0);
+      assert.equal((await call('GET', `/tasks/${task.id}`)).json.resultCount, undefined);
     }
   });
 });

@@ -24,6 +24,8 @@ const DEFAULT_SPACE_COUNT = 2000;
 const DISK_RESERVE_BYTES = 64 * MB;
 /** How many a list returns at most: the newest, which is what anyone is looking for. */
 const LIST_LIMIT = 1000;
+/** How many issues a refusal names: enough to know which they are, and short enough to read. */
+const KEYS_SAID = 10;
 
 /**
  * A video is a screen recording or a short clip: 200 MB are 90 seconds of 1080p as an iPhone
@@ -477,8 +479,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
   }
 
   /**
-   * Delete an artifact that no task comes from, or its whole document. The tasks that produced
-   * what goes keep it in their history.
+   * Delete an artifact that no task comes from, or its whole document. Each task that produced
+   * some of what goes keeps in its history that it was deleted, also when it made other versions.
    *
    * @param {string} spaceId
    * @param {string} id - With allVersions, the last version of the document: whoever deletes it
@@ -495,7 +497,10 @@ function createArtifacts({ db, getTask, recordHistory }) {
       }
       const going = allVersions ? stmts.versions.all(row.doc_id) : [row];
       const keys = going.flatMap((version) => stmts.keysOfCardsFrom.all(version.id));
-      if (keys.length > 0) return fail('ARTIFACT_IN_USE', `It cannot be deleted while issues come from it: ${keys.join(', ')}. Unlink them first.`);
+      if (keys.length > 0) {
+        const more = keys.length > KEYS_SAID ? ` and ${keys.length - KEYS_SAID} more` : '';
+        return fail('ARTIFACT_IN_USE', `It cannot be deleted while issues come from it: ${keys.slice(0, KEYS_SAID).join(', ')}${more}. Unlink them first.`);
+      }
       // A task shows one result for each document: the last version it made.
       const results = new Map([...going].reverse().filter((version) => version.task_id).map((version) => [version.task_id, version.name]));
       for (const [taskId, name] of results) recordHistory(taskId, actor, 'artifact', name, null, actorMeta);

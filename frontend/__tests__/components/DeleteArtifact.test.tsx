@@ -110,6 +110,16 @@ describe('from its page', () => {
     expect(useAppStore.getState().artifactPage?.id).toBe(REPORT.id);
   });
 
+  it('when someone deletes it first, the dialog says so', async () => {
+    await askOnPage(WIREFRAME_DETAIL);
+    const gone = new api.ApiError('Not found', 404, 'ARTIFACT_NOT_FOUND');
+    vi.mocked(api.deleteArtifact).mockRejectedValue(gone);
+    vi.mocked(api.getArtifact).mockRejectedValue(gone);
+    fireEvent.click(confirm());
+    await waitFor(() => expect(dialog()).toHaveTextContent('Someone has already deleted it.'));
+    expect(confirm()).toBeDisabled();
+  });
+
   it.each(['member', 'viewer'])('a %s is not offered it', async (role) => {
     signIn(role);
     answerWith(WIREFRAME_DETAIL);
@@ -156,6 +166,6 @@ describe('from the library', () => {
     await screen.findByTestId('artifacts-total');
     await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(3));
     expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+    expect(screen.queryByRole('columnheader', { name: 'Delete' })).toBeNull();
   });
 });

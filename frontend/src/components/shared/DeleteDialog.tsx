@@ -31,10 +31,10 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
     <Modal open={open} onClose={onClose} labelId={titleId} descriptionId={descriptionId} role="alertdialog">
       <ModalBody className="flex flex-col items-center text-center gap-4 pt-8">
         <span className={`material-symbols-outlined text-5xl ${onDelete ? 'text-error icon-filled' : 'text-text-tertiary'}`} aria-hidden="true">
-          {onDelete ? 'delete_forever' : 'link'}
+          {onDelete ? 'delete_forever' : 'block'}
         </span>
         <h2 id={titleId} className="max-w-full text-lg font-semibold text-text-primary wrap-anywhere">{title}</h2>
-        {/* It may be known after it opens, and change while it is read. */}
+        {/* Live: what goes with it may be known after the dialog opens, and change while it is open. */}
         <div id={descriptionId} aria-live="polite" className="w-full flex flex-col gap-4">
           <p className="text-sm text-text-secondary">{description}</p>
           {note && (

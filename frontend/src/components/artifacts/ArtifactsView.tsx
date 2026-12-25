@@ -7,9 +7,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
-import { BAR_BUTTON, BAR_BUTTON_DANGER, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { Button } from '@/components/shared/Button';
-import { DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
+import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
@@ -206,17 +205,11 @@ export function ArtifactsView() {
                       </td>
                       {canDelete && (
                         <td className="pr-3">
-                          <button
-                            type="button"
+                          <DeleteArtifactButton
+                            name={artifact.name}
                             onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
-                            aria-haspopup="dialog"
-                            aria-label={`Delete ${artifact.name}`}
-                            title="Delete"
-                            data-testid="artifact-row-delete"
-                            className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_DANGER} ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100`}
-                          >
-                            <span className={BAR_ICON} aria-hidden="true">delete</span>
-                          </button>
+                            className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                          />
                         </td>
                       )}
                     </tr>
