@@ -101,6 +101,16 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-time')).toHaveTextContent('2h ago');
   });
 
+  it('should_not_say_it_waits_for_an_answer_once_it_has_it', () => {
+    const answered: IssueWait = { ...asks('Webhook'), kind: 'answered', member: { ...WORKER.member, agent: { harness: 'codex', harnessLabel: 'Codex', label: null, name: 'Codex', turn: 'expected' } }, from: { id: 'u', name: 'Oscar', agent: null } };
+    card({ ...TASK, waitingFor: answered, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('You answered: Webhook');
+    expect(screen.getByTestId('worker-chip')).toHaveTextContent('Codex · Pam, Answered, not resumed yet');
+    expect(screen.getByTestId('worker-chip')).toHaveAttribute('title', expect.stringContaining('Answered, not resumed yet'));
+    expect(screen.getByTestId('worker-dot')).not.toHaveClass('bg-warning');
+    expect(screen.getByTestId('task-card')).not.toHaveAttribute('data-agent');
+  });
+
   it('should_show_authorship_without_dot_and_the_pr_link_after_submit', () => {
     const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
     card({ ...TASK, worker: null, lastWorker, prUrl: 'https://github.com/o/r/pull/231' });

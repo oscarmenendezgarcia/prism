@@ -12,6 +12,7 @@ describe('WorkerChip', () => {
   it.each([
     ['working', 'Working'],
     ['blocked', 'Waiting for an answer'],
+    ['answered', 'Answered, not resumed yet'],
     ['paused', 'Waiting'],
     ['stale', 'Last seen 28 min ago'],
   ] as const)('should_say_%s_in_words_not_only_in_colour', (view, text) => {
@@ -54,10 +55,11 @@ describe('workerView', () => {
     expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, undefined, now)).toBe('blocked');
   });
 
-  it('should_be_paused_when_blocked_by_a_process_and_not_by_a_question', () => {
+  it('should_tell_a_question_from_its_answer_and_from_a_process_while_blocked', () => {
     const wait = (kind: IssueWait['kind']): IssueWait => ({ kind, member: null, from: codex.member, text: 'Tests', since: '' });
     const blocked = { state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' } as const;
     expect(workerView(blocked, wait('process'), now)).toBe('paused');
     expect(workerView(blocked, wait('question'), now)).toBe('blocked');
+    expect(workerView(blocked, wait('answered'), now)).toBe('answered');
   });
 });

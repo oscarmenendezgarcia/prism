@@ -58,7 +58,8 @@ describe('IssueList', () => {
       branch: null, claimedAt: '', lastSeenAt: new Date(Date.now() - 12 * 60_000).toISOString(), expiresAt: '',
     } as never;
     const waitingFor = { kind: 'question', member: null, from: { id: 'm1', name: 'Pam', agent: null }, text: 'Which database?', since: new Date(Date.now() - 12 * 60_000).toISOString() } as const;
-    answer([issue(1, { worker, waitingFor }), issue(2)]);
+    const answered = { ...waitingFor, kind: 'answered', member: waitingFor.from, from: { id: 'm2', name: 'Bea', agent: null }, text: 'Postgres' } as const;
+    answer([issue(1, { worker, waitingFor }), issue(2), issue(3, { worker, waitingFor: answered })]);
     render(<IssueList />);
     const rows = await screen.findAllByTestId('issue-row');
     expect(rows[0].querySelector('[data-testid="worker-chip"]')).toHaveAttribute('data-state', 'blocked');
@@ -68,6 +69,7 @@ describe('IssueList', () => {
     expect(rows[0].querySelectorAll('[data-testid="row-wait"]')).toHaveLength(2);
     expect(rows[1].querySelector('[data-testid="row-agent"]')).toBeNull();
     expect(rows[0].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Waiting for an answer\nLast seen 12 min ago');
+    expect(rows[2].querySelector('[data-testid="agent-cell"] [data-testid="worker-chip"]')!.getAttribute('title')).toContain('Answered, not resumed yet\nLast seen 12 min ago');
     fireEvent.click(screen.getByTestId('sort-agent'));
     expect(useAppStore.getState().listSort).toEqual({ field: 'agent', dir: 'asc' });
   });
