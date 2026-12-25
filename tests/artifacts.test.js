@@ -402,6 +402,7 @@ describe('artifacts of a space', () => {
       assert.equal(detail.producer.key, maker.key);
       assert.equal(detail.producer.assigned, 'Iris');
       assert.equal(detail.producer.category, 'done');
+      assert.equal(detail.producer.waitingFor, null);
       assert.deepEqual(detail.producer.results.map((r) => r.name), ['resultado.md']);
       assert.deepEqual(detail.producer.source, { id: origin.id, name: 'origen.html', mime: 'text/html', size: origin.size, done: 1, total: 2 });
 

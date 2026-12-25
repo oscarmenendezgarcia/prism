@@ -437,8 +437,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
   const resultsOf = (spaceId, taskId) => stmts.resultsOfTask.all(spaceId, taskId);
 
   /**
-   * The task that produced an artifact, if one did, with what else it produced and the last
-   * version of the document it came from, with how its tasks are going.
+   * The task that produced an artifact, if one did, with whom it waits for, what else it produced
+   * and the last version of the document it came from, with how its tasks are going.
    */
   function producerOf(spaceId, artifact) {
     if (!artifact.resultOf) return null;
@@ -449,6 +449,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
     const progress = cameFrom ? stmts.doneOfCardsFrom.get(cameFrom.documentId) : null;
     return {
       ...taskOfRow(row),
+      waitingFor: getTask(spaceId, row.id).waitingFor ?? null,
       results: resultsOf(spaceId, row.id),
       source: source ? { id: source.id, name: source.name, mime: source.mime, size: source.size, done: progress.done, total: progress.total } : null,
     };
