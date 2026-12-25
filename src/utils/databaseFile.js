@@ -30,7 +30,8 @@ function isOfPrism2(file) {
   if (size > 0 && header.toString('latin1', 0, 16) !== 'SQLite format 3\0') throw new Error(`${file} is not a database, or is broken`);
   if (header.readInt32BE(60) >= SCHEMA_VERSION) return true;
 
-  // A server that was killed, or that is running, may have it only in the log.
+  // A server that was killed, or that is running, may have it only in the log. Reading it leaves the
+  // database and the log as they were: SQLite only touches the -shm, its index of the log.
   const log = fs.statSync(`${file}-wal`, { throwIfNoEntry: false });
   if (!log?.size) return false;
   const db = new Database(file, { readonly: true });

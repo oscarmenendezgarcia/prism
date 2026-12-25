@@ -78,13 +78,7 @@ function openBoard({ dataDir, access, options }) {
   fs.mkdirSync(dataDir, { recursive: true });
 
   // Step 1: Open SQLite store (creates schema on first run).
-  let store;
-  try {
-    store = createStore(dataDir);
-  } catch (err) {
-    console.error('[startup] Failed to open SQLite store — server cannot start:', err);
-    process.exit(1);
-  }
+  const store = createStore(dataDir);
 
   // Step 2: Create SpaceManager bound to the store and ensure default space.
   const spaceManager = createSpaceManager(store);
@@ -189,7 +183,14 @@ function startServer(options = {}) {
   // The data waits for the port: a server that cannot have it, because another Prism does, opens nothing.
   server.listen(port, access.host, () => {
     if (!options.silent) console.log(`[startup] data dir: ${dataDir} (mode=${dataDirMode})`);
-    const { store, setupCode, handle } = openBoard({ dataDir, access, options });
+    let board;
+    try {
+      board = openBoard({ dataDir, access, options });
+    } catch (err) {
+      console.error('[startup] Prism cannot open its data, and does not start:', err);
+      process.exit(1);
+    }
+    const { store, setupCode, handle } = board;
     server.on('request', handle);
     // For callers (the direct-invocation bootstrap, and tests that need to close it), once it listens.
     server._store = store;
