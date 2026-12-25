@@ -85,6 +85,18 @@ const API_TOKENS_SQL = `
   );
 `;
 
+/**
+ * SQL: the keys of an agent that reach a space, none if it cannot come back. An agent is its
+ * member, its harness and the name its key was given, so another key like it is the same agent.
+ *
+ * @param {{ member: string, harness: string, label: string, space: string }} agent - Each an expression.
+ */
+const keysOfAgent = ({ member, harness, label, space }) => `SELECT k.id FROM api_tokens k JOIN users ku ON ku.id = k.user_id
+  WHERE k.kind = 'agent' AND k.user_id = ${member} AND k.harness = ${harness} AND k.label IS ${label}
+    AND (k.expires_at IS NULL OR k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    AND (k.space_ids IS NULL OR ${space} IN (SELECT value FROM json_each(k.space_ids)))
+    AND ku.active = 1 AND ku.role != 'viewer'`;
+
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('base64url');
 /** Tells them apart from a password at a glance, and lets secret scanners find them. */
@@ -153,6 +165,11 @@ function createAccounts(db) {
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
     dropToken:    db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?'),
     dropTokens:   db.prepare('DELETE FROM api_tokens WHERE user_id = ?'),
+    // What the agent waits for does not depend on the key it asked with.
+    passOnClaims: db.prepare(`UPDATE task_claims AS c SET token_id = COALESCE((
+        ${keysOfAgent({ member: 'c.member_id', harness: 'c.harness', label: 'c.label', space: 'c.space_id' })}
+        AND k.id != @id ORDER BY k.created_at DESC LIMIT 1), token_id)
+      WHERE token_id = (SELECT id FROM api_tokens WHERE id = @id AND user_id = @userId) AND state = 'blocked'`),
     // A claim whose token is gone ends: even a blocked one, as nothing can answer for it any more.
     expireTokenClaims: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, expires_at = ?
       WHERE token_id IN (SELECT id FROM api_tokens WHERE id = ? AND user_id = ?)`),
@@ -360,9 +377,13 @@ function createAccounts(db) {
     return { ...publicToken(stmts.findToken.get(hashToken(secret))), secret };
   }
 
-  /** Delete a token of a user. The issues its agent holds expire on the next request, blocked or not. */
+  /**
+   * Delete a token of a user. The issues its agent holds expire on the next request, except the
+   * blocked ones if the agent has another key: it goes on with them.
+   */
   function deleteApiToken(id, userId) {
     return db.transaction(() => {
+      stmts.passOnClaims.run({ id, userId });
       stmts.expireTokenClaims.run(new Date().toISOString(), id, userId);
       return stmts.dropToken.run(id, userId).changes > 0;
     })();
@@ -454,4 +475,4 @@ function createAccounts(db) {
   };
 }
 
-module.exports = { ACCOUNTS_SQL, API_TOKENS_SQL, API_TOKEN_PREFIX, ROLES, createAccounts, normalizeEmail };
+module.exports = { ACCOUNTS_SQL, API_TOKENS_SQL, API_TOKEN_PREFIX, ROLES, createAccounts, keysOfAgent, normalizeEmail };

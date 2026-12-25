@@ -508,8 +508,8 @@ function createApp(spaceId, store) {
       const qs = new URL(req.url, 'http://x').searchParams;
       const parsed = parseFilters(qs);
       if (parsed.error) return sendError(res, 400, 'VALIDATION_ERROR', parsed.error);
-      // An agent looking for work does not see what is for another harness.
-      if (parsed.filters.claimable && req.user?.agent) parsed.filters.claimableBy = req.user.agent.harness;
+      // An agent looking for work does not see what is for another one.
+      if (parsed.filters.claimable && req.user?.agent) parsed.filters.claimableBy = readWorker(req);
       const sort = qs.get('sort') ?? 'key';
       if (!Object.hasOwn(SORTS, sort)) {
         return sendError(res, 400, 'VALIDATION_ERROR', `Invalid sort '${sort}'. Must be one of: ${Object.keys(SORTS).join(', ')}`);

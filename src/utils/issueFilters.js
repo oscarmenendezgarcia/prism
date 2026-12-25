@@ -16,7 +16,7 @@
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
 const { AGENT_IDS, executorIsOn } = require('./agents');
-const { WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE } = require('../services/waits');
+const { agentParams, SENT_BACK_TO_ANOTHER, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE } = require('../services/waits');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
 const FLAG_FIELDS = ['claimable', 'waiting'];
@@ -195,14 +195,17 @@ function issueConditions(filters = {}, spaceKey = null) {
   if (filters.waiting) conditions.push(WAITS_FOR_ANSWER);
   if (filters.claimable) {
     // An issue assigned to a harness is for agents of that harness only: the rule of
-    // harnessOfIssue, by id or name in any case, but not an agent Prism runs.
+    // harnessOfIssue, by id or name in any case, but not an agent Prism runs. One that was sent
+    // back is for the agent that did it.
     if (filters.claimableBy !== undefined) {
-      const others = workerHarnesses().filter((h) => h.id !== 'other' && h.id !== filters.claimableBy).flatMap((h) => [h.id, h.label.toLowerCase()]);
+      const others = workerHarnesses().filter((h) => h.id !== 'other' && h.id !== filters.claimableBy.harness).flatMap((h) => [h.id, h.label.toLowerCase()]);
       params.fOtherHarnesses = JSON.stringify(others);
       params.fExecutorIds = JSON.stringify(executorIsOn() ? AGENT_IDS.map((id) => JSON.stringify(id)) : []);
       conditions.push(`NOT (t.assigned IS NOT NULL
         AND prism_lower(trim(json_extract(t.assigned, '$'))) IN (SELECT value FROM json_each(@fOtherHarnesses))
         AND t.assigned NOT IN (SELECT value FROM json_each(@fExecutorIds)))`);
+      Object.assign(params, agentParams(filters.claimableBy));
+      conditions.push(`NOT ${SENT_BACK_TO_ANOTHER}`);
     }
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
       AND NOT (${live})

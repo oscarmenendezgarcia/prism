@@ -18,6 +18,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
+const { addColumns } = require('../utils/addColumns');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
@@ -464,14 +465,8 @@ function backUpBeforeUpgrade(db, dbPath) {
  * @param {import('better-sqlite3').Database} db
  */
 function addIssueSchema(db) {
-  const addColumns = (table, columns) => {
-    const existing = new Set(db.pragma(`table_info(${table})`).map((c) => c.name));
-    for (const [name, definition] of Object.entries(columns)) {
-      if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
-    }
-  };
-  addColumns('spaces', { key: 'TEXT', next_number: 'INTEGER NOT NULL DEFAULT 1' });
-  addColumns('tasks', {
+  addColumns(db, 'spaces', { key: 'TEXT', next_number: 'INTEGER NOT NULL DEFAULT 1' });
+  addColumns(db, 'tasks', {
     number:    'INTEGER',
     status_id: 'TEXT',
     priority:  `TEXT NOT NULL DEFAULT '${DEFAULT_PRIORITY}'`,
@@ -492,20 +487,14 @@ function addAccountColumns(db) {
 
 /** What an external agent needs: its kind of token, the claim it holds, and who signs what. */
 function addAgentSchema(db) {
-  const addColumns = (table, columns) => {
-    const existing = new Set(db.pragma(`table_info(${table})`).map((c) => c.name));
-    for (const [name, definition] of Object.entries(columns)) {
-      if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
-    }
-  };
   // The access of a token has a CHECK that cannot change, so a kind is a column of its own.
-  addColumns('api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
-  addColumns('tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
+  addColumns(db, 'api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
+  addColumns(db, 'tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
   // Who acted, typed (utils/requestActor.js): from the session or token, never from the request.
   // Columns and backfill together: a start that dies halfway leaves neither.
   db.transaction(() => {
     const typedBefore = db.prepare("SELECT 1 FROM pragma_table_info('task_history') WHERE name = 'actor_kind'").get();
-    addColumns('task_history', {
+    addColumns(db, 'task_history', {
       actor_meta: 'TEXT', actor_kind: `TEXT NOT NULL DEFAULT 'member'`, member_id: 'TEXT', harness: 'TEXT', model: 'TEXT',
       request_id: 'TEXT', trusted: 'INTEGER NOT NULL DEFAULT 1', corrects_id: 'INTEGER',
     });
@@ -515,7 +504,7 @@ function addAgentSchema(db) {
         WHEN actor_meta IS NOT NULL THEN 'agent' WHEN actor = 'Prism' THEN 'system' ELSE 'member' END`);
     }
   })();
-  addColumns('comments', { worker: 'TEXT' });
+  addColumns(db, 'comments', { worker: 'TEXT' });
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_claims (
       task_id      TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
@@ -541,7 +530,7 @@ function addAgentSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_task_claims_token ON task_claims(token_id);
   `);
   // Claims made before these columns: whether the claim assigned the issue, and its last note.
-  addColumns('task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
+  addColumns(db, 'task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
 }
 
 /** What the ⌘K bar's model made of each phrase, and what the person did with it. */
@@ -1514,6 +1503,7 @@ function createStore(dataDir) {
         const after  = historyValue(spaceId, field, merged[field]);
         if (before !== after) recordHistory(taskId, actor, field, before, after, actorMeta);
       }
+      if (merged.assigned !== existing.assigned) waits.endOnAssign(existing, merged.assigned);
       if ('sourceArtifactId' in patch && (patch.sourceArtifactId ?? null) !== existing.sourceArtifactId) {
         const linked = artifacts.setSource(spaceId, existing, patch.sourceArtifactId ?? null, { actor, actorMeta });
         if (linked?.error) throw new TaskWriteError(linked.error.code, linked.error.message);

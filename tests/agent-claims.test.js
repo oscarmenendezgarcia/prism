@@ -742,7 +742,7 @@ describe('the lease', () => {
 
   test('a blocked claim expires once its token is deleted, or its member deactivated', async () => {
     const task = await t.issue('Blocked, token gone');
-    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    const agent = await t.agentFor(t.bea, { harness: 'codex', label: 'With no other key' });
     await agent.call('POST', t.url(task, '/claim'), { body: {} });
     await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Which database?' } });
     assert.equal((await t.api('DELETE', `/api/v1/tokens/${agent.id}`, { cookie: t.bea.cookie })).status, 200);
