@@ -79,6 +79,8 @@ function CommentBubble({ comment, isAnswer }: CommentBubbleProps) {
           {comment.type === 'question' && (
             <span data-testid="comment-type-badge" className="inline-flex items-center h-5 px-2 rounded-full bg-surface-variant text-text-secondary text-[11px] font-bold leading-none">Question</span>
           )}
+          {/* Seen, it is under its question. */}
+          {isAnswer && <span className="sr-only">Answer</span>}
         </div>
 
         {/* Body */}

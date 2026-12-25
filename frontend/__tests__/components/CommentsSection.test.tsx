@@ -99,6 +99,7 @@ describe('CommentsSection — rendering comments', () => {
     render(<CommentsSection {...makeProps([QUESTION, NOTE, second, ANSWER, { ...ANSWER, id: 'c-a-2', parentId: 'c-q-2', text: 'None' }])} />);
     const order = [QUESTION.text, ANSWER.text, NOTE.text, second.text, 'None'];
     screen.getAllByTestId('comment-bubble').forEach((bubble, i) => expect(bubble).toHaveTextContent(order[i]));
+    expect(screen.getAllByText('Answer')).toHaveLength(2);
   });
 
 });
