@@ -44,6 +44,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Read them there** | On a computer or a phone. HTML runs isolated: its scripts work, but it cannot read Prism or load anything from outside, so its fonts and images have to be inside the file. A PDF is downloaded, and so is a video that your browser cannot play: Prism does not convert it. Agents read the text over MCP, with `kanban_read_artifact`; a PDF, a photo or a video has none to read. |
 | **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made, and keeps up to date while it is open. |
 | **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
+| **Deleting one** | An admin deletes a document from its page or the library, with all its versions, for good. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
 
 ## People
 
