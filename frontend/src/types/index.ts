@@ -120,6 +120,24 @@ export interface Worker extends WorkerIdentity {
   lastProgress: { text: string; at: string } | null;
 }
 
+/** The agent on one side of a wait. */
+export interface WaitAgent {
+  harness: WorkerHarnessId;
+  harnessLabel: string;
+  label: string | null;
+  /** What to call it: its harness, or its own name when its member has several from there. */
+  name: string;
+  /** Of the one that has the turn: whether it is still to take it, did not in time, or has no key left to do it. */
+  turn?: 'expected' | 'late' | 'gone';
+}
+
+/** One side of a wait: a member, in person or through an agent. Null agent, too, when it is from before Prism kept it. */
+export interface WaitSide {
+  id: string;
+  name: string;
+  agent: WaitAgent | null;
+}
+
 /**
  * Whom an issue waits for, and who passed it on: to review it, to answer a question, to go on now
  * that it has the answer, or to fix what was sent back. A process is for no one: something has to
@@ -128,8 +146,8 @@ export interface Worker extends WorkerIdentity {
 export interface IssueWait {
   kind: 'review' | 'question' | 'process' | 'answered' | 'returned';
   /** Null for a question to any person, and for a process. */
-  member: { id: string; name: string } | null;
-  from: { id: string; name: string };
+  member: WaitSide | null;
+  from: WaitSide;
   /** What came out of the work, the question, what has to finish, the answer or what has to change. */
   text: string | null;
   since: string;

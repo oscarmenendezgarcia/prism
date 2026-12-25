@@ -64,6 +64,10 @@ spaces; the harness is what the member declared. The contract is in
   an expired claim is removed the next time someone looks, the issue goes back to To do, and
   the history says `expired`. A blocked claim does not expire. Moving the issue to done or to do
   ends it. An issue that is done stays done, whichever way the claim on it ends.
+- **Waits** (`src/services/waits.js`): whose turn an issue is, one row per issue in `task_waits`,
+  with the member and the agent on each side. An agent is its member, harness and label, so a new
+  token does not lose what waited for the old one. An answer is for the agent that asked alone,
+  until it is late or has no token left.
 - **Harnesses** (`src/utils/workerHarnesses.js`): a known list, plus `PRISM_HARNESSES` per
   installation. Assigning an issue to a harness by name («Codex») means only agents of that
   harness may claim it.

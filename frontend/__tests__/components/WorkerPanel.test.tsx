@@ -53,7 +53,7 @@ describe('WorkerPanel', () => {
   });
 
   it('should_say_in_grey_that_an_agent_waits_for_a_process', () => {
-    renderPanel({ ...TASK, waitingFor: { kind: 'process', member: null, from: WORKER.member, text: 'The build', since: ago(5) }, worker: { ...WORKER, state: 'blocked', blockReason: 'The build', lastSeenAt: ago(5) } });
+    renderPanel({ ...TASK, waitingFor: { kind: 'process', member: null, from: { ...WORKER.member, agent: null }, text: 'The build', since: ago(5) }, worker: { ...WORKER, state: 'blocked', blockReason: 'The build', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Waiting · last seen 5 min ago$/);
     expect(screen.getByTestId('worker-state')).not.toHaveClass('text-warning-on');
     expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits');

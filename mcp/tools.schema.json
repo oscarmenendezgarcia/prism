@@ -777,7 +777,7 @@
     "type": "function",
     "function": {
       "name": "kanban_claim_task",
-      "description": "Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, waits for open issues, or does not allow agents. Claiming again what you hold just renews it.",
+      "description": "Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, sent back to another agent, waits for open issues, or does not allow agents. Claiming again what you hold just renews it.",
       "parameters": {
         "type": "object",
         "properties": {

@@ -98,7 +98,7 @@ Needs an agent token in the file `PRISM_TOKEN_FILE` names (a member makes it in 
 | `kanban_report_progress` | `id`, `text` | `spaceId` | A note on how it goes; renews the claim |
 | `kanban_block_task` | `id`, `reason` | `spaceId`, `waitsFor` | Waits for an answer, of `waitsFor` or of any person, or with `waitsFor: "process"` for something to finish, and then nobody is asked; does not expire. The next `kanban_report_progress` lifts it |
 | `kanban_submit_task` | `id`, and `prUrl` or `summary` | `spaceId`, `reviewer` | Hand in: with `prUrl`, In review; without it, Done, with the `summary` of what came out. With `reviewer`, In review until they approve it. The claim ends, the card keeps who did it |
-| `kanban_waiting_for_me` | — | — | What waits for the agent, in every space: reviews, questions, answers and work sent back, each with what to do in `next` |
+| `kanban_waiting_for_me` | — | — | What waits for the agent, in every space: reviews, questions, and the answers and work sent back that are for this agent, each with who it comes `from`, `fromAgent` if an agent did it, and what to do in `next` |
 | `kanban_answer_task` | `id` | `spaceId`, `approved`, `text` | Approve work (Done), send it back with what has to change (To do), or answer a question |
 | `kanban_release_task` | `id` | `spaceId`, `reason` | Let go: back to To do |
 

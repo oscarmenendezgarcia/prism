@@ -14,6 +14,12 @@
  * listFor, says all that waits for someone. A question without a member is for any person, who
  * may also answer what waits for a process.
  *
+ * Both keep which agent of the member it was, if it was one. What is answered or sent back to an
+ * agent is for that agent alone: the others are not told, nor may they take it. Its member is told
+ * when it does not pick it up in time (utils/lease.js), and may release it for others. An agent
+ * without a key left cannot come back, so what waited for it is for its member and all their
+ * agents. So is what does not say which agent it was, from before Prism kept it.
+ *
  * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
  *
  * Every call that changes something answers `{ task }` or `{ error: { code, message } }`.
@@ -22,8 +28,12 @@
 'use strict';
 
 const crypto = require('crypto');
-const { workerSnapshot } = require('../utils/workerHarnesses');
+const { addColumns } = require('../utils/addColumns');
+const { harnessOfIssue } = require('../utils/agents');
+const { leaseMs } = require('../utils/lease');
+const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { PROCESS } = require('../utils/teammates');
+const { keysOfAgent } = require('./accounts');
 
 /** What the history, the lists and the cards keep of a text: whole, it is a note. */
 const TEXT_MAX = 500;
@@ -49,20 +59,43 @@ function addWaitsSchema(db) {
       created_at  TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_task_waits_member ON task_waits(member_id);
+  `);
+  addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT' });
+  db.exec(`
     DELETE FROM task_waits WHERE kind IN ('question', 'answered')
       AND task_id NOT IN (SELECT task_id FROM task_claims WHERE state = 'blocked');
     DELETE FROM task_waits WHERE kind = 'review'
       AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'in-progress');
     DELETE FROM task_waits WHERE kind = 'returned'
       AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'todo');
-    INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, text, created_at)
-      SELECT task_id, 'question', member_id, member_name, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
+    INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, from_harness, from_label, text, created_at)
+      SELECT task_id, 'question', member_id, member_name, harness, label, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
   `);
 }
 
+/** Over task_waits: whether the agent that has the turn has a key to come back with. */
+const AGENT_CAN_COME = `EXISTS (${keysOfAgent({
+  member: 'tw.member_id', harness: 'tw.member_harness', label: 'tw.member_label', space: '(SELECT space_id FROM tasks WHERE id = tw.task_id)',
+})})`;
+/** Over task_waits: whether the turn is of one agent alone. */
+const IS_FOR_AN_AGENT = `(tw.member_harness IS NOT NULL AND ${AGENT_CAN_COME})`;
+/** Over task_waits, with the parameters of agentParams: whether the turn is of that agent. */
+const IS_ITS_TURN = '(tw.member_id = @memberId AND tw.member_harness = @harness AND tw.member_label IS @label)';
+/** Over WAIT_JOIN, with the same parameters: whether the issue was sent back to another agent, which has to fix it. */
+const SENT_BACK_TO_ANOTHER = `(tw.kind = 'returned' AND ${IS_FOR_AN_AGENT} AND NOT ${IS_ITS_TURN})`;
+const agentParams = ({ member, harness, label }) => ({ memberId: member.id, harness, label: label ?? null });
+
+/**
+ * Whether the member of one side has more agents from the harness of theirs: then its name tells
+ * it apart. Also by a key that expired, since what that agent asked may still be waiting.
+ */
+const isOneOfSeveral = (side) => `EXISTS (SELECT 1 FROM api_tokens k WHERE k.kind = 'agent' AND k.user_id = tw.${side}_id
+  AND k.harness = tw.${side}_harness AND k.label IS NOT tw.${side}_label)`;
+const sideColumns = (side) => `tw.${side}_id AS w_${side}_id, tw.${side}_name AS w_${side}_name, tw.${side}_harness AS w_${side}_harness,
+  tw.${side}_label AS w_${side}_label, ${isOneOfSeveral(side)} AS w_${side}_several`;
 /** The wait of an issue, as the lists read it along with the issue. */
-const WAIT_COLUMNS = `tw.kind AS w_kind, tw.member_id AS w_member_id, tw.member_name AS w_member_name,
-  tw.from_id AS w_from_id, tw.from_name AS w_from_name, tw.text AS w_text, tw.created_at AS w_created_at`;
+const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_AGENT} AS w_agent_can_come,
+  ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
 /**
  * A wait for a process is kept as a question to PROCESS, who is nobody: the kinds of the table stay
@@ -75,14 +108,45 @@ const WAITS_FOR_ANSWER = `(tw.kind = 'question' AND NOT ${FOR_PROCESS})`;
 /** Over WAIT_JOIN: whether someone, by name, has to review the issue or answer. */
 const WAITS_FOR_SOMEONE = "(tw.member_id IS NOT NULL AND tw.kind IN ('review', 'question'))";
 
+/**
+ * Someone as a side of a wait: a member and, when an agent acts for them, which one.
+ *
+ * @param {{ id: string, name: string }} member
+ * @param {{ harness: string, label?: string|null }|null} [worker]
+ */
+const asSide = ({ id, name }, worker = null) => ({ id, name, agent: worker && { harness: worker.harness, label: worker.label ?? null } });
+
+/** How a side is named: «Hermes · Nina», or «Nina» in person. */
+const sideName = ({ name, agent }) => (agent ? `${agent.name} · ${name}` : name);
+
+/** One side of a wait, from its columns. Its agent goes by its harness, or by its own name if there are several from it. */
+function sideOf(row, side) {
+  const [id, name, harness, label] = ['id', 'name', 'harness', 'label'].map((column) => row[`w_${side}_${column}`]);
+  if (id == null) return null;
+  if (harness == null) return { id, name, agent: null };
+  const byHarness = harnessLabel(harness);
+  return { id, name, agent: { harness, harnessLabel: byHarness, label, name: (row[`w_${side}_several`] && label) || byHarness } };
+}
+
+/**
+ * Whether the agent that has the turn is expected to take it: `expected`, `late` when it did not
+ * in the time of a lease, or `gone` when it has no key to do it with.
+ */
+function turnOf(row) {
+  if (!row.w_agent_can_come) return 'gone';
+  return Date.parse(row.w_created_at) + leaseMs() > Date.now() ? 'expected' : 'late';
+}
+
 /** @returns {object|null} What an issue says of its wait. */
 function waitOf(row) {
   if (row.w_kind == null) return null;
   const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
+  const member = sideOf(row, 'member');
+  if (member?.agent) member.agent.turn = turnOf(row);
   return {
     kind: forProcess ? 'process' : row.w_kind,
-    member: row.w_member_id == null ? null : { id: row.w_member_id, name: row.w_member_name },
-    from: { id: row.w_from_id, name: row.w_from_name },
+    member,
+    from: sideOf(row, 'from'),
     text: row.w_text ?? null,
     since: row.w_created_at,
   };
@@ -95,15 +159,18 @@ function waitOf(row) {
 function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory }) {
   const stmts = {
     get:   db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = ?`),
-    set:   db.prepare(`INSERT OR REPLACE INTO task_waits (task_id, kind, member_id, member_name, from_id, from_name, text, created_at)
-      VALUES (@taskId, @kind, @memberId, @memberName, @fromId, @fromName, @text, @now)`),
+    set:   db.prepare(`INSERT OR REPLACE INTO task_waits (task_id, kind, member_id, member_name, member_harness, member_label,
+        from_id, from_name, from_harness, from_label, text, created_at)
+      VALUES (@taskId, @kind, @memberId, @memberName, @memberHarness, @memberLabel, @fromId, @fromName, @fromHarness, @fromLabel, @text, @now)`),
     clear: db.prepare('DELETE FROM task_waits WHERE task_id = ?'),
+    sentBackToAnother: db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = @taskId AND ${SENT_BACK_TO_ANOTHER}`),
     clearOfClaim: db.prepare("DELETE FROM task_waits WHERE task_id = ? AND kind IN ('question', 'answered')"),
     listFor: db.prepare(`
       SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, COUNT(*) OVER () AS total
       FROM task_waits tw JOIN tasks t ON t.id = tw.task_id JOIN spaces s ON s.id = t.space_id
       WHERE (tw.member_id = @memberId OR (@isPerson = 1 AND tw.member_id IS NULL AND NOT ${FOR_PROCESS}))
         AND (@isPerson = 1 OR tw.from_id <> @memberId OR tw.kind IN ('answered', 'returned'))
+        AND (NOT ${IS_FOR_AN_AGENT} OR CASE @isPerson WHEN 1 THEN tw.created_at <= @lateSince ELSE ${IS_ITS_TURN} END)
         AND t.space_id IN (SELECT value FROM json_each(@spaceIds))
       ORDER BY tw.created_at, t.rowid LIMIT @limit`),
   };
@@ -116,12 +183,14 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   /**
    * @param {string} taskId
    * @param {'review'|'question'|'answered'|'returned'} kind
-   * @param {{ member: {id: string, name: string}|null, from: {id: string, name: string}, text?: string|null }} wait
+   * @param {{ member: object|null, from: object, text?: string|null }} wait - Two sides (asSide).
    */
   function set(taskId, kind, { member, from, text }) {
     stmts.set.run({
-      taskId, kind, memberId: member?.id ?? null, memberName: member?.name ?? null,
-      fromId: from.id, fromName: from.name, text: text ? short(text) : null, now: new Date().toISOString(),
+      taskId, kind,
+      memberId: member?.id ?? null, memberName: member?.name ?? null, memberHarness: member?.agent?.harness ?? null, memberLabel: member?.agent?.label ?? null,
+      fromId: from.id, fromName: from.name, fromHarness: from.agent?.harness ?? null, fromLabel: from.agent?.label ?? null,
+      text: text ? short(text) : null, now: new Date().toISOString(),
     });
   }
 
@@ -130,6 +199,31 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /** Someone took the issue: what was sent back is being fixed. */
   const endOnClaim = (taskId) => { stmts.clear.run(taskId); };
+
+  /** The issue was assigned to someone else: what was sent back is not for the agent that did it any more. */
+  function endOnAssign({ id, waitingFor }, assigned) {
+    const agent = waitingFor?.kind === 'returned' && waitingFor.member.agent;
+    if (!agent || !assigned || assigned === waitingFor.member.name || harnessOfIssue(assigned)?.id === agent.harness) return;
+    stmts.clear.run(id);
+  }
+
+  /** Why an agent may not take an issue, nor move or assign it so that others may: it was sent back to another agent. */
+  function sentBackProblem(taskId, worker) {
+    const row = worker && stmts.sentBackToAnother.get({ taskId, ...agentParams(worker) });
+    return row ? `This issue was sent back to ${sideName(waitOf(row).member)}, who has to fix it. A person can release it for others.` : null;
+  }
+
+  /**
+   * A person frees what was sent back to an agent, for others to take.
+   *
+   * @returns {string|null} The agent it was for, or null if there was nothing to free.
+   */
+  function release(taskId) {
+    const wait = get(taskId);
+    if (wait?.kind !== 'returned' || !wait.member.agent) return null;
+    stmts.clear.run(taskId);
+    return sideName(wait.member);
+  }
 
   /**
    * The issue was moved. To done, its review is approved, by whoever moved it (the routes ask
@@ -140,7 +234,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     const wait = get(taskId);
     if (wait?.kind === 'review') {
       stmts.clear.run(taskId);
-      if (category === 'done') recordHistory(taskId, actor, 'approved', wait.from.name, null, actorMeta);
+      if (category === 'done') recordHistory(taskId, actor, 'approved', sideName(wait.from), null, actorMeta);
       else recordHistory(taskId, actor, 'review-dropped', wait.member.name, null, actorMeta);
     } else if (wait?.kind === 'returned' && category !== 'todo') {
       stmts.clear.run(taskId);
@@ -191,7 +285,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       if (!getTask(spaceId, taskId)) return fail('TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
       const wait = get(taskId);
       if (!['review', 'question', 'process'].includes(wait?.kind)) {
-        return fail('NOT_WAITING', wait ? `This issue is already answered: now it is ${wait.member.name}'s turn.` : 'This issue waits for no answer.');
+        return fail('NOT_WAITING', wait ? `This issue is already answered: now it is ${sideName(wait.member)}'s turn.` : 'This issue waits for no answer.');
       }
       const problem = answerProblem(wait, who);
       if (problem) return fail(problem.code, problem.message);
@@ -200,8 +294,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       if (wait.kind !== 'review') {
         if (!text) return fail('VALIDATION_ERROR', 'text is required: your answer.');
         note(spaceId, taskId, who, text);
-        recordHistory(taskId, who.name, 'answered', wait.from.name, short(text), who.worker);
-        set(taskId, 'answered', { member: wait.from, from: who, text });
+        recordHistory(taskId, who.name, 'answered', sideName(wait.from), short(text), who.worker);
+        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text });
         return { task: getTask(spaceId, taskId) };
       }
 
@@ -212,23 +306,28 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       if (!approved) {
         // Before the move, which would take the review for one nobody answered.
         stmts.clear.run(taskId);
-        recordHistory(taskId, who.name, 'returned', wait.from.name, short(text), who.worker);
+        recordHistory(taskId, who.name, 'returned', sideName(wait.from), short(text), who.worker);
       }
       moveTask(spaceId, taskId, next.id, by);
-      if (!approved) set(taskId, 'returned', { member: wait.from, from: who, text });
+      if (!approved) set(taskId, 'returned', { member: wait.from, from: asSide(who, who.worker), text });
       return { task: getTask(spaceId, taskId) };
     })();
   }
 
   /**
    * All that waits for someone, across these spaces, what has waited longest first. Not, for an
-   * agent, what its own member asked for: only the person may answer that.
+   * agent, what its own member asked for: only the person may answer that; nor what is for another
+   * agent of theirs. For a person, what is for an agent of theirs only once it is late.
    *
-   * @param {{ memberId: string, isPerson: boolean, spaceIds: string[], limit: number }} who
+   * @param {{ member: { id: string, worker: object|null }, spaceIds: string[], limit: number }} who
    * @returns {{ total: number, waiting: object[] }}
    */
-  function listFor({ memberId, isPerson, spaceIds, limit }) {
-    const rows = stmts.listFor.all({ memberId, isPerson: isPerson ? 1 : 0, spaceIds: JSON.stringify(spaceIds), limit });
+  function listFor({ member, spaceIds, limit }) {
+    const { worker } = member;
+    const rows = stmts.listFor.all({
+      ...agentParams({ member, harness: worker?.harness ?? null, label: worker?.label }), isPerson: worker ? 0 : 1,
+      lateSince: new Date(Date.now() - leaseMs()).toISOString(), spaceIds: JSON.stringify(spaceIds), limit,
+    });
     return {
       total: rows[0]?.total ?? 0,
       waiting: rows.map((row) => ({
@@ -238,7 +337,10 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     };
   }
 
-  return { get, set, note, endWithClaim, endOnClaim, endOnMove, approvalProblem, answer, listFor };
+  return { get, set, note, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, approvalProblem, answer, listFor };
 }
 
-module.exports = { short, createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE };
+module.exports = {
+  short, asSide, agentParams, createWaits, addWaitsSchema, waitOf,
+  SENT_BACK_TO_ANOTHER, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE,
+};

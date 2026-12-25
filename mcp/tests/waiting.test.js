@@ -93,7 +93,7 @@ describe('two bots', () => {
     await hefesto('kanban_answer_task', { id, spaceId, approved: false, text: 'No rollback' });
 
     const back = (await iris('kanban_waiting_for_me')).data.waiting[0];
-    assert.deepEqual([back.kind, back.from, back.text], ['returned', 'Hefesto', 'No rollback']);
+    assert.deepEqual([back.kind, back.from, back.fromAgent, back.text], ['returned', 'Hefesto', 'Hermes', 'No rollback']);
     await iris('kanban_claim_task', { id, spaceId });
     await iris('kanban_submit_task', { id, spaceId, summary: 'With a rollback', reviewer: 'Hefesto' });
     assert.match((await iris('kanban_move_task', { id, spaceId, to: 'done' })).error, /REVIEW_PENDING/);

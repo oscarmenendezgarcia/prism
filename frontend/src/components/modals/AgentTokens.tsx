@@ -68,7 +68,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
     <section aria-labelledby={headingId} data-testid="agent-tokens">
       <h3 id={headingId} className="text-sm font-semibold text-text-primary">Agent tokens</h3>
       <p className="mt-1 mb-4 text-sm text-text-secondary">
-        A token for an agent that works on issues for you, from Claude Code, Codex, pi and others. It acts as you in the spaces you choose, never above member, and shows on the board as «Harness · You». Prism takes the harness as you declare it: it cannot check it.
+        A token for an agent that works on issues for you, from Claude Code, Codex, pi and others. It acts as you in the spaces you choose, never above member, and shows on the board as «Harness · You». If you have two from the same harness, name them: that is how Prism tells them apart. A new token with the same harness and name is the same agent. Prism takes the harness as you declare it: it cannot check it.
       </p>
 
       {secret && <TokenSecret key={secret} secret={secret} onDone={() => { setSecret(null); focusList(); }} />}

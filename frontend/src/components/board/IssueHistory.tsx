@@ -40,8 +40,14 @@ const said = (text: string | null) => (text ? <> <q className="text-text-primary
 
 const whom = (who: string | null) => <b className="font-medium text-text-primary">{who}</b>;
 
+interface HistoryLineProps {
+  entry: HistoryEntry;
+  /** Whether it was done by whoever is looking. */
+  isYou: boolean;
+}
+
 /** What happens to the claim of an agent, and to whom the issue waits for, in the words of the events the server records. */
-function ClaimLine({ entry }: { entry: HistoryEntry }) {
+function ClaimLine({ entry, isYou }: HistoryLineProps) {
   const { field, oldValue, newValue, actorMeta } = entry;
   switch (field) {
     case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
@@ -58,7 +64,7 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
     case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
     case 'review-asked': return <>asked {whom(newValue)} for a review</>;
     case 'review-dropped': return <>ended the review of {whom(oldValue)}, not approved</>;
-    case 'approved': return <>approved {!actorMeta && entry.actor === oldValue ? 'their own work' : <>the work of {whom(oldValue)}</>}</>;
+    case 'approved': return <>approved {!actorMeta && entry.actor === oldValue ? `${isYou ? 'your' : 'their'} own work` : <>the work of {whom(oldValue)}</>}</>;
     case 'returned': return <>sent it back to {whom(oldValue)}{said(newValue)}</>;
     case 'answered': return <>answered {whom(oldValue)}{said(newValue)}</>;
     default: return null;
@@ -67,9 +73,9 @@ function ClaimLine({ entry }: { entry: HistoryEntry }) {
 
 const CLAIM_EVENTS = ['claimed', 'progress', 'blocked', 'released', 'expired', 'submitted', 'review-asked', 'review-dropped', 'approved', 'returned', 'answered'];
 
-function HistoryLine({ entry }: { entry: HistoryEntry }) {
+function HistoryLine({ entry, isYou }: HistoryLineProps) {
   const { field, oldValue, newValue } = entry;
-  if (CLAIM_EVENTS.includes(field)) return <ClaimLine entry={entry} />;
+  if (CLAIM_EVENTS.includes(field)) return <ClaimLine entry={entry} isYou={isYou} />;
   if (field === 'created') return <>created it</>;
   if (field === 'description') return <>changed the description</>;
   if (field === 'sourceArtifactId') return <>{newValue ? <>linked it to its source <b className="font-medium text-text-primary">{newValue}</b></> : <>unlinked its source <span className="line-through text-text-disabled">{oldValue}</span></>}</>;
@@ -123,7 +129,7 @@ export function IssueHistory({ spaceId, taskId, version }: IssueHistoryProps) {
               ? <WorkerChip worker={entry.actorMeta} compact className="align-middle" />
               : <b className="font-medium text-text-primary">{entry.actor === me ? 'You' : entry.actor}</b>}
             {entry.actorKind === 'command_bar' && ', with ⌘K,'}{' '}
-            <HistoryLine entry={entry} />
+            <HistoryLine entry={entry} isYou={entry.actor === me} />
           </span>
           <time dateTime={entry.createdAt} title={formatTimestamp(entry.createdAt)} className="ml-auto flex-shrink-0 text-xs text-text-tertiary">
             {formatRelativeTime(entry.createdAt)}

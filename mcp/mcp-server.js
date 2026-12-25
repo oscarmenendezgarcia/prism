@@ -469,7 +469,7 @@ registerTool(
     if (found.error) return found;
     return {
       total: found.total,
-      waiting: found.waiting.map(({ key, title, spaceId, spaceName, kind, from, text, since }) => ({ key, title, spaceId, spaceName, kind, from: from.name, text, since, next: NEXT_STEP[kind] })),
+      waiting: found.waiting.map(({ key, title, spaceId, spaceName, kind, from, text, since }) => ({ key, title, spaceId, spaceName, kind, from: from.name, fromAgent: from.agent?.name, text, since, next: NEXT_STEP[kind] })),
     };
   })
 );

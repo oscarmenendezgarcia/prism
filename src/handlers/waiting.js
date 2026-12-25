@@ -3,7 +3,8 @@
 /**
  * GET /api/v1/waiting — all that waits for whoever asks, in every space they reach: reviews to
  * give, questions to answer, answers to what they asked and work sent back to them. For a
- * person, also the questions agents ask without naming anyone. See services/waits.js.
+ * person, also the questions agents ask without naming anyone, and what an agent of theirs did
+ * not pick up in time. See services/waits.js.
  *
  *   ?limit=1..100 (50) → { total, waiting: [{ id, key, title, spaceId, spaceName, kind, member, from, text, since }] }
  */
@@ -21,8 +22,7 @@ function handleGetWaiting(req, res, store, spaces) {
     return sendError(res, 400, 'VALIDATION_ERROR', `limit must be a whole number from 1 to ${LIMIT_MAX}`);
   }
   store.expireClaims();
-  const { id, worker } = readMember(req);
-  return sendJSON(res, 200, store.listWaitingFor({ memberId: id, isPerson: !worker, spaceIds: spaces.map((space) => space.id), limit }));
+  return sendJSON(res, 200, store.listWaitingFor({ member: readMember(req), spaceIds: spaces.map((space) => space.id), limit }));
 }
 
 module.exports = { handleGetWaiting };

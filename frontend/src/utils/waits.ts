@@ -2,19 +2,31 @@
  * How it reads that an issue waits for someone, and for whom of those who may be looking.
  */
 
-import type { IssueWait, User } from '@/types';
+import type { IssueWait, User, WaitSide } from '@/types';
 import { plainText } from '@/utils/plainText';
 
 type Me = Pick<User, 'id' | 'role'> | null | undefined;
 
-/** Whether it waits for whoever is looking: by name, or for any person. */
-export const isYours = (wait: IssueWait, me: Me) => (wait.member === null ? wait.kind !== 'process' : wait.member.id === me?.id);
+/** «Hermes · Nina», or «Nina» in person. */
+export const sideName = ({ name, agent }: WaitSide) => (agent ? `${agent.name} · ${name}` : name);
+
+/** Who did something, as the start of a sentence. */
+const doer = (side: WaitSide, me: Me) => (!side.agent && side.id === me?.id ? 'You' : sideName(side));
+
+/** Whether it waits for whoever is looking: by name, or for any person. What is for an agent of theirs waits for the agent, and for them once it is late. */
+export function isYours({ kind, member }: IssueWait, me: Me): boolean {
+  if (member === null) return kind !== 'process';
+  return member.id === me?.id && member.agent?.turn !== 'expected';
+}
 
 /** Whether it takes a review or an answer: what is answered or sent back is for whoever asked to go on. */
 export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind !== 'returned';
 
 /** Whether whoever is looking may answer: the rule of the server (services/waits.js). What waits for no one by name, any person. */
 export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (wait.member === null || isYours(wait, me) || me?.role === 'admin');
+
+/** The agent an issue was sent back to, with its member. */
+export const fixerOf = ({ kind, member }: IssueWait) => (kind === 'returned' && member?.agent ? { name: sideName(member), isGone: member.agent.turn === 'gone' } : null);
 
 /** «Waiting for Hefesto to review», without what it says. */
 export function waitLead(wait: IssueWait, me: Me): string {
@@ -23,8 +35,8 @@ export function waitLead(wait: IssueWait, me: Me): string {
     case 'review': return yours ? 'Waiting for your review' : `Waiting for ${wait.member!.name} to review`;
     case 'question': return `Waiting for ${yours ? 'you' : wait.member!.name}`;
     case 'process': return 'Waiting';
-    case 'answered': return `${wait.from.name} answered`;
-    case 'returned': return `${wait.from.name} sent it back`;
+    case 'answered': return `${doer(wait.from, me)} answered`;
+    case 'returned': return `${doer(wait.from, me)} sent it back`;
   }
 }
 

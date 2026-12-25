@@ -17,7 +17,7 @@ const WORKER: Worker = {
 };
 const TASK: Task = { id: 't1', title: 'Idempotency keys', type: 'feature', assigned: 'Oscar', createdAt: '', updatedAt: '' };
 /** The question of a blocked agent, for any person. */
-const asks = (text: string | null): IssueWait => ({ kind: 'question', member: null, from: WORKER.member, text, since: WORKER.lastSeenAt });
+const asks = (text: string | null): IssueWait => ({ kind: 'question', member: null, from: { ...WORKER.member, agent: null }, text, since: WORKER.lastSeenAt });
 
 beforeEach(() => {
   useAppStore.setState({ activeSpaceId: 's1', spaces: [SPACE], mutatingTaskIds: new Set<string>(), openDetailPanel: vi.fn() } as never);

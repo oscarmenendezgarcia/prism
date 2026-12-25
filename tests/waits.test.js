@@ -6,7 +6,7 @@
  * Run with: node --test tests/waits.test.js
  */
 
-const { describe, test, before, after } = require('node:test');
+const { describe, test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs   = require('fs');
 const os   = require('os');
@@ -50,8 +50,8 @@ async function team() {
     return caller(name, res.json.user.id, { Cookie: res.cookie });
   };
   const agentOf = async (person, options = {}) => {
-    const { secret } = await person.ok('POST', '/tokens', { kind: 'agent', harness: 'codex', ...options });
-    return caller(person.name, person.id, { Authorization: `Bearer ${secret}` });
+    const { secret, id: tokenId } = await person.ok('POST', '/tokens', { kind: 'agent', harness: 'codex', ...options });
+    return { ...caller(person.name, person.id, { Authorization: `Bearer ${secret}` }), revoke: () => person.ok('DELETE', `/tokens/${tokenId}`) };
   };
   const space = await ana.ok('POST', '/spaces', { name: 'Web', key: 'WEB' });
   const ops = await ana.ok('POST', '/spaces', { name: 'Ops', key: 'OPS' });
@@ -122,8 +122,8 @@ describe('handing in for a review', () => {
     assert.equal(done.lastWorker.member.name, 'Iris');
     assert.deepEqual(done.comments.map((c) => [c.author, c.text]), [['Iris', 'Plan in plan.md'], ['Hefesto', 'The rollback is missing'], ['Iris', 'With a rollback'], ['Hefesto', 'Signed']]);
     const history = await t.history(card);
-    assert.ok(history.some(([who, what, whose, why]) => who === 'Hefesto' && what === 'returned' && whose === 'Iris' && why === 'The rollback is missing'));
-    assert.ok(history.some(([who, what, whose]) => who === 'Hefesto' && what === 'approved' && whose === 'Iris'));
+    assert.ok(history.some(([who, what, whose, why]) => who === 'Hefesto' && what === 'returned' && whose === 'Codex · Iris' && why === 'The rollback is missing'));
+    assert.ok(history.some(([who, what, whose]) => who === 'Hefesto' && what === 'approved' && whose === 'Codex · Iris'));
     assert.deepEqual([...await t.iris.waiting(), ...await t.hefesto.waiting()], []);
   });
 
@@ -191,7 +191,7 @@ describe('handing in for a review', () => {
     assert.ok((await t.history(card)).some(([who, what]) => who === 'Hefesto' && what === 'approved'), 'moving it is approving it, and says so');
     const byAdmin = await t.inReview('Signed by the admin');
     await t.ana.ok('PATCH', `/spaces/${t.space.id}/tasks/bulk`, { ids: [byAdmin.id], changes: { statusId: 'done' } });
-    assert.ok((await t.history(byAdmin)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Iris'));
+    assert.ok((await t.history(byAdmin)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Codex · Iris'));
     assert.ok(!(await t.hefesto.waiting()).some((w) => [card.key, byAdmin.key].includes(w.key)));
   });
 
@@ -206,7 +206,7 @@ describe('handing in for a review', () => {
     assert.deepEqual([res.status, res.json.error.message], [403, 'This is your own work: a person has to approve it.']);
     await t.ana.ok('POST', t.at(card, '/answer'), { approved: true });
     const approved = (await t.history(card)).find(([, what]) => what === 'approved');
-    assert.deepEqual(approved, ['Ana', 'approved', 'Ana', null]);
+    assert.deepEqual(approved, ['Ana', 'approved', 'Codex · Ana', null]);
   });
 
   test('in review nobody claims it, and taking it back ends the review and says so', async () => {
@@ -248,7 +248,7 @@ describe('handing in for a review', () => {
     const as = (category) => t.ana.ok('PUT', `/spaces/${t.space.id}/statuses`, { statuses: statuses.map((s) => (s.id === 'in-review' ? { ...s, category } : s)) });
     await as('done');
     assert.equal((await t.see(card)).waitingFor, undefined);
-    assert.ok((await t.history(card)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Iris'));
+    assert.ok((await t.history(card)).some(([who, what, whose]) => who === 'Ana' && what === 'approved' && whose === 'Codex · Iris'));
     await as('in-progress');
   });
 
@@ -283,8 +283,8 @@ describe('waiting for an answer', () => {
     assert.equal(answered.worker.member.name, 'Iris', 'the agent that asked keeps it');
     assert.deepEqual((await t.iris.waiting()).map((w) => [w.kind, w.from.name, w.text]), [['answered', 'Hefesto', '8901']]);
     assert.deepEqual(await t.hefesto.waiting(), []);
-    assert.match((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Again' })).json.error.message, /now it is Iris's turn/);
-    assert.ok((await t.history(card)).some((h) => h.join() === 'Hefesto,answered,Iris,8901'));
+    assert.match((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Again' })).json.error.message, /now it is Codex · Iris's turn/);
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Hefesto,answered,Codex · Iris,8901'));
 
     const on = await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Using 8901' });
     assert.deepEqual([on.worker.state, on.waitingFor], ['working', undefined]);
@@ -406,7 +406,199 @@ describe('what waits does not come loose', () => {
   });
 });
 
+describe('which agent it was', () => {
+  let t; let nina; let hermes; let pi;
+  const lease = process.env.PRISM_CLAIM_LEASE_MS;
+  const setLease = (ms) => { if (ms === undefined) delete process.env.PRISM_CLAIM_LEASE_MS; else process.env.PRISM_CLAIM_LEASE_MS = ms; };
+  before(async () => {
+    t = await team();
+    nina = await t.join('Nina');
+    [hermes, pi] = [await t.agentOf(nina, { harness: 'hermes' }), await t.agentOf(nina, { harness: 'pi' })];
+  });
+  afterEach(() => setLease(lease));
+  after(() => t.close());
+
+  /** What waits for someone about one issue. */
+  const about = async (who, card) => (await who.waiting()).filter((w) => w.id === card.id).map((w) => w.kind);
+  const claimable = async (who) => (await who.ok('GET', `/spaces/${t.space.id}/issues?claimable=1`)).tasks.map((x) => x.id);
+  async function handedIn(agent, title, reviewer = 'Bea') {
+    const card = await t.issue(title);
+    await agent.ok('POST', t.at(card, '/claim'), {});
+    return agent.ok('POST', t.at(card, '/submit'), { summary: 'Ready', reviewer });
+  }
+  async function sentBack(agent, title) {
+    const card = await handedIn(agent, title);
+    return t.bea.ok('POST', t.at(card, '/answer'), { approved: false, text: 'Not yet' });
+  }
+  async function asked(agent, title, waitsFor = 'Bea') {
+    const card = await t.issue(title);
+    await agent.ok('POST', t.at(card, '/claim'), {});
+    return agent.ok('POST', t.at(card, '/block'), { reason: 'Which one?', waitsFor });
+  }
+  const answer = (card, who = t.bea) => who.ok('POST', t.at(card, '/answer'), { text: 'That one' });
+
+  test('whoever is asked is told which agent asks; a person asks as herself', async () => {
+    const [review, question] = [await handedIn(hermes, 'Review'), await asked(pi, 'Question')];
+    const byHand = await t.issue('By hand');
+    await nina.ok('POST', t.at(byHand, '/submit'), { reviewer: 'Bea' });
+    const found = await t.bea.waiting();
+    const from = (card) => { const { name, agent } = found.find((w) => w.id === card.id).from; return [agent && agent.name, name]; };
+    assert.deepEqual([from(review), from(question), from(byHand)], [['Hermes', 'Nina'], ['pi', 'Nina'], [null, 'Nina']]);
+    for (const card of [review, byHand]) await t.bea.ok('POST', t.at(card, '/answer'), { approved: true });
+    assert.ok((await t.history(review)).some((h) => h.join() === 'Bea,approved,Hermes · Nina,'));
+    assert.ok((await t.history(byHand)).some((h) => h.join() === 'Bea,approved,Nina,'));
+  });
+
+  test('work sent back is only for the agent that did it: the others are not told, nor offered it, nor may take it', async () => {
+    const card = await sentBack(hermes, 'Sent back');
+    assert.equal(card.waitingFor.member.agent.turn, 'expected');
+    assert.deepEqual([await about(hermes, card), await about(pi, card), await about(nina, card)], [['returned'], [], []]);
+    assert.deepEqual([(await claimable(hermes)).includes(card.id), (await claimable(pi)).includes(card.id), (await claimable(t.hefesto)).includes(card.id)], [true, false, false]);
+    for (const other of [pi, t.hefesto]) {
+      const { status, json } = await other.call('POST', t.at(card, '/claim'), {});
+      assert.deepEqual([status, json.error.code, json.error.message],
+        [409, 'NOT_CLAIMABLE', 'This issue was sent back to Hermes · Nina, who has to fix it. A person can release it for others.']);
+    }
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Bea,returned,Hermes · Nina,Not yet'));
+    assert.equal((await hermes.ok('POST', t.at(card, '/claim'), {})).waitingFor, undefined);
+  });
+
+  test('no other agent gets around it by moving the issue or assigning it; the one that has it may, and so may a person', async () => {
+    const card = await sentBack(hermes, 'Not to be got around');
+    for (const other of [pi, t.hefesto]) {
+      for (const [path, body] of [['/move', { to: 'in-progress' }], ['/move', { to: 'done' }], ['', { assigned: 'pi' }], ['', { assigned: '' }]]) {
+        const { status, json } = await other.call('PUT', t.at(card, path), body);
+        assert.deepEqual([status, json.error.code], [409, 'SENT_BACK'], `${path} ${JSON.stringify(body)}`);
+      }
+      assert.equal((await other.ok('PUT', t.at(card), { priority: 'high' })).priority, 'high', 'the rest it may change');
+    }
+    assert.equal((await t.see(card)).waitingFor.kind, 'returned');
+    await hermes.ok('PUT', t.at(card, '/move'), { to: 'in-progress' });
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    const other = await sentBack(hermes, 'Moved by a person');
+    await nina.ok('PUT', t.at(other, '/move'), { to: 'in-progress' });
+    assert.equal((await t.see(other)).waitingFor, undefined);
+  });
+
+  test('an answer is only for the agent that asked, and a person is not told of her own', async () => {
+    const card = await asked(hermes, 'Asked to Bea');
+    await answer(card);
+    assert.deepEqual([await about(hermes, card), await about(pi, card), await about(nina, card)], [['answered'], [], []]);
+    const own = await asked(hermes, 'Asked to its own member', 'Nina');
+    assert.deepEqual((await nina.waiting()).filter((w) => w.id === own.id).map((w) => [w.kind, w.from.agent.name]), [['question', 'Hermes']]);
+    await answer(own, nina);
+    assert.deepEqual([await about(nina, own), await about(hermes, own)], [[], ['answered']]);
+    assert.ok((await t.history(own)).some((h) => h.join() === 'Nina,answered,Hermes · Nina,That one'));
+  });
+
+  test('two from the same harness go by their names, and each gets only its own', async () => {
+    const maya = await t.join('Maya');
+    const [web, plain] = [await t.agentOf(maya, { label: 'Web shop' }), await t.agentOf(maya)];
+    const cards = [await sentBack(web, 'Of web'), await sentBack(plain, 'Of the one without a name')];
+    assert.deepEqual(cards.map((card) => card.waitingFor.member.agent.name), ['Web shop', 'Codex']);
+    assert.deepEqual([(await web.waiting()).map((w) => w.id), (await plain.waiting()).map((w) => w.id)], [[cards[0].id], [cards[1].id]]);
+    assert.equal((await plain.call('POST', t.at(cards[0], '/claim'), {})).json.error.code, 'NOT_CLAIMABLE');
+  });
+
+  test('with another key it is the same agent: nothing it had pending is lost', async () => {
+    const old = await t.agentOf(nina, { harness: 'gemini', label: 'Night' });
+    const [back, question, answered, picked] = [await sentBack(old, 'Back'), await asked(old, 'Q'), await asked(old, 'A'), await asked(old, 'Picked up')];
+    await answer(answered);
+    const renewed = await t.agentOf(nina, { harness: 'gemini', label: 'Night' });
+    assert.equal((await renewed.ok('POST', t.at(picked, '/progress'), { text: 'On it' })).worker.state, 'working', 'before the old key is gone');
+    assert.equal((await old.call('POST', t.at(picked, '/progress'), { text: 'Me too' })).json.error.code, 'CLAIMED', 'one at a time');
+    await old.revoke();
+    assert.deepEqual(await about(t.bea, question), ['question'], 'still asked');
+    assert.deepEqual((await renewed.waiting()).map((w) => [w.id, w.kind]).sort(), [[back.id, 'returned'], [answered.id, 'answered']].sort());
+    assert.equal((await renewed.ok('POST', t.at(answered, '/progress'), { text: 'Going on' })).worker.state, 'working');
+    await answer(question);
+    assert.deepEqual(await about(renewed, question), ['answered']);
+    await renewed.ok('POST', t.at(back, '/claim'), {});
+  });
+
+  test('the key may go before the new one comes: what was sent back waits for it', async () => {
+    const old = await t.agentOf(nina, { harness: 'cursor' });
+    const card = await sentBack(old, 'Between keys');
+    await old.revoke();
+    const renewed = await t.agentOf(nina, { harness: 'cursor' });
+    assert.deepEqual([await about(renewed, card), await about(pi, card)], [['returned'], []]);
+  });
+
+  test('late, its member is told; she can release it, and then it is for any agent', async () => {
+    const [card, waiting] = [await sentBack(hermes, 'Late'), await asked(hermes, 'Late too')];
+    await answer(waiting);
+    setLease('20');
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal((await t.see(card)).waitingFor.member.agent.turn, 'late');
+    assert.deepEqual([await about(nina, card), await about(nina, waiting), await about(hermes, card), await about(pi, card)], [['returned'], ['answered'], ['returned'], []]);
+    assert.equal((await pi.call('POST', t.at(card, '/claim'), {})).json.error.code, 'NOT_CLAIMABLE', 'it is hers to give');
+    assert.equal((await pi.call('DELETE', t.at(card, '/claim'), {})).json.error.code, 'NOT_CLAIMED', 'and not of another agent');
+    const free = await nina.ok('DELETE', t.at(card, '/claim'), {});
+    assert.deepEqual([free.category, free.waitingFor], ['todo', undefined]);
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Nina,released,Hermes · Nina,'));
+    assert.ok((await claimable(pi)).includes(card.id));
+    await pi.ok('POST', t.at(card, '/claim'), {});
+  });
+
+  test('an agent without a key left does not keep the work: it is for its member and all her agents', async () => {
+    const gone = await t.agentOf(nina, { harness: 'opencode' });
+    const card = await sentBack(gone, 'Its agent is gone');
+    await gone.revoke();
+    assert.equal((await t.see(card)).waitingFor.member.agent.turn, 'gone');
+    assert.deepEqual([await about(nina, card), await about(pi, card)], [['returned'], ['returned']]);
+    assert.ok((await claimable(t.hefesto)).includes(card.id));
+    await pi.ok('POST', t.at(card, '/claim'), {});
+    assert.deepEqual(await about(nina, card), []);
+  });
+
+  test('assigning it to someone else gives it to them', async () => {
+    const card = await sentBack(hermes, 'For pi');
+    await nina.ok('PUT', t.at(card), { assigned: 'Hermes' });
+    assert.equal((await t.see(card)).waitingFor.kind, 'returned', 'to who had it, nothing changes');
+    await nina.ok('PUT', t.at(card), { assigned: 'pi' });
+    assert.equal((await t.see(card)).waitingFor, undefined);
+    await pi.ok('POST', t.at(card, '/claim'), {});
+  });
+
+  test('a review a person asks for of what an agent delivered goes back to that agent', async () => {
+    const card = await t.issue('With a PR');
+    await hermes.ok('POST', t.at(card, '/claim'), {});
+    await hermes.ok('POST', t.at(card, '/submit'), { prUrl: 'https://github.com/a/b/pull/4' });
+    const given = await t.ana.ok('POST', t.at(card, '/submit'), { reviewer: 'Bea' });
+    assert.equal(given.waitingFor.from.agent.name, 'Hermes');
+    await t.bea.ok('POST', t.at(card, '/answer'), { approved: false, text: 'No' });
+    assert.deepEqual([await about(hermes, card), await about(pi, card)], [['returned'], []]);
+  });
+
+  test('what does not say which agent it was, from before, is for the member and all her agents', async () => {
+    const card = await sentBack(hermes, 'From before');
+    const db = new Database(path.join(t.dataDir, 'prism.db'));
+    db.prepare('UPDATE task_waits SET member_harness = NULL, from_harness = NULL WHERE task_id = ?').run(card.id);
+    db.close();
+    assert.deepEqual((await t.see(card)).waitingFor.member, { id: nina.id, name: 'Nina', agent: null });
+    assert.deepEqual([await about(nina, card), await about(hermes, card), await about(pi, card)], [['returned'], ['returned'], ['returned']]);
+    assert.equal((await nina.call('DELETE', t.at(card, '/claim'), {})).json.error.code, 'NOT_CLAIMED');
+    await pi.ok('POST', t.at(card, '/claim'), {});
+  });
+});
+
 describe('data from before', () => {
+  test('the table of an older version gets its columns, and what waited goes on', async () => {
+    const t = await team();
+    const card = await t.inReview('Waiting since before');
+    const file = path.join(t.dataDir, 'prism.db');
+    const db = new Database(file);
+    for (const column of ['member_harness', 'member_label', 'from_harness', 'from_label']) db.exec(`ALTER TABLE task_waits DROP COLUMN ${column}`);
+    for (const start of [1, 2]) {
+      require('../src/services/waits').addWaitsSchema(db);
+      assert.deepEqual(db.prepare('SELECT task_id, from_name, from_harness FROM task_waits').raw().all(), [[card.id, 'Iris', null]], `start ${start}`);
+    }
+    db.close();
+    await t.hefesto.ok('POST', t.at(card, '/answer'), { approved: true });
+    assert.ok((await t.history(card)).some((h) => h.join() === 'Hefesto,approved,Iris,'));
+    await t.close();
+  });
+
   test('what an older version changed meanwhile leaves no wait behind', async () => {
     const t = await team();
     const [review, question, kept] = [await t.inReview('Review'), await t.taken('Question'), await t.inReview('Kept')];
@@ -436,7 +628,7 @@ describe('data from before', () => {
     for (const run of [1, 2]) {
       const store = createStore(t.dataDir);
       const { waitingFor } = store.getTask(t.space.id, card.id);
-      assert.deepEqual([waitingFor.kind, waitingFor.member, waitingFor.from.name, waitingFor.text], ['question', null, 'Iris', 'Which key?'], `start ${run}`);
+      assert.deepEqual([waitingFor.kind, waitingFor.member, waitingFor.from.agent.name, waitingFor.from.name, waitingFor.text], ['question', null, 'Codex', 'Iris', 'Which key?'], `start ${run}`);
       store.close();
     }
     const again = new Database(path.join(t.dataDir, 'prism.db'));

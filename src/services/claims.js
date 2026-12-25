@@ -5,7 +5,8 @@
  * whatever the request is about, and one that went quiet for the lease is nobody's: it is
  * removed the next time someone looks, the issue is to do again, and the history says so.
  * Nothing runs on a timer. A blocked claim does not expire: what the agent waits for, someone or
- * something, may take hours; a person can still release it. Its next progress note puts it back to work.
+ * something, may take hours; a person can still release it. Its next progress note puts it back to work,
+ * also with another key: an agent is its member, its harness and its name (accounts.js), not its token.
  * Whom it waits for, and whom a review waits for, is in waits.js.
  *
  * Moving the issue to done ends the claim too: by its agent, the work is handed in, with a pull
@@ -21,15 +22,8 @@ const crypto = require('crypto');
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
 const { harnessOfIssue } = require('../utils/agents');
 const { asSystem } = require('../utils/requestActor');
-const { short } = require('./waits');
-
-const LEASE_MS = 30 * 60 * 1000;
-
-/** The lease can be shortened with PRISM_CLAIM_LEASE_MS, for tests of what happens at its end. */
-function leaseMs() {
-  const wanted = Number(process.env.PRISM_CLAIM_LEASE_MS);
-  return Number.isFinite(wanted) && wanted > 0 ? wanted : LEASE_MS;
-}
+const { leaseMs } = require('../utils/lease');
+const { asSide, short } = require('./waits');
 
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
 
@@ -57,6 +51,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     insert:   db.prepare(`
       INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned)
       VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned)`),
+    setToken: db.prepare('UPDATE task_claims SET token_id = ? WHERE task_id = ?'),
     drop:     db.prepare('DELETE FROM task_claims WHERE task_id = ?'),
     renew:    db.prepare("UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE token_id = ? AND (expires_at > ? OR state = 'blocked')"),
     details:  db.prepare('UPDATE task_claims SET model = COALESCE(?, model), branch = COALESCE(?, branch), last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
@@ -89,6 +84,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
 
   /** Whether a claim is still held: a blocked one is, however long it waits. */
   const isAlive = (claim) => claim.state === 'blocked' || Date.parse(claim.expires_at) > Date.now();
+
+  /** Whether a claim is of this agent: taken with this key or, while it waits, with another of its own. */
+  const isOf = (claim, worker) => claim.token_id === worker.tokenId || (claim.state === 'blocked'
+    && claim.member_id === worker.member.id && claim.harness === worker.harness && claim.label === (worker.label ?? null));
 
   /** The claim of an issue, if it is alive. A dead one is removed, and the history says so. */
   function liveClaim(taskId) {
@@ -148,7 +147,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       expire(held);
       return;
     }
-    if (actorMeta?.tokenId === held.token_id) {
+    if (actorMeta && isOf(held, actorMeta)) {
       if (category === 'done') handIn(held, { actor, meta: withMeta(held, actorMeta) });
       return;
     }
@@ -166,13 +165,14 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     return stmts.renew.run(now, expiresAt, tokenId, now).changes;
   }
 
-  /** The claim of the worker, or what to answer if there is none for it. */
+  /** The claim of the worker, or what to answer if there is none for it. It goes on under the key the worker calls with. */
   function ownClaim(taskId, worker) {
     const claim = liveClaim(taskId);
     if (!claim) return { error: fail('NOT_CLAIMED', 'Nobody has this issue. Claim it first: a claim ends when the issue is handed in or moved to done, or for lack of signs of life.').error };
-    if (claim.token_id !== worker.tokenId) {
+    if (!isOf(claim, worker)) {
       return { error: fail('CLAIMED', `${harnessLabel(claim.harness)} · ${claim.member_name} has this issue.`, { worker: workerOfClaim(claim) }).error };
     }
+    stmts.setToken.run(worker.tokenId, taskId);
     return { claim };
   }
 
@@ -193,6 +193,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     const forHarness = harnessOfIssue(task.assigned);
     if (forHarness && forHarness.id !== worker.harness) return `This issue is for ${forHarness.label}.`;
     if (isWorkOver(task, statuses)) return 'This issue is no longer open for work.';
+    const sentBack = waits.sentBackProblem(task.id, worker);
+    if (sentBack) return sentBack;
     if ((task.dependsOn ?? []).length > 0 && stmts.openDeps.get(JSON.stringify(task.dependsOn)).n > 0) return 'This issue waits for others that are not done.';
     return null;
   }
@@ -210,9 +212,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const task = getTask(spaceId, taskId);
       const { now, expiresAt } = times();
       if (held) {
-        if (held.token_id !== worker.tokenId) {
-          return fail('CLAIMED', `${harnessLabel(held.harness)} · ${held.member_name} has this issue.`, { worker: workerOfClaim(held) });
-        }
+        const own = ownClaim(taskId, worker);
+        if (own.error) return { error: own.error };
         stmts.details.run(model ?? null, branch ?? null, now, expiresAt, taskId);
         return { task: getTask(spaceId, taskId) };
       }
@@ -275,7 +276,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
-      waits.set(taskId, 'question', { member: waitsFor, from: worker.member, text: reason });
+      waits.set(taskId, 'question', { member: waitsFor, from: asSide(worker.member, worker), text: reason });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();
@@ -319,7 +320,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const actor = worker.member.name;
       if (summary) note(spaceId, taskId, worker, own.claim, summary);
       handIn(own.claim, { actor, meta, prUrl });
-      if (reviewer) return putInReview(spaceId, taskId, { reviewer, from: worker.member, text: summary, actor, meta });
+      if (reviewer) return putInReview(spaceId, taskId, { reviewer, from: asSide(worker.member, worker), text: summary, actor, meta });
       const statuses = getStatuses(spaceId);
       const next = prUrl ? reviewStatusOf(statuses) : statuses.find((s) => s.category === 'done');
       if (next && getTask(spaceId, taskId).category !== 'done') moveTask(spaceId, taskId, next.id, { actor, actorMeta: meta });
@@ -330,7 +331,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   /**
    * A person asks for the review of an issue no agent holds. One that already waits for a review
    * is only given to someone else by who asked for it or by who may approve it. The
-   * work is of whoever delivered it, if it was in review, and of who asks if not.
+   * work is of whoever delivered it, the agent if it was one, if it was in review, and of who asks if not.
    *
    * @param {{ member: { id: string, name: string }, reviewer: { id: string, name: string }, summary?: string }} work
    */
@@ -342,17 +343,19 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (held) return fail('CLAIMED', `${harnessLabel(held.harness)} · ${held.member_name} has this issue, and hands it in.`, { worker: workerOfClaim(held) });
       const task = getTask(spaceId, taskId);
       if (task.type === 'epic' || task.category === 'done') return fail('NOT_REVIEWABLE', task.type === 'epic' ? 'An epic is not reviewed: its issues are.' : 'This issue is already done.');
-      const problem = task.waitingFor?.from.id !== member.id && waits.approvalProblem(taskId, member);
+      const { waitingFor, lastWorker } = task;
+      const problem = waitingFor?.from.id !== member.id && waits.approvalProblem(taskId, member);
       if (problem) return fail(problem.code, problem.message);
-      const delivered = isWorkOver(task, getStatuses(spaceId)) ? task.waitingFor?.from ?? task.lastWorker?.member : null;
+      const delivered = isWorkOver(task, getStatuses(spaceId)) ? waitingFor?.from ?? (lastWorker && asSide(lastWorker.member, lastWorker)) : null;
       if (summary) waits.note(spaceId, taskId, member, summary);
-      return putInReview(spaceId, taskId, { reviewer, from: delivered ?? member, text: summary ?? task.waitingFor?.text, actor: member.name });
+      return putInReview(spaceId, taskId, { reviewer, from: delivered ?? asSide(member), text: summary ?? waitingFor?.text, actor: member.name });
     })();
   }
 
   /**
    * Let go of an issue without handing it in: it is to do again, unless it is done. By the
-   * agent that holds it, or by a person, who may free one that nobody answers.
+   * agent that holds it, or by a person, who may free one that nobody answers, or that was sent
+   * back to an agent and only it could take.
    */
   function release(spaceId, taskId, { actor, worker = null, reason = null }) {
     return db.transaction(() => {
@@ -364,7 +367,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
         if (own.error) return { error: own.error };
         held = own.claim;
       } else if (!held) {
-        return fail('NOT_CLAIMED', 'Nobody has this issue.');
+        const fixer = waits.release(taskId);
+        if (!fixer) return fail('NOT_CLAIMED', 'Nobody has this issue.');
+        recordHistory(taskId, actor, 'released', fixer, reason && short(reason));
+        return { task: getTask(spaceId, taskId) };
       }
       const meta = worker ? withMeta(held, worker) : null;
       drop(taskId);
@@ -377,4 +383,4 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
   return { claim, progress, block, submit, askReview, release, renewClaims, expireClaims, endClaimOnMove };
 }
 
-module.exports = { createClaims, leaseMs, pullRequestOf };
+module.exports = { createClaims, pullRequestOf };

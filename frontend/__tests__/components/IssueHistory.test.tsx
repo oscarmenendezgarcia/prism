@@ -60,6 +60,14 @@ describe('IssueHistory — actor', () => {
     expect(await lineFor({ ...entry('status', 'Todo', 'Done'), actorKind: 'command_bar' })).toBe('You, with ⌘K, changed status Todo → Done');
   });
 
+  it.each([
+    ['user', 'user', 'You approved your own work'],
+    ['Ana', 'Ana', 'Ana approved their own work'],
+    ['user', 'Hermes · user', 'You approved the work of Hermes · user'],
+  ])('%s approves what %s did', async (actor, whose, expected) => {
+    expect(await lineFor(entry('approved', whose, null, actor))).toBe(expected);
+  });
+
   it('names anyone else', async () => {
     expect(await lineFor(entry('created', null, null, 'Claude'))).toBe('Claude created it');
   });
