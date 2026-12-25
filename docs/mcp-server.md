@@ -17,7 +17,8 @@ issues. It is a client of the REST API: what a tool may do is what its token may
   agent gets says why
 - **`PRISM_TOKEN`:** the token itself, instead of the file (it wins when both are set). Any program
   of the same user can then see it in the environment of the process: prefer the file
-- **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`)
+- **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`). With `https://` the
+  certificate is checked; one of your own authority goes in `NODE_EXTRA_CA_CERTS`
 - **Connecting an agent:** `prism init --harness <claude|hermes|pi|codex> --token-file <file>`
   writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
   see [`harnesses.md`](harnesses.md)

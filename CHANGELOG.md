@@ -69,6 +69,10 @@
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **An agent reaches a Prism behind HTTPS, encrypted.** With an `https://` address the MCP server
+  spoke plain `http` to port 80, with the agent's token in the request. It now goes over TLS, checks
+  the certificate and never falls back to `http`. If an agent of yours was set up with an `https://`
+  address, revoke its token and make another. (PB-71)
 - **Copy copies over `http://` too.** Without HTTPS, as at home or by the name of the machine,
   browsers have no clipboard for the page, and *Copy* did nothing on a new token, an invite link, an
   attachment and *Copy raw*. Every copy button now shares one way that works there; if a browser
