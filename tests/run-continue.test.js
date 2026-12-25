@@ -120,6 +120,18 @@ exit 0
     assert.equal((await api('POST', `${url}/${issue.id}/request-changes`, { cookie: member, body: { text: 'More' } })).json.error.code, 'REASSIGNED');
   });
 
+  test('what an external agent asks on the issue is not of the run: it ends, and takes changes', async () => {
+    const { issue } = await finished();
+    const worker = { harness: 'codex', harnessLabel: 'Codex', member: { id: 'm', name: 'Iris' }, model: null, label: null };
+    const ask = (id, more) => server._store.addComment(spaceId, issue.id, { id, author: 'Iris', text: 'Which?', type: 'question', resolved: false, createdAt: new Date().toISOString(), ...more });
+    ask('of-an-agent', { worker });
+    assert.equal((await api('POST', `${url}/${issue.id}/request-changes`, { cookie: member, body: { text: 'More' } })).status, 200);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await wait(issue.id, ['done', 'blocked'])).status, 'done');
+    ask('of-the-run');
+    assert.equal((await api('POST', `${url}/${issue.id}/request-changes`, { cookie: member, body: { text: 'More' } })).json.error.code, 'OPEN_QUESTION');
+  });
+
   test('going on uses the model the space has now', async () => {
     const issue = (await api('POST', url, { cookie: member, body: { title: 'x', type: 'chore', assigned: 'claude' } })).json;
     assert.equal((await api('POST', `${url}/${issue.id}/run`, { cookie: member, body: {} })).status, 201);

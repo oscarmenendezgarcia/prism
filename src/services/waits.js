@@ -51,7 +51,7 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
  * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, and
- * no comment of an agent that still asks what nobody has to answer.
+ * no comment of an external agent, which signs as a worker, that still asks what nobody has to answer.
  */
 function addWaitsSchema(db) {
   db.exec(`
@@ -83,7 +83,7 @@ function addWaitsSchema(db) {
   keepOpenQuestions(db);
 }
 
-/** Questions asked before they were comments, or by a version that does not make them, become one: they have not been answered yet. */
+/** An open question without its comment gets it: it was asked in a version that did not make them. */
 function keepOpenQuestions(db) {
   const insert = db.prepare(`INSERT INTO comments (id, task_id, author, author_id, text, type, created_at, worker)
     VALUES (@id, @taskId, @author, @authorId, @text, 'question', @createdAt, @worker)`);
@@ -170,7 +170,6 @@ function turnOf(row) {
 function waitOf(row) {
   if (row.w_kind == null) return null;
   const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
-  const isAsking = row.w_kind === 'question' && row.w_question_id != null;
   const member = sideOf(row, 'member');
   if (member?.agent) member.agent.turn = turnOf(row);
   return {
@@ -178,7 +177,7 @@ function waitOf(row) {
     member,
     from: sideOf(row, 'from'),
     // What is asked is read whole where it is answered.
-    text: (isAsking ? row.w_question : row.w_text) ?? null,
+    text: (row.w_kind === 'question' ? row.w_question : null) ?? row.w_text,
     since: row.w_created_at,
     ...(row.w_question_id != null && { questionId: row.w_question_id }),
     ...(row.w_kind === 'answered' && row.w_question != null && { question: row.w_question }),

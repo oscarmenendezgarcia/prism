@@ -229,7 +229,7 @@ async function handleRequestChanges(req, res, store, spaceId, taskId) {
     return sendError(res, 400, 'COMMENT_LIMIT_EXCEEDED',
       `Task has reached the maximum of ${COMMENT_MAX_COUNT} comments`);
   }
-  if (comments.some((c) => c.type === 'question' && !c.resolved)) {
+  if (taskRunner.openQuestions({ spaceId, taskId }).length > 0) {
     return sendError(res, 409, 'OPEN_QUESTION', 'Answer the open question first.');
   }
 

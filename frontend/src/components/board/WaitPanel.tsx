@@ -76,7 +76,7 @@ export function WaitPanel({ wait, spaceId, taskId, onChanged }: WaitPanelProps) 
           <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>
           <time dateTime={wait.since} title={formatTimestamp(wait.since)} className="ml-auto flex-shrink-0 text-xs">{formatRelativeTime(wait.since, now)}</time>
         </p>
-        {wait.question && <blockquote className="my-1 pl-3 border-l border-border"><MarkdownViewer content={wait.question} variant="comment" /></blockquote>}
+        {wait.question && <blockquote className="my-1 pl-3 border-l-2 border-border"><MarkdownViewer content={wait.question} variant="comment" /></blockquote>}
         {wait.text && <MarkdownViewer content={wait.text} variant="comment" />}
         {isReview && <p className="text-xs break-words">{wait.from.id === me?.id && !wait.from.agent ? 'This is your own work: the history will say that you approved it.' : `Done by ${sideName(wait.from)}`}</p>}
         {fixer && <p className="text-xs break-words">{fixer.isGone ? `${fixer.name} has no agent token left: any agent can take it.` : `Only ${fixer.name} can take it, until someone releases it.`}</p>}
