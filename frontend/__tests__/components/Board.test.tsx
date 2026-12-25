@@ -55,6 +55,20 @@ beforeEach(() => {
 
 // ─── Empty-state lifecycle ────────────────────────────────────────────────────
 
+describe('Board — before it arrives', () => {
+  it('shows the columns of the space, with no count, and does not say that they are empty', () => {
+    useAppStore.setState({ tasks: {}, columnTotals: {} });
+    render(<Board />);
+    expect(screen.queryByText('Your board is empty')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('column-loading')).toHaveLength(STATUSES.length);
+    expect(screen.queryByText('No issues here')).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading issues')).toHaveAttribute('role', 'status');
+    act(() => useAppStore.setState({ tasks: EMPTY_TASKS }));
+    expect(screen.getByText('Your board is empty')).toBeInTheDocument();
+  });
+});
+
 describe('Board — empty-state (BoardEmptyState)', () => {
   it('shows onboarding guide when all columns are empty', () => {
     render(<Board />);

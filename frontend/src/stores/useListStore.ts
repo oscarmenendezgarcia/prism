@@ -36,7 +36,7 @@ interface ListState {
   changeSelected: (changes: BulkChanges) => Promise<boolean>;
 }
 
-/** Goes up after a write: what was asked for before it says nothing of what there is now. */
+/** Goes up after a write, or on starting again: what was asked for before says nothing of what there is now. */
 let generation = 0;
 
 const queryKey = () => {
@@ -121,6 +121,7 @@ export const useListStore = create<ListState>((set, get) => {
     },
 
     restart: () => {
+      generation += 1;
       etags = new Map();
       shownPages = [0, 0];
       replacing = true;

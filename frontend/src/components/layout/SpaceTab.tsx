@@ -19,7 +19,7 @@ export interface SpaceTabProps {
   active: boolean;
   onSelect: (space: Space) => void;
   onKebab?: (e: React.MouseEvent, spaceId: string) => void;
-  /** ref callback forwarded from useOverflowItems for width measurement */
+  /** ref callback forwarded from useOverflowItems, which measures it */
   refCb?: (el: HTMLElement | null) => void;
   /** pinned tabs are draggable to reorder within the pinned block. */
   draggable?: boolean;

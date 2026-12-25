@@ -91,6 +91,11 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   a 1.7 on that port it converted its data under it. Now it says that the port is taken, ends, and makes or
   touches no file. `prism init` says it at once too, and that a 1.x is running in the same folder, where it
   waited for 6 seconds or said that Prism was already running. (PB-75)
+- **Changing space.** The tabs no longer end up under the button of the ones that do not fit, nor
+  are spaces hidden that would fit: the row is measured with the tabs as they are now, also after
+  renaming one. While the board of a space arrives it says so, instead of *Your board is empty*;
+  a move still on its way in the space you left no longer holds up the new one, nor does a load
+  that failed there give a warning; and going back to a space in List always loads it. (PB-74)
 - **An agent reaches a Prism behind HTTPS, encrypted.** With an `https://` address the MCP server
   spoke plain `http` to port 80, with the agent's token in the request. It now goes over TLS, checks
   the certificate and never falls back to `http`. If an agent of yours was set up with an `https://`

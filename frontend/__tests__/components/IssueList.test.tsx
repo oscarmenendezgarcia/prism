@@ -193,6 +193,12 @@ describe('IssueList', () => {
 });
 
 describe('FilterBar', () => {
+  it('does not count the issues of a board that has not arrived', () => {
+    useAppStore.setState({ view: 'board', columnTotals: {} });
+    render(<FilterBar />);
+    expect(screen.queryByTestId('filter-total')).not.toBeInTheDocument();
+  });
+
   it('says in words how many are done, also where it shows only the figures', () => {
     useAppStore.setState({ view: 'board', columnTotals: { todo: 900, done: 1200 } });
     render(<FilterBar />);

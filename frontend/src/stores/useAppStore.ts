@@ -282,7 +282,8 @@ let toastClearTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Saves of an issue so far, to tell a board read before one from one read after. */
 let savesStarted = 0;
-let movesInFlight = 0;
+/** Of the space on screen: a move in another says nothing of this board. */
+let movesInFlight = new Set<symbol>();
 
 /** The version of the board in `tasks`. Reset whenever `tasks` stops being what it describes. */
 let boardEtag: string | null = null;
@@ -349,8 +350,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     safeStorage.setItem(ACTIVE_SPACE_KEY, id);
     // Opening an issue of this same space must not lose what the user was looking at.
     if (id === get().activeSpaceId) return;
-    // An epic of the old space would hide every card in the new one.
     boardEtag = null;
+    movesInFlight = new Set();
+    // An epic of the old space would hide every card in the new one.
     set({
       artifactPage: null, detailFromArtifact: null, createSource: null,
       activeSpaceId: id, filters: {}, columnLimits: {}, includedIds: [],
@@ -497,7 +499,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       // From before a save, it would undo it on the screen until the next one.
       if (savesStarted !== startedAt) return;
       // Started during a move, and answered before the server applied it.
-      if (movesInFlight > 0) return;
+      if (movesInFlight.size > 0) return;
       // Of another filter, or of fewer cards than are asked for now. Whoever changed that asked again.
       if (boardQueryKey(get()) !== queryKey) return;
       const today = localToday();
@@ -536,7 +538,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ spaces: await api.getSpaces() });
       }
     } catch (err) {
-      showToast(`Failed to load tasks: ${(err as Error).message}`, 'error');
+      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load tasks: ${(err as Error).message}`, 'error');
     }
   },
 
@@ -585,10 +587,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     get().keepOnBoard(taskId);
     savesStarted += 1;
-    movesInFlight += 1;
+    const move = Symbol(taskId);
+    movesInFlight.add(move);
     detailWrites += 1;
     detailWritesInFlight += 1;
-    let movedInFlight = true;
     const totals = get().columnTotals;
     set({
       isMutating: true,
@@ -622,14 +624,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       await api.moveTask(activeSpaceId, taskId, statusId);
       // A poll that left while this was on its way still carries the old column.
       savesStarted += 1;
-      movesInFlight -= 1;
-      movedInFlight = false;
+      movesInFlight.delete(move);
       showToast(`Moved to ${target?.name ?? statusId}`);
       await loadBoard();
     } catch (err) {
       // What is on screen may no longer be what the version says: the next poll has to bring it.
       boardEtag = null;
-      if (movedInFlight) movesInFlight -= 1;
+      movesInFlight.delete(move);
       // Only this card, and only here: the columns may have changed since, or this may be another space.
       if (moved && get().activeSpaceId === activeSpaceId) {
         const now = get().tasks;
