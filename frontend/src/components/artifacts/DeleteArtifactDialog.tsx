@@ -27,7 +27,7 @@ const inWords = new Intl.ListFormat('en');
 function resultNote({ versions }: ArtifactDetail): string | null {
   const keys = [...new Set(versions.flatMap(({ producer }) => (producer ? [producer.key ?? producer.title] : [])))];
   if (keys.length === 0) return null;
-  return `It is the result of ${inWords.format(keys)}. ${keys.length === 1 ? 'That issue stays' : 'Those issues stay'}, without it.`;
+  return `Result of ${inWords.format(keys)}. The ${keys.length === 1 ? 'issue stays' : 'issues stay'}.`;
 }
 
 export function DeleteArtifactDialog({ artifact, open, onClose, onDeleted }: DeleteArtifactDialogProps) {
@@ -45,7 +45,7 @@ export function DeleteArtifactDialog({ artifact, open, onClose, onDeleted }: Del
         description={total === 1 ? 'An issue comes from it. Open it and unlink its source first.' : `${total} issues come from it. Open each one and unlink its source first.`}
         onDelete={null}
       >
-        <ul className="w-full max-h-[40dvh] overflow-y-auto flex flex-col" aria-label="Issues from this document">
+        <ul className="w-full flex flex-col" aria-label="Issues from this document">
           {detail?.cards.tasks.map((card) => (
             <li key={card.id}>
               <IssueRow card={card} cameFrom={false} onOpen={() => { onClose(); useAppStore.getState().openDetailPanel(taskOfCard(card)); }} />

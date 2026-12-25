@@ -29,7 +29,7 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
   const descriptionId = `${id}-description`;
   return (
     <Modal open={open} onClose={onClose} labelId={titleId} descriptionId={descriptionId} role="alertdialog">
-      <ModalBody className="flex flex-col items-center text-center gap-4 py-8">
+      <ModalBody className="flex flex-col items-center text-center gap-4 pt-8">
         <span className={`material-symbols-outlined text-5xl ${onDelete ? 'text-error icon-filled' : 'text-text-tertiary'}`} aria-hidden="true">
           {onDelete ? 'delete_forever' : 'link'}
         </span>
@@ -45,15 +45,16 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
           )}
         </div>
         {children}
-        <div className="flex items-center gap-3 w-full justify-center mt-2">
-          <Button variant={onDelete ? 'ghost' : 'secondary'} className="max-sm:touch-hit" onClick={onClose} disabled={deleting}>{onDelete ? 'Cancel' : 'Close'}</Button>
-          {onDelete && (
-            <Button variant="danger" className="max-sm:touch-hit" onClick={onDelete} disabled={deleting || waits}>
-              {deleting ? 'Deleting...' : 'Delete'}
-            </Button>
-          )}
-        </div>
       </ModalBody>
+      {/* Under what scrolls, so that they are in sight however much there is to say. */}
+      <div className="flex items-center justify-center gap-3 px-6 pt-2 pb-8">
+        <Button variant={onDelete ? 'ghost' : 'secondary'} className="max-sm:touch-hit" onClick={onClose} disabled={deleting}>{onDelete ? 'Cancel' : 'Close'}</Button>
+        {onDelete && (
+          <Button variant="danger" className="max-sm:touch-hit" onClick={onDelete} disabled={deleting || waits}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }

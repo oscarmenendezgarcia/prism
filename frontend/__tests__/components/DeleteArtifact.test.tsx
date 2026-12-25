@@ -71,7 +71,7 @@ describe('from its page', () => {
     const producer = (key: string) => ({ ...REPORT.producer!, id: key, key });
     await askOnPage({ ...PLAN_V1_DETAIL, cards: NO_CARDS, versions: [{ ...V2, producer: producer('ART-7') }, { ...V1, producer: producer('ART-1') }] });
     expect(dialog()).toHaveAccessibleDescription(/^This will permanently delete the document with its 2 versions\. This action cannot be undone\./);
-    expect(dialog()).toHaveAccessibleDescription(/It is the result of ART-7 and ART-1\. Those issues stay, without it\.$/);
+    expect(dialog()).toHaveAccessibleDescription(/Result of ART-7 and ART-1\. The issues stay\.$/);
     fireEvent.click(confirm());
     // By its last version: the server refuses if there is one that was not seen here.
     await waitFor(() => expect(api.deleteArtifact).toHaveBeenCalledWith('space-1', PLAN_V2.id));
