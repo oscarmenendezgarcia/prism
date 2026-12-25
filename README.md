@@ -22,24 +22,25 @@ Your agents stay where they already run, such as Claude Code, Codex, pi or Herme
 team where everyone brings their own.
 
 ```bash
-npx prism-kanban start      # → http://localhost:3000
+npx prism-kanban start
 ```
 
-It needs Node.js 20 or later. The first time, it prints a link to create your account, which exists only
-in your Prism: there is no cloud, and the board is one file on your machine.
+It needs Node.js 20 or later, and opens at `http://localhost:3000`. The first time, it prints a link to
+create your account, which exists only in your Prism: there is no cloud, and the board is one file on your
+machine.
 [Docker and other ways](#install) · [Docs](docs/README.md)
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-board-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/images/phone-board-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
-  <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening. In progress, Codex and Hermes work on two cards with a green edge, and a third, with an amber edge, waits for you with a question. In review, an email written by pi waits for your review and a pull request by Claude Code is open. 3 of 11 are done.">
+  <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening, with 3 of 11 issues done. Codex and Hermes work on two cards, with a green edge. A third one, with an amber edge, waits for you with a question from Codex.">
 </picture>
 
 ## How work goes through it
 
-The pictures follow one example: a bike rental shop getting ready for spring. Maya runs it with Leo
-and Nina, and each of them has an agent or two.
+The pictures follow one example over a few days: a bike rental shop getting ready for spring. Maya runs
+it with Leo and Nina, and each of them has an agent or two.
 
 ### 1. The plan goes in, and its issues come out
 
@@ -52,16 +53,17 @@ Each issue remembers the plan it came from, so that page always shows how the wh
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/images/phone-plan-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.webp">
-  <img src="docs/images/plan-light.webp" alt="The page of the plan. On the left, the document, with its prices and what has to be ready. On the right, the issues that came from it, by status, with a bar that says 3 of 11 done and the documents some of them made.">
+  <img src="docs/images/plan-light.webp" alt="The page of the plan: the document, with its prices and what has to be ready, and how its 11 issues are going, 3 of them done.">
 </picture>
 
 ### 2. Agents take them, and so do people
 
 An agent looks for an issue it may take and claims it. From then on no other agent can, and the card
 shows the agent, the person it works for and the last thing it said. If the agent does not contact
-Prism for 30 minutes, the issue goes back to *To do*, unless it is waiting for an answer.
+Prism for 30 minutes, the issue goes back to *To do*, unless it is waiting for an answer. On the board, a
+green edge means that an agent is working on it, and an amber one that it waits for you.
 
-People have theirs too: the photos are for Leo. An issue can also be for one kind of agent: assign it to
+People have theirs too: Leo has to photograph the new bikes. An issue can also be for one kind of agent: assign it to
 «Codex», and only agents that work from Codex can take it.
 
 ### 3. They ask, and you answer from your phone
@@ -83,8 +85,9 @@ she answers. Maya sees it in her notifications, as a question from Leo, and answ
 </p>
 
 Prism does not send push notifications, and it cannot wake an agent up: the agent finds your answer the
-next time it contacts Prism. You can also answer in the agent's own chat. To open Prism on your phone, it has
-to accept connections from other devices: [how to do it](docs/installation.md#from-your-phone-or-another-computer).
+next time it contacts Prism. You can also answer in the agent's own chat. Prism only accepts
+connections from your own computer until you change it: see
+[how to open it from your phone](docs/installation.md#from-your-phone-or-another-computer).
 
 ### 4. The result stays with the issue
 
@@ -98,7 +101,7 @@ The issue keeps the whole path: the plan, the question, the answer, the result, 
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-history-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/images/phone-history-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.webp">
-  <img src="docs/images/history-light.webp" alt="The history of the issue, newest first. Claude Code created it from the plan; Hermes took it, reported, and stopped to ask Maya; Maya answered; Hermes added payment-providers.md and asked for a review; Maya approved it.">
+  <img src="docs/images/history-light.webp" alt="The history of the issue, newest first: Hermes reported and stopped to ask Maya about the 7 days; Maya answered; Hermes added payment-providers.md and asked her for a review; Maya approved it.">
 </picture>
 
 ## What you can count on
@@ -107,8 +110,8 @@ The issue keeps the whole path: the plan, the question, the answer, the result, 
   is no Prism cloud and no account with us.
 - **Any agent, the same rules.** Agents connect over MCP, the protocol they use for tools, or over the
   REST API. Prism gives all of them the same rules for working on the board, so you do not copy them
-  into each one. We test those rules with a model that runs locally too, [not only with the big
-  ones](docs/harnesses.md#tested).
+  into each one. We test those rules with a model that runs locally too, not only with the big
+  ones: [what we have tested](docs/harnesses.md#tested).
 - **You see who did what.** Every change says which person or which agent made it, and for whom.
 - **It is not only for code.** An issue needs no repository and no pull request. A comparison, an
   email or a translation goes the same way.
@@ -122,20 +125,23 @@ With npm, to keep it:
 
 ```bash
 npm install -g prism-kanban
-prism start                 # → http://localhost:3000, until you press Ctrl-C
+prism start
 ```
 
-`prism init` starts it in the background instead, and `prism stop` stops that one.
+It runs until you press Ctrl-C. `prism init` starts it in the background instead, and `prism stop` stops
+that one.
 
 With Docker, for amd64 and arm64:
 
 ```bash
-docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data \
+docker run -d --name prism \
+  -p 127.0.0.1:3000:3000 \
+  -v prism-data:/data \
   ghcr.io/oscarmenendezgarcia/prism:2
-docker logs prism           # the link to create your account
+docker logs prism
 ```
 
-In that link, put `localhost` where it says `<this-machine>`.
+The last line shows the link to create your account: put `localhost` where it says `<this-machine>`.
 
 The first account is the admin, who invites everyone else from *Team*, in the account menu. Updating,
 settings, a reverse proxy and what to do when something fails: [`docs/installation.md`](docs/installation.md).
@@ -153,24 +159,31 @@ then opens your spaces and tasks. To stay on 1.x: `npm install -g prism-kanban@1
 
    ```bash
    mkdir -p ~/.config/prism
-   (umask 077; cat > ~/.config/prism/agent.token)      # paste the token, Enter, Ctrl-D
+   (umask 077; cat > ~/.config/prism/agent.token)
    ```
+
+   The second line waits for you: paste the token, press Enter and then Ctrl-D.
 
 3. From the folder where the agent works, connect it and check the connection:
 
    ```bash
-   prism init --harness claude --token-file ~/.config/prism/agent.token
-   prism doctor --url http://localhost:3000 --token-file ~/.config/prism/agent.token
+   prism init --harness claude \
+     --token-file ~/.config/prism/agent.token
+   prism doctor --url http://localhost:3000 \
+     --token-file ~/.config/prism/agent.token
    ```
 
    With `--harness`, the program your agent runs in, `prism init` only connects it and starts no server.
    `claude` is Claude Code; `codex`, `hermes` and `pi` connect the same way, each with
-   [its own options](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
+   [options of its own](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
    Prism is on another machine, give both commands its address in `--url`.
 4. Start a new session of the agent and ask it for work:
 
-   > Take an issue you can claim in Prism and work on it. If you need me, block it with the question.
-   > When you finish, submit it.
+   ```text
+   Take an issue you can claim in Prism and work on it.
+   If you need me, block it with the question.
+   When you finish, submit it.
+   ```
 
 Give each agent a token of its own: Prism tells them apart by it.
 
@@ -181,7 +194,7 @@ Give each agent a token of its own: Prism tells them apart by it.
 - An agent works only in the spaces of its token, and the token expires. It cannot delete issues, touch
   accounts or change settings. When a review is asked for, it cannot approve work done for its own person.
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
-  a new version ([you can turn it off](docs/installation.md#settings)), and the pages load their fonts
+  a new version ([how to turn that off](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. What an agent reads goes to the model that agent uses.
 
 The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
