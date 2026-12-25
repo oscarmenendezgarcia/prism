@@ -109,6 +109,14 @@ describe('prism doctor with a connection', () => {
     assert.equal(run.check('token').status, 'pass');
   });
 
+  test('taken from the variables, the text says so; --data-dir checks this machine all the same', async () => {
+    const env = { KANBAN_API_URL: base, PRISM_TOKEN_FILE: makeToken().file };
+    assert.match((await doctor([], env)).stdout, /from KANBAN_API_URL, PRISM_TOKEN_FILE; for this machine, unset them or pass --data-dir/);
+    const local = await doctorJson(['--data-dir', path.join(dir, 'local')], env);
+    assert.ok(local.names.includes('data-dir-writable'));
+    assert.ok(!local.names.includes('prism-server'));
+  });
+
   test('--token-file wins over PRISM_TOKEN', async () => {
     const run = await doctorJson(['--url', base, '--token-file', makeToken().file], { PRISM_TOKEN: 'prism_other' });
     assert.equal(run.check('token').status, 'pass', run.stdout);
@@ -242,9 +250,13 @@ describe('checkConnection, for what a real server here does not give', () => {
     assert.equal((await check(at(14 * DAY_MS), 'token-expiry', now)).status, 'pass');
   });
 
-  test('a viewer\'s token only reads, and one without spaces fails', async () => {
+  test('a viewer\'s token only reads', async () => {
     assert.match((await check(prism({ name: 'Ana', role: 'viewer', agent, tokenExpiresAt: null }), 'token')).message, /only read/);
-    assert.equal((await check(prism({ name: 'Ana', role: 'member', agent, tokenExpiresAt: null }, []), 'spaces')).status, 'fail');
+  });
+
+  test('no spaces: a new Prism is a warning; a token made for spaces that are gone fails', async () => {
+    assert.equal((await check(prism({ name: 'Ana', role: 'member', agent, tokenExpiresAt: null }, []), 'spaces')).status, 'warn');
+    assert.equal((await check(prism({ name: 'Ana', role: 'member', agent: { ...agent, spaceIds: ['x'] }, tokenExpiresAt: null }, []), 'spaces')).status, 'fail');
   });
 
   test('many spaces: the first ones, and how many more', async () => {
@@ -255,6 +267,8 @@ describe('checkConnection, for what a real server here does not give', () => {
   test('a server that never answers, and a failure that quotes the header', async () => {
     const slow = async () => { throw new DOMException('aborted', 'TimeoutError'); };
     assert.match((await check(slow, 'prism-server')).message, /no answer in 5s/);
+    const endless = async () => ({ status: 200, headers: new Headers(), json: async () => slow() });
+    assert.match((await check(endless, 'prism-server')).message, /no answer in 5s/);
     const leaky = async () => { throw new TypeError('"Bearer prism_x" is an invalid header value'); };
     assert.ok(!(await check(leaky, 'prism-server')).message.includes('prism_x'));
   });

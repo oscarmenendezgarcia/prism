@@ -7,8 +7,9 @@
  * Without a connection it checks this machine as a server: every check in CHECKS. Given one
  * (--url or --token-file, or KANBAN_API_URL, PRISM_TOKEN or PRISM_TOKEN_FILE, what the MCP
  * server reads) it checks instead what an agent needs to reach that Prism, and nothing local:
- * the machine of an agent has no data directory. Then it formats the output as human-readable
- * text (default) or machine-readable JSON (--json).
+ * the machine of an agent has no data directory. --data-dir is about this machine, so with it
+ * the variables do not count. Then it formats the output as human-readable text (default) or
+ * machine-readable JSON (--json).
  *
  * Exit codes:
  *   0 — no check failed (warnings do not count)
@@ -54,6 +55,9 @@ const STATUS_ICONS = { pass: () => green('✓'), warn: () => yellow('!'), fail: 
 // Text formatter
 // ---------------------------------------------------------------------------
 
+/** Text a server sent, such as the name of a space, could drive the terminal it is printed on. */
+const printable = (text) => text.replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ');
+
 // Width of the check name column (pad right so messages align)
 const NAME_COL_WIDTH = 26;
 
@@ -70,7 +74,7 @@ function formatText(results, title = 'environment check') {
   for (const r of results) {
     const icon    = (STATUS_ICONS[r.status] || STATUS_ICONS.fail)();
     const padded  = r.name.padEnd(NAME_COL_WIDTH);
-    lines.push(`  ${icon} ${padded} ${r.message}`);
+    lines.push(`  ${icon} ${padded} ${printable(r.message)}`);
   }
 
   const passed   = results.filter(r => r.status === 'pass').length;
@@ -110,16 +114,22 @@ function formatJson(ok, results) {
 // Runner
 // ---------------------------------------------------------------------------
 
+/** The variables the MCP server reads its connection from. */
+const CONNECTION_VARS = ['KANBAN_API_URL', 'PRISM_TOKEN', 'PRISM_TOKEN_FILE'];
+
 /**
  * The connection to check, from the flags or from what the MCP server reads; null for none.
  * Each flag wins over its variable, and --token-file over PRISM_TOKEN too.
  *
+ * @returns {Promise<{ apiUrl: string, credential: object, title: string } | null>}
  * @throws {Error} When a flag has no value, or the URL is not one.
  */
 async function connectionFrom(flags, env) {
   const fromFlag = 'url' in flags;
   if ('tokenFile' in flags && !flags.tokenFile) throw new Error('--token-file needs the path of a file.');
-  if (!fromFlag && !flags.tokenFile && !env.KANBAN_API_URL && !env.PRISM_TOKEN && !env.PRISM_TOKEN_FILE) return null;
+  const asked = fromFlag || Boolean(flags.tokenFile);
+  const vars = CONNECTION_VARS.filter((name) => env[name]);
+  if (!asked && (flags.dataDir || !vars.length)) return null;
 
   let apiUrl;
   try {
@@ -131,7 +141,9 @@ async function connectionFrom(flags, env) {
   // The same reader as the MCP server's, an ES module.
   const { readAgentToken } = await import('../mcp/agent-token.js');
   const credential = readAgentToken(flags.tokenFile ? { PRISM_TOKEN_FILE: path.resolve(flags.tokenFile) } : env);
-  return { apiUrl, credential };
+  // Nobody asked for it by name: say why this is not the check of this machine.
+  const title = `connection of an agent${asked ? '' : ` (from ${vars.join(', ')}; for this machine, unset them or pass --data-dir)`}`;
+  return { apiUrl, credential, title };
 }
 
 /** What this machine needs to run Prism. */
@@ -173,7 +185,7 @@ async function run(flags = {}) {
     if (flags.json) {
       process.stdout.write(formatJson(ok, results) + '\n');
     } else {
-      process.stdout.write(formatText(results, connection ? 'connection of an agent' : undefined) + '\n');
+      process.stdout.write(formatText(results, connection?.title) + '\n');
     }
 
     process.exit(ok ? 0 : 1);

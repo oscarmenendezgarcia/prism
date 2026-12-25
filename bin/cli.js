@@ -91,7 +91,8 @@ prism doctor --url <server url> --token-file <path>:
   Checks the connection of an agent instead, from the machine it runs on: whether
   that Prism answers, whether the token is valid and whose it is, when it expires
   and which spaces it reaches. Never prints the token. Without the flags it takes
-  what the MCP server does: KANBAN_API_URL, and PRISM_TOKEN or PRISM_TOKEN_FILE.
+  what the MCP server does: KANBAN_API_URL, and PRISM_TOKEN or PRISM_TOKEN_FILE
+  (unless --data-dir asks for this machine).
 
 prism reset-password:
   Prints a link to set a new password, valid for a day. For when the only admin

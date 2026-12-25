@@ -479,6 +479,11 @@ describe('formatText', () => {
     assert.ok(!out.includes('failed'));
   });
 
+  it('prints no control characters of a message, which can come from a server', () => {
+    const out = formatText([{ name: 'spaces', status: 'pass', message: '1: We\x1b[2Jb\r\n\x9bx' }]);
+    assert.ok(out.includes('1: We [2Jb x'), JSON.stringify(out));
+  });
+
   it('includes check names in output', () => {
     const out = formatText(passingResults);
     assert.ok(out.includes('node-version'));

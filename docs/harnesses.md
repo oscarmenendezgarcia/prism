@@ -56,8 +56,8 @@ prism doctor --url http://prism.lan:3000 --token-file ~/.config/prism/ares.token
 It says whether that Prism answers, whether the token is valid and whose it is, when it expires
 (a warning in its last 14 days) and which spaces it reaches, without ever printing the token. It
 exits 1 if a check fails; `--json` for scripts. Without the flags it takes what the MCP server
-does, `KANBAN_API_URL` and `PRISM_TOKEN` or `PRISM_TOKEN_FILE`; with none of them, `prism doctor`
-checks the machine of the server.
+does, `KANBAN_API_URL` and `PRISM_TOKEN` or `PRISM_TOKEN_FILE`; with none of them, or with
+`--data-dir`, `prism doctor` checks the machine of the server.
 
 ## By hand
 

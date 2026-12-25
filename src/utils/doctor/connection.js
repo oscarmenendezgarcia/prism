@@ -45,7 +45,11 @@ async function get(url, token, fetchFn) {
       redirect: 'manual',
       signal:   AbortSignal.timeout(TIMEOUT_MS),
     });
-    const json = await res.json().catch(() => null);
+    // Not JSON is an answer too; one that never ends is not.
+    const json = await res.json().catch((err) => {
+      if (err.name === 'TimeoutError') throw err;
+      return null;
+    });
     return { status: res.status, json, location: res.headers.get('location') };
   } catch (err) {
     return { problem: networkProblem(err) };
@@ -108,7 +112,11 @@ function checkSpaces(res, user) {
   if (res.problem) return { name, status: 'fail', message: res.problem };
   if (res.status !== 200 || !Array.isArray(res.json)) return { name, status: 'fail', message: `could not list them (HTTP ${res.status})` };
   const names = res.json.map((space) => space.name);
-  if (!names.length) return { name, status: 'fail', message: 'it reaches none' };
+  if (!names.length) {
+    return user.agent?.spaceIds
+      ? { name, status: 'fail', message: 'the spaces it was made for are gone: make another token' }
+      : { name, status: 'warn', message: 'this Prism has none yet' };
+  }
   const shown = names.slice(0, SPACES_SHOWN).join(', ');
   const rest = names.length > SPACES_SHOWN ? ` and ${names.length - SPACES_SHOWN} more` : '';
   const all = user.agent && !user.agent.spaceIds ? 'all, ' : '';
