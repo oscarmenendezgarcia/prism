@@ -1,7 +1,7 @@
 # Prism — Installation
 
-Prism 2.0 is in beta, on the npm channel `next`. It is a new install: it starts on a clean
-database, with no migration from 1.x. 1.7 stays on npm as `prism-kanban@1`.
+Prism 2.0 is in beta, on the npm channel `next`. It does not open the data of 1.x: it starts from
+scratch, and leaves [the old database](#data-directory) as it was.
 
 ---
 
@@ -66,7 +66,7 @@ See [Connect an agent](../README.md#connect-an-agent) in the README, the contrac
 
 ## Data directory
 
-Everything lives in `prism.db`, a SQLite file in the data directory. It is resolved in this
+Everything lives in `prism-2.db`, a SQLite file in the data directory. It is resolved in this
 order:
 
 | Source | Path |
@@ -77,6 +77,10 @@ order:
 | Otherwise | `~/.local/share/prism` |
 
 A global npm install lands on one of the last two.
+
+`prism.db`, in the same place, is the database of a 1.x. Prism 2 does not convert it, write in it or
+delete it. If yours was made by 2.0.0-beta.1, which used that name too, it is opened where it is and there
+is no `prism-2.db`.
 
 ---
 
@@ -213,4 +217,5 @@ The request came through a name or an origin Prism does not know. Add it to `ALL
 
 ### Port in use
 
+Prism does not start, and touches no data. Stop what uses the port, or choose another:
 `prism start --port 8080`, or `PORT=8080`.
