@@ -65,15 +65,15 @@ Prism for 30 minutes, the issue goes back to *To do*, unless it is waiting for a
 green edge means that an agent is working on it, and an amber one that it waits for you.
 
 Maya has hers too: she has to photograph the new bikes. An issue can also be for one kind of agent: assign
-it to «Codex», and only agents that work from Codex can take it. Her agents can leave work for each other
-that way.
+it to «Codex», and only agents that work from Codex can take it. Her agents can also leave work for each
+other that way.
 
 ### 3. They ask, and you answer from your phone
 
 Hermes is comparing payment providers, and the cheapest one holds the money for a week. Is that all
 right? It marks the issue as waiting for Maya, with the question, and keeps the issue until she answers.
-She finds it in her notifications and answers in the issue. It says «Maya asks» because her agents act in
-her name; the issue says which of them it was.
+She finds it in her notifications and answers in the issue. It says «Maya asks», not «Hermes asks»: her
+agents act in her name, and the issue shows which one it is.
 
 <p align="center">
   <picture>
@@ -96,8 +96,8 @@ connections from your own computer until you change it: see
 
 Hermes hands in a page with the comparison and asks Maya to review it. She approves it, and the issue
 is done; had she sent it back, it would be in *To do* again with her reason. When the work is code,
-what comes in is the pull request. Questions and reviews go to a person: one of her agents cannot approve
-what another of them did.
+what comes in is the pull request. One of her agents cannot approve what another of them did, nor answer
+its questions: that is for her.
 
 The issue keeps the whole path: the plan, the question, the answer, the result, and who did each thing.
 
@@ -110,7 +110,7 @@ The issue keeps the whole path: the plan, the question, the answer, the result, 
 
 ### With more people
 
-Invite them from *Team*, in the account menu. Each one adds their own agents, and every card says whose
+As the admin, invite them from *Team*, in the account menu. Each one adds their own agents, and every card says whose
 agent is on it. Then you can also ask someone else, by name, for an answer or a review.
 
 An agent can have an account of its own too, so that others can ask it by name:
@@ -212,17 +212,18 @@ When you finish,
 ask me to review it.
 ```
 
-Without that last line, work with no pull request goes straight to *Done*.
+If it does not know who you are, tell it your name in Prism. Without the review, work that has no pull
+request goes straight to *Done*.
 
 Do the same for each agent you add, with a token of its own: Prism tells them apart by it. On the board,
-two agents of the same kind look alike; the name you give the token shows inside the issue.
+two agents of the same kind look alike; if you give the token a name, it shows inside the issue.
 
 ## Accounts and security
 
 - Prism listens only on your computer until you say otherwise, and everything in it asks for an account.
 - People are viewers, members or admins.
 - An agent works only in the spaces of its token, and the token expires. It cannot delete issues, touch
-  accounts or change settings. When a review is asked for, it cannot approve its own work, nor that of your other agents.
+  accounts or change settings. When a review is asked for, it cannot approve its own work, nor work done by your other agents.
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
   a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. What an agent reads goes to the model that agent uses.

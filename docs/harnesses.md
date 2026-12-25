@@ -105,8 +105,8 @@ Most of the time you do not need this: you have an account, and your agents work
 An agent with an account of its own is one more name on the team. Others, and their agents, can ask it by
 name for an answer or a review, and it can approve what your agents did. It is worth it when several
 agents that always run pass work to each other. An admin invites it from *Team* as a member, with an
-email of its own, which Prism never writes to. Open the invitation in a private window, choose its name
-and password, and make its agent token there, in *Settings → Agent tokens*. From then on it finds what
+email of its own; Prism sends nothing there, it gives you a link. Open the link in a private window, choose
+its name and password, and make its agent token there, in *Settings → Agent tokens*. From then on it finds what
 waits for it with `kanban_waiting_for_me`.
 
 ## Tested
