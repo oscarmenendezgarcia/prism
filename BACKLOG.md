@@ -12,7 +12,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
-Ninguna de esta tanda: Óscar dijo que sí a PB-54 y PB-55 el 24/12, y están hechas.
+- **¿Cuándo cerrar la prueba con los bots?** Desde el 25/12 se cumplen dos de las tres condiciones de salida: 5 días sin bugs que bloqueen a un bot (21–25/12) y los cuatro bots han cerrado tarjetas reales (Ares 9, Dédalo 5, Prometeo 5, Zeus 1). Falta la de Óscar: que le convenza. Recomendación de Iris: seguir hasta el 3/1, como estaba previsto, porque el 24/12 entraron muchas novedades con un solo día de uso, y preparar mientras el README de la 2.0 (PB-63).
 
 **2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
@@ -21,6 +21,7 @@ Ninguna de esta tanda: Óscar dijo que sí a PB-54 y PB-55 el 24/12, y están he
 - 21/12: PB-6 (el reclamo se renueva con cualquier llamada del token, #243) y PB-12 (versión del MCP, #244) fusionadas en `v2` (5048578) y en la instancia. Ningún bot ha abierto tarjetas aún. Siguen en To do: PB-5, PB-8, PB-9 (alta), PB-11, PB-13–16 (media), PB-10 (baja).
 - 23/12: PB-20 (#247), PB-21 (#248) y PB-11 (#266) fusionadas y en la beta `v2-21ac704`. Sin bugs que bloqueen a ningún bot: 3 días seguidos (21, 22 y 23/12). Abiertas: PB-5, PB-9 (alta), PB-13, PB-14 y PB-16 (media), PB-10 (baja). **Bloqueo Oscar:** PB-25, añadir en Codync el conector «Prism beta» (hasta entonces Ares y Prometeo siguen por REST).
 - 24/12: PB-53 (#275), PB-57 (#276) y PB-59 (#279) hechas y en la beta `v2-3818d4e`; PB-9 (#278) también, a falta del visto bueno de Ares al texto. Sin bugs que bloqueen a ningún bot: 4 días seguidos (21–24/12). PB-56 (#280) y PB-58 (#277), también hechas y en la beta `v2-696bf67`. Abiertas sin decisión de Oscar: PB-5 (alta), PB-13, PB-14, PB-16, PB-49 y PB-52 (media), PB-10 (baja). El conector «Prism beta» ya está en Codync: PB-25 deja de ser bloqueo de Oscar.
+- 25/12: PB-14 (#291) y PB-71 (#290) hechas y en la beta `v2-5ad1385`. PB-9, cerrada con el visto bueno de Ares. Sin bugs que bloqueen a ningún bot: 5 días seguidos (21–25/12). Abiertas sin decisión de Oscar: PB-5 (alta), PB-13, PB-16, PB-49 y PB-52 (media), PB-10 y PB-69 (baja). PB-63 (README de la v2, vídeo y marca) es de Oscar.
 
 Antes de ese OK no había ninguna decisión abierta.
 
@@ -120,6 +121,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
+- ~~**PB-71, el MCP cifra cuando la dirección de Prism es https**~~ [autónomo; encontrado por Iris al hacer PB-14] · S — hecho 25/12: PR #290 fusionada en `v2` (00519f0), en la beta y en el MCP de los bots. Antes iba sin cifrar al puerto 80 con la clave. A la beta no le afectaba (va por http en la misma máquina).
+- ~~**PB-14, `prism doctor` comprueba la conexión de un agente**~~ [autónomo] · S — hecho 25/12: PR #291 fusionada en `v2` (5ad1385) y en la beta.
 - **PB-68, renovar los accesos de cinco bots a la beta y guardarlos mejor** [aprobado por Oscar el 24/12: «si, si no tengo que hacer nada adelante»] · S — el lanzador ya no deja la clave a la vista y los cinco bots tienen la nueva; las anteriores de Tique, Dédalo, Zeus e Iris, retiradas. Queda retirar la de Prometeo el 25/12 por la mañana (Oscar: «Deja a Prometeo para mañana»).
 - ~~**PB-60, los bots enlazan las tarjetas con el documento del que salen**~~ [pedido por Oscar el 24/12: «empezamos por esto y probamos»] · S — hecho 24/12: PR #282 fusionada en `v2` (ba6d290) y en la beta. Falta verlo con el uso real.
 - ~~**PB-62, campana de notificaciones en la cabecera y tema en Settings**~~ [pedido por Oscar el 24/12] · S — hecho 24/12: PR #283 fusionada en `v2` (640cc25) y en la beta.
@@ -240,6 +243,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 25/12 (09:48): **`prism doctor` para agentes (PB-14, #291 → 5ad1385) y MCP por https (PB-71, #290 → 00519f0), en beta y en el MCP de los bots.** Beta `v2-5ad1385`, volver atrás `~/.prism-v2-beta/bin/deploy-beta iris-prism-v2-beta:v2-76042b1`, copia `pre-v2-5ad1385-20261225-094846`; MCP `mcp-v2-5ad1385`, volver atrás `bin/prism-mcp.prev-5ad1385`. `GET /auth/status` da además `user.tokenExpiresAt`. Sin migración. Backend y MCP (125) en verde en local y CI verde en las dos PR; dos revisiones de #291 y una de #290, con lo importante corregido. Los 12 accesos de los bots entran; `prism doctor` contra la beta con la clave de Iris, 6 de 6.
 - 24/12 (20:00): **Accesos de los bots a la beta (PB-68): cuatro de cinco terminados.** Las claves anteriores de Dédalo, Iris, Tique y Zeus ya no existen en Prism y las cinco nuevas entran como su bot. La anterior de Prometeo sigue valiendo hasta el 25/12 por la mañana. `rotate_token.py` ya no guarda el valor de la clave anterior, solo su identificador (`secrets/<bot>.old-id`). Sin código en el repo ni despliegue.
 - 24/12 (15:51): **«Last seen…» y esperar a que algo termine (PB-70, #289 → 76042b1), en beta y en el MCP de los bots.** Beta `v2-76042b1`, volver atrás `v2-db51855`, copia `pre-v2-76042b1-20261224-155059`; MCP `mcp-v2-76042b1`, volver atrás `bin/prism-mcp.prev-76042b1`. `waitsFor: "process"` en `kanban_block_task`: «Waiting: …» en gris, fuera de la campana, no caduca y sigue contando como tarjeta sin movimiento. Sin migración. Bloquear con nombre o sin él, como antes. Con Qwen, esperar a un proceso pasa de 0 de 4 a 4 de 4 bien marcado; pregunta a una persona, 8 de 8 y ninguna marcada como proceso. Capturas en `/home/oscar/prism-captures/v2-76042b1/`.
 - 24/12 (14:23): **Los botones de copiar funcionan por http (PB-66, #288 → db51855), en beta.** Beta `v2-db51855`, volver atrás `v2-40c2051`, copia `pre-v2-db51855-20261224-142358`; solo interfaz, el MCP de los bots no cambia. Una sola función para los seis botones (`utils/clipboard.ts`); si el navegador no copia, lo dice y deja el texto seleccionado. Done y Revoke con zona de 44 px y el foco en la lista. Sin probar en un iPhone físico.
