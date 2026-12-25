@@ -49,7 +49,7 @@ const HEADER: Record<RoomShape, string> = {
   beside: 'relative',
   below: 'relative',
   // On the video, each of its buttons has a ground of its own.
-  whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50',
+  whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50 [&_:is(button,a)]:text-text-primary',
 };
 const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/85 via-surface-sunken/55 to-transparent';
 /** The light on the walls: past the edges of the room, where the blur would fade it. */
