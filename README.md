@@ -153,9 +153,9 @@ then opens your spaces and tasks. To stay on 1.x: `npm install -g prism-kanban@1
    prism doctor --url http://localhost:3000 --token-file ~/.config/prism/agent.token
    ```
 
-   `claude` is Claude Code. `codex`, `hermes` and `pi` work too, each with
+   `claude` is Claude Code. `codex`, `hermes` and `pi` connect the same way, each with
    [its own options](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
-   Prism is on another machine, add `--url` with its address to the first command.
+   Prism is on another machine, give both commands its address in `--url`.
 4. Start a new session of the agent and ask it for work:
 
    > Take an issue you can claim in Prism and work on it. If you need me, block it with the question.

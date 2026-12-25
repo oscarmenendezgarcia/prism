@@ -103,8 +103,8 @@ already in your context as the instructions of its MCP server, read them first w
 | Hermes 1.0, with `qwen3.8-flash-next` running on our own machine | 32 short sessions, half with code and half without, each on a new Prism (23/12/2026). In 16 of them the agent's own instructions had one more line, the one below, in Spanish | With the line, 16 of 16 claimed an issue before working and handed it in. Without it, 4 of 16 handed in an issue |
 | Hermes 1.0, with the same model | 8 short sessions of reviews and waiting (24/12/2026) | 8 of 8: it asked for a review by name, sent back work with a mistake and the reason, and blocked its issue when only someone else had the answer |
 | OpenCode | The `mcp add` command above, from its `--help` | Not run against a board |
-| `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, 22 tools) confirm the server; Codex is not installed there, so its writer is tested on the file only. No configuration holds the token |
-| Codex | From Codex's documentation | Not installed here; not run against a board |
+| `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, 22 tools) confirm the server; Codex, in the row above. No configuration holds the token |
+| Codex 0.180 | The entry `prism init --harness codex` writes, on 2.0 (25/12/2026) | `codex mcp list` shows the server; not run against a board |
 
 The line that made the difference, for the instructions of your agent (its `AGENTS.md`, `CLAUDE.md` or
 the like), whatever its model:
