@@ -89,6 +89,14 @@ describe('a frame', () => {
 describe('uploading a video', () => {
   /** A browser that opens the file, and goes where it is told. */
   function browser({ opens = true, blackUntil = 0 } = {}) {
+    // As Safari does: of a video that is not in the page, nothing is drawn.
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => {
+      let from: HTMLVideoElement;
+      return {
+        drawImage: (video: HTMLVideoElement) => { from = video; },
+        getImageData: () => ({ data: pixels(from.isConnected ? shows : 'black') }),
+      } as never;
+    });
     const at: number[] = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() }));
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
@@ -110,6 +118,7 @@ describe('uploading a video', () => {
     answers();
     await uploadArtifactFile('space-1', FILE);
     expect(at).toEqual([2, 6]);
+    expect(document.querySelector('video')).toBeNull();
     expect(api.keepArtifactPicture).toHaveBeenCalledWith('space-1', 'art-clip', { jpeg: JPEG, seconds: 20 });
   });
 

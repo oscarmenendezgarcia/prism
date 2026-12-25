@@ -79,10 +79,15 @@ export async function frameOfFile(file: File): Promise<Frame | null> {
     video.playsInline = true;
     video.preload = 'auto';
     video.src = url;
+    // Safari draws nothing of one that is not in the page. It is there unseen, while it is looked through.
+    video.className = 'fixed top-0 left-0 size-px opacity-0 pointer-events-none';
+    video.ariaHidden = 'true';
+    document.body.append(video);
     return await Promise.race([lookThrough(video), new Promise<null>((resolve) => { setTimeout(resolve, PATIENCE_MS, null); })]);
   } catch {
     return null;
   } finally {
+    video.remove();
     if (url) {
       // Let go of the file, which may be 200 MB.
       video.removeAttribute('src');

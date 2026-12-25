@@ -232,7 +232,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       onDragOver={handleDragOver}
     >
         {task.cover && (
-          <VideoStill spaceId={activeSpaceId} artifactId={task.cover.artifactId} picture={task.cover} className="-mx-card-x -mt-card-y mb-3.5 aspect-video rounded-t-card" />
+          <VideoStill spaceId={activeSpaceId} artifactId={task.cover.artifactId} picture={task.cover} className="-mx-card-x -mt-card-y mb-3.5 w-[calc(100%+2*var(--spacing-card-x))] aspect-video rounded-t-card" />
         )}
 
         {/* Drag handle — visible on hover only, in the left padding of the card.
