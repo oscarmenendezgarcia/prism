@@ -40,7 +40,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | | |
 |---|---|
 | **Artifacts** | HTML, Markdown, text, JSON, CSV, images and PDF, up to 5 MB each, and 200 MB in each space ([you can change it](installation.md#settings)). Members upload them, or their agents. |
-| **Read them there** | On a computer or a phone. HTML runs isolated, with its scripts but without the network or access to Prism, so its fonts and images have to be inside the file. A PDF is downloaded. Agents read the text over MCP, with `kanban_read_artifact`; an image or a PDF has none to read. |
+| **Read them there** | On a computer or a phone. HTML runs isolated: its scripts work, but it cannot read Prism or load anything from outside, so its fonts and images have to be inside the file. A PDF is downloaded. Agents read the text over MCP, with `kanban_read_artifact`; a PDF or a photo has none to read. |
 | **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made. |
 | **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
 

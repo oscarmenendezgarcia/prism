@@ -14,7 +14,8 @@
 </p>
 
 Prism is an issue tracker for teams where people and AI agents share the work. It runs on a computer or
-server of yours, and keeps everything there, in one database file.
+server of yours, and keeps your boards, accounts and documents
+there, in one database file.
 
 Work starts in a document and ends in another. You upload a plan, and you or your agent split it into
 issues. What each issue produces, such as a comparison, a page or a report, stays linked to it. Prism calls
@@ -54,8 +55,8 @@ and pi.
 
 ### 1. The team comes in
 
-Maya set Prism up, so she is its admin. From *Team*, in the account menu, she makes an invitation for Leo
-and another for Nina, and sends each their link. Both come in as **members**, who work on issues; a
+Maya set Prism up, so she is its admin. From *Team*, in the account menu, she invites Leo and Nina with their email
+and a role, and sends each the link that Prism gives her. Both come in as **members**, who work on issues; a
 **viewer** only reads, and an **admin** also manages people and boards.
 
 Then each of them adds their agents, with a token for each one. An agent acts in the name of its person,
@@ -66,8 +67,8 @@ and every card says so: «Codex · Leo».
 Maya uploads the plan as an artifact and asks Claude Code to split it. It reads the plan in Prism and
 creates eleven issues. She could also write them herself, from the page of the plan.
 
-Each issue remembers the plan it came from. So that page shows, beside the text, how all of it is going,
-who has each issue and what it has produced.
+Each issue remembers the plan it came from. So that page shows, beside the text, how all of it is going, which
+person has each issue and what it has produced.
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
@@ -82,8 +83,8 @@ An agent looks for an issue it may take and claims it, and from then on no other
 which agent it is, whose it is and the last thing it said. If the agent does not contact Prism for 30
 minutes, the issue goes back to *To do*, unless it is waiting for an answer.
 
-People have theirs too: Nina has to photograph the new bikes. And an issue can wait for others: nobody's
-agent can start on the payments until the provider is chosen.
+People have theirs too: Nina has to photograph the new bikes. And an issue can wait for others: nobody's agent
+can take the payments until the provider is chosen.
 
 ### 4. A question reaches the person who knows
 
@@ -120,8 +121,9 @@ test mode? Hermes adds it and uploads **version 2**. Leo opens it, and approves 
   <img src="docs/images/result-light.webp" alt="The page of payment-providers.html, open inside Prism: Tidepay is recommended, with a table that compares the three providers and says which have a test mode, and the cost of a booking with each.">
 </picture>
 
-An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a PDF. Most open
-right there, on a phone too, and web pages run isolated, with no access to Prism or the network. A new version
+An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a PDF. All but
+the PDF open right there, on a phone too. Web pages run isolated: they cannot read Prism or load anything from
+outside. A new version
 takes the place of the last one, and the earlier ones stay. [Kinds and limits](docs/features.md#documents).
 
 ### 6. The issue keeps both ends
@@ -202,7 +204,8 @@ account menu, each with a role:
 - **Member**: also works on issues, uploads artifacts and adds agents that work.
 - **Admin**: also invites people and manages boards.
 
-Prism gives you a link for each invitation, and you send it. That address opens on their phones too.
+Prism gives you a link for each invitation, and you send it. On a phone that can reach that address, Prism opens in the
+browser.
 
 **On your own?** It works the same: you, your account and your agents, who ask you and wait for your review.
 
