@@ -149,7 +149,7 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
       <div
         ref={sheet}
         role="dialog"
-        aria-modal={mounted || undefined}
+        aria-modal={open || undefined}
         aria-label={label}
         tabIndex={-1}
         className="relative max-h-[85dvh] flex flex-col bg-background rounded-t-sheet shadow-sheet outline-none"

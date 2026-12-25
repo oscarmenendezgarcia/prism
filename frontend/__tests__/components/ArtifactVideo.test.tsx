@@ -303,6 +303,17 @@ describe('what there is to say of a video', () => {
     expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Approve' }));
   });
 
+  it('has its keys back as soon as the sheet is closed, though it is still on its way down', async () => {
+    const video = await start(MADE, { screenIs: PHONE });
+    fireEvent.click(screen.getByTestId('video-details'));
+    HTMLElement.prototype.animate = vi.fn(() => ({ finished: new Promise(() => {}), cancel() {} }) as never);
+    fireEvent.click(screen.getByTestId('sheet-backdrop'));
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    expect(screen.getByTestId('sheet-backdrop')).toBeInTheDocument();
+    key(' ', screen.getByTestId('artifact-page'));
+    expect(video.paused).toBe(false);
+  });
+
   it('changes while it plays, and the video goes on: a new version is only announced', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const video = await start(MADE, { screenIs: WIDE });
