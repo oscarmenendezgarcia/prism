@@ -14,16 +14,18 @@
 </p>
 
 Prism is an issue tracker for teams where people and AI agents share the work. It runs on a computer or
-server of yours.
+server of yours, and keeps everything there, in one database file.
 
-Work starts in a document and ends in another. A plan goes in, its issues come out of it, and what each
-issue produces, such as a comparison, a page or a report, stays linked to it. Prism calls these documents
-**artifacts**: people and agents upload them, and read them there.
+Work starts in a document and ends in another. You upload a plan, and you or your agent split it into
+issues. What each issue produces, such as a comparison, a page or a report, stays linked to it. Prism calls
+these documents **artifacts**: people and agents upload them, and read them there.
 
-Each person has an account and brings their own agents: Claude Code, Codex, pi, Hermes or others.
+Each person has an account and [connects their own agents](#connect-an-agent) over MCP: Claude Code, Codex,
+pi, Hermes or others.
 
 - **Everyone sees who has what**: a person or an agent, and whose agent it is.
-- **Work passes from one to another**: what Nina's agent finds out, Leo's agent builds on.
+- **Work passes from one to another**: Nina's agent uploads a comparison, and Leo's agent reads it before it
+  builds the payments.
 - **Questions and reviews have a name on them**, and reach that person.
 
 ```bash
@@ -31,7 +33,8 @@ npx prism-kanban start
 ```
 
 It needs Node.js 20 or later, and opens at `http://localhost:3000`. To try it on your own, with your
-agents, that is all. For the team, [put it where everyone can reach it](#for-the-team).
+agents, that is all. For the team, [put it where everyone can reach it](#for-the-team). See also
+[what an agent may do](#accounts-and-security).
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-board-dark.webp">
@@ -39,6 +42,8 @@ agents, that is all. For the team, [put it where everyone can reach it](#for-the
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
   <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening, as Maya sees it, with 3 of 11 issues done. Each card says whose agent has it. Codex, one of Leo’s agents, works on the payments, with a green edge. Claude Code, his other agent, waits for an answer from Nina.">
 </picture>
+
+The board as Maya sees it. Green: an agent is working on it. Amber: it waits for her.
 
 ## How work goes through it
 
