@@ -22,6 +22,7 @@ const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
+const { COVER_COLUMNS, COVER_JOIN, coverOf } = require('./artifactPictures');
 const { locateDatabase, startsFromScratch } = require('../utils/databaseFile');
 const { currentActor } = require('../utils/requestActor');
 
@@ -299,12 +300,12 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
   sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
-  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count,
+  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count, ${COVER_COLUMNS},
   ${LAST_ACTIVITY} AS last_activity_at, ${WAIT_COLUMNS}`;
-// The artifact a task came from goes with it too, how many it produced and when something last
-// happened to it, for the card to say so.
-const SOURCE_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')}`;
-const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${SOURCE_JOIN}`;
+// The artifact a task came from goes with it too, how many it produced, the picture of a video of
+// them and when something last happened to it, for the card to say so.
+const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN}`;
+const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${ARTIFACTS_JOIN}`;
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
 function workerOf(row) {
@@ -367,6 +368,8 @@ function rowToTask(row) {
     };
   }
   if (row.result_count > 0) task.resultCount = row.result_count;
+  const cover = coverOf(row);
+  if (cover) task.cover = cover;
   return task;
 }
 
@@ -1733,7 +1736,7 @@ function createStore(dataDir) {
       SELECT t.*, s.key AS space_key, ${CLAIM_COLUMNS} FROM tasks t
         JOIN spaces s ON s.id = t.space_id
         LEFT JOIN statuses st ON st.space_id = t.space_id AND st.id = t.status_id
-        ${FILTER_JOINS} ${SOURCE_JOIN}
+        ${FILTER_JOINS} ${ARTIFACTS_JOIN}
        WHERE t.space_id = @space ${sql}
        ${issueOrder(sort, descending)} LIMIT @limit OFFSET @offset
     `).all({ space: spaceId, ...params, limit, offset });

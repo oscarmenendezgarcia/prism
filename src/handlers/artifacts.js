@@ -6,6 +6,8 @@
  *   GET    /spaces/:s/artifacts/:id          what it is, its versions, the tasks that came from them, and the task that produced it
  *   GET    /spaces/:s/artifacts/:id/content  its bytes, or a Range of them, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
+ *   GET    /spaces/:s/artifacts/:id/picture  a frame of a video, to know it by in a list
+ *   PUT    /spaces/:s/artifacts/:id/picture?seconds=   that frame, a JPEG a browser took: only when it has none
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it, and what others uploaded, only an admin
  */
 
@@ -13,6 +15,7 @@
 
 const { pipeline } = require('stream/promises');
 const { DISK_FULL } = require('../services/artifacts');
+const { PICTURE_MAX_BYTES, PICTURE_MIME } = require('../services/artifactPictures');
 const { sendJSON, sendJSONWithETag, sendError, readActor, readMember, readWorker } = require('../utils/http');
 const { mayRequest } = require('../utils/permissions');
 
@@ -101,6 +104,42 @@ async function sendContent(req, res, artifacts, artifact) {
   }
 }
 
+/** The picture of a video. It never changes, but who may see it does: the browser asks each time. */
+function sendPicture(req, res, artifacts, artifact) {
+  const bytes = artifacts.readPicture(artifact);
+  if (!bytes) return sendError(res, 404, 'NOT_FOUND', 'This artifact has no picture.');
+  const headers = { ...BYTES_HEADERS, 'Cache-Control': 'private, no-cache', ETag: `"${artifact.id}"` };
+  if (req.headers['if-none-match'] === headers.ETag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(200, { ...headers, 'Content-Type': PICTURE_MIME, 'Content-Length': bytes.length });
+  return res.end(bytes);
+}
+
+/** The body of a request, or null when it is larger. All of it is read, so that its sender gets the answer. */
+async function bodyUpTo(req, most) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= most) chunks.push(chunk);
+  }
+  return size <= most ? Buffer.concat(chunks) : null;
+}
+
+async function keepPicture(req, res, artifacts, artifact, query) {
+  req.setTimeout(UPLOAD_SILENCE_MS);
+  const bytes = await bodyUpTo(req, PICTURE_MAX_BYTES);
+  if (!bytes) return sendError(res, 413, 'PAYLOAD_TOO_LARGE', `The picture of a video can be ${PICTURE_MAX_BYTES / 1024} KB at most.`);
+  if (req.stillAllowed && !req.stillAllowed()) return sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
+  // It may have been deleted while this arrived.
+  if (!artifacts.get(artifact.spaceId, artifact.id)) return sendError(res, 404, 'ARTIFACT_NOT_FOUND', `Artifact '${artifact.id}' not found`);
+  const result = artifacts.keepPicture(artifact, { bytes, seconds: query.has('seconds') ? Number(query.get('seconds')) : null, createdBy: readActor(req) });
+  if (result.error) return sendFailure(res, result.error);
+  return sendJSON(res, result.created ? 201 : 200, artifacts.get(artifact.spaceId, artifact.id));
+}
+
 const STATUS_OF = {
   VALIDATION_ERROR: 400, UNSUPPORTED_TYPE: 415, PAYLOAD_TOO_LARGE: 413, QUOTA_EXCEEDED: 507,
   FORBIDDEN: 403, TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409, VERSION_CONFLICT: 409,
@@ -144,7 +183,7 @@ function deletable(req, artifacts, spaceId) {
  * @param {object} store
  * @param {string} spaceId
  * @param {string|undefined} id
- * @param {string|undefined} part - 'content' or 'text'
+ * @param {string|undefined} part - 'content', 'text' or 'picture'
  */
 async function handleArtifacts(req, res, store, spaceId, id, part) {
   const { method } = req;
@@ -194,6 +233,12 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
       id: artifact.id, name: artifact.name, mime: artifact.mime, version: artifact.version, replacedBy: artifact.replacedBy, text: page,
       offset: from, nextOffset: end < text.length ? end : null, total: text.length,
     });
+  }
+
+  if (part === 'picture') {
+    if (method === 'GET') return sendPicture(req, res, artifacts, artifact);
+    if (method === 'PUT') return keepPicture(req, res, artifacts, artifact, query);
+    return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
   }
 
   if (part) return sendError(res, 404, 'NOT_FOUND', `Route '${method} ${req.url.split('?')[0]}' not found`);

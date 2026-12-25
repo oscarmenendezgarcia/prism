@@ -244,10 +244,19 @@ export interface Task {
   source?: ArtifactRef & { replacedBy?: { id: string; name: string; version: number } | null };
   /** How many artifacts it produced, when any. */
   resultCount?: number;
+  /** The picture of a video among them, as it is now. */
+  cover?: VideoPicture & { artifactId: string };
   createdAt: string;
   updatedAt: string;
   /** When a person or an agent last did something to it, or commented. */
   lastActivityAt?: string;
+}
+
+/** The frame a video is known by, and how long it lasts when it says so. */
+export interface VideoPicture {
+  width: number;
+  height: number;
+  seconds: number | null;
 }
 
 /** What a task says about the artifact it came from. */
@@ -259,6 +268,8 @@ export interface ArtifactRef {
   size?: number;
   /** Which version of its document it is, from 1. */
   version?: number;
+  /** Of a video, once a browser has taken it. */
+  picture?: VideoPicture | null;
 }
 
 /** One version of a document. */
@@ -290,7 +301,7 @@ export interface Artifact extends ArtifactRef {
   documentId: string;
   version: number;
   /** The last version of its document, when that is another one. */
-  replacedBy: (ArtifactVersion & { mime: string; size: number }) | null;
+  replacedBy: (ArtifactVersion & { mime: string; size: number; picture?: VideoPicture | null }) | null;
 }
 
 /** An issue as an artifact tells of it. */

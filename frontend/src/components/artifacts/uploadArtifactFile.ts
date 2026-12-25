@@ -6,7 +6,15 @@
 import * as api from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
 import { tooLarge, viewOf } from '@/utils/artifacts';
-import type { ArtifactLink, ArtifactUpload } from '@/types';
+import { frameOfFile } from '@/utils/videoFrame';
+import type { Artifact, ArtifactLink, ArtifactUpload } from '@/types';
+
+/** The picture of a video just uploaded, from the file that is here. Without one, it is known by its icon. */
+async function givePicture(spaceId: string, { id, view, picture }: Artifact, file: File) {
+  if (view !== 'video' || picture) return;
+  const frame = await frameOfFile(file);
+  if (frame) await api.keepArtifactPicture(spaceId, id, frame).catch(() => {});
+}
 
 /** @returns What the server answered, or null when nothing was uploaded. */
 export async function uploadArtifactFile(
@@ -24,6 +32,7 @@ export async function uploadArtifactFile(
   try {
     const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
+    await givePicture(spaceId, artifact, file);
     const note = !created
       ? ' The space already had it.'
       : sameName.length > 0 ? ' Another document has that name; its page can add a version.' : '';

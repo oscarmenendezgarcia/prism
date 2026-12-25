@@ -27,6 +27,7 @@ import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import { WorkerLine } from '@/components/board/WorkerLine';
 import { WaitNote } from '@/components/board/WaitNote';
+import { VideoStill } from '@/components/artifacts/VideoStill';
 import { workerView } from '@/utils/workers';
 import { isYours } from '@/utils/waits';
 import { useNow } from '@/hooks/useNow';
@@ -230,6 +231,10 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       onDragEnd={onDragEnd}
       onDragOver={handleDragOver}
     >
+        {task.cover && (
+          <VideoStill spaceId={activeSpaceId} artifactId={task.cover.artifactId} picture={task.cover} className="-mx-card-x -mt-card-y mb-3.5 aspect-video rounded-t-card" />
+        )}
+
         {/* Drag handle — visible on hover only, in the left padding of the card.
             ADR-1 (touch-reorder): coarse-pointer affordance removed — the
             HTML5 drag it hints at does not fire on touch, so showing a grab

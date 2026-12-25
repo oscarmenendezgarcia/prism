@@ -5,6 +5,7 @@
  */
 
 import { appendFilters } from '@/utils/issueFilters';
+import type { Frame } from '@/utils/videoFrame';
 import type {
   Artifact,
   ArtifactDetail,
@@ -605,6 +606,17 @@ export const uploadArtifact = (
 /** Where the bytes of an artifact are: for an <img>, a <video> or a download. Opened as a page, they are a download too. */
 export const artifactContentUrl = (spaceId: string, id: string): string =>
   `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content`;
+
+/** The frame a video is known by, of one whose `picture` is not null. */
+export const artifactPictureUrl = (spaceId: string, id: string): string =>
+  `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/picture`;
+
+/** Give a video its picture. One that has it already keeps it. */
+export const keepArtifactPicture = async (spaceId: string, id: string, { jpeg, seconds }: Frame): Promise<void> => {
+  const query = seconds === null ? '' : `?seconds=${seconds}`;
+  const res = await fetch(`${artifactPictureUrl(spaceId, id)}${query}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+};
 
 /** Whether the server has the bytes of an artifact, and gives them to whoever is signed in. */
 export const hasArtifactContent = (spaceId: string, id: string): Promise<boolean> =>
