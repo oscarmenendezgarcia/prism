@@ -122,7 +122,7 @@ describe('from its page', () => {
 
   it('when someone else adds a version meanwhile, only an admin can delete it, and the dialog says so', async () => {
     await askOnPage(WIREFRAME_DETAIL);
-    vi.mocked(api.deleteArtifact).mockRejectedValue(new api.ApiError('This document has a newer version, 2.', 409, 'VERSION_CONFLICT'));
+    vi.mocked(api.deleteArtifact).mockRejectedValue(new api.ApiError('Someone else uploaded some of its versions, so only an admin can delete it.', 403, 'FORBIDDEN'));
     answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
     confirm().focus();
     fireEvent.click(confirm());

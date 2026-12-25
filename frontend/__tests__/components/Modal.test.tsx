@@ -173,17 +173,14 @@ describe('Modal — who has the keyboard once it closes', () => {
     </>
   );
 
-  it('what opened it, or the page it was in when it is no longer there', () => {
-    for (const still of [true, false]) {
-      const { rerender, unmount } = render(behind(false, true));
-      screen.getByText('Open').focus();
-      rerender(behind(true, true));
-      expect(screen.getByText('Inside')).toHaveFocus();
-      rerender(behind(true, still));
-      rerender(behind(false, still));
-      expect(still ? screen.getByText('Open') : screen.getByTestId('page')).toHaveFocus();
-      unmount();
-    }
+  it.each([['what opened it', true], ['the page that was in, when it is no longer there', false]])('%s', (_who, still) => {
+    const { rerender } = render(behind(false, true));
+    screen.getByText('Open').focus();
+    rerender(behind(true, true));
+    expect(screen.getByText('Inside')).toHaveFocus();
+    rerender(behind(true, still));
+    rerender(behind(false, still));
+    expect(still ? screen.getByText('Open') : screen.getByTestId('page')).toHaveFocus();
   });
 });
 

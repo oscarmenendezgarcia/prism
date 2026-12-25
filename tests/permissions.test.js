@@ -720,6 +720,7 @@ describe('artifacts, with real accounts', () => {
     assert.equal((await t.api('GET', url(`/${id}/content`))).status, 401);
   });
 
+  // The same bytes are the same artifact: each upload has its own.
   let made = 0;
   /** The last version of a document whose versions these people uploaded, in turn. */
   async function documentBy(...people) {
@@ -762,9 +763,18 @@ describe('artifacts, with real accounts', () => {
     assert.match(refused.json.error.message, /Someone else uploaded some of its versions/);
     const { versions } = (await t.api('GET', url(`/${last.id}`), t.member)).json;
     assert.deepEqual(versions.map((v) => v.createdBy), ['Bea', 'Ana López', 'Bea'], 'nothing went');
+    // Also when the version of someone else came after the one they saw.
+    assert.match((await remove(versions[2].id, '?versions=all', t.member)).json.error.message, /Someone else uploaded some of its versions/);
     assert.equal((await remove(versions[1].id, '', t.member)).status, 403);
     assert.equal((await remove(versions[2].id, '', t.member)).status, 200);
     assert.equal((await remove(last.id, '?versions=all', t.admin)).json.versions, 2);
+  });
+
+  test('who becomes a viewer no longer deletes what they uploaded', async () => {
+    const eva = await t.join('Eva', 'member');
+    const own = await documentBy(eva);
+    await t.api('PATCH', `/api/v1/users/${eva.id}`, { cookie: t.admin.cookie, body: { role: 'viewer' } });
+    assert.deepEqual([await offered(own.id, eva), (await remove(own.id, '?versions=all', eva)).status], [[false, false], 403]);
   });
 
   test('uploading again the bytes of someone else does not make them yours', async () => {

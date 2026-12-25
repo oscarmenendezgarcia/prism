@@ -145,7 +145,7 @@ function mayRequest(user, method, urlPath) {
   // Whatever a viewer may write of their own, a token for reading may not.
   if (user.readOnly && method !== 'GET' && method !== 'HEAD') return false;
   if (user.viaToken && ACCOUNT_ROUTES.test(urlPath)) return false;
-  // Nor what does not come back: an agent may hold the token of its person.
+  // Nor deletes a document, which does not come back: an agent may be using the token of its person.
   if (user.viaToken && method === 'DELETE' && ARTIFACT.test(urlPath)) return false;
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }

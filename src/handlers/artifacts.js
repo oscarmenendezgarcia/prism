@@ -125,15 +125,17 @@ function deletesOnlyBy(req) {
 }
 
 /**
- * Which documents whoever asks may delete, with all their versions. Issues that come from one
- * may still stop it.
+ * Which documents of a space whoever asks may delete, with all their versions. Issues that come
+ * from one may still stop it.
  *
- * @returns {(artifact: { id: string, documentId: string }) => boolean}
+ * @returns {(artifact: { documentId: string }) => boolean}
  */
 function deletable(req, artifacts, spaceId) {
+  if (!mayRequest(req.user, 'DELETE', `/api/v1/spaces/${spaceId}/artifacts/any`)) return () => false;
   const onlyBy = deletesOnlyBy(req);
-  const notTheirs = onlyBy === null ? new Set() : artifacts.uploadedByOthers(spaceId, onlyBy);
-  return ({ id, documentId }) => mayRequest(req.user, 'DELETE', `/api/v1/spaces/${spaceId}/artifacts/${id}`) && !notTheirs.has(documentId);
+  if (onlyBy === null) return () => true;
+  const notTheirs = artifacts.uploadedByOthers(spaceId, onlyBy);
+  return ({ documentId }) => !notTheirs.has(documentId);
 }
 
 /**

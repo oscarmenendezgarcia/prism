@@ -494,15 +494,15 @@ function createArtifacts({ db, getTask, recordHistory }) {
     return db.transaction(() => {
       const row = stmts.get.get(spaceId, id);
       if (!row) return fail('ARTIFACT_NOT_FOUND', `Artifact '${id}' not found.`);
-      if (allVersions && row.n_id != null) {
-        return fail('VERSION_CONFLICT', `This document has a newer version, ${row.n_version}. Look at it before deleting them all.`);
-      }
       const going = allVersions ? stmts.versions.all(row.doc_id) : [row];
       const others = onlyBy === null ? [] : going.filter((version) => version.created_by !== onlyBy);
       if (others.length > 0) {
         return fail('FORBIDDEN', others.length < going.length
           ? 'Someone else uploaded some of its versions, so only an admin can delete it.'
           : 'Only whoever uploaded an artifact or an admin can delete it.');
+      }
+      if (allVersions && row.n_id != null) {
+        return fail('VERSION_CONFLICT', `This document has a newer version, ${row.n_version}. Look at it before deleting them all.`);
       }
       const keys = going.flatMap((version) => stmts.keysOfCardsFrom.all(version.id));
       if (keys.length > 0) {
