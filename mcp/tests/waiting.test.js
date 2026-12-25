@@ -111,12 +111,15 @@ describe('two bots', () => {
     const hefesto = await session('Hefesto');
     const rules = await hefesto('kanban_agent_rules');
     assert.deepEqual(rules.also, ['1 issue waits for you in Prism: call kanban_waiting_for_me.'], 'with the rules too, when they come first');
-    assert.equal((await hefesto('kanban_waiting_for_me')).data.waiting[0].kind, 'question');
+    const [asked] = (await hefesto('kanban_waiting_for_me')).data.waiting;
+    assert.deepEqual([asked.kind, asked.text, 'question' in asked], ['question', 'Which port?', false], 'said once');
     await hefesto('kanban_answer_task', { id, spaceId, text: '8901' });
 
     const later = await session('Iris');
     const { data, also } = await later('kanban_waiting_for_me');
-    assert.deepEqual([data.waiting[0].kind, data.waiting[0].text, also], ['answered', '8901', []]);
+    assert.deepEqual([data.waiting[0].kind, data.waiting[0].question, data.waiting[0].text, also], ['answered', 'Which port?', '8901', []]);
+    const { data: { comments } } = await later('kanban_get_task', { id, spaceId });
+    assert.deepEqual(comments.map((c) => [c.type, c.author, c.text, c.parentId]), [['question', 'Iris', 'Which port?', undefined], ['answer', 'Hefesto', '8901', comments[0].id]]);
     assert.match(data.waiting[0].next, /kanban_report_progress/);
     assert.equal((await later('kanban_report_progress', { id, spaceId, text: 'On 8901' })).data.waitingFor, undefined);
     assert.equal((await later('kanban_submit_task', { id, spaceId, summary: 'Served on 8901' })).data.category, 'done', 'without a reviewer, done as before');

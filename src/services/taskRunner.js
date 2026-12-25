@@ -154,9 +154,10 @@ function requireRun(runId) {
   return run;
 }
 
-function openQuestions(run) {
-  const task = _store.getTask(run.spaceId, run.taskId);
-  return (task?.comments ?? []).filter((c) => c.type === 'question' && !c.resolved);
+/** What its agent asked and nobody answered. Not what an external agent asks (services/waits.js), which signs as a worker. */
+function openQuestions({ spaceId, taskId }) {
+  const task = _store.getTask(spaceId, taskId);
+  return (task?.comments ?? []).filter((c) => c.type === 'question' && !c.resolved && !c.worker);
 }
 
 /**
@@ -1531,6 +1532,7 @@ module.exports = {
   getRun,
   listRunViews,
   hasActiveRun,
+  openQuestions,
   spaceHasActiveRun,
   closeRun,
   closeTaskRuns,

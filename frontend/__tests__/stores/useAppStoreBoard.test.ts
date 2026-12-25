@@ -18,7 +18,6 @@ vi.mock('../../src/api/client', () => ({
   reorderTask: vi.fn(),
   updateTask: vi.fn(),
   createComment: vi.fn(),
-  updateComment: vi.fn(),
 }));
 
 const card = (id: string, over: Partial<Task> = {}): Task => (
@@ -445,13 +444,6 @@ describe('comments', () => {
     await useAppStore.getState().addComment('a', { author: 'a', text: 'A note', type: 'note' });
     expect(useAppStore.getState().detailTask?.comments).toEqual([note]);
     expect(useAppStore.getState().tasks.todo[0]).not.toHaveProperty('comments');
-  });
-
-  it('an update replaces the comment in the panel', async () => {
-    useAppStore.setState({ detailTask: card('a', { comments: [note] }) });
-    vi.mocked(api.updateComment).mockResolvedValue({ ...note, resolved: true });
-    await useAppStore.getState().patchComment('a', 'n', { resolved: true });
-    expect(useAppStore.getState().detailTask?.comments).toEqual([{ ...note, resolved: true }]);
   });
 });
 

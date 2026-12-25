@@ -2,10 +2,8 @@
  * CommentsSection — threaded comment list + new-comment form for the TaskDetailPanel.
  *
  * Layout:
- *   - Notes: grey-neutral, no threading badge
- *   - Questions and answers of the old executor, still shown: amber pill header + "pending" /
- *     "resolved" badge; answers indented under their question. Nothing asks or answers them now:
- *     an agent asks in its own harness, and its comments here are notes.
+ *   - Notes, and the questions of agents, which say so; each answer indented under its question.
+ *     One still open is answered at the top of the detail (WaitPanel), and comes here after.
  *   - Add-comment form: textarea for notes
  *
  * ADR-1 (task-comments): reads task.comments[] (embedded in Task, returned by GET task).
@@ -35,18 +33,8 @@ interface CommentsSectionProps {
   comments: Comment[];
   /** Called after a new comment is submitted so the parent can refresh the task. */
   onCommentCreated: (payload: { author: string; text: string; type: Comment['type']; parentId?: string }) => Promise<void>;
-  /** Called when a question is resolved/un-resolved. */
-  onCommentUpdated: (commentId: string, patch: { resolved?: boolean; text?: string }) => Promise<void>;
   /** Whether interactions are disabled (e.g. while a mutation is in flight). */
   disabled?: boolean;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function unresolvedQuestionCount(comments: Comment[]): number {
-  return comments.filter((c) => c.type === 'question' && !c.resolved).length;
 }
 
 // ---------------------------------------------------------------------------
@@ -56,13 +44,10 @@ function unresolvedQuestionCount(comments: Comment[]): number {
 interface CommentBubbleProps {
   comment: Comment;
   isAnswer: boolean;
-  onResolveToggle?: (commentId: string, resolved: boolean) => void;
-  disabled?: boolean;
 }
 
-function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: CommentBubbleProps) {
+function CommentBubble({ comment, isAnswer }: CommentBubbleProps) {
   const now = useNow(60_000);
-  const isQuestion = comment.type === 'question';
 
   return (
     <div
@@ -78,16 +63,8 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
         </div>
       )}
 
-      {/* Content */}
-      <div className={[
-        // «B · Papel»: a note is text beside its author; only a question has a box, in amber.
-        'flex flex-col gap-px flex-1 min-w-0',
-        isQuestion && comment.resolved
-          ? 'px-3 py-2.5 rounded-note bg-surface-variant opacity-70'
-          : isQuestion
-          ? 'px-3 py-2.5 rounded-note bg-warning-container'
-          : '',
-      ].join(' ')}>
+      {/* Content. «B · Papel»: text beside its author, with no box. */}
+      <div className="flex flex-col gap-px flex-1 min-w-0">
         {/* Name + timestamp row */}
         <div className="flex items-baseline gap-1.5 flex-wrap">
           <span className="text-[13px] font-bold text-text-primary" data-testid="comment-author">
@@ -99,32 +76,11 @@ function CommentBubble({ comment, isAnswer, onResolveToggle, disabled }: Comment
             {formatRelativeTime(comment.createdAt, now)}
           </time>
 
-          {/* Badges */}
-          {isQuestion && (
-            <span
-              data-testid="comment-type-badge"
-              className={`inline-flex items-center h-5 px-2 rounded-full text-[11px] font-bold leading-none ${
-                comment.resolved ? 'bg-success-container text-success' : 'bg-surface text-warning-on'
-              }`}
-            >
-              {comment.resolved ? 'resolved' : 'question'}
-            </span>
+          {comment.type === 'question' && (
+            <span data-testid="comment-type-badge" className="inline-flex items-center h-5 px-2 rounded-full bg-surface-variant text-text-secondary text-[11px] font-bold leading-none">Question</span>
           )}
-
-          {/* Resolve toggle */}
-          {isQuestion && onResolveToggle && !disabled && (
-            <button
-              type="button"
-              onClick={() => onResolveToggle(comment.id, !comment.resolved)}
-              aria-label={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
-              title={comment.resolved ? 'Mark as unresolved' : 'Resolve'}
-              className="ml-auto flex-shrink-0 flex items-center justify-center w-5 h-5 max-sm:touch-hit rounded-full hover:bg-surface-variant text-text-secondary hover:text-primary focus:outline-hidden focus:ring-2 focus:ring-primary transition-colors duration-fast"
-            >
-              <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">
-                {comment.resolved ? 'undo' : 'check_circle'}
-              </span>
-            </button>
-          )}
+          {/* Seen, it is under its question. */}
+          {isAnswer && <span className="sr-only">Answer</span>}
         </div>
 
         {/* Body */}
@@ -193,7 +149,6 @@ function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
 export function CommentsSection({
   comments,
   onCommentCreated,
-  onCommentUpdated,
   disabled: disabledProp,
 }: CommentsSectionProps): React.ReactElement {
   // The server signs comments with who is signed in.
@@ -205,12 +160,6 @@ export function CommentsSection({
     (type: Comment['type'], text: string) =>
       onCommentCreated({ author, text, type }),
     [onCommentCreated],
-  );
-
-  const handleResolveToggle = useCallback(
-    (commentId: string, resolved: boolean) =>
-      onCommentUpdated(commentId, { resolved }),
-    [onCommentUpdated],
   );
 
   // Build a lookup: questionId → answers[]
@@ -225,43 +174,20 @@ export function CommentsSection({
   // Top-level items: notes + questions (answers are nested under questions)
   const topLevel = comments.filter((c) => c.type !== 'answer' || !c.parentId);
 
-  const unresolved = unresolvedQuestionCount(comments);
-
   return (
     <div className="flex flex-col gap-4" data-testid="comments-section">
       {/* The headings of a comment go under this one. */}
       <h3 className="sr-only">Comments</h3>
-      {unresolved > 0 && (
-        <div>
-          <span
-            className="inline-flex items-center h-5 px-2 rounded-full text-[11px] font-bold bg-warning-container text-warning-on leading-none"
-            data-testid="unresolved-badge"
-            aria-label={`${unresolved} unresolved question${unresolved !== 1 ? 's' : ''}`}
-          >
-            {unresolved} pending
-          </span>
-        </div>
-      )}
 
       {/* Thread */}
       {topLevel.length > 0 && (
         <div className="flex flex-col gap-3" aria-label="Comment thread">
           {topLevel.map((comment) => (
             <React.Fragment key={comment.id}>
-              <CommentBubble
-                comment={comment}
-                isAnswer={false}
-                onResolveToggle={comment.type === 'question' ? handleResolveToggle : undefined}
-                disabled={disabled}
-              />
+              <CommentBubble comment={comment} isAnswer={false} />
               {/* Nested answers — indented under parent */}
               {(answersByParent[comment.id] ?? []).map((answer) => (
-                <CommentBubble
-                  key={answer.id}
-                  comment={answer}
-                  isAnswer={true}
-                  disabled={disabled}
-                />
+                <CommentBubble key={answer.id} comment={answer} isAnswer />
               ))}
             </React.Fragment>
           ))}

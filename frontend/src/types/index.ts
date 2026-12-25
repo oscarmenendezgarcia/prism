@@ -75,7 +75,7 @@ export interface AttachmentContent {
 export type TaskType = 'feature' | 'bug' | 'tech-debt' | 'chore' | 'epic';
 
 /**
- * A comment on a task (note, question, or answer).
+ * A comment on a task: a note, what an agent asks when it blocks the issue, or its answer.
  * ADR-1 (task-comments): embedded in task.comments[].
  */
 export interface Comment {
@@ -83,8 +83,9 @@ export interface Comment {
   author: string;
   text: string;
   type: 'note' | 'question' | 'answer';
-  /** UUID of the parent comment (for threading answers under questions). */
+  /** Of an answer, the question. */
   parentId?: string;
+  /** Of a question, that nobody waits for its answer any more. */
   resolved: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -150,6 +151,10 @@ export interface IssueWait {
   /** What came out of the work, the question, what has to finish, the answer or what has to change. */
   text: string | null;
   since: string;
+  /** The comment that asks, of a question and of its answer. */
+  questionId?: string;
+  /** What was asked, with its answer. */
+  question?: string;
 }
 
 /** An issue that waits for whoever is signed in, in any space. */

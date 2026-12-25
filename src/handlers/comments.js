@@ -8,13 +8,13 @@
  *   PATCH /api/v1/spaces/:spaceId/tasks/:taskId/comments/:commentId
  *
  * Comments live in their own table. Persistence delegates to the Store (no direct file I/O).
- * New comments are notes. An agent asks in its own harness, and says here that it waits for
- * a person with kanban_block_task. Questions and answers of older versions are still read.
+ * What is posted here is a note. A question and its answer are comments too, made by blocking an
+ * issue and answering it (services/waits.js).
  *
  * Schema of a Comment:
- *   { id, author, text, type: 'note' (older ones: 'question'|'answer'),
- *     parentId?: string,
- *     resolved: boolean,
+ *   { id, author, text, type: 'note'|'question'|'answer',
+ *     parentId?: string (of an answer, its question),
+ *     resolved: boolean (of a question, that nobody waits for its answer any more),
  *     createdAt: ISO8601, updatedAt?: ISO8601 }
  */
 

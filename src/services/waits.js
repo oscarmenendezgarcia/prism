@@ -20,6 +20,10 @@
  * without a key left cannot come back, so what waited for it is for its member and all their
  * agents. So is what does not say which agent it was, from before Prism kept it.
  *
+ * What people and agents say stays on the issue as comments, whatever becomes of the wait: also a
+ * question, from when it is asked, and its answer under it. What a process is waited for is no
+ * question, and only the history keeps it.
+ *
  * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
  *
  * Every call that changes something answers `{ task }` or `{ error: { code, message } }`.
@@ -35,16 +39,19 @@ const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { PROCESS } = require('../utils/teammates');
 const { keysOfAgent } = require('./accounts');
 
-/** What the history, the lists and the cards keep of a text: whole, it is a note. */
+/** What the history, the lists and the cards keep of a text: whole, it is a comment. */
 const TEXT_MAX = 500;
 
 const fail = (code, message) => ({ error: { code, message } });
+/** The id of the account of a member. A server without accounts has only names. */
+const accountId = ({ id }) => (id.startsWith('local:') ? null : id);
 const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)}…` : text);
 
 /**
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
- * progress, nothing sent back that is not to do, and a question for each claim blocked meanwhile.
+ * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, and
+ * no comment of an external agent, which signs as a worker, that still asks what nobody has to answer.
  */
 function addWaitsSchema(db) {
   db.exec(`
@@ -60,7 +67,7 @@ function addWaitsSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_task_waits_member ON task_waits(member_id);
   `);
-  addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT' });
+  addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT', question_id: 'TEXT' });
   db.exec(`
     DELETE FROM task_waits WHERE kind IN ('question', 'answered')
       AND task_id NOT IN (SELECT task_id FROM task_claims WHERE state = 'blocked');
@@ -70,7 +77,28 @@ function addWaitsSchema(db) {
       AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'todo');
     INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, from_harness, from_label, text, created_at)
       SELECT task_id, 'question', member_id, member_name, harness, label, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
+    UPDATE comments SET resolved = 1 WHERE type = 'question' AND resolved = 0 AND worker IS NOT NULL
+      AND id NOT IN (SELECT question_id FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL);
   `);
+  keepOpenQuestions(db);
+}
+
+/** An open question without its comment gets it: it was asked in a version that did not make them. */
+function keepOpenQuestions(db) {
+  const insert = db.prepare(`INSERT INTO comments (id, task_id, author, author_id, text, type, created_at, worker)
+    VALUES (@id, @taskId, @author, @authorId, @text, 'question', @createdAt, @worker)`);
+  const link = db.prepare('UPDATE task_waits SET question_id = ? WHERE task_id = ?');
+  const open = db.prepare(`SELECT tc.*, tw.created_at AS asked_at FROM task_waits tw JOIN task_claims tc ON tc.task_id = tw.task_id
+    WHERE ${WAITS_FOR_ANSWER} AND tw.question_id IS NULL`);
+  db.transaction(() => open.all().forEach((claim) => {
+    const id = crypto.randomUUID();
+    const member = { id: claim.member_id, name: claim.member_name };
+    insert.run({
+      id, taskId: claim.task_id, author: member.name, authorId: accountId(member), text: claim.block_reason, createdAt: claim.asked_at,
+      worker: JSON.stringify(workerSnapshot({ ...claim, member })),
+    });
+    link.run(id, claim.task_id);
+  }))();
 }
 
 /** Over task_waits: whether the agent that has the turn has a key to come back with. */
@@ -95,7 +123,8 @@ const sideColumns = (side) => `tw.${side}_id AS w_${side}_id, tw.${side}_name AS
   tw.${side}_label AS w_${side}_label, ${isOneOfSeveral(side)} AS w_${side}_several`;
 /** The wait of an issue, as the lists read it along with the issue. */
 const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_AGENT} AS w_agent_can_come,
-  ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at`;
+  ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at,
+  tw.question_id AS w_question_id, (SELECT text FROM comments WHERE id = tw.question_id) AS w_question`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
 /**
  * A wait for a process is kept as a question to PROCESS, who is nobody: the kinds of the table stay
@@ -147,8 +176,11 @@ function waitOf(row) {
     kind: forProcess ? 'process' : row.w_kind,
     member,
     from: sideOf(row, 'from'),
-    text: row.w_text ?? null,
+    // What is asked is read whole where it is answered.
+    text: (row.w_kind === 'question' ? row.w_question : null) ?? row.w_text,
     since: row.w_created_at,
+    ...(row.w_question_id != null && { questionId: row.w_question_id }),
+    ...(row.w_kind === 'answered' && row.w_question != null && { question: row.w_question }),
   };
 }
 
@@ -160,10 +192,11 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   const stmts = {
     get:   db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = ?`),
     set:   db.prepare(`INSERT OR REPLACE INTO task_waits (task_id, kind, member_id, member_name, member_harness, member_label,
-        from_id, from_name, from_harness, from_label, text, created_at)
-      VALUES (@taskId, @kind, @memberId, @memberName, @memberHarness, @memberLabel, @fromId, @fromName, @fromHarness, @fromLabel, @text, @now)`),
+        from_id, from_name, from_harness, from_label, text, question_id, created_at)
+      VALUES (@taskId, @kind, @memberId, @memberName, @memberHarness, @memberLabel, @fromId, @fromName, @fromHarness, @fromLabel, @text, @questionId, @now)`),
     clear: db.prepare('DELETE FROM task_waits WHERE task_id = ?'),
     sentBackToAnother: db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = @taskId AND ${SENT_BACK_TO_ANOTHER}`),
+    closeQuestion: db.prepare('UPDATE comments SET resolved = 1 WHERE id = (SELECT question_id FROM task_waits WHERE task_id = ?)'),
     clearOfClaim: db.prepare("DELETE FROM task_waits WHERE task_id = ? AND kind IN ('question', 'answered')"),
     listFor: db.prepare(`
       SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, COUNT(*) OVER () AS total
@@ -181,21 +214,28 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   };
 
   /**
+   * Whom an issue waits for from now on, in place of what it waited for: a question it had is over.
+   *
    * @param {string} taskId
    * @param {'review'|'question'|'answered'|'returned'} kind
-   * @param {{ member: object|null, from: object, text?: string|null }} wait - Two sides (asSide).
+   * @param {{ member: object|null, from: object, text?: string|null, questionId?: string|null }} wait - Two sides
+   *   (asSide), and the comment that asks, for a question or its answer.
    */
-  function set(taskId, kind, { member, from, text }) {
+  function set(taskId, kind, { member, from, text, questionId = null }) {
+    stmts.closeQuestion.run(taskId);
     stmts.set.run({
       taskId, kind,
       memberId: member?.id ?? null, memberName: member?.name ?? null, memberHarness: member?.agent?.harness ?? null, memberLabel: member?.agent?.label ?? null,
       fromId: from.id, fromName: from.name, fromHarness: from.agent?.harness ?? null, fromLabel: from.agent?.label ?? null,
-      text: text ? short(text) : null, now: new Date().toISOString(),
+      text: text ? short(text) : null, questionId, now: new Date().toISOString(),
     });
   }
 
-  /** The claim of the agent that asked ended, or it went on. */
-  const endWithClaim = (taskId) => { stmts.clearOfClaim.run(taskId); };
+  /** The claim of the agent that asked ended, or it went on. What it asked stays as a comment. */
+  function endWithClaim(taskId) {
+    stmts.closeQuestion.run(taskId);
+    stmts.clearOfClaim.run(taskId);
+  }
 
   /** Someone took the issue: what was sent back is being fixed. */
   const endOnClaim = (taskId) => { stmts.clear.run(taskId); };
@@ -264,13 +304,20 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     return wait?.kind === 'review' ? answerProblem(wait, who) : null;
   }
 
-  /** What someone says, kept as a note on the issue. */
-  function note(spaceId, taskId, who, text) {
+  /**
+   * What someone says, kept as a comment on the issue.
+   *
+   * @param {{ id: string, name: string, worker?: object|null }} who - `worker` when it is an agent.
+   * @param {{ type?: 'note'|'question'|'answer', parentId?: string }} [as]
+   * @returns {string} The id of the comment.
+   */
+  function comment(spaceId, taskId, who, text, { type = 'note', parentId } = {}) {
+    const id = crypto.randomUUID();
     addComment(spaceId, taskId, {
-      id: crypto.randomUUID(), author: who.name, text, type: 'note', resolved: false, createdAt: new Date().toISOString(),
+      id, author: who.name, authorId: accountId(who), text, type, parentId, resolved: false, createdAt: new Date().toISOString(),
       ...(who.worker && { worker: workerSnapshot(who.worker) }),
-      ...(!who.id.startsWith('local:') && { authorId: who.id }),
     });
+    return id;
   }
 
   /**
@@ -293,15 +340,15 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
       if (wait.kind !== 'review') {
         if (!text) return fail('VALIDATION_ERROR', 'text is required: your answer.');
-        note(spaceId, taskId, who, text);
+        comment(spaceId, taskId, who, text, wait.questionId && { type: 'answer', parentId: wait.questionId });
         recordHistory(taskId, who.name, 'answered', sideName(wait.from), short(text), who.worker);
-        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text });
+        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text, questionId: wait.questionId });
         return { task: getTask(spaceId, taskId) };
       }
 
       if (typeof approved !== 'boolean') return fail('VALIDATION_ERROR', 'approved is required: true approves the work, false sends it back.');
       if (!approved && !text) return fail('VALIDATION_ERROR', 'text is required to send the work back: what has to change.');
-      if (text) note(spaceId, taskId, who, text);
+      if (text) comment(spaceId, taskId, who, text);
       const next = getStatuses(spaceId).find((s) => s.category === (approved ? 'done' : 'todo'));
       if (!approved) {
         // Before the move, which would take the review for one nobody answered.
@@ -337,7 +384,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     };
   }
 
-  return { get, set, note, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, approvalProblem, answer, listFor };
+  return { get, set, comment, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, approvalProblem, answer, listFor };
 }
 
 module.exports = {

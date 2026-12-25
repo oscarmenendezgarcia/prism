@@ -291,6 +291,55 @@ describe('waiting for an answer', () => {
     assert.deepEqual(await t.iris.waiting(), []);
   });
 
+  const said = (issue) => issue.comments.map((c) => [c.type, c.worker?.harnessLabel ?? null, c.author, c.text]);
+
+  test('the question stays on the issue from when it is asked, and the answer under it', async () => {
+    const card = await t.taken('Keeps the question');
+    const reason = `Which colour? ${'x'.repeat(900)}`;
+    const asked = await t.iris.ok('POST', t.at(card, '/block'), { reason, waitsFor: 'Bea' });
+    const [question] = asked.comments;
+    assert.deepEqual([said(asked), question.authorId, question.resolved], [[['question', 'Codex', 'Iris', reason]], t.iris.id, false]);
+    assert.deepEqual([asked.waitingFor.text, asked.waitingFor.questionId, asked.waitingFor.question], [reason, question.id, undefined], 'whole where it is answered, and once');
+
+    const answered = await t.bea.ok('POST', t.at(card, '/answer'), { text: 'Green' });
+    assert.deepEqual(said(answered), [['question', 'Codex', 'Iris', reason], ['answer', null, 'Bea', 'Green']]);
+    assert.deepEqual([answered.comments[0].resolved, answered.comments[0].createdAt, answered.comments[1].parentId], [true, question.createdAt, question.id]);
+    const [{ text, question: whole }] = await t.iris.waiting();
+    assert.deepEqual([whole, text], [reason, 'Green'], 'the agent gets both together');
+    await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Green it is' });
+  });
+
+  test('two questions, each with its answer; one asked over another stays too', async () => {
+    const card = await t.taken('Twice');
+    for (const [reason, text] of [['First?', 'One'], ['Second?', 'Two']]) {
+      await t.iris.ok('POST', t.at(card, '/block'), { reason });
+      await t.bea.ok('POST', t.at(card, '/answer'), { text });
+    }
+    await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Third?' });
+    const { comments, waitingFor } = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Or rather?' });
+    const byId = new Map(comments.map((c) => [c.id, c.text]));
+    assert.deepEqual(comments.map((c) => [c.text, byId.get(c.parentId), c.resolved]),
+      [['First?', undefined, true], ['One', 'First?', false], ['Second?', undefined, true], ['Two', 'Second?', false], ['Third?', undefined, true], ['Or rather?', undefined, false]]);
+    assert.equal(waitingFor.text, 'Or rather?');
+    await t.ana.ok('DELETE', t.at(card, '/claim'), {});
+  });
+
+  test('without an answer the question stays: the agent goes on or lets go, or a person frees or moves the issue', async () => {
+    const ways = {
+      'goes on': (card) => t.iris.ok('POST', t.at(card, '/progress'), { text: 'Never mind' }),
+      'lets go': (card) => t.iris.ok('DELETE', t.at(card, '/claim'), {}),
+      'is freed': (card) => t.ana.ok('DELETE', t.at(card, '/claim'), {}),
+      'is moved': (card) => t.ana.ok('PUT', t.at(card, '/move'), { to: 'done' }),
+    };
+    for (const [way, end] of Object.entries(ways)) {
+      const card = await t.taken(`Not answered: ${way}`);
+      await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+      await end(card);
+      const seen = await t.see(card);
+      assert.deepEqual([seen.waitingFor, seen.comments[0].type, seen.comments[0].text, seen.comments[0].resolved], [undefined, 'question', 'Which?', true], way);
+    }
+  });
+
   test('without a name it waits for any person, not for agents', async () => {
     const card = await t.taken('For whoever');
     const blocked = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });
@@ -317,11 +366,13 @@ describe('waiting for an answer', () => {
 
     const on = await t.iris.ok('POST', t.at(card, '/progress'), { text: 'They passed' });
     assert.deepEqual([on.worker.state, on.waitingFor], ['working', undefined]);
+    assert.deepEqual(said(on), [['note', 'Codex', 'Iris', 'They passed']], 'it is no question');
 
     await t.iris.ok('POST', t.at(card, '/block'), { reason: 'The deploy', waitsFor: 'process' });
     assert.equal((await t.hefesto.call('POST', t.at(card, '/answer'), { text: 'Done' })).json.error.code, 'NOT_YOURS_TO_ANSWER');
     await t.bea.ok('POST', t.at(card, '/answer'), { text: 'It ended' });
-    assert.deepEqual((await t.iris.waiting()).filter((w) => w.key === card.key).map((w) => [w.kind, w.text]), [['answered', 'It ended']]);
+    assert.deepEqual((await t.iris.waiting()).filter((w) => w.key === card.key).map((w) => [w.kind, w.text, w.question]), [['answered', 'It ended', undefined]]);
+    assert.deepEqual(said(await t.see(card)).at(-1), ['note', null, 'Bea', 'It ended']);
 
     await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });
     assert.deepEqual([(await t.bea.waiting()).map((w) => w.key), await filtered()], [[card.key], [card.key]], 'a question after it is one');
@@ -609,6 +660,44 @@ describe('data from before', () => {
     require('../src/services/waits').addWaitsSchema(db);
     assert.deepEqual(db.prepare('SELECT task_id FROM task_waits').pluck().all(), [kept.id]);
     db.close();
+    await t.close();
+  });
+
+  test('a question open from before they were comments becomes one, whole and once; what is answered or a process does not', async () => {
+    const t = await team();
+    const reason = `Which key? ${'x'.repeat(900)}`;
+    const [open, answered, running] = [await t.taken('Open'), await t.taken('Answered'), await t.taken('Running')];
+    await t.iris.ok('POST', t.at(open, '/block'), { reason, waitsFor: 'Hefesto' });
+    await t.iris.ok('POST', t.at(answered, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    await t.hefesto.ok('POST', t.at(answered, '/answer'), { text: 'That' });
+    await t.iris.ok('POST', t.at(running, '/block'), { reason: 'The build', waitsFor: 'process' });
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
+    db.exec("DELETE FROM comments; ALTER TABLE task_waits DROP COLUMN question_id");
+    for (const start of [1, 2]) {
+      require('../src/services/waits').addWaitsSchema(db);
+      assert.deepEqual(db.prepare('SELECT task_id, text FROM comments').raw().all(), [[open.id, reason]], `start ${start}`);
+    }
+    db.close();
+    const { comments: [question], waitingFor } = await t.see(open);
+    assert.deepEqual([question.type, question.author, question.authorId, question.worker.harnessLabel, question.createdAt], ['question', 'Iris', t.iris.id, 'Codex', waitingFor.since]);
+    assert.equal(waitingFor.text, reason);
+    const after = await t.hefesto.ok('POST', t.at(open, '/answer'), { text: 'This one' });
+    assert.equal(after.comments[1].parentId, question.id);
+    await t.close();
+  });
+
+  test('a question that an older version answered or replaced meanwhile is over, and the one it asked is kept', async () => {
+    const t = await team();
+    const [answered, again, open] = [await t.taken('Answered there'), await t.taken('Asked again there'), await t.taken('Still open')];
+    for (const card of [answered, again, open]) await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
+    db.prepare("UPDATE task_waits SET kind = 'answered', question_id = NULL WHERE task_id = ?").run(answered.id);
+    db.prepare('UPDATE task_waits SET question_id = NULL WHERE task_id = ?').run(again.id);
+    db.prepare("UPDATE task_claims SET block_reason = 'Or which?' WHERE task_id = ?").run(again.id);
+    require('../src/services/waits').addWaitsSchema(db);
+    db.close();
+    const asked = async (card) => (await t.see(card)).comments.filter((c) => !c.resolved).map((c) => c.text);
+    assert.deepEqual([await asked(answered), await asked(again), await asked(open)], [[], ['Or which?'], ['Which?']]);
     await t.close();
   });
 
