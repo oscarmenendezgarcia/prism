@@ -2,7 +2,7 @@
  * Prism HTTP Client
  *
  * Thin HTTP client that wraps the Prism REST API.
- * Uses the Node.js native `http` module — no fetch, no axios.
+ * Uses the Node.js native `http` and `https` modules — no fetch, no axios.
  *
  * ADR-001 §3.4: HTTP client coupling.
  * ADR-1 (Spaces): All task functions now accept an optional spaceId.
@@ -17,6 +17,7 @@
  */
 
 import http from 'node:http';
+import https from 'node:https';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -49,18 +50,21 @@ function bearer() {
 // Internal HTTP helper
 // ---------------------------------------------------------------------------
 
+/** What speaks each protocol a Prism can be at. */
+const TRANSPORTS = { 'http:': http, 'https:': https };
+
 /**
- * Parse a URL string into { hostname, port, basePath } for `http.request`.
- * @param {string} url
- * @returns {{ hostname: string, port: number, basePath: string }}
+ * The address of a path of the API, and what speaks its protocol; null when the base is not an
+ * http(s) URL. An https address never goes over http: the request carries the agent's token.
+ * @param {string} base
+ * @param {string} path
+ * @returns {{ url: string, transport: typeof http | typeof https } | null}
  */
-function parseBaseUrl(url) {
-  const parsed = new URL(url);
-  return {
-    hostname: parsed.hostname,
-    port:     parseInt(parsed.port || '80', 10),
-    basePath: parsed.pathname.replace(/\/$/, ''),
-  };
+function resolveUrl(base, path) {
+  if (!URL.canParse(base)) return null;
+  const { protocol, origin, pathname } = new URL(base);
+  const transport = TRANSPORTS[protocol];
+  return transport ? { url: origin + pathname.replace(/\/$/, '') + path, transport } : null;
 }
 
 /**
@@ -73,15 +77,15 @@ function parseBaseUrl(url) {
  */
 function request(method, path, body = null, { raw } = {}) {
   return new Promise((resolve) => {
-    const { hostname, port, basePath } = parseBaseUrl(BASE_URL);
-    const fullPath = basePath + path;
+    const target = resolveUrl(BASE_URL, path);
+    if (!target) {
+      resolve({ error: true, code: 'INVALID_URL', message: 'KANBAN_API_URL must be an http(s) URL, e.g. http://localhost:3000/api/v1' });
+      return;
+    }
     // raw: bytes sent as they are, such as a file uploaded as an artifact.
     const payload  = raw ?? (body !== null ? JSON.stringify(body) : null);
 
     const options = {
-      hostname,
-      port,
-      path:    fullPath,
       method,
       headers: {
         'Content-Type': raw ? 'application/octet-stream' : 'application/json; charset=utf-8',
@@ -92,7 +96,7 @@ function request(method, path, body = null, { raw } = {}) {
       },
     };
 
-    const req = http.request(options, (res) => {
+    const req = target.transport.request(target.url, options, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
