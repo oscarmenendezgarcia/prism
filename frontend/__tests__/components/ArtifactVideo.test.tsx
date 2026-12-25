@@ -265,6 +265,9 @@ describe('what there is to say of a video', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull());
     fireEvent.click(screen.getByTestId('video-details'));
     expect(screen.getByRole('textbox')).toHaveValue('Shorter');
+    key('Escape', screen.getByRole('textbox'));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Approve' }));
   });
 
   it('changes while it plays, and the video goes on: a new version is only announced', async () => {

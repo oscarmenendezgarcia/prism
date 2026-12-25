@@ -86,7 +86,8 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
     }
     // Before anything else hears it: Escape closes the sheet, not the page under it.
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      // A field with its own use for it hears it first.
+      if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]')) return;
       e.stopPropagation();
       close.current();
     };

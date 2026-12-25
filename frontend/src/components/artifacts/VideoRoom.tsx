@@ -193,11 +193,11 @@ export function VideoRoom({ spaceId, artifact, page, wasOld, back, actions, link
 
   /** On the video, where it has them. */
   const over = (
-    <div data-hides className={`dark absolute inset-x-0 bottom-0 flex flex-col gap-1 text-text-primary bg-linear-to-t from-surface-sunken/80 via-surface-sunken/40 to-transparent ${whole ? 'px-4 pt-28 pb-3.5' : 'px-6 pt-16 pb-4'} ${hides}`}>
+    <div data-hides className={`dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/80 via-surface-sunken/40 to-transparent ${whole ? 'gap-3 px-4 pt-28 pb-3.5' : 'gap-1 px-6 pt-16 pb-4'} ${hides}`}>
       {whole && !fullscreen && (
-        <div className="flex flex-col landscape:flex-row landscape:items-center landscape:justify-between gap-2.5 mb-1 min-w-0">
+        <div className="flex flex-col landscape:flex-row landscape:items-center gap-2.5 min-w-0">
           {news('')}
-          {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2')}
+          {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2 landscape:order-first landscape:flex-1')}
           <div className="flex min-w-0">{pill}</div>
         </div>
       )}
