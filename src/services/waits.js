@@ -93,7 +93,7 @@ function addWaitsSchema(db) {
       AND id NOT IN (SELECT question_id FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL);
     DELETE FROM task_due_reviews WHERE task_id IN (SELECT id FROM tasks WHERE column = 'done');
     INSERT OR REPLACE INTO task_due_reviews (task_id, reviewer_id, reviewer_name, from_id)
-      SELECT task_id, member_id, member_name, from_id FROM task_waits WHERE kind = 'review';
+      SELECT task_id, member_id, member_name, from_id FROM task_waits WHERE kind = 'review' AND member_id IS NOT NULL;
   `);
   keepOpenQuestions(db);
 }
@@ -286,13 +286,14 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /**
    * The issue was moved. To done, its review is approved, by whoever moved it (the routes ask
-   * approvalProblem first); anywhere else, nobody has to review it any more, or not until an agent
-   * hands it in again, if an agent moved it. What was sent back waits only while it is to do. A
+   * approvalProblem first). Taken out of review by a person, nobody has to review it any more; by an
+   * agent, the review is still due. What was sent back waits only while it is to do. A
    * question ends with its claim.
    */
   function endOnMove(taskId, category, { actor, actorMeta } = {}) {
     const wait = get(taskId);
-    if (category === 'done' || (wait?.kind === 'review' && !actorMeta)) stmts.clearDueReview.run(taskId);
+    const takenOutByPerson = wait?.kind === 'review' && !actorMeta;
+    if (category === 'done' || takenOutByPerson) stmts.clearDueReview.run(taskId);
     if (wait?.kind === 'review') {
       stmts.clear.run(taskId);
       if (category === 'done') recordHistory(taskId, actor, 'approved', sideName(wait.from), null, actorMeta);
@@ -330,7 +331,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     const due = stmts.dueReview.get(taskId);
     if (!due) return null;
     const reviewer = { id: due.reviewer_id, name: due.reviewer_name };
-    return answerProblem({ kind: 'review', member: reviewer, from: { id: due.from_id } }, who) && reviewer;
+    const mayGiveIt = !answerProblem({ kind: 'review', member: reviewer, from: { id: due.from_id } }, who);
+    return mayGiveIt ? null : reviewer;
   }
 
   /**
@@ -341,7 +343,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     const wait = get(taskId);
     if (wait?.kind === 'review') return answerProblem(wait, who);
     const reviewer = who.worker && dueReviewer(taskId, who);
-    return reviewer ? { code: 'REVIEW_DUE', message: `${reviewer.name} has not approved it: hand it in, and it goes back to them.` } : null;
+    return reviewer ? { code: 'NOT_YOURS_TO_ANSWER', message: `${reviewer.name} has not approved it: hand it in, and it goes back to them.` } : null;
   }
 
   /**
