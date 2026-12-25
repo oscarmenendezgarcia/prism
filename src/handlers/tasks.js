@@ -620,7 +620,7 @@ function createApp(spaceId, store) {
           return sendError(res, 409, 'TASK_RUN_ACTIVE', `An agent is running ${name}. Stop it before moving the card.`);
         }
         const unapproved = target?.category === 'done' && store.approvalProblem(issue.id, readMember(req));
-        if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `${name} waits for a review, and moving it to done approves it. ${unapproved.message}`);
+        if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `${name} needs a review, and moving it to done approves it. ${unapproved.message}`);
         if (clean.addLabels && nextLabels(issue.labels, clean).length > LABELS_MAX_COUNT) {
           return sendError(res, 400, 'VALIDATION_ERROR', `${name} would have more than ${LABELS_MAX_COUNT} labels`);
         }
@@ -855,12 +855,13 @@ function createApp(spaceId, store) {
           'An agent is running this task. Stop it before moving the card.');
       }
 
-      // Moving it to done approves its review, which not everyone may do.
-      const unapproved = target.category === 'done' && store.approvalProblem(taskId, readMember(req, body));
-      if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `This issue waits for a review, and moving it to done approves it. ${unapproved.message}`);
-
+      // Before the review it needs: to another agent, this says what it can do.
       const sentBack = store.sentBackProblem(taskId, readWorker(req));
       if (sentBack) return sendError(res, 409, 'SENT_BACK', sentBack);
+
+      // Moving it to done approves its review, which not everyone may do.
+      const unapproved = target.category === 'done' && store.approvalProblem(taskId, readMember(req, body));
+      if (unapproved) return sendError(res, 409, 'REVIEW_PENDING', `This issue needs a review, and moving it to done approves it. ${unapproved.message}`);
 
       // Atomic single-UPDATE move.
       const updatedTask = store.moveTask(spaceId, taskId, to, { actor: readActor(req), actorMeta: readWorker(req) });

@@ -298,9 +298,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
   }
 
   /**
-   * Hand in the work. With a reviewer, the issue waits for them in review. Without one, a pull
-   * request takes it to review if the space has such a status; and with neither there is nothing
-   * to merge or approve, and it is done.
+   * Hand in the work. With a reviewer, the issue waits for them in review. One asked before who has
+   * not approved it stays the reviewer: only a person gives the review to someone else, because an
+   * agent that could would choose who approves it. With nobody to ask, a pull request takes it to review
+   * if the space has such a status; and with neither there is nothing to merge or approve, and it is done.
    *
    * @param {{ prUrl?: string, summary?: string, reviewer?: { id: string, name: string } }} work
    */
@@ -308,13 +309,18 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
+      const due = waits.dueReviewer(taskId, { id: worker.member.id, worker });
+      if (due && reviewer && reviewer.id !== due.id) {
+        return fail('REVIEWER_KEPT', `${due.name} is the reviewer of this issue, and only a person can change that. Nothing was done. Hand it in without a reviewer, and it goes to ${due.name}; if it is meant for someone else, say who in the summary, and a person can change it.`);
+      }
       const own = ownClaim(taskId, worker);
       if (own.error) return { error: own.error };
       const meta = withMeta(own.claim, worker);
       const actor = worker.member.name;
       if (summary) comment(spaceId, taskId, worker, own.claim, summary);
       handIn(own.claim, { actor, meta, prUrl });
-      if (reviewer) return putInReview(spaceId, taskId, { reviewer, from: asSide(worker.member, worker), text: summary, actor, meta });
+      const approver = due ?? reviewer;
+      if (approver) return putInReview(spaceId, taskId, { reviewer: approver, from: asSide(worker.member, worker), text: summary, actor, meta });
       const statuses = getStatuses(spaceId);
       const next = prUrl ? reviewStatusOf(statuses) : statuses.find((s) => s.category === 'done');
       if (next && getTask(spaceId, taskId).category !== 'done') moveTask(spaceId, taskId, next.id, { actor, actorMeta: meta });

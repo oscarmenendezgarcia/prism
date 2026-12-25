@@ -102,6 +102,20 @@ describe('two bots', () => {
     assert.deepEqual((await hefesto('kanban_waiting_for_me')).data, { total: 0, waiting: [] });
   });
 
+  it('a review cannot be passed over: not by taking the issue back, nor by asking someone else', async () => {
+    const iris = await session('Iris');
+    const { data: { key: id } } = await iris('kanban_create_task', { title: 'Needs approval', type: 'chore', spaceId });
+    await iris('kanban_claim_task', { id, spaceId });
+    await iris('kanban_submit_task', { id, spaceId, summary: 'Ready', reviewer: 'Hefesto' });
+    await iris('kanban_move_task', { id, spaceId, to: 'todo' });
+    await iris('kanban_claim_task', { id, spaceId });
+    assert.match((await iris('kanban_move_task', { id, spaceId, to: 'done' })).error, /REVIEW_PENDING.*Hefesto has not approved it/);
+    assert.match((await iris('kanban_submit_task', { id, spaceId, summary: 'Ready', reviewer: 'Ana' })).error, /REVIEWER_KEPT\]: Hefesto is the reviewer of this issue, and only a person can change that/);
+    const { data } = await iris('kanban_submit_task', { id, spaceId, summary: 'Ready' });
+    assert.deepEqual([data.statusId, data.waitingFor.member.name], ['in-review', 'Hefesto']);
+    assert.equal((await (await session('Hefesto'))('kanban_answer_task', { id, spaceId, approved: true })).data.category, 'done');
+  });
+
   it('a question: whoever it waits for answers, and whoever asked goes on', async () => {
     const iris = await session('Iris');
     const { data: { key: id } } = await iris('kanban_create_task', { title: 'Needs a port', type: 'chore', spaceId });

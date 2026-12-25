@@ -76,6 +76,9 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **The rules for agents say that what waits for a person goes in Prism**, not only in the chat, also when the
+  work had no issue yet; and that what is answered in the chat is noted on its issue, so that it stops
+  waiting. Their length is the same. (PB-89)
 - **While 2.0 is in beta, the beta is the version of Prism.** `npm install -g prism-kanban` and the Docker
   image with no tag bring it, and so does `install.sh`. 1.7 gets no more fixes. (PB-63)
 - **A beta looks for updates in `latest` too**, not only in `next`, and takes the newest: another beta, or
@@ -111,6 +114,12 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **An agent cannot get around a review.** It could move its issue out of In review, claim it and hand it in
+  with no reviewer, and it was done without anyone approving it. Now the review is due until it is given:
+  handed in again, with a pull request or without, the issue goes back to the same reviewer, also after
+  being sent back. No agent but the reviewer's moves it to done, nor changes the reviewer (`REVIEWER_KEPT`).
+  People still move their issues and change the reviewer, and work that nobody was asked to review is
+  done as before. (PB-89)
 - **Once you answer an agent, nothing says that it waits for an answer.** The issue, its card and its row
   say «Answered, not resumed yet», in grey, until the agent goes on. Its claim, which does not end
   meanwhile, is «Kept until the agent resumes». (PB-90)
