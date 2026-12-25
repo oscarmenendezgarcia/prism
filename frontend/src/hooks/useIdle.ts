@@ -32,7 +32,8 @@ export function useIdle(on: boolean, held: () => boolean) {
   const firstTouch = {
     onPointerDownCapture: (e: PointerEvent) => { onlyWakes.current = idle && e.pointerType !== 'mouse'; },
     onClickCapture: (e: MouseEvent) => {
-      if (!onlyWakes.current) return;
+      // With no pointer it comes from the keyboard or a screen reader, which know what they press.
+      if (!onlyWakes.current || e.detail === 0) return;
       onlyWakes.current = false;
       e.preventDefault();
       e.stopPropagation();

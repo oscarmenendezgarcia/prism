@@ -7,7 +7,7 @@
  * It is laid out in one of three shapes (RoomShape), and the <video> is the same element in all.
  */
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { ControlsBelow, ControlsOnVideo, Hides } from '@/components/artifacts/VideoControls';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
@@ -27,7 +27,7 @@ import type { ArtifactDetail } from '@/types';
 interface VideoRoomProps {
   spaceId: string;
   artifact: ArtifactDetail;
-  /** The dialog this fills: its keys work anywhere in it. */
+  /** The dialog this fills. */
   page: React.RefObject<HTMLElement | null>;
   /** There is room for a column beside the video. */
   beside: boolean;
@@ -83,12 +83,15 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const fillsPhone = !problem && (lying || height > width);
   const shape: RoomShape = beside ? 'beside' : fillsPhone ? 'whole' : 'below';
   const whole = shape === 'whole';
+  const dark = playing || whole;
 
   const glows = playing && !whole;
   const glow = useGlow(video, glows);
   // Whoever is on a control with the keyboard goes on seeing it.
   const { idle, wake, firstTouch } = useIdle(playing, () => Boolean(room.current?.querySelector('[data-hides] :focus-visible')));
   useVideoKeys(page, player, wake);
+  // A new version is said among them.
+  useEffect(wake, [wake, replacedBy?.id]);
 
   // ── Pieces ──
   const title = (look: string) => <h1 id="artifact-page-title" className={`font-extrabold text-text-primary ${look}`}>{artifactDisplayName(name)}</h1>;
@@ -129,7 +132,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       onFocus={wake}
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
-      className={`relative flex-1 min-h-0 flex flex-col overflow-hidden bg-background text-text-primary transition-colors duration-lights ease-default ${playing || whole ? 'dark' : ''}`}
+      className={`relative flex-1 min-h-0 flex flex-col overflow-hidden bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <canvas ref={glow} width={32} height={18} aria-hidden="true" className={`${GLOW} ${glows ? 'opacity-40' : 'opacity-0'}`} />
 
@@ -199,7 +202,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       </div>
 
       {!beside && (
-        <BottomSheet open={detailsOpen} onClose={() => onDetails(false)} label="Details" dark={playing} keeps>
+        <BottomSheet open={detailsOpen} onClose={() => onDetails(false)} label="Details" dark={dark} keeps>
           <div className="px-4 pt-2 pb-5">{details}</div>
         </BottomSheet>
       )}

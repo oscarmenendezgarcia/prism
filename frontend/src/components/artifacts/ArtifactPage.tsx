@@ -25,6 +25,7 @@ import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
+import { isUnderDialog } from '@/utils/dialogs';
 import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
@@ -103,8 +104,7 @@ export function ArtifactPage(): React.ReactElement | null {
     const onKeyDown = (e: KeyboardEvent) => {
       // Of a field that has its own use for it, or of the full screen of a video.
       if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]') || document.fullscreenElement) return;
-      const above = [...document.querySelectorAll('[aria-modal="true"]')].some((el) => el !== container.current);
-      if (above) return;
+      if (isUnderDialog(container.current)) return;
       useAppStore.getState().closeArtifact();
     };
     document.addEventListener('keydown', onKeyDown);

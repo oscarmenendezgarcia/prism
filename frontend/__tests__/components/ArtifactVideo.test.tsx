@@ -146,6 +146,17 @@ describe('a video in its page', () => {
     expect(video.paused).toBe(true);
   });
 
+  it('nor with a dialog over it; and it does with the focus lost', async () => {
+    const video = await start({ ...LOOSE, canDelete: true });
+    press('Delete launch.mp4');
+    key(' ', await screen.findByRole('alertdialog'));
+    expect(video.paused).toBe(true);
+    press('Cancel');
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+    key(' ', document.body);
+    expect(video.paused).toBe(false);
+  });
+
   it('one the browser cannot play is a download, and it says why', async () => {
     vi.mocked(api.hasArtifactContent).mockResolvedValue(true);
     failWith(await show(), 4);
@@ -167,6 +178,18 @@ describe('a video in its page', () => {
     failWith(screen.getByTestId('artifact-video'), 2);
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     expect(api.hasArtifactContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('one that is cut goes on from where it was, in its own shape', async () => {
+    const video = await start(LOOSE, { size: [1080, 1920], screenIs: WIDE });
+    const shapeOf = (el: HTMLElement) => el.parentElement!.style.getPropertyValue('--video-ratio');
+    expect(shapeOf(video)).toBe('0.5625');
+    video.currentTime = 42;
+    failWith(video, 2);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const again = screen.getByTestId<HTMLVideoElement>('artifact-video');
+    expect(again.src).toMatch(/#t=42$/);
+    expect(shapeOf(again)).toBe('0.5625');
   });
 });
 
@@ -207,12 +230,22 @@ describe('its controls, out of the way', () => {
     press('Play');
     await later(5000);
     expect(hidden()).not.toEqual([]);
-    const tap = (el: Element) => { fireEvent(el, Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'touch' })); fireEvent.click(el); };
+    const tap = (el: Element) => { fireEvent(el, Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'touch' })); fireEvent.click(el, { detail: 1 }); };
     tap(screen.getByRole('button', { name: 'Mute' }));
     expect(hidden()).toEqual([]);
     expect([video.muted, video.paused]).toEqual([false, false]);
     tap(video);
     expect(video.paused).toBe(true);
+  });
+
+  it('what a screen reader or the keyboard presses is pressed, though they are out of sight', async () => {
+    const video = await start(LOOSE, { screenIs: PHONE, size: [1080, 1920] });
+    press('Play');
+    await later(5000);
+    fireEvent(video, Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'touch' }));   // held down, and no click
+    await later(5000);
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }), { detail: 0 });
+    expect(video.muted).toBe(true);
   });
 });
 
@@ -275,6 +308,8 @@ describe('what there is to say of a video', () => {
     const video = await start(MADE, { screenIs: WIDE });
     press('Play');
     video.currentTime = 42;
+    await act(() => vi.advanceTimersByTimeAsync(2900));   // out of sight, just before it is known
+    expect(hidden()).not.toEqual([]);
     const { id, name, version, createdBy, createdAt } = MADE;
     const next = { id: 'art-clip-2', name, version: 2, createdBy, createdAt, producer: null };
     vi.mocked(api.getArtifact).mockResolvedValue(fresh({
@@ -282,6 +317,7 @@ describe('what there is to say of a video', () => {
     } as ArtifactDetail, '"two"'));
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByTestId('artifact-replaced')).toHaveTextContent('Version 2 is here');
+    expect(hidden()).toEqual([]);
     expect(screen.getByTestId('artifact-video')).toBe(video);
     expect([video.currentTime, video.paused]).toEqual([42, false]);
     press('Open version 2');

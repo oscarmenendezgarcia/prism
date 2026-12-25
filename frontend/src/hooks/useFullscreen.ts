@@ -25,9 +25,9 @@ export function useFullscreen(video: RefObject<HTMLVideoElement | null>, stage: 
 
   const toggleFullscreen = () => {
     const el = video.current as SafariVideo | null;
-    if (fullscreen) void document.exitFullscreen();
+    // Refused, it stays as it is.
+    if (fullscreen) document.exitFullscreen().catch(() => {});
     else if (el?.webkitEnterFullscreen && (isTouch() || !stage.current?.requestFullscreen)) el.webkitEnterFullscreen();
-    // Refused, it goes on where it is.
     else stage.current?.requestFullscreen?.().catch(() => {});
   };
 

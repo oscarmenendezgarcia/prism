@@ -3,7 +3,7 @@
  * the way out.
  */
 
-import { useLayoutEffect, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import { useLayoutEffect, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { artifactContentUrl, hasArtifactContent } from '@/api/client';
 import { DownloadLink, LoadFailed, Placeholder } from '@/components/artifacts/ArtifactViewer';
 import type { VideoPlayer } from '@/hooks/useVideo';
@@ -18,6 +18,9 @@ export type RoomShape = 'beside' | 'whole' | 'below';
 
 /** This browser cannot play it, or it did not come. */
 export type VideoProblem = 'unplayable' | 'failed';
+
+/** Safari on a phone shows no frame of a video until it plays, unless it is asked for one. */
+const FIRST_FRAME_S = 0.001;
 
 /** The largest box of the shape of the video that fits; 16:9 until it says its own. */
 const FITS = 'aspect-(--video-ratio) w-[min(100cqw,100cqh*var(--video-ratio))]';
@@ -56,15 +59,21 @@ interface VideoStageProps {
 export function VideoStage({ spaceId, artifact, player, stage, shape, problem, onProblem, className, children }: VideoStageProps) {
   const { id, name } = artifact;
   const { video, events, width, height, playing, stalled, toggle } = player;
+  // Where it starts: asked for again after it was cut, where it was.
+  const [from, setFrom] = useState(FIRST_FRAME_S);
 
   useLayoutEffect(() => {
     if (width && height) stage.current?.style.setProperty('--video-ratio', String(width / height));
-  }, [stage, width, height]);
+    // Asked for again, its box is another one.
+  }, [stage, width, height, problem]);
 
   const onError = async (e: SyntheticEvent<HTMLVideoElement>) => {
-    const cut = e.currentTarget.error?.code === MediaError.MEDIA_ERR_NETWORK;
+    const { error, currentTime } = e.currentTarget;
+    const cut = error?.code === MediaError.MEDIA_ERR_NETWORK;
     // A browser says the same of what it cannot play and of what never came: the server knows.
-    onProblem(!cut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed');
+    const found = !cut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
+    setFrom(Math.max(currentTime, FIRST_FRAME_S));
+    onProblem(found);
   };
 
   if (problem === 'failed') return <LoadFailed onRetry={() => onProblem(null)} />;
@@ -80,8 +89,7 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, problem, o
     <div ref={stage} className={`relative overflow-hidden bg-surface-sunken [--video-ratio:calc(16/9)] ${sizeOf(shape, height > width)} ${className}`}>
       <video
         ref={video}
-        // Safari on a phone shows no frame of a video until it plays, unless it is asked for one.
-        src={`${artifactContentUrl(spaceId, id)}#t=0.001`}
+        src={`${artifactContentUrl(spaceId, id)}#t=${from}`}
         playsInline
         preload="metadata"
         aria-label={name}

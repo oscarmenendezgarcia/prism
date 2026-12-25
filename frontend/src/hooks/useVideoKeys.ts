@@ -1,10 +1,12 @@
 /**
  * The keys of a video, anywhere in its page: Space plays it and the arrows move it. What is
- * focused goes first: a button has its own use for Space, a field for all of them.
+ * focused goes first: a button has its own use for Space, a field for all of them. So does a
+ * dialog over the page.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
 import type { VideoPlayer } from '@/hooks/useVideo';
+import { isUnderDialog } from '@/utils/dialogs';
 
 /** What an arrow moves it. */
 const SKIP_S = 5;
@@ -13,6 +15,7 @@ const ARROWS: Record<string, number> = { ArrowLeft: -SKIP_S, ArrowRight: SKIP_S 
 export function useVideoKeys(page: RefObject<HTMLElement | null>, { video, toggle, seek }: VideoPlayer, onKey: () => void) {
   const listener = useRef<(e: KeyboardEvent) => void>(() => {});
   listener.current = (e) => {
+    if (isUnderDialog(page.current)) return;
     onKey();
     const at = e.target as HTMLElement;
     if (e.metaKey || e.ctrlKey || e.altKey || at.closest('textarea, input:not([type="range"])')) return;
@@ -26,9 +29,9 @@ export function useVideoKeys(page: RefObject<HTMLElement | null>, { video, toggl
   };
 
   useEffect(() => {
-    const el = page.current;
+    // On the document: when what had the focus goes, as the window changes, nothing in the page has it.
     const onKeyDown = (e: KeyboardEvent) => listener.current(e);
-    el?.addEventListener('keydown', onKeyDown);
-    return () => el?.removeEventListener('keydown', onKeyDown);
-  }, [page]);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 }
