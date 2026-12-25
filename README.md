@@ -17,9 +17,10 @@ Prism is a board you run on your own machine, for work that people and AI agents
 plan, you or one of your agents split it into issues, and people and agents take them. Each card says
 who is on it, how it is going and when it waits for you.
 
-Your agents stay where they already run, such as Claude Code, Codex, pi or Hermes, and
-[connect to Prism](#connect-an-agent) with a token. It is for one person with a few agents, or a small
-team where everyone brings their own.
+Your agents stay where they already run, such as Claude Code, Codex, pi or Hermes. They
+[connect](#connect-an-agent) over MCP or the REST API, take issues themselves, and hand in a pull
+request, a document or a summary. It is for one person with a few agents, or a small team where everyone
+brings their own.
 
 ```bash
 npx prism-kanban start
@@ -141,7 +142,7 @@ docker run -d --name prism \
 docker logs prism
 ```
 
-The last line shows the link to create your account: put `localhost` where it says `<this-machine>`.
+The logs have the link to create your account: put `localhost` where it says `<this-machine>`.
 
 The first account is the admin, who invites everyone else from *Team*, in the account menu. Updating,
 settings, a reverse proxy and what to do when something fails: [`docs/installation.md`](docs/installation.md).
