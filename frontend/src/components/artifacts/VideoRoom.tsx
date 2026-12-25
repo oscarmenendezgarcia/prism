@@ -51,7 +51,7 @@ const HEADER: Record<RoomShape, string> = {
   // On the video, each of its buttons has a ground of its own.
   whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50',
 };
-const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/80 via-surface-sunken/40 to-transparent';
+const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/85 via-surface-sunken/55 to-transparent';
 /** The light on the walls: past the edges of the room, where the blur would fade it. */
 const GLOW = 'absolute -inset-[12%] w-[124%] h-[124%] blur-[64px] saturate-125 pointer-events-none transition-opacity duration-lights ease-default';
 
@@ -94,7 +94,8 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   useEffect(wake, [wake, replacedBy?.id]);
 
   // ── Pieces ──
-  const title = (look: string) => <h1 id="artifact-page-title" className={`font-extrabold text-text-primary ${look}`}>{artifactDisplayName(name)}</h1>;
+  // With no colour of its own: it changes with the walls, and not before them.
+  const title = (look: string) => <h1 id="artifact-page-title" className={`font-extrabold ${look}`}>{artifactDisplayName(name)}</h1>;
 
   const pill = (ground: string) => (
     <button
@@ -115,7 +116,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       {replacedBy && (
         <div data-testid="artifact-replaced" className={`flex items-center gap-3 text-[13px] font-medium text-text-primary whitespace-nowrap ${look}`}>
           {wasOld ? `This is version ${version}` : `Version ${replacedBy.version} is here`}
-          <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => onOpenVersion(replacedBy.id)}>Open<span className="sr-only"> version {replacedBy.version}</span></Button>
+          <Button variant="secondary" size="sm" className="pointer-coarse:touch-hit" onClick={() => onOpenVersion(replacedBy.id)}>Open<span className="sr-only"> version {replacedBy.version}</span></Button>
         </div>
       )}
     </Hides>
@@ -169,7 +170,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
                 <Hides idle={idle} className={`${ON_VIDEO} gap-3 px-4 pt-28 pb-3.5`}>
                   {!fullscreen && (
                     <div className="flex flex-col landscape:flex-row landscape:items-center gap-2.5 min-w-0">
-                      {news('', '')}
+                      {news('flex', 'rounded-full bg-surface-sunken/60 p-1.5 pl-4')}
                       {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2 landscape:order-first landscape:flex-1')}
                       <div className="flex min-w-0">{pill('bg-text-primary/[0.18]')}</div>
                     </div>
