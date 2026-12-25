@@ -7,13 +7,13 @@
 
 import React, { useRef, useState } from 'react';
 import * as api from '@/api/client';
-import { Button } from '@/components/shared/Button';
 import { Select } from '@/components/shared/Select';
+import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { ARTIFACT_ACCEPT, countByStatus, publishedLine } from '@/utils/artifacts';
+import { countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactListItem, ArtifactRef, Task } from '@/types';
 
 // At least 28px tall, and a thumb's zone on the phone: these are the only way to unlink a source and to replace it.
@@ -61,13 +61,18 @@ interface IssueArtifactProps {
 function useBusy<T extends string>() {
   const [busy, setBusy] = useState<T | null>(null);
   const [status, setStatus] = useState('');
+  const [progress, setProgress] = useState(0);
   return {
     busy,
     status,
+    /** Of an upload, from 0 to 100. */
+    progress,
+    setProgress,
     begin: (what: T, message: string): boolean => {
       if (busy) return false;
       setBusy(what);
       setStatus(message);
+      setProgress(0);
       return true;
     },
     end: () => { setBusy(null); setStatus(''); },
@@ -87,9 +92,8 @@ function useSpaceArtifacts(spaceId: string) {
 
 export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
   const source = task.source ?? null;
-  const { busy, status, begin, end, idle } = useBusy<'upload' | 'link'>();
+  const { busy, status, progress, setProgress, begin, end, idle } = useBusy<'upload' | 'link'>();
   const { space, load } = useSpaceArtifacts(spaceId);
-  const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // What the document is, and how its issues are going. This one may be what changed.
@@ -99,10 +103,10 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
     { refreshOn: `${task.updatedAt} ${task.statusId}` },
   );
 
-  const upload = async (file: File | undefined) => {
-    if (!file || !begin('upload', `Uploading ${file.name}…`)) return;
+  const upload = async (file: File) => {
+    if (!begin('upload', `Uploading ${file.name}…`)) return;
     try {
-      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' })) onChanged();
+      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) onChanged();
     } finally {
       end();
     }
@@ -221,28 +225,16 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
               {space?.length === 0 && <option value="" disabled>This space has none yet</option>}
               {space?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
-            <Button
+            <UploadButton
+              label="Upload"
               variant="secondary"
-              size="sm"
-              onClick={() => { if (!busy) input.current?.click(); }}
-              aria-busy={busy === 'upload' || undefined}
-              {...idle()}
-              className="max-sm:touch-hit focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
-            >
-              <span className={`material-symbols-outlined text-[15px] leading-none ${busy === 'upload' ? 'animate-spin' : ''}`} aria-hidden="true">{busy === 'upload' ? 'progress_activity' : 'upload'}</span>
-              {busy === 'upload' ? 'Uploading…' : 'Upload'}
-            </Button>
+              inputLabel="Upload the document this issue comes from"
+              inputTestId="artifact-source-input"
+              progress={busy === 'upload' ? progress : null}
+              waits={busy === 'link'}
+              onFile={(file) => { void upload(file); }}
+            />
           </div>
-          <input
-            ref={input}
-            type="file"
-            accept={ARTIFACT_ACCEPT}
-            className="hidden"
-            tabIndex={-1}
-            aria-label="Upload the document this issue comes from"
-            data-testid="artifact-source-input"
-            onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
-          />
         </div>
       ) : (
         <p className="text-xs text-text-tertiary">None</p>
@@ -252,15 +244,14 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
 }
 
 export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
-  const { busy, status, begin, end, idle } = useBusy<'upload'>();
-  const input = useRef<HTMLInputElement>(null);
+  const { busy, status, progress, setProgress, begin, end } = useBusy<'upload'>();
   const { data, failed, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { refreshOn: task.updatedAt });
   const results = data?.artifacts ?? null;
 
-  const upload = async (file: File | undefined) => {
-    if (!file || !begin('upload', `Uploading ${file.name}…`)) return;
+  const upload = async (file: File) => {
+    if (!begin('upload', `Uploading ${file.name}…`)) return;
     try {
-      const answer = await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'result' });
+      const answer = await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'result' }, setProgress);
       if (answer && !answer.alreadyResultOf) {
         refresh();
         onChanged();
@@ -279,7 +270,7 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
       ) : results === null ? (
         <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
       ) : results.length === 0 ? (
-        <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a build or a screenshot this issue delivers shows here.</p>
+        <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot or a video this issue delivers shows here.</p>
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Results">
           {results.map((a) => (
@@ -291,29 +282,16 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
         </ul>
       )}
       {canEdit && (
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { if (!busy) input.current?.click(); }}
-            aria-busy={busy === 'upload' || undefined}
-            {...idle()}
-            className="self-start max-sm:touch-hit focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
-          >
-            <span className={`material-symbols-outlined text-[15px] leading-none ${busy === 'upload' ? 'animate-spin' : ''}`} aria-hidden="true">{busy === 'upload' ? 'progress_activity' : 'add'}</span>
-            {busy === 'upload' ? 'Uploading…' : 'Add result'}
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            accept={ARTIFACT_ACCEPT}
-            className="hidden"
-            tabIndex={-1}
-            aria-label="Upload what this issue produced"
-            data-testid="artifact-result-input"
-            onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
-          />
-        </>
+        <UploadButton
+          label="Add result"
+          icon="add"
+          variant="ghost"
+          inputLabel="Upload what this issue produced"
+          inputTestId="artifact-result-input"
+          progress={busy === 'upload' ? progress : null}
+          onFile={(file) => { void upload(file); }}
+          className="self-start"
+        />
       )}
     </section>
   );

@@ -75,7 +75,7 @@ describe('the page of a document with versions', () => {
     vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...PLAN_V2_DETAIL, id: third.id, version: 3 }));
     fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [file] } });
     await waitFor(() => expect(pageId()).toBe(third.id));
-    expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { replaces: PLAN_V2.id });
+    expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { replaces: PLAN_V2.id }, expect.any(Function));
     expect(useAppStore.getState().toast?.message).toContain('Uploaded version 3 of this document.');
   });
 

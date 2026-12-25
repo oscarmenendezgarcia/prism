@@ -95,16 +95,17 @@ export async function apiFetch<T>(
 
   const data = await res.json();
 
-  if (!res.ok) {
-    const errorBody = data as { error?: { message?: string; code?: string } & Record<string, unknown> };
-    const message = errorBody?.error?.message || `HTTP ${res.status}`;
-    const code    = errorBody?.error?.code;
-    if (code === 'UNAUTHENTICATED') onSignedOut();
-    if (code === 'FORBIDDEN') onForbidden();
-    throw new ApiError(message, res.status, code, errorBody?.error);
-  }
+  if (!res.ok) throw refusal(res.status, data);
 
   return data as T;
+}
+
+/** The error of an answer that is not a good one, after telling whoever has to know of it. */
+function refusal(status: number, data: unknown): ApiError {
+  const { error } = (data ?? {}) as { error?: { message?: string; code?: string } & Record<string, unknown> };
+  if (error?.code === 'UNAUTHENTICATED') onSignedOut();
+  if (error?.code === 'FORBIDDEN') onForbidden();
+  return new ApiError(error?.message || `HTTP ${status}`, status, error?.code, error);
 }
 
 // ---------------------------------------------------------------------------
@@ -584,23 +585,41 @@ export const listArtifacts = (spaceId: string, taskId?: string, etag?: string | 
 export const getArtifact = (spaceId: string, id: string, etag?: string | null): Promise<Fresh<ArtifactDetail>> =>
   getIfChanged<ArtifactDetail>(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`, etag);
 
-/** Upload a file, optionally as the source or the result of a task, or as the next version of an artifact. */
+/**
+ * Upload a file, optionally as the source or the result of a task, or as the next version of an
+ * artifact. With XMLHttpRequest, because fetch does not say how much has gone up.
+ *
+ * @param onProgress - How much, from 0 to 100.
+ */
 export const uploadArtifact = (
   spaceId: string,
   file: File,
   link?: ArtifactLink,
-): Promise<ArtifactUpload> => {
+  onProgress?: (percent: number) => void,
+): Promise<ArtifactUpload> => new Promise((resolve, reject) => {
   const query = new URLSearchParams({ name: file.name, ...link });
-  return apiFetch<ArtifactUpload>(`/spaces/${spaceId}/artifacts?${query}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: file,
-  });
-};
+  const request = new XMLHttpRequest();
+  request.open('POST', `${API_BASE}/spaces/${spaceId}/artifacts?${query}`);
+  request.setRequestHeader('Content-Type', 'application/octet-stream');
+  request.responseType = 'json';
+  request.upload.onprogress = ({ lengthComputable, loaded, total }) => {
+    if (lengthComputable) onProgress?.(Math.floor((loaded / total) * 100));
+  };
+  request.onload = () => {
+    if (request.status < 300 && request.response) resolve(request.response as ArtifactUpload);
+    else reject(refusal(request.status, request.response));
+  };
+  request.onerror = () => reject(new Error(`${file.name} did not finish uploading. Check the connection and try again.`));
+  request.send(file);
+});
 
-/** Where the bytes of an artifact are: for an <img> or a download. Opened as a page, they are a download too. */
+/** Where the bytes of an artifact are: for an <img>, a <video> or a download. Opened as a page, they are a download too. */
 export const artifactContentUrl = (spaceId: string, id: string): string =>
   `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content`;
+
+/** Whether the server has the bytes of an artifact, and gives them to whoever is signed in. */
+export const hasArtifactContent = (spaceId: string, id: string): Promise<boolean> =>
+  fetch(artifactContentUrl(spaceId, id), { method: 'HEAD' }).then((res) => res.ok, () => false);
 
 /** An HTML artifact, whole. It is not to be trusted: only ever shown through isolatedDocument. */
 export const getArtifactHtml = async (spaceId: string, id: string, signal?: AbortSignal): Promise<string> => {

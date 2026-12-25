@@ -167,7 +167,7 @@ describe('the detail of an issue with no document', () => {
     render(<TaskDetailPanel />);
     const file = new File(['# Plan'], 'plan.md', { type: 'text/markdown' });
     fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [file] } });
-    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { taskId: BARE.id, as: 'source' }));
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { taskId: BARE.id, as: 'source' }, expect.any(Function)));
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
   });
 
@@ -200,7 +200,7 @@ describe('what an upload of a result really did', () => {
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
     fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['a'], 'informe.md')] } });
-    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', expect.any(File), { taskId: BARE.id, as: 'result' }));
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', expect.any(File), { taskId: BARE.id, as: 'result' }, expect.any(Function)));
     await waitFor(() => expect(useAppStore.getState().toast?.type).toBe('error'));
     expect(useAppStore.getState().toast?.message ?? '').toMatch(/already the result of another issue/i);
   });

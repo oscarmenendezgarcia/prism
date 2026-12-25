@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const Database = require('better-sqlite3');
 const { startTestServer } = require('./helpers/server');
+const { addArtifact } = require('./helpers/artifacts');
 const { createStore } = require('../src/services/store');
 
 describe('versions of a document', () => {
@@ -170,7 +171,7 @@ test('artifacts from before versions are each the first of their document', () =
   try {
     const old = createStore(dir);
     old.upsertSpace({ id: 's', name: 'S', key: 'S', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
-    const { artifact } = old.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('a'), createdBy: 'Pam' });
+    const { artifact } = addArtifact(old, { spaceId: 's', name: 'a.md', bytes: Buffer.from('a'), createdBy: 'Pam' });
     old.close();
     const db = new Database(path.join(dir, 'prism-2.db'));
     db.exec('DROP INDEX idx_artifacts_doc; ALTER TABLE artifacts DROP COLUMN doc_id; ALTER TABLE artifacts DROP COLUMN version');
@@ -178,7 +179,7 @@ test('artifacts from before versions are each the first of their document', () =
     const store = createStore(dir);
     const found = store.artifacts.get('s', artifact.id);
     assert.deepEqual([found.documentId, found.version, found.replacedBy], [artifact.id, 1, null]);
-    assert.equal(store.artifacts.add({ spaceId: 's', name: 'a.md', bytes: Buffer.from('b'), createdBy: 'Pam', replaces: artifact.id }).artifact.version, 2);
+    assert.equal(addArtifact(store, { spaceId: 's', name: 'a.md', bytes: Buffer.from('b'), createdBy: 'Pam', replaces: artifact.id }).artifact.version, 2);
     assert.equal(store.artifacts.count('s'), 1, 'two versions are one document');
     store.close();
   } finally {

@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const http = require('http');
 
 const { startTestServer } = require('./helpers/server');
+const { addArtifact } = require('./helpers/artifacts');
 const { BYTES_HEADERS } = require('../src/handlers/artifacts');
 const { htmlToText, cleanName } = require('../src/services/artifacts');
 const { createStore } = require('../src/services/store');
@@ -452,7 +453,7 @@ describe('the source of a task, checked where it is written', () => {
     const space = (id) => ({ id, name: id, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
     store.upsertSpace(space('a'));
     store.upsertSpace(space('b'));
-    const elsewhere = store.artifacts.add({ spaceId: 'b', name: 'fuera.md', bytes: Buffer.from('# fuera'), createdBy: 'me' }).artifact;
+    const elsewhere = addArtifact(store, { spaceId: 'b', name: 'fuera.md', bytes: Buffer.from('# fuera'), createdBy: 'me' }).artifact;
     store.insertTask({ id: 't1', title: 'Una', type: 'feature', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }, 'a', 'todo');
 
     const written = store.updateTaskWithDependencies('a', 't1', { patch: { sourceArtifactId: elsewhere.id }, actor: 'me' });
@@ -460,7 +461,7 @@ describe('the source of a task, checked where it is written', () => {
     assert.equal(store.getTask('a', 't1').sourceArtifactId, null);
 
     // Its own space's artifact, of course, is fine.
-    const here = store.artifacts.add({ spaceId: 'a', name: 'aqui.md', bytes: Buffer.from('# aqui'), createdBy: 'me' }).artifact;
+    const here = addArtifact(store, { spaceId: 'a', name: 'aqui.md', bytes: Buffer.from('# aqui'), createdBy: 'me' }).artifact;
     assert.equal(store.updateTaskWithDependencies('a', 't1', { patch: { sourceArtifactId: here.id }, actor: 'me' }).task.sourceArtifactId, here.id);
   });
 });

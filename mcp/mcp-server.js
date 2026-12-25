@@ -60,6 +60,7 @@ import {
   setAgentToken,
   getAgentInstructions,
   addArtifact,
+  artifactContentUrl,
   getArtifact,
   readArtifactText,
 } from './kanban-client.js';
@@ -68,6 +69,7 @@ import { readAgentToken } from './agent-token.js';
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
 const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
 const { onlySpaceId, spaceRequired } = createRequire(import.meta.url)('../src/utils/missingSpace.js');
+const { NOT_A_KIND, maxBytesOf, tooLarge, typeOfName } = createRequire(import.meta.url)('../src/services/artifacts.js');
 // The rules every agent follows with Prism, the same text the server serves.
 const { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
 
@@ -489,16 +491,15 @@ registerTool(
 // from at most one (its sourceArtifactId); an artifact can be what an issue produced.
 // ---------------------------------------------------------------------------
 
-const ARTIFACT_MAX_BYTES = 5 * 1024 * 1024;
-const ARTIFACT_EXTENSIONS = ['html', 'htm', 'md', 'markdown', 'txt', 'json', 'csv', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'];
+const UPLOAD_CHUNK_BYTES = 256 * 1024;
 
 /**
- * The bytes of a file an agent asks to upload: only a regular file inside the working
- * directory, of a kind artifacts can be, and nothing hidden (.env, .ssh, .git…).
+ * A file an agent asks to upload: only a regular file inside the working directory, of a kind
+ * artifacts can be, and nothing hidden (.env, .ssh, .git…).
  *
- * @returns {{ bytes: Buffer } | { error: true, code: string, message: string }}
+ * @returns {{ size: number, chunks: Iterable<Buffer>, close: () => void } | { error: true, code: string, message: string }}
  */
-function readUploadable(path) {
+function openUploadable(path) {
   const refuse = (message) => ({ error: true, code: 'FORBIDDEN_PATH', message });
   let root;
   let real;
@@ -517,30 +518,43 @@ function readUploadable(path) {
     return refuse('Only files inside the working directory can be uploaded.');
   }
   if (inside.split(sep).some((part) => part.startsWith('.'))) return refuse('Hidden files and folders (.env, .ssh, .git…) are never uploaded.');
-  const ext = /\.([A-Za-z0-9]+)$/.exec(real)?.[1]?.toLowerCase();
-  if (!ext || !ARTIFACT_EXTENSIONS.includes(ext)) return refuse(`Only these kinds of file: ${ARTIFACT_EXTENSIONS.map((e) => `.${e}`).join(', ')}.`);
+  const type = typeOfName(real);
+  if (!type) return refuse(NOT_A_KIND);
   // Without blocking, as the server reads attachments: a named pipe must not freeze this.
   const fd = openSync(real, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | (fsConstants.O_NOFOLLOW ?? 0));
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) return refuse('Only regular files can be uploaded.');
-    // What was opened is what was checked, and no other name of a file elsewhere (a hard link).
-    const checked = statSync(real);
-    if (stat.dev !== checked.dev || stat.ino !== checked.ino) return refuse('The file changed while it was being read.');
-    if (stat.nlink > 1) return refuse('A file with other names (a hard link) is not uploaded.');
-    if (stat.size > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
-    // Room for the file and one byte more, not a standing 5 MB: the size is already known.
-    const bytes = Buffer.allocUnsafeSlow(Math.min(stat.size + 1, ARTIFACT_MAX_BYTES + 1));
-    let length = 0;
-    for (let n; length < bytes.length && (n = readSync(fd, bytes, length, bytes.length - length, null)) > 0;) length += n;
-    if (length > ARTIFACT_MAX_BYTES) return { error: true, code: 'PAYLOAD_TOO_LARGE', message: 'An artifact can be 5 MB at most.' };
-    // Grown while it was being read: what came out would be the start of a longer file, which
-    // is not the document anyone meant. Better to say so than to keep half of it.
-    if (fstatSync(fd).size !== length) return { error: true, code: 'VALIDATION_ERROR', message: 'The file changed while it was being read.' };
-    return { bytes: bytes.subarray(0, length) };
-  } finally {
+  const stat = fstatSync(fd);
+  // What was opened is what was checked, and no other name of a file elsewhere (a hard link).
+  const checked = statSync(real);
+  let problem = null;
+  if (!stat.isFile()) problem = refuse('Only regular files can be uploaded.');
+  else if (stat.dev !== checked.dev || stat.ino !== checked.ino) problem = refuse('The file changed while it was being read.');
+  else if (stat.nlink > 1) problem = refuse('A file with other names (a hard link) is not uploaded.');
+  else if (stat.size > maxBytesOf(type)) problem = { error: true, code: 'PAYLOAD_TOO_LARGE', message: tooLarge(type) };
+  if (problem) {
     closeSync(fd);
+    return problem;
   }
+  return { size: stat.size, chunks: chunksOf(fd, stat.size), close: () => closeSync(fd) };
+}
+
+/**
+ * The bytes of an open file, a little at a time: a video is never whole in memory. The last ones
+ * only if the file is still as long as it was, because without them Prism keeps nothing, and the
+ * start of a longer one is not what anyone meant.
+ */
+function* chunksOf(fd, size) {
+  for (let sent = 0; sent < size;) {
+    const chunk = Buffer.allocUnsafe(Math.min(UPLOAD_CHUNK_BYTES, size - sent));
+    const length = readSync(fd, chunk, 0, chunk.length, null);
+    sent += length;
+    if ((length === 0 || sent === size) && fstatSync(fd).size !== size) throw new Error('The file changed while it was being read.');
+    yield chunk.subarray(0, length);
+  }
+}
+
+function textAsFile(text) {
+  const bytes = Buffer.from(text, 'utf8');
+  return { size: bytes.length, chunks: [bytes], close() {} };
 }
 
 /**
@@ -570,17 +584,11 @@ registerTool(
     if ((content === undefined) === (path === undefined)) {
       return { error: true, code: 'VALIDATION_ERROR', message: 'Give either content or path, not both.' };
     }
-    let bytes;
-    if (path !== undefined) {
-      const file = readUploadable(path);
-      if (file.error) return file;
-      bytes = file.bytes;
-    } else {
-      bytes = Buffer.from(content, 'utf8');
-    }
     const artifactName = name ?? (path !== undefined ? basename(path) : undefined);
     if (!artifactName) return { error: true, code: 'VALIDATION_ERROR', message: 'Give it a name with its extension, such as plan.md.' };
-    const added = await addArtifact({ spaceId, name: artifactName, bytes, taskId, as, replaces });
+    const file = path !== undefined ? openUploadable(path) : textAsFile(content);
+    if (file.error) return file;
+    const added = await addArtifact({ spaceId, name: artifactName, file, taskId, as, replaces }).finally(file.close);
     if (added.error) return added;
     // With the name of another, first it has to be known whether it is its next version.
     if (replaces || !added.sameName?.length) return { ...added, ...(await issuesHint(spaceId, added.artifact)) };
@@ -588,10 +596,24 @@ registerTool(
   }))
 );
 
+/** What an agent gets of an artifact that has no text, such as a video: what it is, and how to have its bytes. */
+function withoutText(artifact) {
+  if (artifact.error) return errorResponse(artifact.code, artifact.message);
+  const { id, mime, size, version, replacedBy, name } = artifact;
+  const header = { id, mime, size, version, ...(replacedBy && { replacedBy: replacedBy.id }), content: artifactContentUrl(artifact) };
+  return {
+    content: [{
+      type: 'text',
+      text: `This artifact has no text to read. People see it in Prism. To have it as a file, GET \`content\` with the header Authorization: Bearer and your agent token (PRISM_TOKEN, or what the file PRISM_TOKEN_FILE holds); with Range, a part of it.\n\n${JSON.stringify(header, null, 2)}\n\n${UNTRUSTED_RULES}\n\n${untrusted('artifact name', name)}`,
+    }],
+  };
+}
+
 registerTool(
   'kanban_read_artifact',
   async ({ id, spaceId, offset, limit, raw }) => {
     const page = await readArtifactText({ spaceId, id, offset, limit, raw });
+    if (page.code === 'NOT_TEXT') return withoutText(await getArtifact({ spaceId, id }));
     if (page.error) return errorResponse(page.code, page.message);
     const meta = await getArtifact({ spaceId, id });
     const cards = meta.error ? null : meta.cards;

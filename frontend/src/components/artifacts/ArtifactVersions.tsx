@@ -3,11 +3,11 @@
  * by a new one. By an old version, a line that says so and goes to the last.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
-import { ARTIFACT_ACCEPT } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import type { ArtifactDetail } from '@/types';
@@ -52,55 +52,40 @@ interface ArtifactVersionsProps {
 }
 
 export function ArtifactVersions({ artifact, canEdit, onOpen, onRefused }: ArtifactVersionsProps) {
-  const [uploading, setUploading] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const { versions } = artifact;
   // A new version follows the last one.
   const canAdd = canEdit && !artifact.replacedBy;
   if (versions.length < 2 && !canAdd) return null;
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    setUploading(true);
+  const upload = async (file: File) => {
+    setProgress(0);
     try {
-      const answer = await uploadArtifactFile(artifact.spaceId, file, { replaces: artifact.id });
+      const answer = await uploadArtifactFile(artifact.spaceId, file, { replaces: artifact.id }, setProgress);
       // Whoever left the page while it uploaded is not brought back.
       if (useAppStore.getState().artifactPage?.id !== artifact.id) return;
       if (answer) onOpen(answer.artifact.id);
       else onRefused();
     } finally {
-      setUploading(false);
+      setProgress(null);
     }
   };
 
   return (
     <section className="flex flex-col gap-1.5" aria-labelledby="artifact-versions-label" data-testid="artifact-versions">
+      <p role="status" className="sr-only">{progress !== null ? 'Uploading a new version…' : ''}</p>
       <div className="flex items-center justify-between gap-2 min-h-8">
         <h2 id="artifact-versions-label" className="text-xs font-medium text-text-secondary">Versions</h2>
-        {canAdd && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { if (!uploading) input.current?.click(); }}
-            aria-busy={uploading || undefined}
-            aria-disabled={uploading || undefined}
-            className="max-sm:touch-hit aria-disabled:opacity-50 aria-disabled:cursor-wait"
-          >
-            <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : 'upload'}</span>
-            {uploading ? 'Uploading…' : 'New version'}
-          </Button>
-        )}
         {/* Also once it is replaced: whoever was choosing a file is told, instead of losing it. */}
         {canEdit && (
-          <input
-            ref={input}
-            type="file"
-            accept={ARTIFACT_ACCEPT}
-            className="hidden"
-            tabIndex={-1}
-            aria-label="Upload a new version of this document"
-            data-testid="artifact-version-input"
-            onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
+          <UploadButton
+            offered={canAdd}
+            label="New version"
+            variant="ghost"
+            inputLabel="Upload a new version of this document"
+            inputTestId="artifact-version-input"
+            progress={progress}
+            onFile={(file) => { void upload(file); }}
           />
         )}
       </div>

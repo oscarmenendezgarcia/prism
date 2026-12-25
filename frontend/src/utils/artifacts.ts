@@ -12,6 +12,7 @@ const VIEWS: Record<string, ArtifactView> = {
   txt: 'text', json: 'text', csv: 'text',
   svg: 'image', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image',
   pdf: 'download',
+  mp4: 'video', mov: 'video', webm: 'video',
 };
 
 /** For the file picker. */
@@ -20,6 +21,14 @@ export const ARTIFACT_ACCEPT = Object.keys(VIEWS).map((ext) => `.${ext}`).join('
 export function viewOf(name: string): ArtifactView | null {
   const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase();
   return (ext && VIEWS[ext]) || null;
+}
+
+const MB = 1024 * 1024;
+
+/** Why a file is too large for its kind, or null when it is not. */
+export function tooLarge(file: { name: string; size: number }): string | null {
+  const [what, most] = viewOf(file.name) === 'video' ? ['A video', 200] : ['An artifact', 5];
+  return file.size > most * MB ? `${file.name} is ${formatBytes(file.size)}. ${what} can be ${most} MB at most.` : null;
 }
 
 /**
@@ -36,6 +45,7 @@ export function artifactIcon(name: string): string {
     case 'html': return 'web';
     case 'markdown': return 'article';
     case 'image': return 'image';
+    case 'video': return 'movie';
     case 'download': return 'picture_as_pdf';
     default: return 'description';
   }
@@ -43,13 +53,14 @@ export function artifactIcon(name: string): string {
 
 export function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${Math.round(size / 102.4) / 10} KB`;
+  if (size < MB) return `${Math.round(size / 102.4) / 10} KB`;
   return `${Math.round(size / (1024 * 102.4)) / 10} MB`;
 }
 
 const TYPE_LABELS: Record<string, string> = {
   html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Text', json: 'JSON', csv: 'CSV',
   svg: 'SVG', png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', gif: 'GIF', webp: 'WebP', pdf: 'PDF',
+  mp4: 'MP4 video', mov: 'MOV video', webm: 'WebM video',
 };
 
 /** What kind of document it is, as a person says it: HTML, Markdown, PDF. */

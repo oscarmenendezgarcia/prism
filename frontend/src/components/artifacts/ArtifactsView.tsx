@@ -9,12 +9,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
-import { ARTIFACT_ACCEPT, artifactKind, formatBytes } from '@/utils/artifacts';
+import { artifactKind, formatBytes } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { getGradient, getInitial } from '@/utils/avatar';
@@ -72,8 +73,7 @@ export function ArtifactsView() {
   const openArtifact = useAppStore((s) => s.openArtifact);
   const canEdit = useCanEdit();
   const [filter, setFilter] = useState<Filter>('all');
-  const [uploading, setUploading] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   // The page of one covers it. Again on coming back: issues may have been made from it, or moved on.
@@ -81,13 +81,12 @@ export function ArtifactsView() {
 
   useEffect(() => { setFilter('all'); }, [spaceId]);
 
-  const upload = async (file: File | undefined) => {
-    if (!file || uploading) return;
-    setUploading(true);
+  const upload = async (file: File) => {
+    setProgress(0);
     try {
-      if (await uploadArtifactFile(spaceId, file)) refresh();
+      if (await uploadArtifactFile(spaceId, file, undefined, setProgress)) refresh();
     } finally {
-      setUploading(false);
+      setProgress(null);
     }
   };
 
@@ -128,32 +127,17 @@ export function ArtifactsView() {
             </span>
           )}
           {canEdit && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => input.current?.click()}
-                aria-busy={uploading || undefined}
-                aria-disabled={uploading || undefined}
-                className="max-sm:touch-hit focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait"
-              >
-                <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : 'upload'}</span>
-                {uploading ? 'Uploading…' : 'Upload'}
-              </Button>
-              <input
-                ref={input}
-                type="file"
-                accept={ARTIFACT_ACCEPT}
-                className="hidden"
-                tabIndex={-1}
-                aria-label="Upload an artifact"
-                data-testid="artifacts-upload-input"
-                onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
-              />
-            </>
+            <UploadButton
+              label="Upload"
+              variant="secondary"
+              inputLabel="Upload an artifact"
+              inputTestId="artifacts-upload-input"
+              progress={progress}
+              onFile={(file) => { void upload(file); }}
+            />
           )}
         </div>
-        <p role="status" className="sr-only">{uploading ? 'Uploading…' : ''}</p>
+        <p role="status" className="sr-only">{progress !== null ? 'Uploading…' : ''}</p>
 
         {failed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">

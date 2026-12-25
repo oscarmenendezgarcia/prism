@@ -90,7 +90,7 @@ describe('the library', () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     const file = new File(['# Nuevo'], 'nuevo.md', { type: 'text/markdown' });
     fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [file] } });
-    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, undefined));
+    await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, undefined, expect.any(Function)));
     await waitFor(() => expect(api.listArtifacts).toHaveBeenCalledTimes(2));
     expect(useAppStore.getState().toast?.message).toBe('Uploaded nuevo.md.');
   });
