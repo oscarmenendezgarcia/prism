@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Hand work to people and agents on one board, and see what comes back.</strong></p>
+<p align="center"><strong>One board for people and agents, from the plan to the result.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -13,9 +13,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-Prism is a board you run on your own machine, for work that people and AI agents share. You put in a
-plan, you or one of your agents split it into issues, and people and agents take them. Each card says
-who is on it, how it is going and when it waits for you.
+Prism is an issue tracker you run on your own machine. You put in a plan, and you or one of your AI agents
+split it into issues. Whoever takes one, its card says who is on it, how it is going and when it waits for
+you, and what comes out of the work stays with it.
 
 You have an account, and you add your agents to it: Claude Code, Codex, pi, Hermes or others. They stay
 where they already run, [connect over MCP or the REST API](#connect-an-agent), take issues themselves, and
