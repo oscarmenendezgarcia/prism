@@ -6,6 +6,7 @@
 
 import { appendFilters } from '@/utils/issueFilters';
 import type {
+  Artifact,
   ArtifactDetail,
   ArtifactLink,
   ArtifactListItem,
@@ -584,6 +585,13 @@ export const listArtifacts = (spaceId: string, taskId?: string, etag?: string | 
 /** An artifact, the issues that came from it and the issue that produced it. Null if it is still what `etag` says. */
 export const getArtifact = (spaceId: string, id: string, etag?: string | null): Promise<Fresh<ArtifactDetail>> =>
   getIfChanged<ArtifactDetail>(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}`, etag);
+
+/**
+ * Delete a document, with all its versions. Refused while issues come from it, and when `id` is
+ * no longer its last version.
+ */
+export const deleteArtifact = (spaceId: string, id: string): Promise<{ deleted: Artifact; versions: number }> =>
+  apiFetch<{ deleted: Artifact; versions: number }>(`/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}?versions=all`, { method: 'DELETE' });
 
 /**
  * Upload a file, optionally as the source or the result of a task, or as the next version of an

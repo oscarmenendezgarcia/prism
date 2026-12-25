@@ -3,7 +3,7 @@
  * what the library, the page of an artifact and the detail of an issue are tested with.
  */
 
-import type { Artifact, ArtifactCard, ArtifactDetail, ArtifactListItem, Status, Task } from '../../src/types';
+import type { ArtifactCard, ArtifactDetail, ArtifactListItem, Status, Task } from '../../src/types';
 
 /** What a route that answers 304 gives when what it has is new. */
 export const fresh = <T>(data: T, etag: string | null = null): { data: T; etag: string | null } => ({ data, etag });
@@ -20,7 +20,7 @@ export const SPACE = { id: 'space-1', name: 'Artifacts demo', key: 'ART', status
 const base = { spaceId: 'space-1', sha256: 'x', createdAt: '2026-12-21T10:00:00.000Z', version: 1, replacedBy: null };
 
 /** The versions of a document that has only one. */
-const only = ({ id, name, version, createdBy, createdAt }: Artifact) => ({ versions: [{ id, name, version, createdBy, createdAt }] });
+const only = ({ id, name, version, createdBy, createdAt, producer }: ArtifactListItem) => ({ versions: [{ id, name, version, createdBy, createdAt, producer }] });
 
 export const PLAN: ArtifactListItem = {
   ...base, id: 'art-plan', documentId: 'art-plan', name: 'Prism · Artifacts por tarea.html', mime: 'text/html', size: 77 * 1024, view: 'html',

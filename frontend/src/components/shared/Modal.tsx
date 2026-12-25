@@ -13,6 +13,8 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   labelId?: string;
+  /** What a screen reader says after its name, for one that asks something. */
+  descriptionId?: string;
   children: React.ReactNode;
   className?: string;
   role?: 'dialog' | 'alertdialog';
@@ -48,6 +50,7 @@ export function Modal({
   onClose,
   title,
   labelId,
+  descriptionId,
   children,
   className = '',
   role = 'dialog',
@@ -164,6 +167,7 @@ export function Modal({
         role={role}
         aria-modal="true"
         aria-labelledby={labelId}
+        aria-describedby={descriptionId}
         aria-hidden={!open}
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >

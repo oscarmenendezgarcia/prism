@@ -23,7 +23,7 @@ interface ArtifactLinksProps {
 }
 
 /** An issue as a row: its dot, its title, and «KEY · Status · who · made what». */
-function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: boolean; onOpen: () => void }) {
+export function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: boolean; onOpen: () => void }) {
   const statuses = useSpaceStatuses();
   const status = statusOf(card.statusId, card.category, statuses);
   const meta = [

@@ -3,7 +3,7 @@
  * The server decides the same from the same list (src/services/artifacts.js).
  */
 
-import type { ArtifactStatusCount, ArtifactView, Status, StatusCategory } from '@/types';
+import type { ArtifactCard, ArtifactStatusCount, ArtifactView, Status, StatusCategory, Task } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 const VIEWS: Record<string, ArtifactView> = {
@@ -134,4 +134,9 @@ export function countByStatus(items: Array<{ statusId: string; category: StatusC
     counts.set(statusId, count);
   }
   return [...counts.values()];
+}
+
+/** An issue of a document, as much of it as its detail needs to open while it is read. */
+export function taskOfCard(card: ArtifactCard): Task {
+  return { id: card.id, key: card.key ?? undefined, title: card.title, statusId: card.statusId, category: card.category, type: 'chore', createdAt: '', updatedAt: '' };
 }
