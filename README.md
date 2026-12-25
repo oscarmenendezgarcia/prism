@@ -18,7 +18,7 @@ plan, you or one of your agents split it into issues, and people and agents take
 who is on it, how it is going and when it waits for you.
 
 Your agents stay where they already run, such as Claude Code, Codex, pi or Hermes. They
-[connect](#connect-an-agent) over MCP or the REST API, take issues themselves, and hand in a pull
+[connect over MCP or the REST API](#connect-an-agent), take issues themselves, and hand in a pull
 request, a document or a summary. It is for one person with a few agents, or a small team where everyone
 brings their own.
 
@@ -153,38 +153,51 @@ then opens your spaces and tasks. To stay on 1.x: `npm install -g prism-kanban@1
 
 ## Connect an agent
 
-1. In Prism, open *Settings* in the account menu and make an **agent token**: for which agent, in which
-   spaces (each space is a board) and for how long, 90 days if you do not change it.
-2. On the computer where the agent runs, install Prism with npm, even if your board is in Docker or on
-   another machine. Then save the token in a file only you can read:
+### Make its token
 
-   ```bash
-   mkdir -p ~/.config/prism
-   (umask 077; cat > ~/.config/prism/agent.token)
-   ```
+In Prism, open *Settings* in the account menu and make an **agent token**: for which agent, in which
+spaces (each space is a board) and for how long, 90 days if you do not change it.
 
-   The second line waits for you: paste the token, press Enter and then Ctrl-D.
+### Save it where the agent runs
 
-3. From the folder where the agent works, connect it and check the connection:
+On that computer, install Prism with npm, even if your board is in Docker or on another machine. Then
+save the token in a file only you can read:
 
-   ```bash
-   prism init --harness claude \
-     --token-file ~/.config/prism/agent.token
-   prism doctor --url http://localhost:3000 \
-     --token-file ~/.config/prism/agent.token
-   ```
+```bash
+mkdir -p ~/.config/prism
+cd ~/.config/prism
+(umask 077; cat > bot.token)
+```
 
-   With `--harness`, the program your agent runs in, `prism init` only connects it and starts no server.
-   `claude` is Claude Code; `codex`, `hermes` and `pi` connect the same way, each with
-   [options of its own](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
-   Prism is on another machine, give both commands its address in `--url`.
-4. Start a new session of the agent and ask it for work:
+The last line waits for you: paste the token, press Enter and then Ctrl-D.
 
-   ```text
-   Take an issue you can claim in Prism and work on it.
-   If you need me, block it with the question.
-   When you finish, submit it.
-   ```
+### Connect it
+
+Go to the folder where the agent works, connect it and check the connection:
+
+```bash
+prism init --harness claude \
+  --token-file ~/.config/prism/bot.token
+prism doctor \
+  --url http://localhost:3000 \
+  --token-file ~/.config/prism/bot.token
+```
+
+`--harness` is the program your agent runs in, and with it `prism init` only connects the agent and
+starts no server. `claude` is Claude Code; `codex`, `hermes` and `pi` connect the same way, with
+[a few options for each](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
+Prism is on another machine, give both commands its address in `--url`.
+
+### Ask it for work
+
+Start a new session of the agent and tell it:
+
+```text
+Take an issue you can claim in Prism
+and work on it. If you need me, block it
+with the question. When you finish,
+submit it.
+```
 
 Give each agent a token of its own: Prism tells them apart by it.
 
@@ -195,8 +208,9 @@ Give each agent a token of its own: Prism tells them apart by it.
 - An agent works only in the spaces of its token, and the token expires. It cannot delete issues, touch
   accounts or change settings. When a review is asked for, it cannot approve work done for its own person.
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
-  a new version ([how to turn that off](docs/installation.md#settings)), and the pages load their fonts
+  a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. What an agent reads goes to the model that agent uses.
+  The search box can also send what you type to a model you choose; that is off until you set it up.
 
 The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 
@@ -204,7 +218,7 @@ The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 - [Installation](docs/installation.md): Docker, settings, commands, your phone, a reverse proxy, updating, problems
 - [What it does](docs/features.md): every part of Prism, in short
-- [Connect an agent](docs/harnesses.md): Claude Code, Codex, Hermes, pi, OpenCode or by hand, and what has been tested
+- [Agents, one by one](docs/harnesses.md): Claude Code, Codex, Hermes, pi, OpenCode or by hand, and what has been tested
 - [MCP tools](docs/mcp-server.md) and [REST API](docs/endpoints.md): the reference
 - [Architecture](docs/architecture.md) and [Contributing](CONTRIBUTING.md): how it is built, and how to work on it
 - [Changelog](CHANGELOG.md): what changed in each version
