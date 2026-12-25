@@ -2,10 +2,9 @@
 
 ## [Unreleased]
 
-**2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way
-to bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
-leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did open that file and
-convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
+**Coming from 1.x.** 2.0 does open the data of a 1.x, though the notes of 2.0.0-beta.1 say that it starts
+clean: it keeps a copy, `prism.db.before-v2`, and opens the spaces and tasks as issues. How to try it apart,
+and how to go back to 1.7: `docs/installation.md`.
 
 ### Added
 - **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by

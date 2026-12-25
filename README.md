@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban" alt="Version on npm"></a>
+  <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban/next?label=beta" alt="Beta version on npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
@@ -29,8 +29,12 @@ pi, Hermes or others.
   builds the payments.
 - **Questions and reviews have a name on them**, and reach that person.
 
+**2.0 is in beta.** What you read here works, and some of it may change before 2.0.0. The stable version is still
+1.7: [try the beta apart from it](#coming-from-1x), or go back whenever you want. And
+[tell us how it goes](#tell-us-how-it-goes).
+
 ```bash
-npx prism-kanban start
+npx prism-kanban@next start
 ```
 
 It needs Node.js 20 or later, and opens at `http://localhost:3000`. To try it on your own, with your
@@ -163,7 +167,7 @@ There is also a list view, epics, sub-tasks, dependencies, due dates, saved filt
 With npm, to keep it:
 
 ```bash
-npm install -g prism-kanban
+npm install -g prism-kanban@next
 prism start
 ```
 
@@ -176,7 +180,7 @@ With Docker, for amd64 and arm64:
 docker run -d --name prism \
   -p 127.0.0.1:3000:3000 \
   -v prism-data:/data \
-  ghcr.io/oscarmenendezgarcia/prism:2
+  ghcr.io/oscarmenendezgarcia/prism:next
 docker logs prism
 ```
 
@@ -209,9 +213,20 @@ browser.
 
 **On your own?** It works the same: you, your account and your agents, who ask you and wait for your review.
 
-**Coming from 1.x?** 2.0 is a different Prism: it does not run agents or pipelines, agents come to it.
-If it starts in the folder of a 1.x, it first keeps a copy of your database, `prism.db.before-v2`, and
-then opens your spaces and tasks. To stay on 1.x: `npm install -g prism-kanban@1`.
+### Coming from 1.x
+
+2.0 is a different Prism: it does not run agents or pipelines, agents come to it. To try it without touching
+your 1.7, give it a folder and a port of its own:
+
+```bash
+npx prism-kanban@next start \
+  --port 3001 \
+  --data-dir ~/prism-beta
+```
+
+Without them it uses the folder of your 1.7. Stop the 1.7 first. The beta keeps a copy of the database,
+`prism.db.before-v2`, and then opens your spaces and tasks. With that copy you can
+[go back to 1.7](docs/installation.md#going-back-to-17), and find it as you left it.
 
 ## Connect an agent
 
@@ -222,7 +237,8 @@ spaces (each space is a board) and for how long, 90 days if you do not change it
 
 ### Save it where the agent runs
 
-On that computer, install Prism with npm, even if your board is in Docker or on another machine. Then
+On that computer, install Prism with `npm install -g prism-kanban@next`, even if your board is in Docker or on
+another machine. Then
 save the token in a file only you can read:
 
 ```bash
@@ -287,6 +303,11 @@ An agent can also have an account of its own, as one more on the team:
   The search box can also send what you type to a model you choose; that is off until you set it up.
 
 The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
+
+## Tell us how it goes
+
+This beta is to find out what works for you and what gets in the way. [Open an issue](https://github.com/oscarmenendezgarcia/prism/issues) and say what you
+tried, with which agents, and what `prism --version` says. That it went well is worth telling too.
 
 ## Docs
 

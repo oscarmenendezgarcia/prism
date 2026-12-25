@@ -18,36 +18,57 @@ How to install Prism, open it from other devices, set it up and keep it up to da
 Run it once, without installing:
 
 ```bash
-npx prism-kanban start           # → http://localhost:3000
+npx prism-kanban@next start      # → http://localhost:3000
 ```
 
 Or install it:
 
 ```bash
-npm install -g prism-kanban
+npm install -g prism-kanban@next
 prism start                      # → http://localhost:3000, until you press Ctrl-C
 ```
 
 `prism init` starts the server in the background instead, and `prism stop` stops that one.
 
-The betas are in the npm channel `next`: `npm install -g prism-kanban@next`.
+2.0 is in beta, in the npm channel `next`. Without `@next`, npm installs the stable version, 1.7.
+
+Or with one line, which also installs Node.js if it is missing, and starts Prism in the background:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/v2/install.sh | sh
+```
 
 ### Coming from 1.x
 
 2.0 does not run agents or pipelines: agents come to it, with a token. Pipelines, Folio and the
 terminal are gone.
 
-When 2.0 starts in the data directory of a 1.x, it first keeps a copy of the database there,
-`prism.db.before-v2`, and then opens its spaces and tasks as issues. 1.x had no accounts, so the first
-start asks you to create one. To start clean and leave the old data alone, give it another
-[data directory](#data-directory).
-
-1.7 stays on npm: `npm install -g prism-kanban@1`. The one-line installer still installs it, with Node
-if it is missing, and runs `prism init` at the end:
+To try it apart, with a clean database and your 1.7 as it is, even running:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
+npx prism-kanban@next start --port 3001 --data-dir ~/prism-beta
 ```
+
+Without `--data-dir` it uses the same [data directory](#data-directory) as 1.7. **Stop 1.7 before**: 2.0
+changes the database when it starts, and what a 1.7 still running writes after that is not in the copy. 2.0
+first keeps that copy, `prism.db.before-v2`, and then opens the spaces and tasks as issues. 1.x had no
+accounts, so the first start asks you to create one.
+
+### Going back to 1.7
+
+Stop 2.0, and put the copy back in its place, in the [data directory](#data-directory):
+
+```bash
+cd ~/.local/share/prism
+rm -f prism.db-wal prism.db-shm
+mv prism.db prism.db.v2
+mv prism.db.before-v2 prism.db
+npm install -g prism-kanban@1
+prism start
+```
+
+Your board is as it was the day you moved to 2.0. What you did in 2.0 stays in `prism.db.v2`, and 1.7 does
+not have it. If you move to 2.0 again, it makes a new copy.
 
 ### First run
 
@@ -131,12 +152,12 @@ token into the user scope of `~/.claude.json`, shared by every Claude Code sessi
 The image, for amd64 and arm64:
 
 ```bash
-docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:2
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:next
 docker logs prism                                   # the first-account link: put localhost where it says <this-machine>
 docker exec prism prism reset-password <email>      # if the only admin forgets theirs
 ```
 
-`:2` follows every 2.x release, `:2.0` only the fixes of 2.0, and `:next` the betas.
+`:next` follows the betas. `:2`, for every 2.x release, and `:2.0`, only for the fixes of 2.0, come with 2.0.0.
 
 Or from a clone of the repository, which builds the same image:
 
@@ -265,6 +286,14 @@ rm -rf ~/.local/share/prism      # the data, if it is in the default place
 ---
 
 ## Troubleshooting
+
+### `libatomic.so.1: cannot open shared object file`
+
+Recent versions of Node.js need that library, and a minimal Linux may not have it. On Debian and Ubuntu:
+
+```bash
+sudo apt install libatomic1
+```
 
 ### `prism: command not found`
 

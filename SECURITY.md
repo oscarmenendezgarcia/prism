@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---------|-----------|
-| 2.x | Yes |
+| 2.0 (beta) | Yes |
 | 1.7.x | Security fixes only |
 | Older | No |
 
