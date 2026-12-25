@@ -107,7 +107,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         <Fact term="Since"><time dateTime={live.claimedAt} title={formatTimestamp(live.claimedAt)}>{formatRelativeTime(live.claimedAt, now)}</time></Fact>
         <Fact term="Claim">
           {live.state === 'blocked'
-            ? <span data-testid="worker-expires">Kept while it waits</span>
+            ? <span data-testid="worker-expires">Kept until the agent resumes</span>
             : <span data-testid="worker-expires" title={formatTimestamp(live.expiresAt)}>{`Ends ${formatTimeUntil(live.expiresAt, now)} if the agent stays quiet`}</span>}
         </Fact>
         {live.branch && <Fact term="Branch"><span className="font-mono">{live.branch}</span></Fact>}

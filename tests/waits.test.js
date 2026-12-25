@@ -376,6 +376,8 @@ describe('waiting for an answer', () => {
 
     await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });
     assert.deepEqual([(await t.bea.waiting()).map((w) => w.key), await filtered()], [[card.key], [card.key]], 'a question after it is one');
+    await t.bea.ok('POST', t.at(card, '/answer'), { text: 'Green' });
+    assert.deepEqual(await filtered(), [], 'nor is an answered one, though its agent did not go on yet');
     await t.iris.ok('DELETE', t.at(card, '/claim'), {});
   });
 

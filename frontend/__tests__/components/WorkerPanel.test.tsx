@@ -48,7 +48,7 @@ describe('WorkerPanel', () => {
     const state = screen.getByTestId('worker-state');
     expect(state).toHaveTextContent('Waiting for an answer · last seen 1h ago');
     expect(state).toHaveClass('text-warning-on');
-    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits');
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept until the agent resumes');
     expect(screen.getByTestId('worker-release')).toBeInTheDocument();
   });
 
@@ -56,7 +56,16 @@ describe('WorkerPanel', () => {
     renderPanel({ ...TASK, waitingFor: { kind: 'process', member: null, from: { ...WORKER.member, agent: null }, text: 'The build', since: ago(5) }, worker: { ...WORKER, state: 'blocked', blockReason: 'The build', lastSeenAt: ago(5) } });
     expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Waiting · last seen 5 min ago$/);
     expect(screen.getByTestId('worker-state')).not.toHaveClass('text-warning-on');
-    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept while it waits');
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept until the agent resumes');
+  });
+
+  it('should_say_in_grey_that_the_agent_has_its_answer_and_did_not_resume', () => {
+    const from = { id: 'm2', name: 'Bea', agent: null };
+    renderPanel({ ...TASK, waitingFor: { kind: 'answered', member: { ...WORKER.member, agent: null }, from, text: 'Harborpay', since: ago(1) }, worker: { ...WORKER, state: 'blocked', blockReason: 'Which one?', lastSeenAt: ago(5) } });
+    expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Answered, not resumed yet · last seen 5 min ago$/);
+    expect(screen.getByTestId('worker-state')).not.toHaveClass('text-warning-on');
+    expect(screen.getByTestId('worker-panel')).not.toHaveClass('shadow-card-waiting');
+    expect(screen.getByTestId('worker-panel')).not.toHaveTextContent(/wait/i);
   });
 
   it('should_say_only_when_a_quiet_agent_was_last_seen', () => {
