@@ -22,7 +22,7 @@ import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/comp
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
+import { useCanEdit } from '@/stores/useAuthStore';
 import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
 import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
@@ -51,7 +51,6 @@ export function ArtifactPage(): React.ReactElement | null {
   const spaceId = useAppStore((s) => s.activeSpaceId);
   const createOpen = useAppStore((s) => s.createModalOpen);
   const canEdit = useCanEdit();
-  const canDelete = useIsAdmin();
   const [sheetAsked, setSheetAsked] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -197,7 +196,7 @@ export function ArtifactPage(): React.ReactElement | null {
             <span className={BAR_ICON} aria-hidden="true">download</span>
           </a>
         )}
-        {shown && canDelete && <DeleteArtifactButton name={shown.name} onClick={() => setDeleteOpen(true)} />}
+        {shown?.canDelete && <DeleteArtifactButton name={shown.name} onClick={() => setDeleteOpen(true)} />}
       </header>
 
       {/* ── The document, and the issues beside it ── */}

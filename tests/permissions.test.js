@@ -109,7 +109,7 @@ describe('every route, with every role', () => {
     ['GET', '/api/v1/invites', 'admin'], ['POST', '/api/v1/invites', 'admin'], ['DELETE', '/api/v1/invites/i', 'admin'],
     ['GET', `/api/v1/spaces/x/issues`, 'viewer'], ['GET', `/api/v1/spaces/x/issues/labels`, 'viewer'], ['PATCH', '/api/v1/spaces/x/tasks/bulk', 'member'],
     ['GET', `${S}/artifacts`, 'viewer'], ['POST', `${S}/artifacts`, 'member'], ['GET', `${S}/artifacts/a`, 'viewer'],
-    ['GET', `${S}/artifacts/a/content`, 'viewer'], ['GET', `${S}/artifacts/a/text`, 'viewer'], ['DELETE', `${S}/artifacts/a`, 'admin'],
+    ['GET', `${S}/artifacts/a/content`, 'viewer'], ['GET', `${S}/artifacts/a/text`, 'viewer'], ['DELETE', `${S}/artifacts/a`, 'member'],
     // Not a route. A write nobody opened stays closed.
     ['POST', '/api/v1/something-new', 'admin'], ['PUT', `${T}/something-new`, 'admin'],
   ];
@@ -710,7 +710,7 @@ describe('artifacts, with real accounts', () => {
   after(() => t.close());
   const url = (rest = '') => `/api/v1/spaces/${t.space.id}/artifacts${rest}`;
 
-  test('a member uploads, signed with their real name; a viewer reads but cannot upload; only an admin deletes', async () => {
+  test('a member uploads, signed with their real name; a viewer reads but cannot upload', async () => {
     const up = await t.api('POST', url('?name=plan.md'), { cookie: t.member.cookie, body: '# Plan', headers: { 'X-Prism-Actor': 'Ana López' } });
     assert.equal(up.status, 201);
     assert.equal(up.json.artifact.createdBy, 'Bea');
@@ -718,10 +718,99 @@ describe('artifacts, with real accounts', () => {
     assert.equal((await t.api('POST', url('?name=otro.md'), { cookie: t.viewer.cookie, body: '# Otro' })).status, 403);
     assert.equal((await t.api('GET', url(`/${id}/content`), { cookie: t.viewer.cookie })).status, 200);
     assert.equal((await t.api('GET', url(`/${id}/content`))).status, 401);
-    for (const versions of ['', '?versions=all']) {
-      for (const { cookie } of [t.viewer, t.member]) assert.equal((await t.api('DELETE', url(`/${id}${versions}`), { cookie })).status, 403);
+  });
+
+  // The same bytes are the same artifact: each upload has its own.
+  let made = 0;
+  /** The last version of a document whose versions these people uploaded, in turn. */
+  async function documentBy(...people) {
+    let last;
+    for (const { cookie } of people) {
+      made += 1;
+      const { json } = await t.api('POST', url(`?name=doc.md${last ? `&replaces=${last.id}` : ''}`), { cookie, body: `# ${made}` });
+      last = json.artifact;
     }
-    assert.equal((await t.api('DELETE', url(`/${id}?versions=all`), { cookie: t.admin.cookie })).status, 200);
+    return last;
+  }
+  const remove = (id, versions, who) => t.api('DELETE', url(`/${id}${versions}`), who);
+  /** What Prism says that they may delete, in the page of a document and in the library. */
+  async function offered(id, who) {
+    const { json: page } = await t.api('GET', url(`/${id}`), who);
+    const { json: library } = await t.api('GET', url(), who);
+    return [page.canDelete, library.artifacts.find((a) => a.id === id).canDelete];
+  }
+
+  test('a member deletes what they uploaded, a version or all of them; an admin, anything', async () => {
+    for (const versions of ['', '?versions=all']) {
+      const [own, others] = [await documentBy(t.member, t.member), await documentBy(t.admin)];
+      assert.deepEqual([await offered(own.id, t.member), await offered(others.id, t.member)], [[true, true], [false, false]]);
+      assert.deepEqual([await offered(own.id, t.admin), await offered(own.id, t.viewer)], [[true, true], [false, false]]);
+      const refused = await remove(others.id, versions, t.member);
+      assert.deepEqual([refused.status, refused.json.error.code], [403, 'FORBIDDEN']);
+      assert.match(refused.json.error.message, /Only whoever uploaded an artifact or an admin/);
+      assert.equal((await remove(own.id, versions, t.viewer)).status, 403);
+      assert.equal((await remove(own.id, versions, t.member)).status, 200);
+      const again = await documentBy(t.member);
+      assert.equal((await remove(again.id, versions, t.admin)).status, 200);
+    }
+  });
+
+  test('a document with versions of several people is only for an admin, and each deletes their own version', async () => {
+    const last = await documentBy(t.member, t.admin, t.member);
+    assert.deepEqual([await offered(last.id, t.member), await offered(last.id, t.admin)], [[false, false], [true, true]]);
+    const refused = await remove(last.id, '?versions=all', t.member);
+    assert.equal(refused.status, 403);
+    assert.match(refused.json.error.message, /Someone else uploaded some of its versions/);
+    const { versions } = (await t.api('GET', url(`/${last.id}`), t.member)).json;
+    assert.deepEqual(versions.map((v) => v.createdBy), ['Bea', 'Ana López', 'Bea'], 'nothing went');
+    // Also when the version of someone else came after the one they saw.
+    assert.match((await remove(versions[2].id, '?versions=all', t.member)).json.error.message, /Someone else uploaded some of its versions/);
+    assert.equal((await remove(versions[1].id, '', t.member)).status, 403);
+    assert.equal((await remove(versions[2].id, '', t.member)).status, 200);
+    assert.equal((await remove(last.id, '?versions=all', t.admin)).json.versions, 2);
+  });
+
+  test('who becomes a viewer no longer deletes what they uploaded', async () => {
+    const eva = await t.join('Eva', 'member');
+    const own = await documentBy(eva);
+    await t.api('PATCH', `/api/v1/users/${eva.id}`, { cookie: t.admin.cookie, body: { role: 'viewer' } });
+    assert.deepEqual([await offered(own.id, eva), (await remove(own.id, '?versions=all', eva)).status], [[false, false], 403]);
+  });
+
+  test('uploading again the bytes of someone else does not make them yours', async () => {
+    const body = '# The same';
+    const { json: { artifact } } = await t.api('POST', url('?name=same.md'), { cookie: t.admin.cookie, body });
+    assert.equal((await t.api('POST', url('?name=same.md'), { cookie: t.member.cookie, body })).json.artifact.id, artifact.id);
+    assert.equal((await remove(artifact.id, '', t.member)).status, 403);
+  });
+
+  test('no token deletes, neither of an agent nor of its person; what an agent uploaded is of its person', async () => {
+    for (const who of [t.member, t.admin]) {
+      const tokenOf = async (body) => ({ headers: { Authorization: `Bearer ${(await t.api('POST', '/api/v1/tokens', { cookie: who.cookie, body })).json.secret}` } });
+      const agent = await tokenOf({ kind: 'agent', harness: 'codex' });
+      const personal = await tokenOf({ name: 'script', access: 'full', days: 90 });
+      made += 1;
+      const { json: { artifact } } = await t.api('POST', url('?name=by-agent.md'), { ...agent, body: `# ${made}` });
+      assert.equal(artifact.createdBy, who.name);
+      for (const token of [agent, personal]) {
+        for (const versions of ['', '?versions=all']) assert.equal((await remove(artifact.id, versions, token)).status, 403);
+        assert.deepEqual(await offered(artifact.id, token), [false, false]);
+      }
+      assert.deepEqual(await offered(artifact.id, who), [true, true]);
+      assert.equal((await remove(artifact.id, '?versions=all', who)).status, 200);
+    }
+  });
+
+  test('issues that come from it stop whoever uploaded it too', async () => {
+    const own = await documentBy(t.member);
+    const tasks = `/api/v1/spaces/${t.space.id}/tasks`;
+    const { json: task } = await t.api('POST', tasks, { cookie: t.member.cookie, body: { title: 'From it', type: 'chore', sourceArtifactId: own.id } });
+    for (const who of [t.member, t.admin]) {
+      const { status, json } = await remove(own.id, '?versions=all', who);
+      assert.deepEqual([status, json.error.code, json.error.message.includes(task.key)], [409, 'ARTIFACT_IN_USE', true]);
+    }
+    await t.api('PUT', `${tasks}/${task.id}`, { cookie: t.member.cookie, body: { sourceArtifactId: null } });
+    assert.equal((await remove(own.id, '?versions=all', t.member)).status, 200);
   });
 
   test('the history says who deleted a result', async () => {

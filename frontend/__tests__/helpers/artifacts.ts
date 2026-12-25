@@ -32,7 +32,7 @@ export const PLAN: ArtifactListItem = {
       { statusId: 'in-review', category: 'in-progress', n: 1 }, { statusId: 'todo', category: 'todo', n: 1 },
     ],
   },
-  producer: null,
+  producer: null, canDelete: true,
 };
 
 export const REPORT: ArtifactListItem = {
@@ -40,11 +40,12 @@ export const REPORT: ArtifactListItem = {
   createdBy: 'Fable', resultOf: 'task-1',
   cards: { done: 0, total: 0, statuses: [] },
   producer: { id: 'task-1', key: 'ART-1', title: 'Base: artifacts del espacio', category: 'done', statusId: 'done' },
+  canDelete: true,
 };
 
 export const WIREFRAME: ArtifactListItem = {
   ...base, id: 'art-wire', documentId: 'art-wire', name: 'board-wireframe.png', mime: 'image/png', size: 86 * 1024, view: 'image',
-  createdBy: 'Oscar', resultOf: null, cards: { done: 0, total: 0, statuses: [] }, producer: null,
+  createdBy: 'Oscar', resultOf: null, cards: { done: 0, total: 0, statuses: [] }, producer: null, canDelete: true,
 };
 
 export const CARDS: ArtifactCard[] = [

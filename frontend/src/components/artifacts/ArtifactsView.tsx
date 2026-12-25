@@ -15,7 +15,7 @@ import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
+import { useCanEdit } from '@/stores/useAuthStore';
 import { artifactKind, formatBytes } from '@/utils/artifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
@@ -73,7 +73,6 @@ export function ArtifactsView() {
   const pageOpen = useAppStore((s) => s.artifactPage !== null);
   const openArtifact = useAppStore((s) => s.openArtifact);
   const canEdit = useCanEdit();
-  const canDelete = useIsAdmin();
   const [filter, setFilter] = useState<Filter>('all');
   const [progress, setProgress] = useState<number | null>(null);
   // The one to delete stays while its dialog goes away.
@@ -96,6 +95,7 @@ export function ArtifactsView() {
   };
 
   const artifacts = shown?.artifacts ?? [];
+  const someToDelete = artifacts.some((a) => a.canDelete);
   const visible = artifacts.filter(FILTERS.find((f) => f.id === filter)!.matches);
   useKeepPlace(root, visible.map((a) => a.id).join(','));
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
@@ -170,7 +170,7 @@ export function ArtifactsView() {
                     <th scope="col" className="w-[34%] px-4 py-3 font-semibold">Linked issues</th>
                     <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Added by</th>
                     <th scope="col" className="w-[13%] px-4 py-3 font-semibold">Added</th>
-                    {canDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
+                    {someToDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -203,13 +203,15 @@ export function ArtifactsView() {
                       <td className="px-4 py-3 text-xs text-text-secondary whitespace-nowrap">
                         <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>{formatRelativeTime(artifact.createdAt)}</time>
                       </td>
-                      {canDelete && (
+                      {someToDelete && (
                         <td className="pr-3">
-                          <DeleteArtifactButton
-                            name={artifact.name}
-                            onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
-                            className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                          />
+                          {artifact.canDelete && (
+                            <DeleteArtifactButton
+                              name={artifact.name}
+                              onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
+                              className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                            />
+                          )}
                         </td>
                       )}
                     </tr>

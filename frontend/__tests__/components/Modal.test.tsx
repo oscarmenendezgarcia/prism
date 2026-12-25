@@ -165,6 +165,25 @@ describe('Modal — maxWidth prop (BUG-001 regression)', () => {
   });
 });
 
+describe('Modal — who has the keyboard once it closes', () => {
+  const behind = (open: boolean, control: boolean) => (
+    <>
+      <div tabIndex={-1} data-testid="page">{control && <button>Open</button>}</div>
+      <Modal open={open} onClose={vi.fn()}><button>Inside</button></Modal>
+    </>
+  );
+
+  it.each([['what opened it', true], ['the page that was in, when it is no longer there', false]])('%s', (_who, still) => {
+    const { rerender } = render(behind(false, true));
+    screen.getByText('Open').focus();
+    rerender(behind(true, true));
+    expect(screen.getByText('Inside')).toHaveFocus();
+    rerender(behind(true, still));
+    rerender(behind(false, still));
+    expect(still ? screen.getByText('Open') : screen.getByTestId('page')).toHaveFocus();
+  });
+});
+
 describe('ModalBody', () => {
   it('scrolls within what the header and the footer leave of the visible window', () => {
     render(<ModalBody><p>body</p></ModalBody>);

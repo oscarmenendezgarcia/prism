@@ -63,7 +63,8 @@ export function Modal({
   // As long as the exit animation (--animate-modal-out); nothing to wait for without one.
   const exitMs = instant ? 0 : duration('--duration-exit');
   const overlayRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  /** What had the keyboard, and what it is in, which takes it if that goes away meanwhile. */
+  const previousFocusRef = useRef<Array<HTMLElement | null>>([]);
   const [isClosing, setIsClosing] = useState(false);
   const [isVisible, setIsVisible] = useState(open);
 
@@ -98,10 +99,11 @@ export function Modal({
   // Save + restore focus.
   useEffect(() => {
     if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement;
-    } else if (previousFocusRef.current) {
-      previousFocusRef.current.focus();
-      previousFocusRef.current = null;
+      const active = document.activeElement as HTMLElement | null;
+      previousFocusRef.current = [active, active?.closest<HTMLElement>('[tabindex="-1"]') ?? null];
+    } else {
+      previousFocusRef.current.find((el) => el?.isConnected)?.focus();
+      previousFocusRef.current = [];
     }
   }, [open]);
 

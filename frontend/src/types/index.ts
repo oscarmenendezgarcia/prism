@@ -310,6 +310,7 @@ export interface ArtifactListItem extends Artifact {
   cards: { done: number; total: number; statuses: ArtifactStatusCount[] };
   /** The issue that produced it. */
   producer: ArtifactIssue | null;
+  canDelete: boolean;
 }
 
 /** An artifact on its own page. */
@@ -320,6 +321,8 @@ export interface ArtifactDetail extends Artifact {
   cards: { tasks: ArtifactCard[]; done: number; total: number };
   /** The issue that produced it, and the artifact that issue came from. */
   producer: (ArtifactCard & { source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;
+  /** Whether who is signed in may delete its document. Issues that come from it may still stop it. */
+  canDelete: boolean;
 }
 
 /**

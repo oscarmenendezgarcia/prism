@@ -3,7 +3,7 @@
  * when it cannot be deleted, says why not, with only a way out.
  */
 
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/shared/Button';
 import { Modal, ModalBody } from '@/components/shared/Modal';
 
@@ -30,6 +30,14 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
   const id = useId();
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
+  const wayOut = useRef<HTMLButtonElement>(null);
+  const cannot = onDelete === null;
+
+  // Refused, Delete goes away with the keyboard in it.
+  useEffect(() => {
+    if (open && cannot && document.activeElement === document.body) wayOut.current?.focus();
+  }, [open, cannot]);
+
   return (
     <Modal open={open} onClose={onClose} labelId={titleId} descriptionId={descriptionId} role="alertdialog">
       <ModalBody className="flex flex-col items-center text-center gap-4 pt-8">
@@ -51,7 +59,7 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
       </ModalBody>
       {/* Under what scrolls, so that they are in sight however much there is to say. */}
       <div className={`flex items-center justify-center gap-3 px-6 ${children ? 'pt-4 pb-6 border-t border-border-subtle' : 'pt-2 pb-8'}`}>
-        <Button variant={onDelete ? 'ghost' : 'secondary'} className={ACTION} onClick={() => { if (!deleting) onClose(); }} aria-disabled={deleting || undefined}>
+        <Button ref={wayOut} variant={onDelete ? 'ghost' : 'secondary'} className={ACTION} onClick={() => { if (!deleting) onClose(); }} aria-disabled={deleting || undefined}>
           {onDelete ? 'Cancel' : 'Close'}
         </Button>
         {onDelete && (
