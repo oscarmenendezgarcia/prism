@@ -12,7 +12,7 @@
  *
  * Public API:
  *   scheduleUpdateCheck(flags)                 — fire-and-forget, never await
- *   distTagFor(version)                        — 'next' for a prerelease, else 'latest'
+ *   distTagFor(version)                        — the channel: 'next' for a prerelease, else 'latest'
  *   fetchLatestVersion(timeoutMs?, fetchFn?, distTag?) — the version of one dist-tag
  *   fetchChannelVersion(version, timeoutMs?, fetchFn?) — the newest an install may take
  *   isNewer(installed, candidate)              — semver comparison, prerelease included

@@ -126,7 +126,7 @@ docker logs prism                                   # the first-account link: pu
 docker exec prism prism reset-password <email>      # if the only admin forgets theirs
 ```
 
-With no tag it is the newest version. Each version also has its own tag. `:2`, for every 2.x release, and `:2.0`,
+With no tag it is the newest release, or the newest beta of 2.0 until 2.0.0 is out. Each version has its own tag. `:2`, for every 2.x release, and `:2.0`,
 only for the fixes of 2.0, come with 2.0.0.
 
 Or from a clone of the repository, which builds the same image:
