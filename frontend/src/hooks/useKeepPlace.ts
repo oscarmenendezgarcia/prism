@@ -8,23 +8,27 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { scrollerOf } from '@/utils/scroller';
 
 interface Place {
-  /** The row that has the keyboard. */
-  focused: string | null;
+  /** The row that has the keyboard, and whether it could be seen. */
+  focused: { id: string; inSight: boolean } | null;
   scroller: HTMLElement | null;
   /** The rows from the first one in sight on, and where each was. */
   rows: Array<{ el: HTMLElement; top: number }>;
 }
 
 function placeIn(root: HTMLElement): Place {
-  const active = document.activeElement;
-  const focused = active && root.contains(active) ? active.closest<HTMLElement>('[data-id]')?.dataset.id ?? null : null;
   const scroller = scrollerOf(root);
+  const box = scroller?.getBoundingClientRect();
+  const { activeElement } = document;
+  const row = root.contains(activeElement) ? activeElement?.closest<HTMLElement>('[data-id]') : null;
+  const at = row?.getBoundingClientRect();
+  const focused = row?.dataset.id && at
+    ? { id: row.dataset.id, inSight: !box || (at.bottom > box.top && at.top < box.bottom) }
+    : null;
   // At its beginning, what comes in above is to be seen.
-  if (!scroller || scroller.scrollTop === 0) return { focused, scroller: null, rows: [] };
-  const edge = scroller.getBoundingClientRect().top;
+  if (!box || scroller?.scrollTop === 0) return { focused, scroller, rows: [] };
   const rows = [...root.querySelectorAll<HTMLElement>('[data-id]')]
     .map((el) => ({ el, rect: el.getBoundingClientRect() }))
-    .filter(({ rect }) => rect.height > 0 && rect.bottom > edge)
+    .filter(({ rect }) => rect.height > 0 && rect.bottom > box.top)
     .map(({ el, rect }) => ({ el, top: rect.top }));
   return { focused, scroller, rows };
 }
@@ -42,12 +46,12 @@ export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, order: stri
     before.current = null;
     committed.current = order;
     if (!place) return;
-    const still = place.rows.find(({ el }) => el.isConnected);
-    if (still) place.scroller!.scrollTop += still.el.getBoundingClientRect().top - still.top;
-    if (place.focused && document.activeElement === document.body) {
-      const control = rootRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(place.focused)}"] button`);
-      control?.focus({ preventScroll: true });
-      control?.scrollIntoView({ block: 'nearest' });
-    }
+    const { focused, scroller, rows } = place;
+    const still = rows.find(({ el }) => el.isConnected);
+    if (scroller && still) scroller.scrollTop += still.el.getBoundingClientRect().top - still.top;
+    if (!focused) return;
+    const control = rootRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused.id)}"] button`);
+    if (document.activeElement === document.body) control?.focus({ preventScroll: true });
+    if (focused.inSight) control?.scrollIntoView({ block: 'nearest' });
   }, [order, rootRef]);
 }

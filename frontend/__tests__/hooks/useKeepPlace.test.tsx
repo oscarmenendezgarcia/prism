@@ -28,7 +28,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const box = screen.getByTestId('box');
     const at = [...box.querySelectorAll('li')].indexOf(this as HTMLLIElement);
-    const top = at < 0 ? 0 : at * ROW - box.scrollTop;
+    if (at < 0) return { top: 0, bottom: 10 * ROW, height: 10 * ROW } as DOMRect;
+    const top = at * ROW - box.scrollTop;
     return { top, bottom: top + ROW, height: ROW } as DOMRect;
   });
 });
@@ -56,6 +57,20 @@ describe('useKeepPlace', () => {
     const view = render(<List groups={{ todo: ['a'] }} />);
     view.rerender(<List groups={{ todo: ['x', 'a'] }} />);
     expect(box().scrollTop).toBe(0);
+  });
+
+  it('the row with the keyboard is not pushed out of sight, unless it already was', () => {
+    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const view = render(<List groups={{ todo: ['a', 'b', 'c'] }} />);
+    const c = screen.getByRole('button', { name: 'c' });
+    c.focus();
+    view.rerender(<List groups={{ todo: ['a', 'b', 'x', 'c'] }} />);
+    expect(reveal.mock.contexts).toEqual([c]);
+
+    screen.getByRole('button', { name: 'a' }).focus();
+    box().scrollTop = 2 * ROW;
+    view.rerender(<List groups={{ todo: ['a', 'b', 'x', 'c', 'y'] }} />);
+    expect(reveal).toHaveBeenCalledTimes(1);
   });
 
   it('takes the keyboard to a row that went to another group, in sight, and from nowhere else', () => {

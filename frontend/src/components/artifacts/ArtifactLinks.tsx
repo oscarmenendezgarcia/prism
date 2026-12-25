@@ -38,7 +38,7 @@ function IssueRow({ card, cameFrom, onOpen }: { card: ArtifactCard; cameFrom: bo
       onClick={onOpen}
       aria-current={cameFrom || undefined}
       data-testid="artifact-issue"
-      className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
+      className={`w-full flex items-start gap-2.5 px-2.5 py-2 scroll-my-1 rounded-xl text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast ${
         cameFrom ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-surface-variant'
       }`}
     >
