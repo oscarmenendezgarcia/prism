@@ -718,8 +718,19 @@ describe('artifacts, with real accounts', () => {
     assert.equal((await t.api('POST', url('?name=otro.md'), { cookie: t.viewer.cookie, body: '# Otro' })).status, 403);
     assert.equal((await t.api('GET', url(`/${id}/content`), { cookie: t.viewer.cookie })).status, 200);
     assert.equal((await t.api('GET', url(`/${id}/content`))).status, 401);
-    assert.equal((await t.api('DELETE', url(`/${id}`), { cookie: t.member.cookie })).status, 403);
-    assert.equal((await t.api('DELETE', url(`/${id}`), { cookie: t.admin.cookie })).status, 200);
+    for (const versions of ['', '?versions=all']) {
+      for (const { cookie } of [t.viewer, t.member]) assert.equal((await t.api('DELETE', url(`/${id}${versions}`), { cookie })).status, 403);
+    }
+    assert.equal((await t.api('DELETE', url(`/${id}?versions=all`), { cookie: t.admin.cookie })).status, 200);
+  });
+
+  test('the history says who deleted a result', async () => {
+    const tasks = `/api/v1/spaces/${t.space.id}/tasks`;
+    const { json: task } = await t.api('POST', tasks, { cookie: t.member.cookie, body: { title: 'Informe', type: 'chore' } });
+    const up = await t.api('POST', url(`?name=informe.md&taskId=${task.id}&as=result`), { cookie: t.member.cookie, body: '# Informe' });
+    await t.api('DELETE', url(`/${up.json.artifact.id}?versions=all`), { cookie: t.admin.cookie });
+    const { history } = (await t.api('GET', `${tasks}/${task.id}/history`, { cookie: t.viewer.cookie })).json;
+    assert.deepEqual(history.filter((h) => h.field === 'artifact').map((h) => [h.actor, h.oldValue, h.newValue]), [['Ana López', 'informe.md', null], ['Bea', null, 'informe.md']]);
   });
 
   test('the token of a run reads the artifacts of its space, and uploads none', () => {

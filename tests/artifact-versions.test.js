@@ -164,6 +164,48 @@ describe('versions of a document', () => {
     assert.deepEqual((await get(two.id)).versions.map((v) => v.version), [2]);
     assert.equal((await upload(two.name, 'a new third', { replaces: two.id })).version, 3);
   });
+
+  test('deleting a document takes all its versions, and what they weighed', async () => {
+    const { used } = await list();
+    const versions = await documentOf(3);
+    const res = await call('DELETE', `/artifacts/${versions[2].id}?versions=all`);
+    assert.deepEqual([res.status, res.json.deleted.id, res.json.versions], [200, versions[2].id, 3]);
+    for (const { id } of versions) assert.equal((await call('GET', `/artifacts/${id}`)).status, 404);
+    assert.equal((await list()).used, used);
+  });
+
+  test('a document is not deleted while issues come from any of its versions, and it says which', async () => {
+    const versions = await documentOf(3);
+    const first = await newTask({ sourceArtifactId: versions[0].id });
+    const second = await newTask({ sourceArtifactId: versions[1].id });
+    const { status, json: { error } } = await call('DELETE', `/artifacts/${versions[2].id}?versions=all`);
+    assert.deepEqual([status, error.code], [409, 'ARTIFACT_IN_USE']);
+    assert.ok(error.message.includes(first.key) && error.message.includes(second.key), error.message);
+    assert.equal((await get(versions[2].id)).versions.length, 3, 'nothing went');
+    // Its last version alone has none.
+    assert.equal((await call('DELETE', `/artifacts/${versions[2].id}`)).status, 200);
+    assert.equal((await get(versions[0].id)).replacedBy.id, versions[1].id);
+  });
+
+  test('a document that has a version its reader did not see is not deleted', async () => {
+    const [one, two] = await documentOf(2);
+    const { status, json } = await call('DELETE', `/artifacts/${one.id}?versions=all`);
+    assert.deepEqual([status, json.error.code], [409, 'VERSION_CONFLICT']);
+    assert.equal((await get(two.id)).versions.length, 2);
+  });
+
+  test('each issue that made some of a document keeps in its history that it was deleted', async () => {
+    const [maker, other] = [await newTask(), await newTask()];
+    const [, two] = await documentOf(2, { taskId: maker.id, as: 'result' });
+    const three = await upload('final.md', `${two.name} final`, { replaces: two.id, taskId: other.id, as: 'result' });
+    assert.deepEqual((await get(three.id)).versions.map((v) => v.producer?.key), [other.key, maker.key, maker.key]);
+    assert.equal((await call('DELETE', `/artifacts/${three.id}?versions=all`)).status, 200);
+    for (const [task, name] of [[maker, two.name], [other, 'final.md']]) {
+      const { history } = (await call('GET', `/tasks/${task.id}/history`)).json;
+      assert.deepEqual(history.filter((h) => h.field === 'artifact' && h.newValue === null).map((h) => h.oldValue), [name]);
+      assert.equal((await call('GET', `/tasks/${task.id}`)).json.resultCount ?? 0, 0);
+    }
+  });
 });
 
 test('artifacts from before versions are each the first of their document', () => {
