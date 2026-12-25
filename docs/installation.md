@@ -15,6 +15,8 @@ How to install Prism, open it from other devices, set it up and keep it up to da
 
 ## Install
 
+**If you use 1.7**, read [Coming from 1.x](#coming-from-1x) first: the commands here open its data and convert it.
+
 Run it once, without installing:
 
 ```bash
@@ -38,9 +40,8 @@ Or with one line, which also installs Node.js if it is missing, and starts Prism
 curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/v2/install.sh | sh
 ```
 
-**If you use 1.7**, read [Coming from 1.x](#coming-from-1x) before: all of these open its data and convert it. To
-keep the installer away from it, end the line with `| sh -s -- --port 3001 --data-dir ~/prism-beta`. The
-`prism` command becomes the one of 2.0 all the same.
+With `| sh -s -- --port 3001 --data-dir ~/prism-beta` at the end instead of `| sh`, the installer keeps apart
+from a 1.7. The `prism` command becomes the one of 2.0 all the same.
 
 ### Coming from 1.x
 
