@@ -21,16 +21,17 @@ export function openQuestions(wait: IssueWait): IssueWait[] {
   return questions.filter((q) => !q.answer).map(({ id, member, text, since }) => ({ ...rest, member, text, since, questionId: id }));
 }
 
-/** The question whoever is looking is told about: the first that is theirs to answer, or the first. */
-const toldOf = (wait: IssueWait, me: Me): IssueWait => openQuestions(wait).find((question) => isYours(question, me)) ?? wait;
-
 /** Whether it waits for whoever is looking: by name, or for any person. What is for an agent of theirs waits for the agent, and for them once it is late. */
-export function isYours(wait: IssueWait, me: Me): boolean {
-  if (wait.questions && wait.kind === 'question') return openQuestions(wait).some((question) => isYours(question, me));
-  const { kind, member } = wait;
+function isTurnOf({ kind, member }: IssueWait, me: Me): boolean {
   if (member === null) return kind !== 'process';
   return member.id === me?.id && member.agent?.turn !== 'expected';
 }
+
+/** The question whoever is looking is told about: the first that is theirs to answer, or the first. */
+const toldOf = (wait: IssueWait, me: Me): IssueWait => openQuestions(wait).find((question) => isTurnOf(question, me)) ?? wait;
+
+/** The same of an issue: of several questions, that any is theirs. */
+export const isYours = (wait: IssueWait, me: Me) => (wait.kind === 'question' ? openQuestions(wait).some((question) => isTurnOf(question, me)) : isTurnOf(wait, me));
 
 /** Whether it takes a review or an answer: what is answered or sent back is for whoever asked to go on. */
 export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind !== 'returned';
@@ -52,7 +53,7 @@ export function waitLead(wait: IssueWait, me: Me): string {
     case 'review': return yours ? 'Waiting for your review' : `Waiting for ${wait.member!.name} to review`;
     case 'question': {
       if (!yours) return `Waiting for ${toldOf(wait, me).member!.name}`;
-      const count = openQuestions(wait).filter((question) => isYours(question, me)).length;
+      const count = openQuestions(wait).filter((question) => isTurnOf(question, me)).length;
       return count > 1 ? `${count} questions wait for you` : 'Waiting for you';
     }
     case 'process': return 'Waiting';

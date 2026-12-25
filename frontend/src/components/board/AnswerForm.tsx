@@ -19,7 +19,7 @@ interface AnswerFormProps {
   /** Shows Cancel, which Escape does too, and gives what was written. Without it, Escape leaves the field. */
   onCancel?: (draft: string) => void;
   autoFocus?: boolean;
-  /** The id of the question, when there are several to tell apart. */
+  /** The id of what is answered, to tell this apart from others like it. */
   describedBy?: string;
   /** Beside the buttons. */
   children?: React.ReactNode;
@@ -49,7 +49,7 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onCancel, 
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" className="max-sm:touch-hit" disabled={busy || !text.trim()}>{action}</Button>
+        <Button type="submit" variant="primary" className="max-sm:touch-hit" aria-describedby={describedBy} disabled={busy || !text.trim()}>{action}</Button>
         {onCancel && <Button type="button" variant="ghost" className="max-sm:touch-hit" disabled={busy} onClick={() => onCancel(text)}>Cancel</Button>}
         {children}
       </div>

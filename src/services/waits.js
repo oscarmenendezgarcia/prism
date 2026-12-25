@@ -60,8 +60,9 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
  * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, the
- * questions of each wait (keepQuestionsOfWaits), no comment of an external agent, which signs as a worker, that still asks what nobody has to answer,
- * and a review due for each one asked for, and for nothing done.
+ * questions of each wait (keepQuestionsOfWaits), no comment of an external agent, which signs as a
+ * worker, that still asks what nobody has to answer, and a review due for each one asked for, and
+ * for nothing done.
  */
 function addWaitsSchema(db) {
   db.exec(`

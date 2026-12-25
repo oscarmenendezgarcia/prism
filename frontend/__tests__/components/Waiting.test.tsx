@@ -133,6 +133,7 @@ describe('WaitPanel', () => {
     fireEvent.click(within(asked()[0]).getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s1', 't1', { text: 'Blue', questionId: 'q2' }]]);
+    expect(screen.getByTestId('wait-panel')).toHaveFocus();
     rerender(<WaitPanel wait={{ ...SEVERAL, questions: SEVERAL.questions!.filter((q) => q.id !== 'q2') }} spaceId="s1" taskId="t1" onChanged={onChanged} />);
     expect(screen.getByLabelText('Your answer')).toHaveValue('Recyc');
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('Waiting for you');
@@ -347,8 +348,10 @@ describe('Notifications', () => {
 
   it('two questions of the same issue are two, and each is closed on its own', async () => {
     openWith({ ...issue, kind: 'question', member: OSCAR, text: 'Size?', questionId: 'q1' }, { ...issue, kind: 'question', member: OSCAR, text: 'Colour?', questionId: 'q2' });
-    expect(screen.getAllByTestId('notification')).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Already answered: PB-1' })[1]);
+    const buttons = screen.getAllByRole('button', { name: 'Already answered: PB-1' });
+    expect(buttons[0]).toHaveAccessibleDescription('Size?');
+    expect(buttons[1]).toHaveAccessibleDescription('Colour?');
+    fireEvent.click(buttons[1]);
     await waitFor(() => expect(api.answerWait).toHaveBeenCalledWith('s2', 't1', expect.objectContaining({ questionId: 'q2' })));
   });
 

@@ -120,6 +120,7 @@ export function WaitPanel(props: WaitPanelProps) {
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(onChanged);
   const leadId = useId();
+  const boxRef = useRef<HTMLElement>(null);
   const yours = isYours(wait, me);
   const fixer = fixerOf(wait);
   // Those of whoever is looking go first.
@@ -127,8 +128,14 @@ export function WaitPanel(props: WaitPanelProps) {
   const theirs = questions.filter((question) => isYours(question, me));
   const toAnswer = wait.kind === 'process' ? [wait] : [...theirs, ...questions.filter((question) => !theirs.includes(question))];
 
+  // With more to answer, the next is a Tab away from here: not from the top of the issue.
+  const onAnswered = () => {
+    onChanged();
+    if (toAnswer.length > 1) boxRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <section aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
+    <section ref={boxRef} tabIndex={-1} aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 outline-none rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
       <div className="flex flex-col gap-1">
         <p className="flex items-baseline gap-3 text-[13.5px] leading-[1.4]">
           <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>
@@ -139,7 +146,7 @@ export function WaitPanel(props: WaitPanelProps) {
         {fixer && <p className="text-xs break-words">{fixer.isGone ? `${fixer.name} has no agent token left: any agent can take it.` : `Only ${fixer.name} can take it, until someone releases it.`}</p>}
       </div>
 
-      {toAnswer.map((one) => <ToAnswer key={one.questionId ?? wait.kind} {...props} wait={one} isOneOfSeveral={toAnswer.length > 1} namesWhom={theirs.length < questions.length} />)}
+      {toAnswer.map((one) => <ToAnswer key={one.questionId ?? wait.kind} {...props} wait={one} onChanged={onAnswered} isOneOfSeveral={toAnswer.length > 1} namesWhom={theirs.length < questions.length} />)}
 
       {wait.kind === 'review' && mayAnswer(wait, me) && <Review {...props} />}
 
