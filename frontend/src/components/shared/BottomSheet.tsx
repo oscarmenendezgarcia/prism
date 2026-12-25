@@ -84,17 +84,8 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
         { duration: duration('--duration-sheet'), easing: ease('--ease-drawer') },
       );
     }
-    // Before anything else hears it: Escape closes the sheet, not the page under it.
-    const onKeyDown = (e: KeyboardEvent) => {
-      // A field with its own use for it hears it first.
-      if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]')) return;
-      e.stopPropagation();
-      close.current();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
     const el = sheet.current;
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
       drag.current = null;
       // Back to what opened it, unless the focus went somewhere else on purpose (a dialog).
       const focused = document.activeElement;
@@ -102,6 +93,20 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
       if (lost && opener.current?.isConnected) opener.current.focus();
     };
   }, [open]);
+
+  // Before anything else hears it: Escape closes the sheet, not the page under it. Also while it goes
+  // down, so that a second press does not close what the first one was not for.
+  useEffect(() => {
+    if (!mounted) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      // A field with its own use for it hears it first.
+      if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]')) return;
+      e.stopPropagation();
+      close.current();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [mounted]);
 
   if (!mounted && !keeps) return null;
 

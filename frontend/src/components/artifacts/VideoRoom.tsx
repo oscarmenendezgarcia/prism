@@ -168,13 +168,12 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
             >
               {whole && (
                 <Hides idle={idle} className={`${ON_VIDEO} gap-3 px-4 pt-28 pb-3.5`}>
-                  {!fullscreen && (
-                    <div className="flex flex-col landscape:flex-row landscape:items-center gap-2.5 min-w-0">
-                      {news('flex', 'rounded-full bg-surface-sunken/60 p-1.5 pl-4')}
-                      {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2 landscape:order-first landscape:flex-1')}
-                      <div className="flex min-w-0">{pill('bg-text-primary/[0.18]')}</div>
-                    </div>
-                  )}
+                  {/* Out of sight and not gone: the title is the name of the page. */}
+                  <div hidden={fullscreen} className="flex flex-col landscape:flex-row landscape:items-center gap-2.5 min-w-0">
+                    {news('flex', 'rounded-full bg-surface-sunken/60 p-1.5 pl-4')}
+                    {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2 landscape:order-first landscape:flex-1')}
+                    <div className="flex min-w-0">{pill('bg-text-primary/[0.18]')}</div>
+                  </div>
                   <ControlsOnVideo {...controls} />
                 </Hides>
               )}

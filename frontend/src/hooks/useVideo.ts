@@ -43,6 +43,8 @@ export interface VideoPlayer extends VideoState {
   /** For the <video>. */
   events: Record<(typeof EVENTS)[number], () => void>;
   toggle: () => void;
+  /** For when it cannot go on: it is known at once, and not from an event of a <video> that is about to go. */
+  stop: () => void;
   seek: (to: number) => void;
 }
 
@@ -66,6 +68,10 @@ export function useVideo(): VideoPlayer {
       // Refused, or paused before it began: it stays paused, and the button goes on saying so.
       if (el.paused || el.ended) el.play().catch(() => {});
       else el.pause();
+    },
+    stop: () => {
+      video.current?.pause();
+      read();
     },
     seek: (to) => {
       const el = video.current;

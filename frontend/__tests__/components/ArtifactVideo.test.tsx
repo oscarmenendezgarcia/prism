@@ -146,6 +146,13 @@ describe('a video in its page', () => {
     expect(video.paused).toBe(true);
   });
 
+  it('Space held down is one press', async () => {
+    const video = await start();
+    key(' ');
+    for (let i = 0; i < 3; i += 1) fireEvent.keyDown(document.activeElement!, { key: ' ', repeat: true });
+    expect(video.paused).toBe(false);
+  });
+
   it('nor with a dialog over it; and it does with the focus lost', async () => {
     const video = await start({ ...LOOSE, canDelete: true });
     press('Delete launch.mp4');
@@ -185,8 +192,13 @@ describe('a video in its page', () => {
     const shapeOf = (el: HTMLElement) => el.parentElement!.style.getPropertyValue('--video-ratio');
     expect(shapeOf(video)).toBe('0.5625');
     video.currentTime = 42;
-    failWith(video, 2);
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    press('Play');
+    expect(room()).toHaveAttribute('data-lights', 'off');
+    failWith(video, 2);   // and the browser goes on saying that it is not paused
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(room()).toHaveAttribute('data-lights', 'on');
+    expect(room()).not.toHaveClass('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     const again = screen.getByTestId<HTMLVideoElement>('artifact-video');
     expect(again.src).toMatch(/#t=42$/);
     expect(shapeOf(again)).toBe('0.5625');
@@ -250,6 +262,22 @@ describe('its controls, out of the way', () => {
 });
 
 describe('full screen', () => {
+  const inFullscreen = async (video: HTMLVideoElement) => {
+    const stage = video.parentElement!;
+    stage.requestFullscreen = vi.fn(async () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: stage, configurable: true });
+      fireEvent(document, new Event('fullscreenchange'));
+    });
+    await act(async () => press('Full screen'));
+  };
+  afterEach(() => { Reflect.deleteProperty(document, 'fullscreenElement'); });
+
+  it('the page keeps its name, on a phone that has no full screen of its own for a video', async () => {
+    await inFullscreen(await start(LOOSE, { screenIs: PHONE, size: [1080, 1920] }));
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument();
+    expect(screen.getByTestId('artifact-page')).toHaveAccessibleName('launch');
+  });
+
   it("under a finger it is Safari's own, which brings AirPlay", async () => {
     const video = await start(LOOSE, { screenIs: PHONE });
     const native = vi.fn();
@@ -259,17 +287,10 @@ describe('full screen', () => {
   });
 
   it('with a mouse it is the room, with its controls, and Escape leaves it without leaving the page', async () => {
-    const video = await start(LOOSE, { screenIs: WIDE });
-    const stage = video.parentElement!;
-    stage.requestFullscreen = vi.fn(async () => {
-      Object.defineProperty(document, 'fullscreenElement', { value: stage, configurable: true });
-      fireEvent(document, new Event('fullscreenchange'));
-    });
-    await act(async () => press('Full screen'));
+    await inFullscreen(await start(LOOSE, { screenIs: WIDE }));
     expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument();
     key('Escape');
     expect(useAppStore.getState().artifactPage).not.toBeNull();
-    Reflect.deleteProperty(document, 'fullscreenElement');
   });
 });
 
@@ -303,15 +324,27 @@ describe('what there is to say of a video', () => {
     expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Approve' }));
   });
 
-  it('has its keys back as soon as the sheet is closed, though it is still on its way down', async () => {
-    const video = await start(MADE, { screenIs: PHONE });
-    fireEvent.click(screen.getByTestId('video-details'));
-    HTMLElement.prototype.animate = vi.fn(() => ({ finished: new Promise(() => {}), cancel() {} }) as never);
-    fireEvent.click(screen.getByTestId('sheet-backdrop'));
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-    expect(screen.getByTestId('sheet-backdrop')).toBeInTheDocument();
-    key(' ', screen.getByTestId('artifact-page'));
-    expect(video.paused).toBe(false);
+  describe('with the sheet on its way down', () => {
+    const goingDown = async () => {
+      const video = await start(MADE, { screenIs: PHONE });
+      fireEvent.click(screen.getByTestId('video-details'));
+      HTMLElement.prototype.animate = vi.fn(() => ({ finished: new Promise(() => {}), cancel() {} }) as never);
+      key('Escape');
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      return video;
+    };
+
+    it('has its keys back at once', async () => {
+      const video = await goingDown();
+      key(' ', screen.getByTestId('artifact-page'));
+      expect(video.paused).toBe(false);
+    });
+
+    it('a second Escape does not close the page too', async () => {
+      await goingDown();
+      key('Escape', screen.getByTestId('artifact-page'));
+      expect(useAppStore.getState().artifactPage).not.toBeNull();
+    });
   });
 
   it('changes while it plays, and the video goes on: a new version is only announced', async () => {

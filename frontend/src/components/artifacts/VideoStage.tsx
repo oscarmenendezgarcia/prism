@@ -58,7 +58,7 @@ interface VideoStageProps {
 
 export function VideoStage({ spaceId, artifact, player, stage, shape, problem, onProblem, className, children }: VideoStageProps) {
   const { id, name } = artifact;
-  const { video, events, width, height, playing, stalled, toggle } = player;
+  const { video, events, width, height, playing, stalled, toggle, stop } = player;
   // Where it starts: asked for again after it was cut, where it was.
   const [from, setFrom] = useState(FIRST_FRAME_S);
 
@@ -69,6 +69,7 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, problem, o
 
   const onError = async (e: SyntheticEvent<HTMLVideoElement>) => {
     const { error, currentTime } = e.currentTarget;
+    stop();
     const cut = error?.code === MediaError.MEDIA_ERR_NETWORK;
     // A browser says the same of what it cannot play and of what never came: the server knows.
     const found = !cut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
@@ -96,8 +97,10 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, problem, o
         data-testid="artifact-video"
         {...events}
         onLoadedMetadata={(e) => {
-          if (e.currentTarget.videoWidth === 0) onProblem('unplayable');
           events.onLoadedMetadata();
+          if (e.currentTarget.videoWidth > 0) return;
+          stop();
+          onProblem('unplayable');
         }}
         onError={(e) => { void onError(e); }}
         onClick={toggle}
