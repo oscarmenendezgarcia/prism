@@ -458,9 +458,9 @@ export function answerTask({ id, spaceId, approved, text }) {
   return request('POST', `${taskPath(spaceId, id)}/answer`, { approved, text });
 }
 
-/** All that waits for whoever the token is of, in every space it reaches. */
+/** All that waits for whoever the token is of, in every space it reaches: up to the most Prism gives at once. */
 export function listWaiting() {
-  return request('GET', '/waiting');
+  return request('GET', '/waiting?limit=100');
 }
 
 export function releaseTask({ id, spaceId, reason }) {

@@ -25,6 +25,9 @@ export const isOpen = (wait: IssueWait) => wait.kind !== 'answered' && wait.kind
 /** Whether whoever is looking may answer: the rule of the server (services/waits.js). What waits for no one by name, any person. */
 export const mayAnswer = (wait: IssueWait, me: Me) => isOpen(wait) && me?.role !== 'viewer' && (wait.member === null || isYours(wait, me) || me?.role === 'admin');
 
+/** Whether what waits to be reviewed was done by whoever is looking, in person. */
+export const isOwnWork = ({ from }: IssueWait, me: Me) => from.id === me?.id && !from.agent;
+
 /** The agent an issue was sent back to, with its member. */
 export const fixerOf = ({ kind, member }: IssueWait) => (kind === 'returned' && member?.agent ? { name: sideName(member), isGone: member.agent.turn === 'gone' } : null);
 

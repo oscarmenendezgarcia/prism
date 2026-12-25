@@ -7,6 +7,7 @@
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,11 +36,11 @@ async function rest(method, path, body, cookie) {
 }
 
 /** A session of a bot: calls a tool and gives what it answers, or its error, and what else it says. */
-async function session(name) {
+async function session(name, url = base) {
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: [MCP_SERVER], stderr: 'ignore',
-    env: { ...process.env, KANBAN_API_URL: base, PRISM_TOKEN: secrets[name] },
+    env: { ...process.env, KANBAN_API_URL: url, PRISM_TOKEN: secrets[name] },
   }));
   open.push(client);
   return async (tool, args = {}) => {
@@ -86,7 +87,7 @@ describe('two bots', () => {
 
     const hefesto = await session('Hefesto');
     assert.deepEqual((await hefesto('kanban_list_spaces')).also, ['1 issue waits for you in Prism: call kanban_waiting_for_me.']);
-    assert.deepEqual((await hefesto('kanban_list_spaces')).also, [], 'once a session');
+    assert.deepEqual((await hefesto('kanban_list_spaces')).also, [], 'each thing is said once');
     const { data: { total, waiting: [found] } } = await hefesto('kanban_waiting_for_me');
     assert.deepEqual([total, found.key, found.spaceId, found.kind, found.from, found.text], [1, id, spaceId, 'review', 'Iris', 'In plan.md']);
     assert.match(found.next, /kanban_get_task .* kanban_answer_task with approved: true, or approved: false/);
@@ -137,6 +138,53 @@ describe('two bots', () => {
     assert.match(data.waiting[0].next, /kanban_report_progress/);
     assert.equal((await later('kanban_report_progress', { id, spaceId, text: 'On 8901' })).data.waitingFor, undefined);
     assert.equal((await later('kanban_submit_task', { id, spaceId, summary: 'Served on 8901' })).data.category, 'done', 'without a reviewer, done as before');
+  });
+
+  it('what comes later is said too, once each; what was read in the list is not', async () => {
+    const iris = await session('Iris');
+    const hefesto = await session('Hefesto');
+    const asks = async (title) => {
+      const { data: { key: id } } = await iris('kanban_create_task', { title, type: 'chore', spaceId });
+      await iris('kanban_claim_task', { id, spaceId });
+      await iris('kanban_block_task', { id, spaceId, reason: `${title}?`, waitsFor: 'Hefesto' });
+      return id;
+    };
+    const said = async (call) => (await call('kanban_list_spaces')).also;
+    const [FIRST, MORE] = ['1 issue waits', '1 more issue waits'].map((start) => [`${start} for you in Prism: call kanban_waiting_for_me.`]);
+    assert.deepEqual([await said(iris), await said(hefesto)], [[], []], 'nothing waits');
+
+    const first = await asks('One');
+    assert.deepEqual([await said(hefesto), await said(hefesto)], [FIRST, []]);
+    const second = await asks('Two');
+    assert.deepEqual([await said(hefesto), await said(hefesto)], [MORE, []]);
+    const third = await asks('Three');
+    await hefesto('kanban_waiting_for_me');
+    assert.deepEqual(await said(hefesto), [], 'it was in the list');
+
+    await hefesto('kanban_answer_task', { id: first, spaceId, text: 'Yes' });
+    assert.deepEqual([await said(iris), await said(iris)], [FIRST, []]);
+    await hefesto('kanban_answer_task', { id: second, spaceId, text: 'No' });
+    assert.deepEqual(await said(iris), MORE);
+
+    await iris('kanban_report_progress', { id: first, spaceId, text: 'On it' });
+    await iris('kanban_block_task', { id: first, spaceId, reason: 'And now?', waitsFor: 'Hefesto' });
+    assert.deepEqual(await said(hefesto), MORE, 'the same issue, asking again');
+    for (const id of [first, second, third]) await iris('kanban_release_task', { id, spaceId });
+  });
+
+  it('a Prism that does not say what waits is not asked again on each call', async () => {
+    const asked = [];
+    const older = createServer((req, res) => {
+      asked.push(req.url.split('?')[0]);
+      const known = req.url.endsWith('/spaces');
+      res.writeHead(known ? 200 : 404, { 'Content-Type': 'application/json' }).end(known ? '[]' : '{"error":{"code":"NOT_FOUND","message":"Not found"}}');
+    });
+    await new Promise((resolve) => older.listen(0, '127.0.0.1', resolve));
+    const call = await session('Iris', `http://127.0.0.1:${older.address().port}/api/v1`);
+    for (const _ of [1, 2, 3]) assert.deepEqual(await call('kanban_list_spaces'), { data: [], also: [] });
+    assert.equal(asked.filter((url) => url.endsWith('/waiting')).length, 1);
+    older.closeAllConnections();
+    await new Promise((resolve) => older.close(resolve));
   });
 
   it('a process: nobody is asked, and the next progress note goes on', async () => {

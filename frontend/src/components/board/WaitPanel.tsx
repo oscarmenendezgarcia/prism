@@ -17,7 +17,7 @@ import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { fixerOf, isYours, mayAnswer, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
+import { fixerOf, isOwnWork, isYours, mayAnswer, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 const TEXT_MAX = 5000;
 
@@ -78,7 +78,7 @@ export function WaitPanel({ wait, spaceId, taskId, onChanged }: WaitPanelProps) 
         </p>
         {wait.question && <blockquote className="my-1 pl-3 border-l-2 border-border"><MarkdownViewer content={wait.question} variant="comment" /></blockquote>}
         {wait.text && <MarkdownViewer content={wait.text} variant="comment" />}
-        {isReview && <p className="text-xs break-words">{wait.from.id === me?.id && !wait.from.agent ? 'This is your own work: the history will say that you approved it.' : `Done by ${sideName(wait.from)}`}</p>}
+        {isReview && <p className="text-xs break-words">{isOwnWork(wait, me) ? 'This is your own work: the history will say that you approved it.' : `Done by ${sideName(wait.from)}`}</p>}
         {fixer && <p className="text-xs break-words">{fixer.isGone ? `${fixer.name} has no agent token left: any agent can take it.` : `Only ${fixer.name} can take it, until someone releases it.`}</p>}
       </div>
 
