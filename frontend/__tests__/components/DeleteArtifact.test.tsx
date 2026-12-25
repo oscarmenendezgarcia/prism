@@ -32,7 +32,9 @@ async function askOnPage(detail: ArtifactDetail, origin: ArtifactOrigin = { kind
   answerWith(detail);
   useAppStore.getState().openArtifact(detail.id, origin);
   render(<ArtifactPage />);
-  fireEvent.click(await screen.findByRole('button', { name: `Delete ${detail.name}` }));
+  const bin = await screen.findByRole('button', { name: `Delete ${detail.name}` });
+  bin.focus();
+  fireEvent.click(bin);
   if (detail.cards.total === 0) await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
 }
 
@@ -122,10 +124,13 @@ describe('from its page', () => {
     await askOnPage(WIREFRAME_DETAIL);
     vi.mocked(api.deleteArtifact).mockRejectedValue(new api.ApiError('This document has a newer version, 2.', 409, 'VERSION_CONFLICT'));
     answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
+    confirm().focus();
     fireEvent.click(confirm());
     await waitFor(() => expect(dialog()).toHaveAccessibleName(`“${WIREFRAME.name}” cannot be deleted`));
     expect(dialog()).toHaveAccessibleDescription('Someone else uploaded some of its versions, so only an admin can delete it.');
     expect(within(dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
+    // Delete went away with the keyboard in it.
+    expect(within(dialog()).getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
   it('whoever may not is not offered it', async () => {
