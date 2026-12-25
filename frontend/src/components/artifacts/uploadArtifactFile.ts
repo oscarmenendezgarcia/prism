@@ -6,14 +6,12 @@
 import * as api from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
 import { tooLarge, viewOf } from '@/utils/artifacts';
-import { frameOfFile } from '@/utils/videoFrame';
+import { frameOfFile, type Frame } from '@/utils/videoFrame';
 import type { Artifact, ArtifactLink, ArtifactUpload } from '@/types';
 
-/** The picture of a video just uploaded, from the file that is here. Without one, it is known by its icon. */
-async function givePicture(spaceId: string, { id, view, picture }: Artifact, file: File) {
-  if (view !== 'video' || picture) return;
-  const frame = await frameOfFile(file);
-  if (frame) await api.keepArtifactPicture(spaceId, id, frame).catch(() => {});
+/** The picture of a video just uploaded. Without one, it is known by its icon. */
+async function givePicture(spaceId: string, { id, picture }: Artifact, frame: Frame | null) {
+  if (frame && !picture) await api.keepArtifactPicture(spaceId, id, frame).catch(() => {});
 }
 
 /** @returns What the server answered, or null when nothing was uploaded. */
@@ -29,20 +27,22 @@ export async function uploadArtifactFile(
     showToast(problem, 'error');
     return null;
   }
+  // While it goes up, so that nobody waits for it.
+  const taken = viewOf(file.name) === 'video' ? frameOfFile(file) : null;
   try {
     const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
-    await givePicture(spaceId, artifact, file);
+    await givePicture(spaceId, artifact, await taken);
     const note = !created
       ? ' The space already had it.'
       : sameName.length > 0 ? ' Another document has that name; its page can add a version.' : '';
     // The bytes may already be the result of another card: the artifact is that one, and this
     // card got nothing. Saying so beats a green tick over an empty list.
-    const taken = alreadyResultOf ? ' Already the result of another issue.' : '';
+    const others = alreadyResultOf ? ' Already the result of another issue.' : '';
     const as = link && 'as' in link ? link.as : null;
     const verb = as === 'source' ? 'Linked' : as === 'result' ? 'Added' : 'Uploaded';
     const what = link && 'replaces' in link ? `version ${artifact.version} of this document` : artifact.name;
-    showToast(`${verb} ${what}.${note}${taken}`, created || !alreadyResultOf ? 'success' : 'error');
+    showToast(`${verb} ${what}.${note}${others}`, created || !alreadyResultOf ? 'success' : 'error');
     return answer;
   } catch (err) {
     showToast(err instanceof Error ? err.message : 'The upload failed.', 'error');

@@ -9,6 +9,7 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const Database = require('better-sqlite3');
@@ -40,7 +41,7 @@ describe('the picture of a video', () => {
   };
   const give = (id, { as = ana, body = jpeg(), query = '?seconds=16.5' } = {}) => api('PUT', `${A}/${id}/picture${query}`, { as, body, headers: { 'Content-Type': 'image/jpeg' } });
   const newTask = async () => (await api('POST', T, { body: { title: 'Teaser', type: 'chore' } })).json;
-  const card = async (id) => Object.values((await api('GET', `/api/v1/spaces/${space.id}/board`)).json.columns ?? {}).flatMap((c) => c.tasks ?? c).find((t) => t.id === id);
+  const card = async (id) => Object.values((await api('GET', `/api/v1/spaces/${space.id}/board`)).json.columns).flatMap((c) => c.tasks).find((t) => t.id === id);
 
   before(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-pictures-'));
@@ -98,7 +99,6 @@ describe('the picture of a video', () => {
     const agent = (await api('POST', '/api/v1/tokens', { as: bea, body: { kind: 'agent', harness: 'codex' } })).json.secret;
     const personal = (await api('POST', '/api/v1/tokens', { as: bea, body: { name: 'script', access: 'full', days: 30 } })).json.secret;
     const { id } = await upload('', { as: agent });
-    assert.ok(agent && personal);
     for (const as of [vic, agent, personal]) assert.equal((await give(id, { as })).status, 403);
     assert.equal((await give(id, { as: {} })).status, 401);
     assert.equal((await api('GET', `${A}/${id}`)).json.picture, null);
@@ -125,6 +125,30 @@ describe('the picture of a video', () => {
     assert.equal((await api('DELETE', `${A}/${id}/picture`)).status, 405);
     // A recording may not say how long it lasts.
     assert.equal((await give(id, { query: '' })).json.picture.seconds, null);
+  });
+
+  /** A PUT of the picture of `id` that stops halfway: `finish` sends the rest, `leave` hangs up. */
+  async function halfway(id, body) {
+    const req = http.request(`${base}${A}/${id}/picture`, { method: 'PUT', headers: { Origin: base, ...ana, 'Transfer-Encoding': 'chunked' } });
+    const status = new Promise((resolve) => { req.on('response', (res) => { res.resume(); resolve(res.statusCode); }); req.on('error', () => resolve('cut')); });
+    await new Promise((resolve) => { req.write(body.subarray(0, body.length >> 1), resolve); });
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    return { finish: () => { req.end(body.subarray(body.length >> 1)); return status; }, leave: () => { req.destroy(); return status; } };
+  }
+
+  test('what goes wrong on its way: cut, too large without saying so, its video deleted, and two at once', async (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    const { id } = await upload();
+    assert.equal(await (await halfway(id, jpeg())).leave(), 'cut');
+    assert.equal(await (await halfway(id, jpeg({ weight: 300 * 1024 }))).finish(), 413);
+    assert.equal((await api('GET', `${A}/${id}`)).json.picture, null);
+    assert.equal(logged.mock.callCount(), 0, 'nor is it a failure of the server');
+    const both = await Promise.all([jpeg({ fill: 1 }), jpeg({ fill: 2 })].map((body) => give(id, { body })));
+    assert.deepEqual(both.map((res) => res.status).sort(), [200, 201]);
+    const gone = await upload();
+    const late = await halfway(gone.id, jpeg());
+    await api('DELETE', `${A}/${gone.id}`);
+    assert.equal(await late.finish(), 404);
   });
 
   test('a new version has its own, and with a video goes its picture', async () => {

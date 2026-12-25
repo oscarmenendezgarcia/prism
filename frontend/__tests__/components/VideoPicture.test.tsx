@@ -146,13 +146,25 @@ describe('uploading a video', () => {
     expect(await frame).toBeNull();
   });
 
-  it('nor looks for one of what is not a video, or has it', async () => {
+  it('looks for it while the video goes up', async () => {
+    const at = browser();
+    let arrives = (_: Awaited<ReturnType<typeof api.uploadArtifact>>) => {};
+    vi.mocked(api.uploadArtifact).mockReturnValue(new Promise((resolve) => { arrives = resolve; }));
+    const done = uploadArtifactFile('space-1', FILE);
+    await waitFor(() => expect(at).toEqual([2]));
+    arrives({ artifact: CLIP, created: true, sameName: [] });
+    await done;
+    expect(api.keepArtifactPicture).toHaveBeenCalledTimes(1);
+  });
+
+  it('nor looks for one of what is not a video, and one that has it keeps it', async () => {
     const at = browser();
     answers(REPORT);
     await uploadArtifactFile('space-1', new File(['x'], 'informe.md'));
+    expect(at).toEqual([]);
     answers(FILMED);
     await uploadArtifactFile('space-1', FILE);
-    expect(at).toEqual([]);
+    expect(api.keepArtifactPicture).not.toHaveBeenCalled();
   });
 });
 
