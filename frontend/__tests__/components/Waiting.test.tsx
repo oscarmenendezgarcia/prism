@@ -125,12 +125,12 @@ describe('WaitPanel', () => {
     const { rerender } = panel(SEVERAL);
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('2 questions wait for you');
     const asked = () => screen.getAllByTestId('to-answer');
-    expect(asked().map((one) => one.textContent?.replace('just now', ''))).toEqual(['For HefestoSize?', 'For youColour?Your answerAnswer', 'For youPaper?Your answerAnswer']);
-    expect(within(asked()[1]).getByLabelText('Your answer')).toHaveAccessibleDescription('Colour?');
+    expect(asked().map((one) => one.textContent?.replace('just now', ''))).toEqual(['For youColour?Your answerAnswer', 'For youPaper?Your answerAnswer', 'For HefestoSize?']);
+    expect(within(asked()[0]).getByLabelText('Your answer')).toHaveAccessibleDescription('Colour?');
 
-    fireEvent.change(within(asked()[2]).getByLabelText('Your answer'), { target: { value: 'Recyc' } });
-    fireEvent.change(within(asked()[1]).getByLabelText('Your answer'), { target: { value: 'Blue' } });
-    fireEvent.click(within(asked()[1]).getByRole('button', { name: 'Answer' }));
+    fireEvent.change(within(asked()[1]).getByLabelText('Your answer'), { target: { value: 'Recyc' } });
+    fireEvent.change(within(asked()[0]).getByLabelText('Your answer'), { target: { value: 'Blue' } });
+    fireEvent.click(within(asked()[0]).getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s1', 't1', { text: 'Blue', questionId: 'q2' }]]);
     rerender(<WaitPanel wait={{ ...SEVERAL, questions: SEVERAL.questions!.filter((q) => q.id !== 'q2') }} spaceId="s1" taskId="t1" onChanged={onChanged} />);

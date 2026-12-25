@@ -38,17 +38,24 @@ function ForSomeoneElse({ wait }: { wait: IssueWait }) {
   return <span className="min-w-0 text-xs break-words">You can answer for {wait.member.name}: you are an admin.</span>;
 }
 
-/** What was asked, or what has to finish, and its answer to give. One of several says for whom it is, and since when. */
-function ToAnswer({ wait, isOneOfSeveral, ...panel }: WaitPanelProps & { isOneOfSeveral: boolean }) {
+interface ToAnswerProps extends WaitPanelProps {
+  /** Apart from the others, and since when. */
+  isOneOfSeveral: boolean;
+  /** Says for whom it is: not all are for the same. */
+  namesWhom: boolean;
+}
+
+/** What was asked, or what has to finish, and its answer to give. */
+function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) {
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(panel.onChanged);
   const textId = useId();
   return (
-    <div className="flex flex-col gap-3" data-testid="to-answer">
+    <div className={`flex flex-col gap-3 ${isOneOfSeveral ? 'mt-1 pt-3.5 border-t border-current/15' : ''}`} data-testid="to-answer">
       <div className="flex flex-col gap-1">
         {isOneOfSeveral && (
           <p className="flex items-baseline gap-3 text-xs">
-            <span className="min-w-0 break-words font-semibold">{isYours(wait, me) ? 'For you' : `For ${wait.member!.name}`}</span>
+            {namesWhom && <span className="min-w-0 break-words font-semibold">{isYours(wait, me) ? 'For you' : `For ${wait.member!.name}`}</span>}
             <When since={wait.since} />
           </p>
         )}
@@ -96,12 +103,16 @@ function Answered({ wait }: { wait: IssueWait }) {
   const answers = wait.questions && wait.questions.length > 1
     ? wait.questions.map(({ id, text, answer }) => ({ id, question: text, text: answer?.text ?? null }))
     : [{ id: wait.questionId, question: wait.question, text: wait.text }];
-  return answers.map(({ id, question, text }) => (
-    <div key={id}>
-      {question && <blockquote className="my-1 pl-3 border-l-2 border-border"><MarkdownViewer content={question} variant="comment" /></blockquote>}
-      {text && <MarkdownViewer content={text} variant="comment" />}
+  return (
+    <div className="flex flex-col gap-3">
+      {answers.map(({ id, question, text }) => (
+        <div key={id ?? wait.kind}>
+          {question && <blockquote className="my-1 pl-3 border-l-2 border-border"><MarkdownViewer content={question} variant="comment" /></blockquote>}
+          {text && <MarkdownViewer content={text} variant="comment" />}
+        </div>
+      ))}
     </div>
-  ));
+  );
 }
 
 export function WaitPanel(props: WaitPanelProps) {
@@ -111,7 +122,10 @@ export function WaitPanel(props: WaitPanelProps) {
   const leadId = useId();
   const yours = isYours(wait, me);
   const fixer = fixerOf(wait);
-  const toAnswer = wait.kind === 'process' ? [wait] : openQuestions(wait);
+  // Those of whoever is looking go first.
+  const questions = openQuestions(wait);
+  const theirs = questions.filter((question) => isYours(question, me));
+  const toAnswer = wait.kind === 'process' ? [wait] : [...theirs, ...questions.filter((question) => !theirs.includes(question))];
 
   return (
     <section aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
@@ -125,7 +139,7 @@ export function WaitPanel(props: WaitPanelProps) {
         {fixer && <p className="text-xs break-words">{fixer.isGone ? `${fixer.name} has no agent token left: any agent can take it.` : `Only ${fixer.name} can take it, until someone releases it.`}</p>}
       </div>
 
-      {toAnswer.map((one) => <ToAnswer key={one.questionId ?? wait.kind} {...props} wait={one} isOneOfSeveral={toAnswer.length > 1} />)}
+      {toAnswer.map((one) => <ToAnswer key={one.questionId ?? wait.kind} {...props} wait={one} isOneOfSeveral={toAnswer.length > 1} namesWhom={theirs.length < questions.length} />)}
 
       {wait.kind === 'review' && mayAnswer(wait, me) && <Review {...props} />}
 
