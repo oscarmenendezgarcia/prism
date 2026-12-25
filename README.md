@@ -176,17 +176,18 @@ The last line waits for you: paste the token, press Enter and then Ctrl-D.
 Go to the folder where the agent works, connect it and check the connection:
 
 ```bash
+TOKEN_FILE=~/.config/prism/bot.token
 prism init --harness claude \
-  --token-file ~/.config/prism/bot.token
+  --token-file $TOKEN_FILE
 prism doctor \
   --url http://localhost:3000 \
-  --token-file ~/.config/prism/bot.token
+  --token-file $TOKEN_FILE
 ```
 
 `--harness` is the program your agent runs in, and with it `prism init` only connects the agent and
-starts no server. `claude` is Claude Code; `codex`, `hermes` and `pi` connect the same way, with
-[a few options for each](docs/harnesses.md), and any other agent that speaks MCP can be added by hand. If
-Prism is on another machine, give both commands its address in `--url`.
+starts no server. `claude` is Claude Code. `pi` connects the same way, `codex` and `hermes` need
+[one more option](docs/harnesses.md#2-prism-init---harness), to say which of your agents it is, and any other agent that
+speaks MCP can be added by hand. If Prism is on another machine, give both commands its address in `--url`.
 
 ### Ask it for work
 
@@ -194,9 +195,9 @@ Start a new session of the agent and tell it:
 
 ```text
 Take an issue you can claim in Prism
-and work on it. If you need me, block it
-with the question. When you finish,
-submit it.
+and work on it. If you need me,
+block it with the question.
+When you finish, submit it.
 ```
 
 Give each agent a token of its own: Prism tells them apart by it.
