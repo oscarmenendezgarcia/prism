@@ -35,7 +35,8 @@ function Polling() {
 const poll = () => act(() => vi.advanceTimersByTimeAsync(3000));
 const show = async (ui: React.ReactElement) => {
   render(<><Polling />{ui}</>);
-  await act(() => vi.advanceTimersByTimeAsync(0));
+  // What it asks for arrives, and the page takes the keyboard, on the next frame.
+  await act(() => vi.advanceTimersByTimeAsync(50));
 };
 const withCards = (tasks: ArtifactCard[]): ArtifactDetail => ({
   ...PLAN_DETAIL, cards: { tasks, done: tasks.filter((t) => t.category === 'done').length, total: tasks.length },
