@@ -96,7 +96,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
   const { data: detail } = usePolled(
     source && `${spaceId}/${source.id}`,
     (etag) => api.getArtifact(spaceId, source!.id, etag),
-    { hint: `${task.updatedAt} ${task.statusId}` },
+    { refreshOn: `${task.updatedAt} ${task.statusId}` },
   );
 
   const upload = async (file: File | undefined) => {
@@ -254,7 +254,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
 export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
   const { busy, status, begin, end, idle } = useBusy<'upload'>();
   const input = useRef<HTMLInputElement>(null);
-  const { data, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { hint: task.updatedAt });
+  const { data, failed, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { refreshOn: task.updatedAt });
   const results = data?.artifacts ?? null;
 
   const upload = async (file: File | undefined) => {
@@ -274,7 +274,9 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
     <section className="flex flex-col gap-2" aria-labelledby="issue-results-label" data-testid="issue-results">
       <p role="status" className="sr-only">{status}</p>
       <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
-      {results === null ? (
+      {failed ? (
+        <p className="text-xs text-text-secondary">The results could not be loaded yet.</p>
+      ) : results === null ? (
         <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
       ) : results.length === 0 ? (
         <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a build or a screenshot this issue delivers shows here.</p>

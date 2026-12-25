@@ -6,7 +6,7 @@
 
 import React, { useRef } from 'react';
 import { ArtifactIconTile, ProgressBar, ProgressLegend, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
-import { useCardMotion } from '@/hooks/useCardMotion';
+import { orderOf, useCardMotion } from '@/hooks/useCardMotion';
 import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { assigneeLabel } from '@/utils/agents';
 import { artifactTypeLabel, countByStatus, groupByStatus, statusOf } from '@/utils/artifacts';
@@ -62,8 +62,9 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
   const counts = countByStatus(cards.tasks);
   const groups = groupByStatus(cards.tasks, statuses);
   const root = useRef<HTMLDivElement>(null);
-  useKeepPlace(root, groups.map(({ status, items }) => `${status.id}:${items.map((card) => card.id).join(',')}`).join(';'));
-  useCardMotion(root, Object.fromEntries(groups.map(({ status, items }) => [status.id, items])), artifact.id);
+  const byStatus = Object.fromEntries(groups.map(({ status, items }) => [status.id, items]));
+  useKeepPlace(root, orderOf(byStatus));
+  useCardMotion(root, byStatus, artifact.id);
 
   if (!producer && cards.total === 0) {
     return (

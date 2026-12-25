@@ -58,11 +58,13 @@ describe('useKeepPlace', () => {
     expect(box().scrollTop).toBe(0);
   });
 
-  it('takes the keyboard to a row that went to another group, and from nowhere else', () => {
+  it('takes the keyboard to a row that went to another group, in sight, and from nowhere else', () => {
     const view = render(<><input aria-label="other" /><List groups={{ todo: ['a', 'b'], done: [] }} /></>);
+    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView');
     screen.getByRole('button', { name: 'a' }).focus();
     view.rerender(<><input aria-label="other" /><List groups={{ todo: ['b'], done: ['a'] }} /></>);
     expect(screen.getByRole('button', { name: 'a' })).toHaveFocus();
+    expect(reveal).toHaveBeenCalledWith({ block: 'nearest' });
 
     screen.getByLabelText('other').focus();
     view.rerender(<><input aria-label="other" /><List groups={{ todo: ['b', 'a'], done: [] }} /></>);

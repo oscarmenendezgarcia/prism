@@ -19,17 +19,18 @@ interface PolledOptions {
   /** Covered by something else: nothing is asked for, and what there was stays. */
   paused?: boolean;
   /** When this changes, so may have the answer: ask at once instead of on the next poll. */
-  hint?: string;
+  refreshOn?: string;
 }
 
 /**
- * @param key  What is asked for: another one starts over, and null asks for nothing.
+ * @param key  What is asked for: another one starts over, and null asks for nothing and forgets.
  * @param read Asks for it, given the version that is already here.
+ * @returns `failed` only while there is nothing to show because it could not be read.
  */
 export function usePolled<T>(
   key: string | null,
   read: (etag: string | null) => Promise<Fresh<T>>,
-  { paused = false, hint }: PolledOptions = {},
+  { paused = false, refreshOn }: PolledOptions = {},
 ): { data: T | null; failed: boolean; refresh: () => void } {
   const [held, setHeld] = useState<Held<T> | null>(null);
   // After a write, for example. What was on its way was asked before it, and is dropped.
@@ -38,6 +39,7 @@ export function usePolled<T>(
   latest.current = { held, read };
 
   useEffect(() => {
+    if (key === null) setHeld(null);
     if (key === null || paused) return undefined;
     let live = true;
     let sent = 0;
@@ -61,7 +63,7 @@ export function usePolled<T>(
       live = false;
       stop();
     };
-  }, [key, paused, hint, refreshes]);
+  }, [key, paused, refreshOn, refreshes]);
 
   const mine = held?.key === key ? held : null;
   return { data: mine?.data ?? null, failed: mine !== null && mine.data === null, refresh };

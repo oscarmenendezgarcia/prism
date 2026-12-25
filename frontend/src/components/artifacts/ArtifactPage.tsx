@@ -58,9 +58,8 @@ export function ArtifactPage(): React.ReactElement | null {
   const { data: shown, failed, refresh } = usePolled(id && `${spaceId}/${id}`, (etag) => api.getArtifact(spaceId, id!, etag));
 
   // Whether it was already an old version when it was opened, or was replaced while it was read.
-  const opened = useRef<{ id: string | null; old: boolean }>({ id: null, old: false });
-  if (opened.current.id !== (shown?.id ?? null)) opened.current = { id: shown?.id ?? null, old: shown?.replacedBy != null };
-  const { old } = opened.current;
+  const [opened, setOpened] = useState<{ id?: string; old: boolean }>({ old: false });
+  if (opened.id !== shown?.id) setOpened({ id: shown?.id, old: shown?.replacedBy != null });
 
   // An issue made from it while the page was open belongs in its list.
   const wasCreating = useRef(createOpen);
@@ -199,9 +198,9 @@ export function ArtifactPage(): React.ReactElement | null {
             </div>
           ) : shown ? (
             <>
-              {old && <ReplacedNotice artifact={shown} onOpen={openAnother} />}
+              {opened.old && <ReplacedNotice artifact={shown} onOpen={openAnother} />}
               <div className="flex-1 min-h-0"><ArtifactViewer spaceId={spaceId} artifact={shown} /></div>
-              {!old && <ReplacedNotice artifact={shown} arrived onOpen={openAnother} />}
+              {!opened.old && <ReplacedNotice artifact={shown} arrived onOpen={openAnother} />}
             </>
           ) : (
             <div role="status" className="h-full animate-pulse bg-surface-variant/60"><span className="sr-only">Loading the artifact</span></div>

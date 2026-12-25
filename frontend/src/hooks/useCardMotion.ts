@@ -9,7 +9,7 @@
  * the cost does not grow with the board.
  */
 
-import { useLayoutEffect, useMemo, useRef, type DragEvent, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react';
 import { useDragStore } from '@/stores/useDragStore';
 import { scrollerOf } from '@/utils/scroller';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
@@ -25,7 +25,15 @@ interface Seen {
 
 let grab: { x: number; y: number } | null = null;
 let drop: { taskId: string; left: number; top: number; at: number } | null = null;
-const flying = new Map<string, HTMLElement>();
+
+/** The cards of each column, in order. */
+type Cards = Record<string, ReadonlyArray<{ id: string }>>;
+/** The copies on their way, by card: of one place, since the board may show the same card behind. */
+type Flying = Map<string, HTMLElement>;
+
+/** Which cards there are, and where: changes when one comes, goes or moves. */
+export const orderOf = (cards: Cards): string =>
+  Object.entries(cards).map(([column, list]) => `${column}:${list.map((t) => t.id).join(',')}`).join(';');
 
 /** Where the pointer holds the card, so that it lands from where it was let go. */
 export function noteDragStart(e: DragEvent) {
@@ -67,7 +75,7 @@ function shownInList(el: HTMLElement, rect: DOMRect): boolean {
   return !list || (rect.bottom > list.top && rect.top < list.bottom);
 }
 
-function fly(el: HTMLElement, id: string, from: { left: number; top: number }, to: DOMRect) {
+function fly(el: HTMLElement, id: string, from: { left: number; top: number }, to: DOMRect, flying: Flying) {
   // Where the column ends: a card that lands below the fold leaves towards it, and fades.
   const listBottom = clipOf(el)?.bottom ?? Infinity;
   const top = Math.min(to.top, listBottom - to.height);
@@ -103,7 +111,7 @@ function fly(el: HTMLElement, id: string, from: { left: number; top: number }, t
   el.animate([{ opacity: 0 }, { opacity: 0 }], options);
 }
 
-function animate(root: HTMLElement, before: Map<string, Seen> | null) {
+function animate(root: HTMLElement, before: Map<string, Seen> | null, flying: Flying) {
   const origin = drop && Date.now() - drop.at < DROP_TTL_MS ? drop : null;
   root.querySelectorAll<HTMLElement>(CARD_SELECTOR).forEach((el) => {
     const id = el.dataset.id;
@@ -116,13 +124,13 @@ function animate(root: HTMLElement, before: Map<string, Seen> | null) {
       return;
     }
     if (origin?.taskId === id) {
-      fly(el, id, origin, rect);
+      fly(el, id, origin, rect, flying);
       return;
     }
     const inFlight = flying.get(id);
     if (was.column !== (el.dataset.column ?? null)) {
       if (!was.rect.width) return;
-      fly(el, id, inFlight?.getBoundingClientRect() ?? was.rect, rect);
+      fly(el, id, inFlight?.getBoundingClientRect() ?? was.rect, rect, flying);
       inFlight?.remove();
       return;
     }
@@ -142,17 +150,14 @@ function canAnimate(root: HTMLElement): boolean {
 }
 
 /**
- * @param tasks The cards of each column, in order.
  * @param scope What the board is showing. When it changes the cards are other
  *              cards: they fade in together and nothing travels.
  */
-export function useCardMotion(rootRef: RefObject<HTMLElement | null>, tasks: Record<string, ReadonlyArray<{ id: string }>>, scope: string) {
-  const order = useMemo(
-    () => Object.entries(tasks).map(([column, list]) => `${column}:${list.map((t) => t.id).join(',')}`).join(';'),
-    [tasks],
-  );
+export function useCardMotion(rootRef: RefObject<HTMLElement | null>, tasks: Cards, scope: string) {
+  const order = useMemo(() => orderOf(tasks), [tasks]);
   const committed = useRef<{ order: string; scope: string } | null>(null);
   const before = useRef<Map<string, Seen> | null>(null);
+  const [flying] = useState<Flying>(() => new Map());
 
   // During render: this is the last moment the old board is still on the screen.
   if (committed.current && committed.current.order !== order && !before.current && rootRef.current) {
@@ -167,6 +172,6 @@ export function useCardMotion(rootRef: RefObject<HTMLElement | null>, tasks: Rec
     const root = rootRef.current;
     if (!root || !canAnimate(root)) return;
     if (previous?.order === order && previous.scope === scope) return;
-    animate(root, previous?.scope === scope ? seen : null);
-  }, [order, scope, rootRef]);
+    animate(root, previous?.scope === scope ? seen : null, flying);
+  }, [order, scope, rootRef, flying]);
 }

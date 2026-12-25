@@ -70,11 +70,46 @@ describe('usePolled', () => {
     expect(polls.size).toBe(0);
   });
 
-  it('a hint asks at once', async () => {
+  it('closed and opened again, shows nothing of the last time', async () => {
     const { calls, read } = asked();
-    const { rerender } = renderHook(({ hint }) => usePolled('a', read, { hint }), { initialProps: { hint: 'x' } });
+    const { result, rerender } = renderHook(({ id }) => usePolled(id, read), { initialProps: { id: 'a' as string | null } });
     await calls[0].answer({ data: 'uno', etag: '"1"' });
-    rerender({ hint: 'y' });
+    rerender({ id: null });
+    rerender({ id: 'a' });
+    expect(result.current.data).toBeNull();
+    expect(calls[1].etag).toBeNull();
+  });
+
+  it('paused, asks for nothing and keeps what there was; back, asks at once', async () => {
+    const { calls, read } = asked();
+    const { result, rerender } = renderHook(({ paused }) => usePolled('a', read, { paused }), { initialProps: { paused: false } });
+    await calls[0].answer({ data: 'uno', etag: '"1"' });
+    rerender({ paused: true });
+    await poll();
+    expect(calls).toHaveLength(1);
+    expect(result.current.data).toBe('uno');
+    rerender({ paused: false });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('has failed only while there is nothing to show', async () => {
+    const read = vi.fn<() => Promise<Fresh<string>>>().mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(() => usePolled('a', read));
+    await poll();
+    expect(result.current).toMatchObject({ data: null, failed: true });
+    read.mockResolvedValue({ data: 'uno', etag: null });
+    await poll();
+    expect(result.current).toMatchObject({ data: 'uno', failed: false });
+    read.mockRejectedValue(new Error('offline'));
+    await poll();
+    expect(result.current).toMatchObject({ data: 'uno', failed: false });
+  });
+
+  it('asks at once when what it hangs from changes', async () => {
+    const { calls, read } = asked();
+    const { rerender } = renderHook(({ refreshOn }) => usePolled('a', read, { refreshOn }), { initialProps: { refreshOn: 'x' } });
+    await calls[0].answer({ data: 'uno', etag: '"1"' });
+    rerender({ refreshOn: 'y' });
     expect(calls[1].etag).toBe('"1"');
   });
 });

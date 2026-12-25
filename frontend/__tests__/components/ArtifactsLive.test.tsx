@@ -167,6 +167,15 @@ describe('the page of a document, left open', () => {
     expect(screen.getByTestId('artifact-frame')).toBeInTheDocument();
   });
 
+  it('replaced while it was closed, it is an old one when it is opened again', async () => {
+    await show(<ArtifactPage />);
+    act(() => useAppStore.getState().closeArtifact());
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(PLAN_V1_DETAIL, '"two"'));
+    act(() => useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' }));
+    await poll();
+    expect(screen.getByTestId('artifact-replaced')).toHaveTextContent('This is version 1. The last one is version 2.');
+  });
+
   it('closed, asks for nothing', async () => {
     await show(<ArtifactPage />);
     act(() => useAppStore.getState().closeArtifact());
@@ -204,6 +213,15 @@ describe('an issue, left open', () => {
     await show(<IssueResults {...props} />);
     expect(screen.getByText(/Nothing produced yet/)).toBeInTheDocument();
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }, '"two"'));
+    await poll();
+    expect(screen.getByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
+  });
+
+  it('does not say that it produced nothing when that could not be read', async () => {
+    vi.mocked(api.listArtifacts).mockRejectedValue(new Error('Failed to fetch'));
+    await show(<IssueResults {...props} />);
+    expect(screen.getByText('The results could not be loaded yet.')).toBeInTheDocument();
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }));
     await poll();
     expect(screen.getByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
   });
