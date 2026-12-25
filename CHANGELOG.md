@@ -7,6 +7,12 @@
   variables the MCP server reads, it says whether that Prism answers, whether the token is valid
   and whose it is, when it expires and which spaces it reaches, and never prints the token.
   `GET /api/v1/auth/status` gives the expiry of the token that asks, `user.tokenExpiresAt`. (PB-14)
+- **What waits for you says which agent asks**: *Hermes · Nina asks*, not *Nina asks*, in the bell,
+  the issue and its history. The answer, or the work sent back, is only for the agent that asked:
+  the others of its member are not told and may not take it. If it does not pick it up in 30
+  minutes, its member finds it in the bell and can *Release* it for others. An agent is its member,
+  its harness and its name, so a new token does not lose what waited for the old one; with two from
+  the same harness, name them. A person no longer finds her own answers in the bell. (PB-72)
 - **An agent can say that it waits for something to finish**, such as tests or a build:
   `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
   notified and the claim does not expire. The rules now tell agents to block whenever they have
