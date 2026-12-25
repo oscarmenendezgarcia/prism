@@ -130,7 +130,7 @@ describe('from its page', () => {
     expect(dialog()).toHaveAccessibleDescription('Someone else uploaded some of its versions, so only an admin can delete it.');
     expect(within(dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
     // Delete went away with the keyboard in it.
-    expect(within(dialog()).getByRole('button', { name: 'Close' })).toHaveFocus();
+    await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Close' })).toHaveFocus());
   });
 
   it('whoever may not is not offered it', async () => {
