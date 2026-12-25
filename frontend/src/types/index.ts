@@ -256,7 +256,7 @@ export interface ArtifactVersion {
 export type ArtifactLink = { taskId: string; as: 'source' | 'result' } | { replaces: string };
 
 /** How the viewer shows an artifact, from the end of its name. */
-export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'download';
+export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'video' | 'download';
 
 /** A document of a space. It never changes. */
 export interface Artifact extends ArtifactRef {

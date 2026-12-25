@@ -1,28 +1,28 @@
 /**
- * Uploading a file as an artifact, from the library, from an issue or as a new version of another: the size checked before
- * sending it, and a toast that says what really happened.
+ * Uploading a file as an artifact, from the library, from an issue or as a new version of another:
+ * its kind and its size checked before sending it, and a toast that says what really happened.
  */
 
 import * as api from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
-import { formatBytes } from '@/utils/artifacts';
+import { tooLarge, viewOf } from '@/utils/artifacts';
 import type { ArtifactLink, ArtifactUpload } from '@/types';
-
-export const ARTIFACT_MAX_BYTES = 5 * 1024 * 1024;
 
 /** @returns What the server answered, or null when nothing was uploaded. */
 export async function uploadArtifactFile(
   spaceId: string,
   file: File,
   link?: ArtifactLink,
+  onProgress?: (percent: number) => void,
 ): Promise<ArtifactUpload | null> {
   const { showToast } = useAppStore.getState();
-  if (file.size > ARTIFACT_MAX_BYTES) {
-    showToast(`${file.name} is ${formatBytes(file.size)}. An artifact can be 5 MB at most.`, 'error');
+  const problem = viewOf(file.name) ? tooLarge(file) : `Prism does not keep files such as ${file.name}. A video has to be .mp4, .mov or .webm.`;
+  if (problem) {
+    showToast(problem, 'error');
     return null;
   }
   try {
-    const answer = await api.uploadArtifact(spaceId, file, link);
+    const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
     const note = !created
       ? ' The space already had it.'

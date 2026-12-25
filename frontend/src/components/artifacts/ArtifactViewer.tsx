@@ -5,11 +5,11 @@
  * network too: its scripts run, but reach nothing. Prism reads it and hands it to the frame: the
  * server cannot serve it to be shown, because over plain http a browser does not say whether it
  * asks for a frame or for a page of its own. Markdown and text go through Prism's own renderer,
- * images in an <img>, and the rest (PDF) as a download.
+ * images in an <img>, videos in a <video>, and the rest (PDF) as a download.
  */
 
 import React, { memo, useCallback, useEffect, useState } from 'react';
-import { artifactContentUrl, getArtifactHtml, getArtifactText, TEXT_RENDER_LIMIT } from '@/api/client';
+import { artifactContentUrl, getArtifactHtml, getArtifactText, hasArtifactContent, TEXT_RENDER_LIMIT } from '@/api/client';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { formatBytes, viewOf } from '@/utils/artifacts';
 import { isolatedDocument } from '@/utils/isolatedDocument';
@@ -126,6 +126,47 @@ function HtmlArtifact({ spaceId, artifact }: ArtifactViewerProps) {
 }
 
 /**
+ * A video with the browser's own controls, stopped at its first frame and in its place until
+ * someone says otherwise. Which ones it can play depends on the browser: the others, and those it
+ * would only play the sound of, are a download.
+ */
+function VideoArtifact({ spaceId, artifact }: ArtifactViewerProps) {
+  const [problem, setProblem] = useState<'unplayable' | 'failed' | null>(null);
+
+  const onError = async (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const cut = e.currentTarget.error?.code === MediaError.MEDIA_ERR_NETWORK;
+    // A browser says the same of what it cannot play and of what never came: the server knows.
+    setProblem(!cut && await hasArtifactContent(spaceId, artifact.id) ? 'unplayable' : 'failed');
+  };
+
+  if (problem === 'failed') return <LoadFailed onRetry={() => setProblem(null)} />;
+  if (problem === 'unplayable') {
+    return (
+      <Placeholder icon="videocam_off" role="alert">
+        <p>This browser cannot play this video. Download it to watch it in another app.</p>
+        <div className="mt-3"><DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} /></div>
+      </Placeholder>
+    );
+  }
+  return (
+    <div className="h-full flex items-center justify-center sm:p-6">
+      <video
+        // Safari on a phone shows no frame of a video until it plays, unless it is asked for one.
+        src={`${artifactContentUrl(spaceId, artifact.id)}#t=0.001`}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={artifact.name}
+        data-testid="artifact-video"
+        onLoadedMetadata={(e) => { if (e.currentTarget.videoWidth === 0) setProblem('unplayable'); }}
+        onError={(e) => { void onError(e); }}
+        className="max-w-full max-h-full sm:rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      />
+    </div>
+  );
+}
+
+/**
  * An artifact never changes. What its page learns while it is open, of its issues or of a new
  * version, must not draw the document again under whoever reads it.
  */
@@ -143,6 +184,7 @@ export const ArtifactViewer = memo(function ArtifactViewer({ spaceId, artifact }
       </div>
     );
   }
+  if (view === 'video') return <VideoArtifact key={artifact.id} spaceId={spaceId} artifact={artifact} />;
   return (
     <Placeholder icon="picture_as_pdf">
       <p>Prism does not open this kind of document here.</p>

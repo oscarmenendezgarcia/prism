@@ -4,15 +4,16 @@
  *   GET    /spaces/:s/artifacts[?taskId=]   list, newest first: the last version of each document, and how it is linked; with taskId, the results of that task
  *   POST   /spaces/:s/artifacts?name=&taskId=&as=source|result&replaces=   upload: the body is the file
  *   GET    /spaces/:s/artifacts/:id          what it is, its versions, the tasks that came from them, and the task that produced it
- *   GET    /spaces/:s/artifacts/:id/content  its bytes, always as a download: nothing in them can act as Prism
+ *   GET    /spaces/:s/artifacts/:id/content  its bytes, or a Range of them, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it
  */
 
 'use strict';
 
+const { pipeline } = require('stream/promises');
+const { DISK_FULL } = require('../services/artifacts');
 const { sendJSON, sendJSONWithETag, sendError, readActor, readWorker } = require('../utils/http');
-const { MAX_BYTES, typeOfName } = require('../services/artifacts');
 
 /**
  * What every response with the bytes of an artifact carries. Prism never shows them from here:
@@ -45,7 +46,7 @@ const TEXT_PAGE_MAX = 128 * 1024;
  * The headers of the bytes of an artifact: a download, whoever asks. Shown at Prism's address, a
  * hostile document could pass for Prism and send what someone types away by navigating, and a
  * browser only says that it asks for a page (Sec-Fetch-Dest) over https or on localhost. An
- * <img> takes no notice of it.
+ * <img> and a <video> take no notice of it.
  *
  * @param {object} artifact
  */
@@ -55,43 +56,48 @@ function bytesHeaders(artifact) {
   return {
     ...BYTES_HEADERS,
     'Content-Type': textual ? `${artifact.mime}; charset=utf-8` : artifact.mime,
-    'Content-Length': artifact.size,
+    'Accept-Ranges': 'bytes',
     'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,
   };
 }
 
-/** The body of a request as bytes, up to a limit. */
-function readBytes(req, maxBytes) {
-  return new Promise((resolve, reject) => {
-    const declared = Number(req.headers['content-length']);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      reject(new Error('PAYLOAD_TOO_LARGE'));
-      req.resume();
-      return;
-    }
-    const chunks = [];
-    let total = 0;
-    let failed = false;
-    req.on('data', (chunk) => {
-      if (failed) return;
-      total += chunk.length;
-      if (total > maxBytes) {
-        failed = true;
-        reject(new Error('PAYLOAD_TOO_LARGE'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (failed) return;
-      if (req.stillAllowed && !req.stillAllowed()) {
-        reject(new Error('ACCESS_CHANGED'));
-        return;
-      }
-      resolve(Buffer.concat(chunks));
-    });
-    req.on('error', reject);
+/**
+ * The bytes a Range header asks for, both ends included: what a browser needs to play a video and
+ * to move along it, and Safari to play one at all. null for the whole, as when it asks for several
+ * ranges, in another unit or backwards; false when there are none there.
+ *
+ * @param {string|undefined} header
+ * @param {number} size
+ */
+function rangeOf(header, size) {
+  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(header ?? '') ?? [];
+  if ((!first && !last) || (first && last && Number(last) < Number(first))) return null;
+  const from = first ? Number(first) : Math.max(0, size - Number(last));
+  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  return from <= to ? { from, to } : false;
+}
+
+/** The bytes of an artifact, or the part of them that is asked for. */
+async function sendContent(req, res, artifacts, artifact) {
+  const { size } = artifact;
+  const range = rangeOf(req.headers.range, size);
+  if (range === false) {
+    res.writeHead(416, { ...BYTES_HEADERS, 'Content-Range': `bytes */${size}` });
+    return res.end();
+  }
+  const { from, to } = range ?? { from: 0, to: size - 1 };
+  res.writeHead(range ? 206 : 200, {
+    ...bytesHeaders(artifact),
+    'Content-Length': to - from + 1,
+    ...(range && { 'Content-Range': `bytes ${from}-${to}/${size}` }),
   });
+  if (req.method === 'HEAD') return res.end();
+  try {
+    await pipeline(artifacts.read(artifact, from, to), res);
+  } catch (err) {
+    // A player asks for more than it wants, and hangs up when it has enough.
+    if (err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('[artifacts]', err.message);
+  }
 }
 
 const STATUS_OF = {
@@ -144,14 +150,13 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (part === 'content') {
     if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
-    res.writeHead(200, bytesHeaders(artifact));
-    return res.end(method === 'HEAD' ? undefined : artifacts.bytes(spaceId, id));
+    return sendContent(req, res, artifacts, artifact);
   }
 
   if (part === 'text') {
     if (method !== 'GET') return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     if (!['html', 'markdown', 'text'].includes(artifact.view) && artifact.mime !== 'image/svg+xml') {
-      return sendError(res, 415, 'NOT_TEXT', 'This artifact is not a text document. Open it in Prism.');
+      return sendError(res, 415, 'NOT_TEXT', `This artifact has no text to read. Its bytes are at /api/v1/spaces/${spaceId}/artifacts/${id}/content`);
     }
     const raw = query.get('raw') === '1';
     const text = artifacts.documentText(artifact, { raw });
@@ -184,29 +189,40 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
   return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
 }
 
+/** An upload with no news for this long is over: its sender lost the connection, and it holds room. */
+const UPLOAD_SILENCE_MS = 60 * 1000;
+
 async function handleUpload(req, res, store, spaceId, query) {
-  const name = query.get('name') ?? '';
-  // Said before the body, so that a wrong type or name is not uploaded for nothing.
-  if (!typeOfName(name)) {
+  const { artifacts } = store;
+  const upload = artifacts.receive({ spaceId, name: query.get('name') ?? '', announced: Number(req.headers['content-length']) || 0 });
+  if (upload.error) {
     req.resume();
-    return sendFailure(res, { code: name.trim() ? 'UNSUPPORTED_TYPE' : 'VALIDATION_ERROR', message: name.trim() ? `Prism cannot keep '${name}' as an artifact: use .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf.` : 'Say its name, such as ?name=plan.html.' });
+    return sendFailure(res, upload.error);
   }
-  let bytes;
   try {
-    bytes = await readBytes(req, MAX_BYTES);
+    req.setTimeout(UPLOAD_SILENCE_MS);
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      const refused = upload.write(chunk);
+      if (refused) return sendFailure(res, refused.error);
+    }
+    if (req.stillAllowed && !req.stillAllowed()) return sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
+    const result = artifacts.add(upload, {
+      createdBy: readActor(req), taskId: taskIdOf(store, spaceId, query.get('taskId')) ?? undefined, as: query.get('as') ?? undefined,
+      replaces: query.get('replaces') || undefined, actorMeta: readWorker(req),
+    });
+    if (result.error) return sendFailure(res, result.error);
+    return sendJSON(res, result.created ? 201 : 200, result);
   } catch (err) {
-    if (err.message === 'PAYLOAD_TOO_LARGE') return sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'An artifact can be 5 MB at most.');
-    if (err.message === 'ACCESS_CHANGED') return sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
+    // Whoever was sending it left.
+    if (err.code === 'ECONNRESET') return undefined;
+    if (err.code === 'SQLITE_FULL') return sendFailure(res, DISK_FULL.error);
     throw err;
+  } finally {
+    // Refused while it arrives, the rest is read and thrown away: a browser whose upload is cut
+    // tells of a network failure, and not of the answer. Here, because the loop has let go of it.
+    req.resume();
+    upload.discard();
   }
-  const taskId = taskIdOf(store, spaceId, query.get('taskId'));
-  const as = query.get('as') ?? undefined;
-  const result = store.artifacts.add({
-    spaceId, name, bytes, createdBy: readActor(req), taskId: taskId ?? undefined, as,
-    replaces: query.get('replaces') || undefined, actorMeta: readWorker(req),
-  });
-  if (result.error) return sendFailure(res, result.error);
-  return sendJSON(res, result.created ? 201 : 200, result);
 }
 
-module.exports = { BYTES_HEADERS, bytesHeaders, handleArtifacts };
+module.exports = { BYTES_HEADERS, handleArtifacts };

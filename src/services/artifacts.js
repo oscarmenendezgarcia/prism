@@ -1,27 +1,42 @@
 /**
  * Prism — artifacts: documents that live in a space, such as a design an agent published.
  *
- * An artifact never changes. Its bytes are kept in the database, up to 5 MB, and the same
- * bytes uploaded again are the same artifact. An upload that says which one it replaces is the
- * next version of that document; one that only has the name of another is a new document, and
+ * An artifact never changes. Its bytes are kept in the database (services/artifactBytes.js), and
+ * the same bytes uploaded again are the same artifact. An upload that says which one it replaces is
+ * the next version of that document; one that only has the name of another is a new document, and
  * whoever uploads it is told. A task may come from an artifact (its source) and an artifact may
  * be what a task produced (its result). The tasks of a document are those of all its versions.
  */
 
 'use strict';
 
-const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifactBytes');
+const { videoType } = require('../utils/videoType');
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MB = 1024 * 1024;
 const NAME_MAX_LEN = 200;
-const DEFAULT_SPACE_QUOTA_MB = 200;
+/** Ten videos of the largest. */
+const DEFAULT_SPACE_QUOTA_MB = 2000;
 const DEFAULT_SPACE_COUNT = 2000;
+/** What uploads leave free on the disk: on a full one, nobody could even move a card. */
+const DISK_RESERVE_BYTES = 64 * MB;
 /** How many a list returns at most: the newest, which is what anyone is looking for. */
 const LIST_LIMIT = 1000;
 
 /**
+ * A video is a screen recording or a short clip: 200 MB are 90 seconds of 1080p as an iPhone
+ * records it, or two minutes at the 12 Mb/s of one made to be published.
+ */
+const VIDEO_MAX_BYTES = 200 * MB;
+/** The same file with another label, and phones mix up their names: it is served as what it is. */
+const MP4_OR_MOV = ['video/mp4', 'video/quicktime'];
+
+/**
  * What may be uploaded, by the end of its name: the type it is served as, and how the viewer
- * shows it. The name decides, never what the client says the type is.
+ * shows it. The name decides, never what the client says the type is. `maxBytes`, when it is not
+ * what fits in a row; `holds`, for what is looked into: the types its bytes may turn out to be.
  */
 const TYPES = {
   html:     { mime: 'text/html',        view: 'html' },
@@ -38,11 +53,18 @@ const TYPES = {
   gif:      { mime: 'image/gif',        view: 'image' },
   webp:     { mime: 'image/webp',       view: 'image' },
   pdf:      { mime: 'application/pdf',  view: 'download' },
+  mp4:      { mime: 'video/mp4',        view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: MP4_OR_MOV },
+  mov:      { mime: 'video/quicktime',  view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: MP4_OR_MOV },
+  webm:     { mime: 'video/webm',       view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: ['video/webm'] },
 };
 
 const EXTENSIONS = Object.keys(TYPES);
+const NOT_A_KIND = `Only these kinds of file can be artifacts: ${EXTENSIONS.map((e) => `.${e}`).join(', ')}.`;
 
-/** @returns {{ mime: string, view: string }|null} */
+const maxBytesOf = ({ maxBytes = IN_ROW_MAX_BYTES }) => maxBytes;
+const tooLarge = (type) => `This kind of file can be ${maxBytesOf(type) / MB} MB at most.`;
+
+/** @returns {{ mime: string, view: string, maxBytes?: number, holds?: string[] }|null} */
 function typeOfName(name) {
   const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase();
   return (ext && TYPES[ext]) || null;
@@ -59,7 +81,7 @@ function cleanName(name) {
 
 function spaceQuotaBytes() {
   const mb = Number(process.env.PRISM_ARTIFACTS_SPACE_MB);
-  return (Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_SPACE_QUOTA_MB) * 1024 * 1024;
+  return (Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_SPACE_QUOTA_MB) * MB;
 }
 
 /**
@@ -95,6 +117,7 @@ CREATE INDEX IF NOT EXISTS idx_artifacts_task        ON artifacts(task_id);
  */
 function addArtifactSchema(db) {
   db.exec(ARTIFACTS_SQL);
+  db.exec(PIECES_SQL);
   const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
   if (!has('tasks', 'source_artifact_id')) db.exec('ALTER TABLE tasks ADD COLUMN source_artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source ON tasks(source_artifact_id) WHERE source_artifact_id IS NOT NULL');
@@ -144,6 +167,8 @@ function taskOfRow(row) {
 }
 
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
+const DISK_FULL = fail('QUOTA_EXCEEDED', 'The disk of this Prism has no room for it.');
+const NO_ROOM = fail('QUOTA_EXCEEDED', 'This space has no room for more artifacts. Delete the ones nothing uses.');
 
 /**
  * @param {object} deps
@@ -164,7 +189,6 @@ function createArtifacts({ db, getTask, recordHistory }) {
     // The last version of each document.
     list: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND n.id IS NULL ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
     listOfTask: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.task_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
-    bytes: db.prepare('SELECT bytes FROM artifacts WHERE space_id = ? AND id = ?'),
     used: db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM artifacts WHERE space_id = ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ?'),
     countDocuments: db.prepare('SELECT COUNT(DISTINCT doc_id) AS n FROM artifacts WHERE space_id = ?'),
@@ -191,19 +215,77 @@ function createArtifacts({ db, getTask, recordHistory }) {
     remove: db.prepare('DELETE FROM artifacts WHERE space_id = ? AND id = ?'),
   };
 
+  const bytes = createArtifactBytes(db);
+  /** The uploads on their way: what they weigh is taken already, so that several at once fit too. */
+  const arriving = new Set();
+
   // One document's words, kept between the pages of reading it. An artifact is immutable, so
   // they never go stale; one at a time, because each is at most a few megabytes.
   let remembered = null;
 
   const get = (spaceId, id) => rowToArtifact(stmts.get.get(spaceId, id));
 
+  /** What a space has taken, with what is on its way to it. */
+  function takenIn(spaceId) {
+    const onItsWay = [...arriving].filter((upload) => upload.spaceId === spaceId);
+    return onItsWay.reduce((sum, upload) => sum + Math.max(upload.announced, upload.size), stmts.used.get(spaceId).used);
+  }
+
+  /** Whether the disk can take so much more, after what is on its way to every space. */
+  function diskTakes(more) {
+    const { bavail, bsize } = fs.statfsSync(path.dirname(db.name));
+    const toCome = [...arriving].reduce((sum, upload) => sum + Math.max(upload.announced - upload.size, 0), 0);
+    return bavail * bsize - toCome - more > DISK_RESERVE_BYTES;
+  }
+
   /**
-   * Keep a document. The same bytes in the same space are the artifact already there.
+   * Begin an upload, refused at once if its name or its size say it cannot be kept. Its bytes go
+   * in with `write`, `add` makes an artifact of it, and `discard` is always the end: it leaves
+   * nothing of one that did not become an artifact.
    *
+   * @param {{ spaceId: string, name: string, announced?: number }} input - announced: how much is said to come.
+   * @returns {object|{ error: object }}
+   */
+  function receive({ spaceId, name, announced = 0 }) {
+    const clean = cleanName(name);
+    if (!clean) return fail('VALIDATION_ERROR', 'The artifact needs a name, such as plan.html.');
+    const type = typeOfName(clean);
+    if (!type) return fail('UNSUPPORTED_TYPE', NOT_A_KIND);
+    /** Why it cannot weigh `size`, which is `more` than the space counts of it, or null if it can. */
+    const refuse = (size, more) => {
+      if (size > maxBytesOf(type)) return fail('PAYLOAD_TOO_LARGE', tooLarge(type));
+      if (more <= 0) return null;
+      if (takenIn(spaceId) + more > spaceQuotaBytes()) return NO_ROOM;
+      return diskTakes(more) ? null : DISK_FULL;
+    };
+    const refused = refuse(announced, announced);
+    if (refused) return refused;
+
+    const incoming = bytes.receive();
+    const upload = {
+      spaceId, name: clean, type, announced, incoming,
+      get size() { return incoming.size; },
+      /** @returns {{ error: object }|null} */
+      write(chunk) {
+        const size = incoming.size + chunk.length;
+        const tooMuch = refuse(size, size - Math.max(announced, incoming.size));
+        if (!tooMuch) incoming.write(chunk);
+        return tooMuch;
+      },
+      discard() {
+        arriving.delete(upload);
+        incoming.discard();
+      },
+    };
+    arriving.add(upload);
+    return upload;
+  }
+
+  /**
+   * Keep what was uploaded. The same bytes in the same space are the artifact already there.
+   *
+   * @param {object} upload - From `receive`, with all its bytes.
    * @param {object} input
-   * @param {string} input.spaceId
-   * @param {string} input.name
-   * @param {Buffer} input.bytes
    * @param {string} input.createdBy - Who uploads it, as the history signs it.
    * @param {string} [input.taskId]
    * @param {'source'|'result'} [input.as] - With taskId: the task comes from it, or it is what the task produced.
@@ -212,13 +294,13 @@ function createArtifacts({ db, getTask, recordHistory }) {
    * @param {object} [input.actorMeta]
    * @returns {{ artifact: object, created: boolean, sameName: Array<{ id: string, createdAt: string }> } | { error: object }}
    */
-  function add({ spaceId, name, bytes, createdBy, taskId, as, replaces, actorMeta }) {
-    const clean = cleanName(name);
-    if (!clean) return fail('VALIDATION_ERROR', 'The artifact needs a name, such as plan.html.');
-    const type = typeOfName(clean);
-    if (!type) return fail('UNSUPPORTED_TYPE', `Only these kinds of file can be artifacts: ${EXTENSIONS.map((e) => `.${e}`).join(', ')}.`);
-    if (!Buffer.isBuffer(bytes) || bytes.length === 0) return fail('VALIDATION_ERROR', 'The artifact is empty.');
-    if (bytes.length > MAX_BYTES) return fail('PAYLOAD_TOO_LARGE', 'An artifact can be 5 MB at most.');
+  function add(upload, { createdBy, taskId, as, replaces, actorMeta }) {
+    const { spaceId, name, type, size, incoming } = upload;
+    if (size === 0) return fail('VALIDATION_ERROR', 'The artifact is empty.');
+    const mime = type.holds ? videoType(incoming.readAt, size) : type.mime;
+    if (type.holds && !type.holds.includes(mime)) {
+      return fail('UNSUPPORTED_TYPE', `'${name}' is not a whole video of the kind its name says. Prism keeps .mp4, .mov and .webm.`);
+    }
     if (taskId && !['source', 'result'].includes(as)) return fail('VALIDATION_ERROR', "With a task, say how it relates to it: as 'source' or 'result'.");
     if (as && !taskId) return fail('VALIDATION_ERROR', `To link it as ${as}, say which task.`);
 
@@ -226,7 +308,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
       const task = taskId ? getTask(spaceId, taskId) : null;
       if (taskId && !task) return fail('TASK_NOT_FOUND', `Task '${taskId}' not found in this space.`);
 
-      const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+      const sha256 = incoming.sha256();
       let row = stmts.bySha.get(spaceId, sha256);
       const created = !row;
       const previous = replaces ? stmts.get.get(spaceId, replaces) : null;
@@ -241,20 +323,18 @@ function createArtifacts({ db, getTask, recordHistory }) {
       // another card already produced them, saying so beats pretending this upload made them ours.
       let alreadyResultOf = null;
       if (created) {
-        if (stmts.used.get(spaceId).used + bytes.length > spaceQuotaBytes()) {
-          return fail('QUOTA_EXCEEDED', 'This space has no room for more artifacts. Delete the ones nothing uses.');
-        }
+        if (takenIn(spaceId) > spaceQuotaBytes()) return NO_ROOM;
         if (stmts.count.get(spaceId).n >= spaceCountLimit()) {
           return fail('QUOTA_EXCEEDED', `A space holds ${spaceCountLimit()} artifacts at most. Delete the ones nothing uses.`);
         }
-        const id = crypto.randomUUID();
+        const { id } = incoming;
         stmts.insert.run({
-          id, spaceId, name: clean, mime: type.mime, size: bytes.length, sha256, createdBy,
+          id, spaceId, name, mime, size, sha256, createdBy,
           createdAt: new Date().toISOString(), taskId: as === 'result' ? task.id : null,
-          docId: previous?.doc_id ?? id, version: previous ? previous.version + 1 : 1, bytes,
+          docId: previous?.doc_id ?? id, version: previous ? previous.version + 1 : 1, bytes: incoming.forRow(),
         });
         row = stmts.get.get(spaceId, id);
-        if (as === 'result') recordHistory(task.id, createdBy, 'artifact', null, clean, actorMeta);
+        if (as === 'result') recordHistory(task.id, createdBy, 'artifact', null, name, actorMeta);
       } else if (previous && !isNext) {
         stmts.makeVersion.run(previous.doc_id, previous.version + 1, row.id);
         row = stmts.get.get(spaceId, row.id);
@@ -271,7 +351,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
       if (as === 'source' && task.sourceArtifactId !== row.id) {
         setSource(spaceId, task, row.id, { actor: createdBy, actorMeta });
       }
-      const sameName = created ? stmts.sameName.all(spaceId, clean, row.doc_id).map((r) => ({ id: r.id, createdAt: r.created_at })) : [];
+      const sameName = created ? stmts.sameName.all(spaceId, name, row.doc_id).map((r) => ({ id: r.id, createdAt: r.created_at })) : [];
       return { artifact: rowToArtifact(row), created, sameName, ...(alreadyResultOf && { alreadyResultOf }) };
     })();
   }
@@ -325,9 +405,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
   function documentText(artifact, { raw = false } = {}) {
     const wantRaw = raw || artifact.view !== 'html';
     if (!wantRaw && remembered?.sha256 === artifact.sha256) return remembered.text;
-    const text = wantRaw
-      ? (stmts.bytes.get(artifact.spaceId, artifact.id)?.bytes?.toString('utf8') ?? '')
-      : htmlToText(stmts.bytes.get(artifact.spaceId, artifact.id)?.bytes?.toString('utf8') ?? '');
+    const written = bytes.whole(artifact.id).toString('utf8');
+    const text = wantRaw ? written : htmlToText(written);
     if (!wantRaw) remembered = { sha256: artifact.sha256, text };
     return text;
   }
@@ -408,6 +487,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
   }
 
   return {
+    receive,
     add,
     get,
     setSource,
@@ -424,7 +504,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),
     /** How many documents a list would hold without its limit. */
     count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.countDocuments.get(spaceId)).n,
-    bytes: (spaceId, id) => stmts.bytes.get(spaceId, id)?.bytes ?? null,
+    read: (artifact, from, to) => bytes.read(artifact.id, from, to),
+    dropUnfinished: bytes.dropUnfinished,
     usage: (spaceId) => ({ used: stmts.used.get(spaceId).used, quota: spaceQuotaBytes() }),
   };
 }
@@ -458,4 +539,4 @@ function htmlToText(html) {
     .trim();
 }
 
-module.exports = { MAX_BYTES, LIST_LIMIT, TYPES, EXTENSIONS, addArtifactSchema, cleanName, createArtifacts, htmlToText, joinNewest, typeOfName };
+module.exports = { DISK_FULL, LIST_LIMIT, NOT_A_KIND, TYPES, addArtifactSchema, cleanName, createArtifacts, htmlToText, joinNewest, maxBytesOf, tooLarge, typeOfName };

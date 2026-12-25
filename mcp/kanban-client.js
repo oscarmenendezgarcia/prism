@@ -10,7 +10,7 @@
  *   - When omitted, requests use the legacy /tasks/* shim (default space).
  *
  * Base URL: process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1'
- * Timeout: 5000 ms per request.
+ * Timeout: 5000 ms without a sign of life, and a minute for an upload.
  *
  * All functions return parsed JSON on success.
  * On error they return: { error: true, code: string, message: string }
@@ -18,6 +18,8 @@
 
 import http from 'node:http';
 import https from 'node:https';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -25,6 +27,8 @@ import https from 'node:https';
 
 const BASE_URL   = process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1';
 const TIMEOUT_MS = 5000;
+/** The same in an upload, which may take much longer in all: a slow line, or the server checking what it got. */
+const UPLOAD_SILENCE_MS = 60000;
 
 /** The harness that runs this server, as it said in `initialize`: a hint of who is working. */
 let clientName = null;
@@ -73,23 +77,25 @@ function resolveUrl(base, path) {
  * @param {'GET'|'POST'|'PUT'|'DELETE'} method
  * @param {string} path - Path relative to base (e.g. '/tasks')
  * @param {object|null} body - Request body (serialized as JSON) or null.
+ * @param {{ file?: { size: number, chunks: Iterable<Buffer> } }} [options] - file: bytes sent as they are.
  * @returns {Promise<object>} Parsed response body on success; error object on failure.
  */
-function request(method, path, body = null, { raw } = {}) {
+function request(method, path, body = null, { file } = {}) {
   return new Promise((resolve) => {
     const target = resolveUrl(BASE_URL, path);
     if (!target) {
       resolve({ error: true, code: 'INVALID_URL', message: 'KANBAN_API_URL must be an http(s) URL, e.g. http://localhost:3000/api/v1' });
       return;
     }
-    // raw: bytes sent as they are, such as a file uploaded as an artifact.
-    const payload  = raw ?? (body !== null ? JSON.stringify(body) : null);
+    const payload = body !== null ? JSON.stringify(body) : null;
+    const length = file?.size ?? (payload !== null ? Buffer.byteLength(payload) : null);
+    const timeoutMs = file ? UPLOAD_SILENCE_MS : TIMEOUT_MS;
 
     const options = {
       method,
       headers: {
-        'Content-Type': raw ? 'application/octet-stream' : 'application/json; charset=utf-8',
-        ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
+        'Content-Type': file ? 'application/octet-stream' : 'application/json; charset=utf-8',
+        ...(length !== null && { 'Content-Length': length }),
         'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
         ...(clientName && { 'X-Prism-Client': clientName }),
         ...(bearer() && { Authorization: `Bearer ${bearer()}` }),
@@ -100,6 +106,8 @@ function request(method, path, body = null, { raw } = {}) {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
+        // Answered before it had all of the file: the rest is not wanted.
+        if (!req.writableFinished) req.destroy();
         let parsed;
         try {
           parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -128,10 +136,10 @@ function request(method, path, body = null, { raw } = {}) {
       });
     });
 
-    // 5-second timeout per request (ADR-001 §3.4).
-    req.setTimeout(TIMEOUT_MS, () => {
+    // A request with no news for a while is given up (ADR-001 §3.4).
+    req.setTimeout(timeoutMs, () => {
       req.destroy();
-      resolve({ error: true, code: 'TIMEOUT', message: 'Request timed out after 5s' });
+      resolve({ error: true, code: 'TIMEOUT', message: `Request timed out after ${timeoutMs / 1000}s` });
     });
 
     req.on('error', (err) => {
@@ -152,6 +160,11 @@ function request(method, path, body = null, { raw } = {}) {
       }
     });
 
+    if (file) {
+      pipeline(Readable.from(file.chunks), req)
+        .catch((err) => resolve({ error: true, code: 'UPLOAD_FAILED', message: err.message }));
+      return;
+    }
     if (payload !== null) {
       req.write(payload);
     }
@@ -486,15 +499,20 @@ const artifactsPath = (spaceId) => `/spaces/${encodeURIComponent(spaceId ?? 'def
  * Upload a document as an artifact of a space, optionally as the source or the result of a task,
  * or as the next version of another one.
  *
- * @param {{ spaceId?: string, name: string, bytes: Buffer, taskId?: string, as?: 'source'|'result', replaces?: string }} input
+ * @param {{ spaceId?: string, name: string, file: { size: number, chunks: Iterable<Buffer> }, taskId?: string, as?: 'source'|'result', replaces?: string }} input
  * @returns {Promise<object>} { artifact, created, sameName } or an error.
  */
-export function addArtifact({ spaceId, name, bytes, taskId, as, replaces }) {
+export function addArtifact({ spaceId, name, file, taskId, as, replaces }) {
   const query = new URLSearchParams({ name });
   if (taskId) query.set('taskId', taskId);
   if (as) query.set('as', as);
   if (replaces) query.set('replaces', replaces);
-  return request('POST', `${artifactsPath(spaceId)}?${query}`, null, { raw: bytes });
+  return request('POST', `${artifactsPath(spaceId)}?${query}`, null, { file });
+}
+
+/** Where the bytes of an artifact are, for whoever has a token. */
+export function artifactContentUrl({ spaceId, id }) {
+  return resolveUrl(BASE_URL, `${artifactsPath(spaceId)}/${encodeURIComponent(id)}/content`).url;
 }
 
 /** What an artifact is, and the tasks that came from it. */

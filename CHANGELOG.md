@@ -8,6 +8,15 @@ leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did
 convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
 
 ### Added
+- **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by
+  a person or an agent and watched in Prism. MP4, MOV and WebM, up to 200 MB; everything else stays
+  at 5 MB. It is a kind like the others, with its versions, its source and result, and its
+  permissions. Prism checks that it is a video, and does not convert it: one the browser
+  cannot play is offered as a download. An upload says how far it has got. It is kept in the
+  database, in pieces, so a large one does not fill the memory of the server;
+  `GET …/artifacts/:id/content` takes `Range`, and `kanban_read_artifact` says of what has no text
+  what it is and where to download it. A space now holds 2000 MB, and not 200
+  (`PRISM_ARTIFACTS_SPACE_MB`). (PB-79)
 - **The page of a document follows what others do while it is open**: its issues, their status, who
   has them, what they made, the progress and the versions, every 3 seconds with the board. The
   document does not move: a new version is announced under it, and one press opens it. The library

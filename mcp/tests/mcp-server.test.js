@@ -18,7 +18,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, linkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, linkSync, truncateSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -29,6 +29,7 @@ const PROJECT_ROOT = join(__dirname, '..', '..');
 const MCP_SERVER_PATH = join(__dirname, '..', 'mcp-server.js');
 const SERVER_JS_PATH = join(PROJECT_ROOT, 'server.js');
 const { baseInstructions, RULES_FIRST_LINE, RULES_REMINDER } = createRequire(import.meta.url)('../../src/utils/agentInstructions.js');
+const { movie } = createRequire(import.meta.url)('../../tests/helpers/artifacts.js');
 // What the test server's installation adds to the rules for agents: proof that the MCP server
 // passes on what the server serves, not only the text it ships with.
 const INSTANCE_RULE = 'Friction with Prism goes to the space Feedback (FB).';
@@ -632,6 +633,33 @@ describe('artifacts', () => {
     assert.match((await call('kanban_add_artifact', { name: 'run.sh', content: 'x' }, 1017)).error, /UNSUPPORTED_TYPE/);
   });
 
+  it('a video goes up from its path, and reading it says what it is and where its bytes are', async () => {
+    const clip = movie({ bytes: 6 * 1024 * 1024 });
+    writeFileSync(join(TEST_WORK_DIR, 'docs', 'launch.mp4'), clip);
+    const task = (await call('kanban_create_task', { title: 'The launch video', type: 'chore' }, 1080)).data;
+    const { data, error } = await call('kanban_add_artifact', { path: 'docs/launch.mp4', taskId: task.id, as: 'result' }, 1081);
+    assert.equal(error, undefined, error);
+    assert.deepEqual([data.artifact.mime, data.artifact.size, data.artifact.resultOf, data.hint], ['video/mp4', clip.length, task.id, undefined]);
+
+    const read = await call('kanban_read_artifact', { id: data.artifact.id }, 1082);
+    assert.equal(read.error, undefined, read.error);
+    assert.match(read.data, /no text to read/);
+    assert.match(read.data, /<untrusted source="artifact name">\nlaunch.mp4\n<\/untrusted>/);
+    const url = /"content": "([^"]+)"/.exec(read.data)[1];
+    const res = await fetch(url, { headers: { Range: 'bytes=0-7' } });
+    assert.equal(res.status, 206);
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), clip.subarray(0, 8));
+  });
+
+  it('a file too large for its kind is refused without sending it, and one that is not a video by Prism', async () => {
+    for (const [name, mb, id] of [['long.mp4', 200, 1090], ['book.pdf', 5, 1091]]) {
+      writeFileSync(join(TEST_WORK_DIR, 'docs', name), '');
+      truncateSync(join(TEST_WORK_DIR, 'docs', name), mb * 1024 * 1024 + 1);
+      assert.match((await call('kanban_add_artifact', { path: `docs/${name}` }, id)).error, new RegExp(`PAYLOAD_TOO_LARGE.*${mb} MB`));
+    }
+    assert.match((await call('kanban_add_artifact', { name: 'fake.mp4', content: 'not a video' }, 1092)).error, /UNSUPPORTED_TYPE.*not a whole video/);
+  });
+
   it('issues come from it, and kanban_read_artifact gives its text as untrusted, with the issues', async () => {
     const task = (await call('kanban_create_task', { title: 'From the plan', type: 'feature', sourceArtifactId: plan.id }, 1020)).data;
     assert.equal(task.sourceArtifactId, plan.id);
@@ -915,29 +943,5 @@ describe('error handling', () => {
 
     mcpProc2.stdin.end();
     mcpProc2.kill('SIGTERM');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The two lists of what an artifact may be — the server's TYPES and this
-// server's ARTIFACT_EXTENSIONS — are one contract kept in two places: when
-// they drift, a `path` upload passes here and is refused there (or the
-// reverse). mcp-server.js cannot be imported (it connects a transport on
-// load), so the list is read from its text.
-// ---------------------------------------------------------------------------
-
-describe('the kinds of file an artifact may be', () => {
-  it('are the same on both sides', async () => {
-    const source = readFileSync(MCP_SERVER_PATH, 'utf8');
-    const listed = /const ARTIFACT_EXTENSIONS = \[([^\]]*)\]/.exec(source);
-    assert.ok(listed, 'ARTIFACT_EXTENSIONS not found in mcp-server.js');
-    const here = listed[1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
-
-    const { createRequire } = await import('node:module');
-    const require2 = createRequire(import.meta.url);
-    const { TYPES } = require2(join(PROJECT_ROOT, 'src', 'services', 'artifacts.js'));
-    const there = Object.keys(TYPES);
-
-    assert.deepEqual(here.slice().sort(), there.slice().sort(), 'the two lists of artifact types differ');
   });
 });

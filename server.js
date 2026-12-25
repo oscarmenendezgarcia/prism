@@ -53,6 +53,9 @@ const { loadOrCreateSetupCode, removeSetupCode, setupUrl } = require('./src/util
 
 const DEFAULT_PORT = parseInt(process.env.PORT || '3000', 10);
 
+/** How long a request may take to arrive: a video of 200 MB at 1 Mb/s, and some more. */
+const UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;
+
 const _dataDirResult = resolveDataDir({
   env:         process.env,
   packageRoot: __dirname,
@@ -79,6 +82,7 @@ function openBoard({ dataDir, access, options }) {
 
   // Step 1: Open SQLite store (creates schema on first run).
   const store = createStore(dataDir);
+  store.artifacts.dropUnfinished();
 
   // Step 2: Create SpaceManager bound to the store and ensure default space.
   const spaceManager = createSpaceManager(store);
@@ -130,6 +134,11 @@ function openBoard({ dataDir, access, options }) {
     if (!auth.admit(req, res)) return;
     auth.handle(req, res).then((handled) => (handled ? undefined : mainRouter(req, res))).catch((err) => {
       console.error('Unhandled error in router:', err);
+      // It was answered already, whole or halfway: a second answer would throw, and stop the server.
+      if (res.headersSent) {
+        if (!res.writableEnded) res.destroy();
+        return;
+      }
       const payload = JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } });
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) });
       res.end(payload);
@@ -172,7 +181,7 @@ function startServer(options = {}) {
   const port = options.port !== undefined ? options.port : DEFAULT_PORT;
 
   const access = resolveAccess({ host: options.host });
-  const server = http.createServer();
+  const server = http.createServer({ requestTimeout: UPLOAD_TIMEOUT_MS });
   server._access = access;
 
   server.once('error', (err) => {

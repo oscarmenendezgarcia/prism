@@ -82,6 +82,12 @@ A global npm install lands on one of the last two.
 delete it. If yours was made by 2.0.0-beta.1, which used that name too, it is opened where it is and there
 is no `prism-2.db`.
 
+The documents and videos of the issues are in that file too, so a copy of it is a copy of everything.
+While Prism runs, make it with SQLite, which also takes what is still in `prism-2.db-wal`:
+`sqlite3 prism-2.db ".backup copy.db"`. A space holds up to 2000 MB of them
+(`PRISM_ARTIFACTS_SPACE_MB`), and every copy weighs as much as they do. Deleting them does not make the
+file smaller: what comes next uses the room.
+
 ---
 
 ## `prism init`
@@ -144,6 +150,9 @@ Prism listens on `127.0.0.1` by default. Behind a proxy on the same machine:
 | `ALLOWED_HOSTS` | The public host name, such as `prism.example.com`, when the proxy passes it on as `Host` |
 | `ALLOWED_ORIGINS` | The public URL, such as `https://prism.example.com`, when it does not |
 | `PRISM_TRUST_PROXY` | `1`, when the proxy sets `X-Forwarded-For` |
+
+If the proxy limits what may be uploaded, as nginx does to 1 MB, raise it to 200 MB
+(`client_max_body_size 200m`): what the largest video weighs.
 
 To listen on another address, use `--host <addr>` or `PRISM_HOST`.
 
