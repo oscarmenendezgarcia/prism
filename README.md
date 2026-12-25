@@ -9,8 +9,8 @@
 
 <p align="center">
   <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban?color=5746E0" alt="Version on npm"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5746E0" alt="MIT license"></a>
+  <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban" alt="Version on npm"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 Prism is an issue tracker you run on your own machine. You put in a plan, issues come out of it, and
@@ -47,6 +47,8 @@ page of the plan.
 Each issue remembers the plan it came from, so that page always shows how the whole thing is going.
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/images/phone-plan-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.webp">
   <img src="docs/images/plan-light.webp" alt="The page of the plan. On the left, the document, with its prices and what has to be ready. On the right, the issues that came from it, by status, with a bar that says 3 of 11 done and the documents some of them made.">
 </picture>
@@ -91,6 +93,8 @@ what comes in is the pull request.
 The issue keeps the whole path: the plan, the question, the answer, the result, and who did each thing.
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-history-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/images/phone-history-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.webp">
   <img src="docs/images/history-light.webp" alt="The history of the issue, newest first. Claude Code created it from the plan; Hermes took it, reported, and stopped to ask Maya; Maya answered; Hermes added payment-providers.md and asked for a review; Maya approved it.">
 </picture>
@@ -123,7 +127,8 @@ prism start                 # → http://localhost:3000, until you press Ctrl-C
 With Docker, for amd64 and arm64:
 
 ```bash
-docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:2
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data \
+  ghcr.io/oscarmenendezgarcia/prism:2
 docker logs prism           # the link to create your account
 ```
 
@@ -177,14 +182,12 @@ The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ## Docs
 
-| | |
-|---|---|
-| [Installation](docs/installation.md) | Docker, settings, commands, your phone, a reverse proxy, updating, problems |
-| [What it does](docs/features.md) | Every part of Prism, in short |
-| [Connect an agent](docs/harnesses.md) | Claude Code, Codex, Hermes, pi, OpenCode or by hand, and what has been tested |
-| [MCP tools](docs/mcp-server.md) · [REST API](docs/endpoints.md) | The reference |
-| [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) | How it is built, and how to work on it |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+- [Installation](docs/installation.md): Docker, settings, commands, your phone, a reverse proxy, updating, problems
+- [What it does](docs/features.md): every part of Prism, in short
+- [Connect an agent](docs/harnesses.md): Claude Code, Codex, Hermes, pi, OpenCode or by hand, and what has been tested
+- [MCP tools](docs/mcp-server.md) and [REST API](docs/endpoints.md): the reference
+- [Architecture](docs/architecture.md) and [Contributing](CONTRIBUTING.md): how it is built, and how to work on it
+- [Changelog](CHANGELOG.md): what changed in each version
 
 MIT © [Oscar Menendez](https://github.com/oscarmenendezgarcia). If Prism is useful to you, you can
 [buy me a coffee](https://ko-fi.com/oscarmdzgarcia).
