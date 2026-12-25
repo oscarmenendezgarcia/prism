@@ -24,6 +24,10 @@
  * question, from when it is asked, and its answer under it. What a process is waited for is no
  * question, and only the history keeps it.
  *
+ * An agent may ask several things, each of someone else, before the first is answered. They are in
+ * task_questions, and the wait is a question while any has no answer: it shows the one that has waited
+ * longest. Once all have theirs, the wait is answered and the agent is told, of all of them at once.
+ *
  * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
  *
  * A review asked for stays due until it is given or a person takes the issue out of review. An agent that
@@ -55,8 +59,8 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
 /**
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
- * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, no
- * comment of an external agent, which signs as a worker, that still asks what nobody has to answer,
+ * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, the
+ * questions of each wait (keepQuestionsOfWaits), no comment of an external agent, which signs as a worker, that still asks what nobody has to answer,
  * and a review due for each one asked for, and for nothing done.
  */
 function addWaitsSchema(db) {
@@ -78,6 +82,14 @@ function addWaitsSchema(db) {
       reviewer_name TEXT NOT NULL,
       from_id       TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS task_questions (
+      id          TEXT PRIMARY KEY REFERENCES comments(id) ON DELETE CASCADE,
+      task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      member_id   TEXT,
+      member_name TEXT,
+      answer_id   TEXT REFERENCES comments(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_questions_task ON task_questions(task_id);
   `);
   addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT', question_id: 'TEXT' });
   db.exec(`
@@ -89,13 +101,29 @@ function addWaitsSchema(db) {
       AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'todo');
     INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, from_harness, from_label, text, created_at)
       SELECT task_id, 'question', member_id, member_name, harness, label, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
-    UPDATE comments SET resolved = 1 WHERE type = 'question' AND resolved = 0 AND worker IS NOT NULL
-      AND id NOT IN (SELECT question_id FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL);
     DELETE FROM task_due_reviews WHERE task_id IN (SELECT id FROM tasks WHERE column = 'done');
     INSERT OR REPLACE INTO task_due_reviews (task_id, reviewer_id, reviewer_name, from_id)
       SELECT task_id, member_id, member_name, from_id FROM task_waits WHERE kind = 'review' AND member_id IS NOT NULL;
   `);
   keepOpenQuestions(db);
+  keepQuestionsOfWaits(db);
+}
+
+/**
+ * The questions of each wait, as they were or as an older version, which knows of one at a time, left
+ * them: if it asked another, that is the only one; if it answered one, the agent goes on without the rest.
+ */
+function keepQuestionsOfWaits(db) {
+  db.exec(`
+    DELETE FROM task_questions WHERE task_id NOT IN (
+      SELECT tw.task_id FROM task_waits tw JOIN task_questions q ON q.id = tw.question_id WHERE tw.kind IN ('question', 'answered'));
+    DELETE FROM task_questions WHERE answer_id IS NULL AND task_id IN (SELECT task_id FROM task_waits WHERE kind = 'answered');
+    INSERT OR IGNORE INTO task_questions (id, task_id, member_id, member_name)
+      SELECT question_id, task_id, member_id, member_name FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL;
+    UPDATE comments SET resolved = 0 WHERE id IN (SELECT id FROM task_questions WHERE answer_id IS NULL);
+    UPDATE comments SET resolved = 1 WHERE type = 'question' AND resolved = 0 AND worker IS NOT NULL
+      AND id NOT IN (SELECT id FROM task_questions WHERE answer_id IS NULL);
+  `);
 }
 
 /** An open question without its comment gets it: it was asked in a version that did not make them. */
@@ -139,7 +167,12 @@ const sideColumns = (side) => `tw.${side}_id AS w_${side}_id, tw.${side}_name AS
 /** The wait of an issue, as the lists read it along with the issue. */
 const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_AGENT} AS w_agent_can_come,
   ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at,
-  tw.question_id AS w_question_id, (SELECT text FROM comments WHERE id = tw.question_id) AS w_question`;
+  tw.question_id AS w_question_id, (SELECT text FROM comments WHERE id = tw.question_id) AS w_question,
+  (SELECT json_group_array(json(asked)) FROM (
+    SELECT json_object('id', q.id, 'memberId', q.member_id, 'memberName', q.member_name, 'text', c.text, 'since', c.created_at,
+      'answer', a.text, 'answeredBy', a.author) AS asked
+    FROM task_questions q JOIN comments c ON c.id = q.id LEFT JOIN comments a ON a.id = q.answer_id
+    WHERE q.task_id = tw.task_id ORDER BY c.rowid)) AS w_questions`;
 const WAIT_JOIN = 'LEFT JOIN task_waits tw ON tw.task_id = t.id';
 /**
  * A wait for a process is kept as a question to PROCESS, who is nobody: the kinds of the table stay
@@ -181,12 +214,18 @@ function turnOf(row) {
   return Date.parse(row.w_created_at) + leaseMs() > Date.now() ? 'expected' : 'late';
 }
 
+/** What an agent asked, for the wait of an issue: of whom, and its answer once it has one. */
+const questionOf = ({ id, memberId, memberName, text, since, answer, answeredBy }) => ({
+  id, member: memberId ? asSide({ id: memberId, name: memberName }) : null, text, since, answer: answer ? { text: answer, by: answeredBy } : null,
+});
+
 /** @returns {object|null} What an issue says of its wait. */
 function waitOf(row) {
   if (row.w_kind == null) return null;
   const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
   const member = sideOf(row, 'member');
   if (member?.agent) member.agent.turn = turnOf(row);
+  const questions = JSON.parse(row.w_questions ?? '[]').map(questionOf);
   return {
     kind: forProcess ? 'process' : row.w_kind,
     member,
@@ -196,7 +235,14 @@ function waitOf(row) {
     since: row.w_created_at,
     ...(row.w_question_id != null && { questionId: row.w_question_id }),
     ...(row.w_kind === 'answered' && row.w_question != null && { question: row.w_question }),
+    ...(questions.length > 0 && { questions }),
   };
+}
+
+/** Of a wait with several questions, only one of them. */
+function waitForOne({ questions, ...wait }, questionId) {
+  const { member, text, since } = questions.find(({ id }) => id === questionId);
+  return { ...wait, member, text, since, questionId };
 }
 
 /**
@@ -214,16 +260,26 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     setDueReview: db.prepare('INSERT OR REPLACE INTO task_due_reviews (task_id, reviewer_id, reviewer_name, from_id) VALUES (?, ?, ?, ?)'),
     clearDueReview: db.prepare('DELETE FROM task_due_reviews WHERE task_id = ?'),
     sentBackToAnother: db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = @taskId AND ${SENT_BACK_TO_ANOTHER}`),
-    closeQuestion: db.prepare('UPDATE comments SET resolved = 1 WHERE id = (SELECT question_id FROM task_waits WHERE task_id = ?)'),
+    openQuestions: db.prepare(`SELECT q.id, q.member_id AS memberId, q.member_name AS memberName, c.text, c.created_at AS since
+      FROM task_questions q JOIN comments c ON c.id = q.id WHERE q.task_id = ? AND q.answer_id IS NULL ORDER BY c.rowid`),
+    ask: db.prepare('INSERT INTO task_questions (id, task_id, member_id, member_name) VALUES (?, ?, ?, ?)'),
+    askSomeoneElse: db.prepare('UPDATE task_questions SET member_id = ?, member_name = ? WHERE id = ?'),
+    answerQuestion: db.prepare('UPDATE task_questions SET answer_id = ? WHERE id = ?'),
+    closeQuestion: db.prepare('UPDATE comments SET resolved = 1 WHERE id = ?'),
+    closeQuestions: db.prepare('UPDATE comments SET resolved = 1 WHERE id IN (SELECT id FROM task_questions WHERE task_id = ?)'),
+    dropQuestions: db.prepare('DELETE FROM task_questions WHERE task_id = ?'),
     clearOfClaim: db.prepare("DELETE FROM task_waits WHERE task_id = ? AND kind IN ('question', 'answered')"),
     listFor: db.prepare(`
-      SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, COUNT(*) OVER () AS total
+      SELECT t.id, t.title, t.number, t.space_id, s.key AS space_key, s.name AS space_name, ${WAIT_COLUMNS}, q.id AS asked_id, COUNT(*) OVER () AS total
       FROM task_waits tw JOIN tasks t ON t.id = tw.task_id JOIN spaces s ON s.id = t.space_id
-      WHERE (tw.member_id = @memberId OR (@isPerson = 1 AND tw.member_id IS NULL AND NOT ${FOR_PROCESS}))
+        LEFT JOIN task_questions q ON q.task_id = tw.task_id AND q.answer_id IS NULL
+        LEFT JOIN comments qc ON qc.id = q.id
+      WHERE (IIF(q.id IS NULL, tw.member_id, q.member_id) = @memberId
+          OR (@isPerson = 1 AND IIF(q.id IS NULL, tw.member_id, q.member_id) IS NULL AND NOT ${FOR_PROCESS}))
         AND (@isPerson = 1 OR tw.from_id <> @memberId OR tw.kind IN ('answered', 'returned'))
         AND (NOT ${IS_FOR_AN_AGENT} OR CASE @isPerson WHEN 1 THEN tw.created_at <= @lateSince ELSE ${IS_ITS_TURN} END)
         AND t.space_id IN (SELECT value FROM json_each(@spaceIds))
-      ORDER BY tw.created_at, t.rowid LIMIT @limit`),
+      ORDER BY COALESCE(qc.created_at, tw.created_at), t.rowid, qc.rowid LIMIT @limit`),
   };
 
   const get = (taskId) => {
@@ -232,27 +288,57 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   };
 
   /**
-   * Whom an issue waits for from now on, in place of what it waited for: a question it had is over.
+   * Whom an issue waits for from now on, in place of what it waited for.
    *
    * @param {string} taskId
    * @param {'review'|'question'|'answered'|'returned'} kind
    * @param {{ member: object|null, from: object, text?: string|null, questionId?: string|null }} wait - Two sides
    *   (asSide), and the comment that asks, for a question or its answer.
    */
-  function set(taskId, kind, { member, from, text, questionId = null }) {
-    stmts.closeQuestion.run(taskId);
+  function set(taskId, kind, { member, from, text, questionId = null, since = new Date().toISOString() }) {
     stmts.set.run({
       taskId, kind,
       memberId: member?.id ?? null, memberName: member?.name ?? null, memberHarness: member?.agent?.harness ?? null, memberLabel: member?.agent?.label ?? null,
       fromId: from.id, fromName: from.name, fromHarness: from.agent?.harness ?? null, fromLabel: from.agent?.label ?? null,
-      text: text ? short(text) : null, questionId, now: new Date().toISOString(),
+      text: text ? short(text) : null, questionId, now: since,
     });
     if (kind === 'review') stmts.setDueReview.run(taskId, member.id, member.name, from.id);
   }
 
-  /** The claim of the agent that asked ended, or it went on. What it asked stays as a comment. */
+  /** What an agent asked and has no answer yet, what has waited longest first. */
+  const openQuestions = (taskId) => stmts.openQuestions.all(taskId).map(questionOf);
+
+  /** The issue waits for the answer to the question that has waited longest. */
+  function waitForAnswer(taskId, from) {
+    const [{ id, member, text, since }] = openQuestions(taskId);
+    set(taskId, 'question', { member, from, text, questionId: id, since });
+  }
+
+  /**
+   * An agent asks something, besides what it asked before. The same words again are the same
+   * question, for whom it names now.
+   *
+   * @param {{ id: string, name: string, worker: object }} who
+   * @param {{ text: string, member: { id: string, name: string }|null }} question - No member, any person.
+   */
+  function ask(spaceId, taskId, who, { text, member }) {
+    const asked = openQuestions(taskId).find((question) => question.text === text)?.id;
+    if (asked) stmts.askSomeoneElse.run(member?.id ?? null, member?.name ?? null, asked);
+    else stmts.ask.run(comment(spaceId, taskId, who, text, { type: 'question' }), taskId, member?.id ?? null, member?.name ?? null);
+    waitForAnswer(taskId, asSide(who, who.worker));
+  }
+
+  /** An agent waits for something to finish. If someone still has to answer it, that is what the issue waits for. */
+  function waitForProcess(taskId, { from, text }) {
+    if (openQuestions(taskId).length > 0) return;
+    stmts.dropQuestions.run(taskId);
+    set(taskId, 'question', { member: PROCESS, from, text });
+  }
+
+  /** The claim of the agent that asked ended, or it went on. What it asked stays as comments. */
   function endWithClaim(taskId) {
-    stmts.closeQuestion.run(taskId);
+    stmts.closeQuestions.run(taskId);
+    stmts.dropQuestions.run(taskId);
     stmts.clearOfClaim.run(taskId);
   }
 
@@ -363,28 +449,55 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   }
 
   /**
+   * Which question of an issue someone answers: the one they say, or the only one they may.
+   *
+   * @returns {{ question: object }|{ error: object }}
+   */
+  function questionToAnswer(taskId, wait, who, questionId) {
+    const open = openQuestions(taskId);
+    const problemOf = (question) => answerProblem({ ...wait, member: question.member }, who);
+    const asked = questionId ? open.filter((question) => question.id === questionId) : open;
+    if (asked.length === 0) return fail('NOT_WAITING', 'That question is already answered, or its agent went on without an answer.');
+    const theirs = asked.filter((question) => !problemOf(question));
+    if (theirs.length === 1) return { question: theirs[0] };
+    if (theirs.length === 0) return { error: problemOf(asked[0]) };
+    return fail('WHICH_QUESTION', `This issue waits for ${theirs.length} answers. Nothing was done. Give questionId, one at a time: ${theirs.map(({ id, text }) => `${id} («${short(text)}»)`).join(', ')}.`);
+  }
+
+  /** The agent goes on once it has every answer: until then, the issue waits for the next one. */
+  function answerQuestion(spaceId, taskId, wait, who, question, text) {
+    stmts.answerQuestion.run(comment(spaceId, taskId, who, text, { type: 'answer', parentId: question.id }), question.id);
+    stmts.closeQuestion.run(question.id);
+    if (openQuestions(taskId).length > 0) waitForAnswer(taskId, wait.from);
+    else set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text, questionId: question.id });
+  }
+
+  /**
    * Answer what an issue waits for. A review: approved, and it is done, or not, and it goes back
    * to do with the reason. A question: the text is the answer.
    *
    * @param {{ id: string, name: string, isAdmin: boolean, worker: object|null }} who
-   * @param {{ approved?: boolean, text?: string }} answer
+   * @param {{ approved?: boolean, text?: string, questionId?: string }} answer - questionId, with several to answer.
    */
-  function answer(spaceId, taskId, who, { approved, text }) {
+  function answer(spaceId, taskId, who, { approved, text, questionId }) {
     return db.transaction(() => {
       if (!getTask(spaceId, taskId)) return fail('TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
       const wait = get(taskId);
       if (!['review', 'question', 'process'].includes(wait?.kind)) {
         return fail('NOT_WAITING', wait ? `This issue is already answered: now it is ${sideName(wait.member)}'s turn.` : 'This issue waits for no answer.');
       }
-      const problem = answerProblem(wait, who);
-      if (problem) return fail(problem.code, problem.message);
+      const { question, error } = wait.kind === 'question' ? questionToAnswer(taskId, wait, who, questionId) : { error: answerProblem(wait, who) };
+      if (error) return { error };
       const by = { actor: who.name, actorMeta: who.worker };
 
       if (wait.kind !== 'review') {
         if (!text) return fail('VALIDATION_ERROR', 'text is required: your answer.');
-        comment(spaceId, taskId, who, text, wait.questionId && { type: 'answer', parentId: wait.questionId });
         recordHistory(taskId, who.name, 'answered', sideName(wait.from), short(text), who.worker);
-        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text, questionId: wait.questionId });
+        if (question) answerQuestion(spaceId, taskId, wait, who, question, text);
+        else {
+          comment(spaceId, taskId, who, text);
+          set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text });
+        }
         return { task: getTask(spaceId, taskId) };
       }
 
@@ -404,7 +517,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   }
 
   /**
-   * All that waits for someone, across these spaces, what has waited longest first. Not, for an
+   * All that waits for someone, across these spaces, what has waited longest first: each question
+   * on its own, though they are of the same issue. Not, for an
    * agent, what its own member asked for: only the person may answer that; nor what is for another
    * agent of theirs. For a person, what is for an agent of theirs only once it is late.
    *
@@ -421,12 +535,12 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       total: rows[0]?.total ?? 0,
       waiting: rows.map((row) => ({
         id: row.id, key: `${row.space_key}-${row.number}`, title: row.title,
-        spaceId: row.space_id, spaceName: row.space_name, ...waitOf(row),
+        spaceId: row.space_id, spaceName: row.space_name, ...(row.asked_id ? waitForOne(waitOf(row), row.asked_id) : waitOf(row)),
       })),
     };
   }
 
-  return { get, set, comment, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, dueReviewer, approvalProblem, answer, listFor };
+  return { get, set, comment, ask, waitForProcess, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, dueReviewer, approvalProblem, answer, listFor };
 }
 
 module.exports = {

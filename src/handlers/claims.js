@@ -11,7 +11,8 @@
  *   POST   …/tasks/:id/block     { reason, waitsFor? }: the name of a person or bot of the team, or «process»
  *   POST   …/tasks/:id/submit    { prUrl?, summary?, reviewer? }: one of the first two at least.
  *                                A person asks for the review of an issue with { reviewer, summary? }
- *   POST   …/tasks/:id/answer    { approved?, text? }: from whoever it waits for, person or agent
+ *   POST   …/tasks/:id/answer    { approved?, text?, questionId? }: from whoever it waits for, person or agent;
+ *                                questionId when several questions of the issue are theirs to answer
  *   DELETE …/tasks/:id/claim     { reason? }
  *
  * Each answers with the issue. A server without accounts, which tests start, takes the
@@ -27,7 +28,7 @@ const SHORT_MAX = 200;
 const URL_MAX = 2048;
 
 const STATUS_OF = {
-  TASK_NOT_FOUND: 404, CLAIMED: 409, NOT_CLAIMED: 409, NOT_CLAIMABLE: 409, NOT_REVIEWABLE: 409, NOT_WAITING: 409, REVIEWER_KEPT: 409,
+  TASK_NOT_FOUND: 404, CLAIMED: 409, NOT_CLAIMED: 409, NOT_CLAIMABLE: 409, NOT_REVIEWABLE: 409, NOT_WAITING: 409, REVIEWER_KEPT: 409, WHICH_QUESTION: 409,
   NOT_YOURS_TO_ANSWER: 403, OWN_WORK: 403,
 };
 
@@ -157,12 +158,12 @@ function createClaimHandlers({ store, spaceId, present }) {
   }
 
   async function handleAnswer(req, res, taskId) {
-    const body = await readTexts(req, res, [['text', TEXT_MAX]]);
+    const body = await readTexts(req, res, [['text', TEXT_MAX], ['questionId', SHORT_MAX]]);
     if (!body) return;
     if (body.approved !== undefined && typeof body.approved !== 'boolean') {
       return sendError(res, 400, 'VALIDATION_ERROR', 'approved must be true or false');
     }
-    reply(res, store.answerWait(spaceId, taskId, readMember(req, body), { approved: body.approved, text: body.text?.trim() || undefined }));
+    reply(res, store.answerWait(spaceId, taskId, readMember(req, body), { approved: body.approved, text: body.text?.trim() || undefined, questionId: body.questionId || undefined }));
   }
 
   /** The agent that holds the issue, or a member or an admin who frees it. */

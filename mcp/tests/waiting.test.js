@@ -140,6 +140,27 @@ describe('two bots', () => {
     assert.equal((await later('kanban_submit_task', { id, spaceId, summary: 'Served on 8901' })).data.category, 'done', 'without a reviewer, done as before');
   });
 
+  it('several questions at once: each is answered by its id, and all the answers come together', async () => {
+    const iris = await session('Iris');
+    const { data: { key: id } } = await iris('kanban_create_task', { title: 'Two doubts', type: 'chore', spaceId });
+    await iris('kanban_claim_task', { id, spaceId });
+    for (const reason of ['Which port?', 'Which host?']) await iris('kanban_block_task', { id, spaceId, reason, waitsFor: 'Hefesto' });
+
+    const hefesto = await session('Hefesto');
+    assert.deepEqual((await hefesto('kanban_list_spaces')).also, ['1 issue waits for you in Prism: call kanban_waiting_for_me.'], 'one issue');
+    const { waiting } = (await hefesto('kanban_waiting_for_me')).data;
+    assert.deepEqual(waiting.map((w) => [w.key, w.text]), [[id, 'Which port?'], [id, 'Which host?']]);
+    assert.match((await hefesto('kanban_answer_task', { id, spaceId, text: '8901' })).error, /WHICH_QUESTION/);
+    await hefesto('kanban_answer_task', { id, spaceId, text: 'spark', questionId: waiting[1].questionId });
+    assert.deepEqual((await iris('kanban_list_spaces')).also, [], 'one is missing');
+    await hefesto('kanban_answer_task', { id, spaceId, text: '8901', questionId: waiting[0].questionId });
+
+    const [told] = (await iris('kanban_waiting_for_me')).data.waiting;
+    assert.deepEqual([told.kind, told.answers, told.text], ['answered', [{ question: 'Which port?', answer: '8901', from: 'Hefesto' }, { question: 'Which host?', answer: 'spark', from: 'Hefesto' }], undefined]);
+    assert.match(told.next, /in answers.*kanban_report_progress/);
+    await iris('kanban_submit_task', { id, spaceId, summary: 'spark:8901' });
+  });
+
   it('what comes later is said too, once each; what was read in the list is not', async () => {
     const iris = await session('Iris');
     const hefesto = await session('Hefesto');
