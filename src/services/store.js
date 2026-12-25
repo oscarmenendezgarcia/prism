@@ -2168,7 +2168,7 @@ function createStore(dataDir) {
 
   const artifacts = createArtifacts({ db, getTask, recordHistory });
   const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory });
-  const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory, waits });
+  const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits });
 
   return {
     // Space

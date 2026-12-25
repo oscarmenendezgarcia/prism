@@ -18,11 +18,11 @@
 
 'use strict';
 
-const crypto = require('crypto');
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
 const { harnessOfIssue } = require('../utils/agents');
 const { asSystem } = require('../utils/requestActor');
 const { leaseMs } = require('../utils/lease');
+const { PROCESS } = require('../utils/teammates');
 const { asSide, short } = require('./waits');
 
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
@@ -40,11 +40,10 @@ function pullRequestOf(url) {
  * @param {Function} deps.getStatuses
  * @param {Function} deps.moveTask
  * @param {Function} deps.updateTask
- * @param {Function} deps.addComment
  * @param {Function} deps.recordHistory
  * @param {ReturnType<import('./waits').createWaits>} deps.waits
  */
-function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComment, recordHistory, waits }) {
+function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits }) {
   const stmts = {
     get:      db.prepare('SELECT * FROM task_claims WHERE task_id = ?'),
     expired:  db.prepare("SELECT * FROM task_claims WHERE expires_at <= ? AND state != 'blocked'"),
@@ -237,14 +236,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
     })();
   }
 
-  function note(spaceId, taskId, worker, claim, text) {
-    const comment = {
-      id: crypto.randomUUID(), author: worker.member.name, text, type: 'note', resolved: false,
-      createdAt: new Date().toISOString(), worker: withMeta(claim, worker),
-    };
-    if (!String(worker.member.id).startsWith('local:')) comment.authorId = worker.member.id;
-    addComment(spaceId, taskId, comment);
-  }
+  /** What the agent that holds an issue says, kept as a comment on it. */
+  const comment = (spaceId, taskId, worker, claim, text, as) => waits.comment(spaceId, taskId, { ...worker.member, worker: withMeta(claim, worker) }, text, as);
 
   /** A note on how it goes. A blocked agent is working again after one. */
   function progress(spaceId, taskId, worker, text) {
@@ -256,7 +249,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const { now, expiresAt } = times();
       stmts.progressed.run(short(text), now, now, expiresAt, taskId);
       waits.endWithClaim(taskId);
-      note(spaceId, taskId, worker, own.claim, text);
+      comment(spaceId, taskId, worker, own.claim, text);
       recordHistory(taskId, worker.member.name, 'progress', null, short(text), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();
@@ -276,7 +269,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
-      waits.set(taskId, 'question', { member: waitsFor, from: asSide(worker.member, worker), text: reason });
+      const questionId = waitsFor === PROCESS ? null : comment(spaceId, taskId, worker, own.claim, reason, { type: 'question' });
+      waits.set(taskId, 'question', { member: waitsFor, from: asSide(worker.member, worker), text: reason, questionId });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();
@@ -318,7 +312,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       if (own.error) return { error: own.error };
       const meta = withMeta(own.claim, worker);
       const actor = worker.member.name;
-      if (summary) note(spaceId, taskId, worker, own.claim, summary);
+      if (summary) comment(spaceId, taskId, worker, own.claim, summary);
       handIn(own.claim, { actor, meta, prUrl });
       if (reviewer) return putInReview(spaceId, taskId, { reviewer, from: asSide(worker.member, worker), text: summary, actor, meta });
       const statuses = getStatuses(spaceId);
@@ -347,7 +341,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, addComme
       const problem = waitingFor?.from.id !== member.id && waits.approvalProblem(taskId, member);
       if (problem) return fail(problem.code, problem.message);
       const delivered = isWorkOver(task, getStatuses(spaceId)) ? waitingFor?.from ?? (lastWorker && asSide(lastWorker.member, lastWorker)) : null;
-      if (summary) waits.note(spaceId, taskId, member, summary);
+      if (summary) waits.comment(spaceId, taskId, member, summary);
       return putInReview(spaceId, taskId, { reviewer, from: delivered ?? asSide(member), text: summary ?? waitingFor?.text, actor: member.name });
     })();
   }
