@@ -238,11 +238,11 @@ describe('Notifications', () => {
 
   it('says which agent asks, and which of yours did not pick up what is for it', () => {
     const from = { ...IRIS, agent: HERMES };
-    useWaitingStore.setState({ issues: [{ ...issue, from }, { ...issue, id: 't2', kind: 'question', from }, { ...issue, ...sentBack('late'), id: 't3' }, { ...issue, id: 't4', kind: 'question' }], total: 4 });
+    useWaitingStore.setState({ issues: [{ ...issue, from }, { ...issue, id: 't2', kind: 'question', from }, { ...issue, ...sentBack('late'), id: 't3' }, { ...issue, ...sentBack('gone'), id: 't4' }, { ...issue, id: 't5', kind: 'question' }], total: 5 });
     render(<Notifications />);
     fireEvent.click(bell());
     const rows = screen.getAllByTestId('notification').map((row) => row.textContent);
-    for (const [i, text] of ['Hermes · Iris asks for your review', 'Hermes · Iris asks', 'Hermes has not picked it up', 'Iris asks'].entries()) expect(rows[i]).toMatch(new RegExp(`^${text}just now`));
+    for (const [i, text] of ['Hermes · Iris asks for your review', 'Hermes · Iris asks', 'Hermes has not picked it up', 'Hermes has no agent token left', 'Iris asks'].entries()) expect(rows[i]).toMatch(new RegExp(`^${text}just now`));
   });
 
   it('has no number when nothing waits, and says so', () => {

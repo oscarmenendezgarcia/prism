@@ -24,7 +24,11 @@ function askedBy(issue: WaitingIssue, me: User | null | undefined): string {
   switch (issue.kind) {
     case 'review': return `${sideName(issue.from)} asks for your review`;
     case 'question': return `${sideName(issue.from)} asks`;
-    default: return issue.member?.agent ? `${issue.member.agent.name} has not picked it up` : waitLead(issue, me);
+    default: {
+      const agent = issue.member?.agent;
+      if (!agent) return waitLead(issue, me);
+      return agent.turn === 'gone' ? `${agent.name} has no agent token left` : `${agent.name} has not picked it up`;
+    }
   }
 }
 
