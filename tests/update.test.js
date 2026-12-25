@@ -2,8 +2,8 @@
 
 /**
  * Tests for bin/update.js (`prism update`): installs from the installed
- * version's channel (`next` for a prerelease, `latest` otherwise) and never
- * downgrades.
+ * version's channel (the newest of `next` and `latest` for a prerelease, only
+ * `latest` otherwise) and never downgrades.
  */
 
 const { describe, test } = require('node:test');
@@ -59,11 +59,14 @@ async function runUpdateWith({ installed, registry, runningServerPid = () => nul
 }
 
 describe('prism update', () => {
-  test('a beta install updates from next', async (t) => {
+  test('a beta install looks at next and latest', async (t) => {
     const { code, urls, spawns, out } = await runUpdate('2.0.0-beta.1', '2.0.0-beta.2', t);
 
     assert.equal(code, 0);
-    assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/next']);
+    assert.deepEqual(urls, [
+      'https://registry.npmjs.org/prism-kanban/next',
+      'https://registry.npmjs.org/prism-kanban/latest',
+    ]);
     assert.deepEqual(spawns, [['npm', 'install', '-g', 'prism-kanban@2.0.0-beta.2']]);
     assert.match(out, /v2\.0\.0-beta\.1 → v2\.0\.0-beta\.2/);
   });
@@ -88,9 +91,8 @@ describe('prism update', () => {
     assert.deepEqual(spawns, []);
   });
 
-  // The case the whole branch exists for: 1.7.1 is installed, 2.0.0-beta.1 is
-  // published on `next`. Prism must not take anyone there — 2.0 starts on a
-  // clean database — and must not pretend nothing is coming either.
+  // Prism must not take a release onto a beta, and must not pretend nothing is
+  // coming either.
   test('a 1.x install is not pushed onto the 2.0 beta, and is told of it', async (t) => {
     const urls = [];
     const { spawns, out } = await runUpdate(
@@ -115,20 +117,43 @@ describe('prism update', () => {
     assert.doesNotMatch(out, /\[y\/N\]/, 'there is nothing to confirm');
   });
 
-  test('a beta install is told when the release has gone past it', async (t) => {
-    const { spawns, out } = await runUpdate(
+  test('a beta install takes the release that has gone past it', async (t) => {
+    const { spawns } = await runUpdate(
       '2.0.0-beta.2', registryByTag({ latest: '2.0.0', next: '2.0.0-beta.2' }), t);
 
-    assert.deepEqual(spawns, []);
-    assert.match(out, /already up to date \(v2\.0\.0-beta\.2\)/);
-    assert.match(out, /npm install -g prism-kanban@latest/);
+    assert.deepEqual(spawns, [['npm', 'install', '-g', 'prism-kanban@2.0.0']]);
   });
 
-  test('a beta install only ever installs from next', async (t) => {
+  // While 2.0 is in beta, betas are on `latest` too: one forgotten on `next`
+  // must not leave everyone without updates.
+  test('a beta install takes a newer beta that is only on latest', async (t) => {
     const { spawns } = await runUpdate(
-      '2.0.0-beta.1', registryByTag({ latest: '2.0.0', next: '2.0.0-beta.2' }), t);
+      '2.0.0-beta.2', registryByTag({ latest: '2.0.0-beta.3', next: '2.0.0-beta.2' }), t);
+
+    assert.deepEqual(spawns, [['npm', 'install', '-g', 'prism-kanban@2.0.0-beta.3']]);
+  });
+
+  test('a beta install is not taken back to an older release on latest', async (t) => {
+    const { spawns, out } = await runUpdate(
+      '2.0.0-beta.1', registryByTag({ latest: '1.7.1', next: '2.0.0-beta.1' }), t);
+
+    assert.deepEqual(spawns, []);
+    assert.match(out, /already up to date \(v2\.0\.0-beta\.1\)/);
+  });
+
+  test('a beta install updates with one of the two tags missing', async (t) => {
+    const { spawns } = await runUpdate(
+      '2.0.0-beta.1', registryByTag({ latest: '2.0.0-beta.2' }), t);
 
     assert.deepEqual(spawns, [['npm', 'install', '-g', 'prism-kanban@2.0.0-beta.2']]);
+  });
+
+  test('with no tag that answers, it says so and fails', async (t) => {
+    const { code, spawns, out } = await runUpdate('2.0.0-beta.1', registryByTag({}), t);
+
+    assert.equal(code, 1);
+    assert.deepEqual(spawns, []);
+    assert.match(out, /could not fetch/);
   });
 
   test('a release install only ever installs from latest', async (t) => {
@@ -145,9 +170,7 @@ describe('prism update', () => {
     assert.equal(spawns[0][3], 'prism-kanban@1.7.5');
   });
 
-  test('a 1.x install is not updated onto a prerelease mislabeled as latest', async (t) => {
-    // `npm publish` without `--tag next` moves latest to a beta. The install base
-    // of 1.7 must not be carried onto a 2.0 that starts on an empty database.
+  test('a release install is not updated onto a prerelease on latest', async (t) => {
     const { code, spawns, out } = await runUpdate('1.7.1', '2.0.0-beta.1', t);
 
     assert.equal(code, 0);

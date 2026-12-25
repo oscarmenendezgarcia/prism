@@ -1,5 +1,5 @@
 # Prism 2.0 from this checkout. With the published image instead of building it:
-#   image: ghcr.io/oscarmenendezgarcia/prism:next
+#   image: ghcr.io/oscarmenendezgarcia/prism
 # The first run prints a link to create the admin account: see `docker compose logs`.
 services:
   prism:

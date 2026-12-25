@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# install.sh — Prism Kanban one-liner installer
+# install.sh — Prism one-liner installer
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
@@ -7,7 +7,7 @@
 # Pass extra args to `prism init` via sh -s:
 #   curl -fsSL .../install.sh | sh -s -- --data-dir /custom/path --force
 #
-# Requirements: sh (POSIX), curl or wget, internet access
+# Requirements: sh (POSIX), curl or wget, internet access; bash for nvm, if Node.js is missing
 # Node.js >=20 is installed automatically via nvm if missing or outdated.
 
 set -e
@@ -88,15 +88,15 @@ if _need_node; then
   if ! _source_nvm; then
     info "Installing nvm..."
     if command -v curl > /dev/null 2>&1; then
-      curl -fsSL "$NVM_INSTALL_URL" | sh
+      curl -fsSL "$NVM_INSTALL_URL" | bash
     elif command -v wget > /dev/null 2>&1; then
-      wget -qO- "$NVM_INSTALL_URL" | sh
+      wget -qO- "$NVM_INSTALL_URL" | bash
     else
       error "curl or wget is required to install nvm. Please install one and retry."
     fi
 
     # Source nvm for the rest of this script
-    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban@1 && prism init"
+    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban && prism init"
   fi
 
   info "Installing Node.js LTS via nvm..."
@@ -118,8 +118,8 @@ fi
 # Step 3 — Install prism-kanban globally
 # ---------------------------------------------------------------------------
 
-info "Installing prism-kanban 1.x globally (the stable channel)..."
-npm install -g prism-kanban@1
+info "Installing prism-kanban globally..."
+npm install -g prism-kanban@latest
 
 # Verify the CLI is on PATH
 if ! command -v prism > /dev/null 2>&1; then
@@ -156,8 +156,9 @@ prism init "$@"
 
 success "Prism is ready!"
 _print ""
-_print "  ${PRISM_CYAN}Start the server:${PRISM_RESET}  prism start"
-_print "  ${PRISM_CYAN}Open the UI:${PRISM_RESET}       http://localhost:3000"
+_print "  It runs in the background. The link above creates your account."
+_print "  ${PRISM_CYAN}Stop it:${PRISM_RESET}         prism stop${*:+ $*}"
+_print "  ${PRISM_CYAN}Start it again:${PRISM_RESET}  prism init${*:+ $*}"
 _print ""
 _print "  Add nvm to your shell profile to keep Node.js on PATH:"
 _print "  ${PRISM_YELLOW}export NVM_DIR=\"\$HOME/.nvm\" && [ -s \"\$NVM_DIR/nvm.sh\" ] && . \"\$NVM_DIR/nvm.sh\"${PRISM_RESET}"

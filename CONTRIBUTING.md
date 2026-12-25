@@ -9,17 +9,24 @@ Thanks for your interest in contributing.
 
 ## Setup
 
-**Prerequisites:** Node.js ≥ 18 and build tools for `node-pty` (see README).
+**Prerequisites:** Node.js ≥ 20. `better-sqlite3` is compiled when no prebuilt binary fits your
+platform: see [`docs/installation.md`](docs/installation.md#node-gyp-errors-while-installing).
 
 ```bash
 git clone https://github.com/oscarmenendezgarcia/prism.git
 cd prism
-npm install
-cd frontend && npm install && cd ..
-cd mcp && npm install && cd ..
-node server.js &
-cd frontend && npm run dev   # → http://localhost:5173
+npm install                  # also builds the frontend into dist/
+node server.js               # → http://localhost:3000, with its data in ./data
 ```
+
+To work on the frontend, with the server running, in another terminal:
+
+```bash
+cd frontend
+npm run dev                  # → http://localhost:5173, reloads as you edit
+```
+
+How it is built: [`docs/architecture.md`](docs/architecture.md).
 
 ## Making changes
 

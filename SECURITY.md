@@ -5,8 +5,7 @@
 | Version | Supported |
 |---------|-----------|
 | 2.0 (beta) | Yes |
-| 1.7.x | Security fixes only, on the `v1.x` branch |
-| Older | No |
+| 1.x and older | No |
 
 ## Reporting a vulnerability
 
@@ -21,9 +20,8 @@ Say what is affected, how to reproduce it, and the version. You will get an answ
 **Where it listens.** Prism listens on `127.0.0.1` by default. There it refuses requests whose
 `Host` header does not name this machine or a name in `ALLOWED_HOSTS` (against DNS rebinding).
 On any address, it refuses browser requests whose `Origin` is neither same-origin nor in
-`ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or Docker, which publishes
-the port on every interface of the host) exposes the sign-in page to whoever can reach it; put
-it behind HTTPS.
+`ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or a Docker port published
+without `127.0.0.1:`) exposes the sign-in page to whoever can reach it; put it behind HTTPS.
 
 **Accounts.** Apart from signing in, making the first account, and opening an invitation or a
 reset link, every request to the API needs an account. The first account, the admin, is made
@@ -45,7 +43,7 @@ tokens are stored only as SHA-256 hashes: a copy of the database gives no way in
 viewer. No token can manage accounts, invitations or tokens.
 
 **Agent tokens** act as the member who made them, and at most as a member, even when that
-member is an admin. They work only in the spaces chosen for them, and cannot delete issues or
+member is an admin. They work only in the spaces chosen for them (all of that member's, if none is chosen), and cannot delete issues or
 spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and
 tokens (`agentMayRequest`). A viewer's agent token only reads. They expire (30, 90 or 365 days)
 and stop working when their member's account is turned off.
