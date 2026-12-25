@@ -3,8 +3,8 @@
 /**
  * bin/update.js — `prism update` subcommand handler
  *
- * Fetches the version of the installed channel's dist-tag from npm (`next`
- * for a prerelease such as 2.0.0-beta.1, `latest` otherwise), prompts for
+ * Fetches the newest version of the installed channel from npm (the dist-tags
+ * `next` and `latest` for a prerelease, only `latest` otherwise), prompts for
  * confirmation (TTY), then installs exactly that version with
  * `npm install -g prism-kanban@<version>`. The version is the one that was
  * compared, not the tag: a tag may have moved between the check and the
@@ -21,7 +21,7 @@ const os        = require('os');
 const readline  = require('readline');
 const { spawnSync } = require('child_process');
 
-const { distTagFor, fetchLatestVersion, isNewer, offeredTo } = require(path.join(__dirname, 'update-check.js'));
+const { distTagFor, fetchLatestVersion, fetchChannelVersion, isNewer, offeredTo } = require(path.join(__dirname, 'update-check.js'));
 const { readPidFile, isPidAlive } = require(path.join(__dirname, 'stop.js'));
 const { resolveDataDir } = require(path.join(__dirname, '..', 'src', 'utils', 'dataDir.js'));
 const { version: installedVersion } = require(path.join(__dirname, '..', 'package.json'));
@@ -54,31 +54,27 @@ function promptUser(question, inputStream = process.stdin) {
 }
 
 /**
- * When the installed channel has nothing newer, say what the other channel has.
+ * When a release has nothing newer, say what `next` has.
  *
- * `prism update` never crosses channels: a release install is not pushed onto a
- * prerelease, and a beta is not pulled back to a release — 2.0 starts on a clean
- * database, so that step is a person's, taken by hand with npm. But answering
- * only "already up to date" while 2.0.0-beta.1 waits on `next` reads as "nothing
- * is coming", which is how an install base hears the opposite of the truth. So
- * the other version is named, with the command to ask for it, and not installed.
+ * `prism update` does not push a release onto a prerelease: that step is a
+ * person's, taken by hand with npm. But answering only "already up to date" while
+ * a beta waits on `next` reads as "nothing is coming", so it is named, with the
+ * command to ask for it, and not installed.
  *
  * @param {string} installed
- * @param {'latest'|'next'} distTag - the channel the install lives on
  * @param {Function} fetchFn
  */
-async function mentionOtherChannel(installed, distTag, fetchFn) {
-  const other = distTag === 'next' ? 'latest' : 'next';
+async function mentionNext(installed, fetchFn) {
   let version;
   try {
-    version = await fetchLatestVersion(2500, fetchFn, other);
+    version = await fetchLatestVersion(2500, fetchFn, 'next');
   } catch {
     return; // the pointer is a courtesy; the answer above already stands
   }
   if (!version || !isNewer(installed, version)) return;
   process.stdout.write(
-    `v${version} is on the ${other} channel, for those who want it:\n` +
-    `     npm install -g prism-kanban@${other}\n`
+    `v${version} is on the next channel, for those who want it:\n` +
+    `     npm install -g prism-kanban@next\n`
   );
 }
 
@@ -132,7 +128,7 @@ async function run(flags = {}) {
   // 1. Fetch the channel's version (longer timeout for interactive command)
   let latestVersion;
   try {
-    latestVersion = await fetchLatestVersion(5000, fetchFn, distTag);
+    latestVersion = await fetchChannelVersion(installed, 5000, fetchFn);
   } catch {
     process.stderr.write('Error: could not fetch the latest version from npm. Check your connection.\n');
     return exitFn(1);
@@ -142,7 +138,7 @@ async function run(flags = {}) {
   // or points at a prerelease this install has no business taking)
   if (!offeredTo(installed, distTag, latestVersion)) {
     process.stdout.write(`prism is already up to date (v${installed})\n`);
-    await mentionOtherChannel(installed, distTag, fetchFn);
+    if (distTag === 'latest') await mentionNext(installed, fetchFn);
     return exitFn(0);
   }
 

@@ -1,6 +1,6 @@
 # Prism 2.0 — the board, its API and the MCP server. Agents run in their own harness, not here.
 #
-#   docker run -p 3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:next
+#   docker run -p 3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism
 #
 # The first run prints a link to create the admin account (`docker logs`); the code is also in
 # /data/setup-code. Forgot the only admin's password: `docker exec <container> prism reset-password <email>`.

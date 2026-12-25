@@ -5,8 +5,7 @@
 | Version | Supported |
 |---------|-----------|
 | 2.0 (beta) | Yes |
-| 1.7.x | Security fixes only |
-| Older | No |
+| 1.x and older | No |
 
 ## Reporting a vulnerability
 

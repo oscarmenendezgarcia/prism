@@ -15,65 +15,31 @@ How to install Prism, open it from other devices, set it up and keep it up to da
 
 ## Install
 
-**If you use 1.7**, read [Coming from 1.x](#coming-from-1x) first: the commands here open its data and convert it.
+Prism 2.0 is in beta. If you have 1.x, install 2.0 over it with `npm install -g prism-kanban`, because `npx` would
+start the 1.x: 2.0 starts from scratch, and leaves the old database as it was.
 
 Run it once, without installing:
 
 ```bash
-npx prism-kanban@next start      # → http://localhost:3000
+npx prism-kanban start           # → http://localhost:3000
 ```
 
 Or install it:
 
 ```bash
-npm install -g prism-kanban@next
+npm install -g prism-kanban
 prism start                      # → http://localhost:3000, until you press Ctrl-C
 ```
 
 `prism init` starts the server in the background instead, and `prism stop` stops that one.
 
-2.0 is in beta, in the npm channel `next`. Without `@next`, npm installs the stable version, 1.7.
-
 Or with one line, which also installs Node.js if it is missing, and starts Prism in the background:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/v2/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
 ```
 
-With `| sh -s -- --port 3001 --data-dir ~/prism-beta` at the end instead of `| sh`, the installer keeps apart
-from a 1.7. The `prism` command becomes the one of 2.0 all the same.
-
-### Coming from 1.x
-
-2.0 does not run agents or pipelines: agents come to it, with a token. Pipelines, Folio and the
-terminal are gone.
-
-To try it apart, with a clean database and your 1.7 as it is, even running:
-
-```bash
-npx prism-kanban@next start --port 3001 --data-dir ~/prism-beta
-```
-
-Without `--data-dir` it uses the same [data directory](#data-directory) as 1.7, and moves it to 2.0. **Stop 1.7
-before**, or both write to the same database. 2.0 first keeps a copy, `prism.db.before-v2`, and then opens the
-spaces and tasks as issues. 1.x had no accounts, so the first start asks you to create one.
-
-### Going back to 1.7
-
-Stop 2.0, with Ctrl-C or `prism stop`, and put the copy back in its place. If your
-[data directory](#data-directory) is another one, `prism doctor` says which:
-
-```bash
-cd ~/.local/share/prism
-rm -f prism.db-wal prism.db-shm
-mv -i prism.db prism.db.v2
-mv prism.db.before-v2 prism.db
-npm install -g prism-kanban@1
-prism start
-```
-
-Your board is as it was the day you moved to 2.0. What you did in 2.0 stays in `prism.db.v2`, and 1.7 does
-not have it. If you move to 2.0 again, it makes a new copy.
+What you add after `sh -s --` goes to `prism init`, such as `| sh -s -- --port 3001`.
 
 ### First run
 
@@ -115,9 +81,7 @@ order:
 
 A global npm install lands on one of the last two.
 
-`prism.db`, in the same place, is the database of a 1.x. Prism 2 does not convert it, write in it or
-delete it. If yours was made by 2.0.0-beta.1, which used that name too, it is opened where it is and there
-is no `prism-2.db`.
+If yours was made by 2.0.0-beta.1, the file is `prism.db`, and is opened where it is.
 
 The documents and videos of the issues are in that file too, so a copy of it is a copy of everything.
 While Prism runs, make it with SQLite, which also takes what is still in `prism-2.db-wal`:
@@ -157,12 +121,13 @@ token into the user scope of `~/.claude.json`, shared by every Claude Code sessi
 The image, for amd64 and arm64:
 
 ```bash
-docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism:next
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism
 docker logs prism                                   # the first-account link: put localhost where it says <this-machine>
 docker exec prism prism reset-password <email>      # if the only admin forgets theirs
 ```
 
-`:next` follows the betas. `:2`, for every 2.x release, and `:2.0`, only for the fixes of 2.0, come with 2.0.0.
+With no tag it is the newest version. Each version also has its own tag. `:2`, for every 2.x release, and `:2.0`,
+only for the fixes of 2.0, come with 2.0.0.
 
 Or from a clone of the repository, which builds the same image:
 
@@ -227,7 +192,7 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 |----------|---------|---|
 | `PORT` | `3000` | HTTP port (`--port`) |
 | `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
-| `DATA_DIR` | [see above](#data-directory) | Where `prism.db` lives (`--data-dir`) |
+| `DATA_DIR` | [see above](#data-directory) | Where the database lives (`--data-dir`) |
 | `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy. Yours replace the default ones |
 | `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
@@ -259,7 +224,7 @@ prism init --harness <h> --token-file <path> [--url <server url>]   # connect on
 prism reset-password <email>
 prism doctor [--json]                      # Node, git, better-sqlite3, claude (a warning unless PRISM_EXECUTOR=1), data dir, server
 prism doctor --url <server url> --token-file <path>   # the connection of an agent
-prism update                               # the newest of your channel: @next on a beta, else @latest
+prism update                               # the newest version; a release never takes a beta
 prism --version
 prism --help
 ```
@@ -272,11 +237,8 @@ prism --help
 prism update
 ```
 
-It follows the channel installed: a beta follows `@next`, a release `@latest`, and it never
-installs an older version than yours — the version it compared is the one it installs. A release
-is never carried onto a prerelease: that step is yours. When your channel has nothing newer,
-`prism update` tells you what the other channel has and gives the `npm install -g prism-kanban@…`
-to ask for it. Then start Prism again.
+A beta takes the next beta or the release, whichever is newer. A release never takes a beta: `prism update`
+says when there is one, with the command to install it. It never installs an older version than yours. Then start Prism again.
 
 ---
 

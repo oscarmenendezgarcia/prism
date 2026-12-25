@@ -2,9 +2,10 @@
 
 ## [Unreleased]
 
-**Coming from 1.x.** Started in the folder of a 1.x, 2.0 keeps a copy of its database, `prism.db.before-v2`,
-and opens its spaces and tasks as issues. The notes of 2.0.0-beta.1, below, said there was no migration. How
-to try 2.0 apart, and how to go back to 1.7: `docs/installation.md`.
+**2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way
+to bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
+leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did open that file and
+convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
 
 ### Added
 - **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by
@@ -69,6 +70,10 @@ to try 2.0 apart, and how to go back to 1.7: `docs/installation.md`.
   installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
 
 ### Changed
+- **While 2.0 is in beta, the beta is the version of Prism.** `npm install -g prism-kanban` and the Docker
+  image with no tag bring it, and so does `install.sh`. 1.7 gets no more fixes. (PB-63)
+- **A beta looks for updates in `latest` too**, not only in `next`, and takes the newest: another beta, or
+  the release. A release still never takes a beta. (PB-63)
 - **`prism doctor` where `KANBAN_API_URL`, `PRISM_TOKEN` or `PRISM_TOKEN_FILE` is set** checks that
   connection and not the machine, and says so. `--data-dir` keeps it on the machine; `--json` has
   `target`, `connection` or `machine`. (PB-14)
@@ -100,6 +105,8 @@ to try 2.0 apart, and how to go back to 1.7: `docs/installation.md`.
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **`install.sh` works where Node.js is missing.** The installer of nvm has to run with `bash`, and it was
+  given to `sh`. At the end it says how to stop Prism and start it again, with the options it was given. (PB-63)
 - **A port in use stops the start before anything else.** `prism start` opened the database first, and with
   a 1.7 on that port it converted its data under it. Now it says that the port is taken, ends, and makes or
   touches no file. `prism init` says it at once too, and that a 1.x is running in the same folder, where it

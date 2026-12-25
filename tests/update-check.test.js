@@ -2,7 +2,7 @@
 
 /**
  * Tests for bin/update-check.js: the channel follows the installed version
- * (prerelease → npm dist-tag `next`, release → `latest`) and a lower version
+ * (prerelease → the newest of `next` and `latest`, release → `latest`) and a lower version
  * is never offered.
  */
 
@@ -125,14 +125,17 @@ describe('runUpdateCheck', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('a beta install checks next and announces a newer beta', async (t) => {
+  test('a beta install checks next and latest, and announces a newer beta', async (t) => {
     const notices = [];
     t.mock.method(process.stderr, 'write', (msg) => { notices.push(msg); return true; });
     const urls = [];
 
     await runUpdateCheck({ installedVersion: '2.0.0-beta.1', fetchFn: registryReturning('2.0.0-beta.2', urls) });
 
-    assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/next']);
+    assert.deepEqual(urls, [
+      'https://registry.npmjs.org/prism-kanban/next',
+      'https://registry.npmjs.org/prism-kanban/latest',
+    ]);
     assert.equal(notices.length, 1);
     assert.match(notices[0], /v2\.0\.0-beta\.1 → v2\.0\.0-beta\.2/);
   });
@@ -146,11 +149,14 @@ describe('runUpdateCheck', () => {
 
     await runUpdateCheck({ installedVersion: '2.0.0-beta.1', fetchFn: registryReturning('2.0.0-beta.1', urls) });
 
-    assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/next'], 'the latest cache is not reused');
+    assert.deepEqual(urls, [
+      'https://registry.npmjs.org/prism-kanban/next',
+      'https://registry.npmjs.org/prism-kanban/latest',
+    ], 'the latest cache is not reused');
     assert.deepEqual(notices, []);
   });
 
-  test('a 1.x install is never offered the 2.0 beta, whoever put it under latest', async (t) => {
+  test('a release install is never offered a beta, though it is on latest', async (t) => {
     const notices = [];
     t.mock.method(process.stderr, 'write', (msg) => { notices.push(msg); return true; });
     const urls = [];
@@ -158,7 +164,7 @@ describe('runUpdateCheck', () => {
     await runUpdateCheck({ installedVersion: '1.7.1', fetchFn: registryReturning('2.0.0-beta.1', urls) });
 
     assert.deepEqual(urls, ['https://registry.npmjs.org/prism-kanban/latest']);
-    assert.deepEqual(notices, [], 'a release that starts on a clean database is never pushed by a notice');
+    assert.deepEqual(notices, [], 'a release stays on releases');
   });
 
   test('never announces a lower version', async (t) => {

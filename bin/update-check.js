@@ -6,13 +6,15 @@
  * Compares the installed version of prism-kanban against the npm registry
  * and prints a notice to stderr if a newer version is available.
  *
- * The channel follows the installed version: a prerelease (2.0.0-beta.1)
- * checks the npm dist-tag `next`, any other version checks `latest`.
+ * The channel follows the installed version: a prerelease (2.0.0-beta.1) takes
+ * the newest of the npm dist-tags `next` and `latest`, since a beta may be on
+ * both, and any other version checks `latest`.
  *
  * Public API:
  *   scheduleUpdateCheck(flags)                 — fire-and-forget, never await
  *   distTagFor(version)                        — 'next' for a prerelease, else 'latest'
- *   fetchLatestVersion(timeoutMs?, fetchFn?, distTag?) — exported for reuse by update.js
+ *   fetchLatestVersion(timeoutMs?, fetchFn?, distTag?) — the version of one dist-tag
+ *   fetchChannelVersion(version, timeoutMs?, fetchFn?) — the newest an install may take
  *   isNewer(installed, candidate)              — semver comparison, prerelease included
  *   getCachePath()                             — returns absolute path to cache file
  */
@@ -113,10 +115,9 @@ function isPrerelease(version) {
 
 /**
  * The one rule of the channels: a prerelease is only ever offered to someone
- * already living on `next`. npm's `latest` is a pointer a person moves by hand,
- * and `npm publish` without `--tag next` moves it to a beta — a 1.x install must
- * never be walked onto a release that starts on a clean database by a notice it
- * did not ask for, nor by the `prism update` that notice tells them to run.
+ * already on one. npm's `latest` is a pointer a person moves by hand, and while
+ * 2.0 is in beta it points to a beta: whoever has a release stays on releases.
+ * (1.7.1 runs its own code, and does offer whatever `latest` points to.)
  *
  * @param {string} installed
  * @param {'latest'|'next'} distTag - the channel the install updates from
@@ -154,6 +155,24 @@ async function fetchLatestVersion(timeoutMs = 2500, fetchFn = globalThis.fetch, 
 
   // Cleared so a finished check does not hold the process open until the timeout.
   return Promise.race([fetchPromise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The newest version on the channel of an install. A prerelease looks at `latest`
+ * too: a beta published only there, or the release that ends the betas, would
+ * otherwise never be announced to who has a beta. One tag that fails is ignored.
+ *
+ * @param {string} installed
+ * @param {number} [timeoutMs]
+ * @param {Function} [fetchFn]
+ * @returns {Promise<string>}
+ */
+async function fetchChannelVersion(installed, timeoutMs, fetchFn) {
+  const tags = isPrerelease(installed) ? ['next', 'latest'] : ['latest'];
+  const results = await Promise.allSettled(tags.map(tag => fetchLatestVersion(timeoutMs, fetchFn, tag)));
+  const versions = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+  if (versions.length === 0) throw results[0].reason;
+  return versions.reduce((a, b) => (isNewer(a, b) ? b : a));
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +285,7 @@ async function runUpdateCheck(opts = {}) {
     } else {
       // Stale or missing — fetch from npm
       try {
-        latestVersion = await fetchLatestVersion(2500, fetchFn, distTag);
+        latestVersion = await fetchChannelVersion(installed, 2500, fetchFn);
         writeCache(cachePath, latestVersion, distTag);
       } catch {
         // Network timeout or offline — fail silently
@@ -302,6 +321,7 @@ module.exports = {
   scheduleUpdateCheck,
   distTagFor,
   fetchLatestVersion,
+  fetchChannelVersion,
   isNewer,
   isPrerelease,
   offeredTo,

@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
-# install.sh — Prism 2.0 (beta) one-liner installer. The one of 1.x is in the main branch.
+# install.sh — Prism one-liner installer
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/v2/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
 #
 # Pass extra args to `prism init` via sh -s:
 #   curl -fsSL .../install.sh | sh -s -- --data-dir /custom/path --force
@@ -96,7 +96,7 @@ if _need_node; then
     fi
 
     # Source nvm for the rest of this script
-    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban@next && prism init"
+    _source_nvm || error "nvm installed but could not be sourced. Please restart your shell and run: npm install -g prism-kanban && prism init"
   fi
 
   info "Installing Node.js LTS via nvm..."
@@ -118,8 +118,8 @@ fi
 # Step 3 — Install prism-kanban globally
 # ---------------------------------------------------------------------------
 
-info "Installing prism-kanban 2.0 globally (the beta channel)..."
-npm install -g prism-kanban@next
+info "Installing prism-kanban globally..."
+npm install -g prism-kanban@latest
 
 # Verify the CLI is on PATH
 if ! command -v prism > /dev/null 2>&1; then
