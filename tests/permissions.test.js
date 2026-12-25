@@ -165,7 +165,7 @@ describe('what a role does for real', () => {
 
   test('an issue from before accounts can be deleted by an admin only', async () => {
     const issue = (await create(t.member)).json;
-    const db = new (require('better-sqlite3'))(path.join(t.dataDir, 'prism.db'));
+    const db = new (require('better-sqlite3'))(path.join(t.dataDir, 'prism-2.db'));
     db.prepare('UPDATE tasks SET created_by = NULL WHERE id = ?').run(issue.id);
     db.close();
     assert.equal((await t.api('DELETE', `${url}/${issue.id}`, { cookie: t.member.cookie })).status, 403);
@@ -276,7 +276,7 @@ describe('attachments cannot read the server', () => {
     assert.equal((await read('/nonexistent/secret')).status, 403);
     for (const who of [t.member, t.admin]) {
       assert.equal((await read('/etc/hostname', who)).status, 403);
-      assert.equal((await read(path.join(t.dataDir, 'prism.db'), who)).status, 403);
+      assert.equal((await read(path.join(t.dataDir, 'prism-2.db'), who)).status, 403);
     }
   });
 
@@ -327,7 +327,7 @@ describe('a space whose folder holds the data of Prism', () => {
       const setupCode = fs.readFileSync(path.join(root, 'data', 'setup-code'), 'utf8').trim();
       const { cookie } = await call(port, 'POST', '/api/v1/auth/setup', { body: { name: 'Ana', email: 'a@b.c', password: PASSWORD, setupCode } });
       const space = (await call(port, 'POST', '/api/v1/spaces', { cookie, body: { name: 'Self', key: 'SLF', workingDirectory: root } })).json;
-      for (const file of ['prism.db', 'prism.db-wal']) {
+      for (const file of ['prism-2.db', 'prism-2.db-wal']) {
         const issue = (await call(port, 'POST', `/api/v1/spaces/${space.id}/tasks`, { cookie, body: { title: 'x', type: 'chore', attachments: [{ name: 'f', type: 'file', content: path.join(root, 'data', file) }] } })).json;
         assert.equal((await call(port, 'GET', `/api/v1/spaces/${space.id}/tasks/${issue.id}/attachments/0`, { cookie })).status, 403);
       }

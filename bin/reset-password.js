@@ -11,6 +11,7 @@ const path = require('path');
 
 const { createStore }    = require(path.join(__dirname, '..', 'src', 'services', 'store.js'));
 const { resolveDataDir } = require(path.join(__dirname, '..', 'src', 'utils', 'dataDir.js'));
+const { locateDatabase } = require(path.join(__dirname, '..', 'src', 'utils', 'databaseFile.js'));
 
 function run(flags) {
   const email = flags.positional;
@@ -20,7 +21,7 @@ function run(flags) {
   }
 
   const dataDir = flags.dataDir || resolveDataDir({ env: process.env, packageRoot: path.join(__dirname, '..'), homedir: os.homedir() }).path;
-  if (!fs.existsSync(path.join(dataDir, 'prism.db'))) {
+  if (!fs.existsSync(locateDatabase(dataDir).file)) {
     process.stderr.write(`Error: no database in ${dataDir}. Use --data-dir if it is elsewhere.\n`);
     process.exit(1);
   }

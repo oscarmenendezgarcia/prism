@@ -16,7 +16,7 @@
  *
  * Exit codes:
  *   0 — success (some steps may have printed warnings)
- *   1 — fatal error (ensureDataDir failed)
+ *   1 — fatal error (ensureDataDir failed, the port is taken, or a 1.x runs in this data directory)
  *   2 — usage error (invalid --url)
  */
 
@@ -27,6 +27,9 @@ const { spawn } = require('child_process');
 
 const { resolveDataDir } = require(path.join(__dirname, '..', 'src', 'utils', 'dataDir.js'));
 const { readSetupCode, setupUrl } = require(path.join(__dirname, '..', 'src', 'utils', 'setupCode.js'));
+const { locateDatabase, startsFromScratch } = require(path.join(__dirname, '..', 'src', 'utils', 'databaseFile.js'));
+const { resolveAccess } = require(path.join(__dirname, '..', 'src', 'utils', 'access.js'));
+const { isPortTaken, portTakenMessage } = require(path.join(__dirname, '..', 'src', 'utils', 'port.js'));
 const connect = require(path.join(__dirname, 'connect.js'));
 
 // ---------------------------------------------------------------------------
@@ -103,6 +106,17 @@ function atomicWriteJson(filePath, obj, mode) {
 // ---------------------------------------------------------------------------
 
 /**
+ * @param {string} dataDir
+ * @returns {number|null} The live process that prism.pid points to.
+ */
+function runningPid(dataDir) {
+  const pidFile = path.join(dataDir, 'prism.pid');
+  if (!fs.existsSync(pidFile)) return null;
+  const pid = parseInt(fs.readFileSync(pidFile, 'utf8').trim(), 10);
+  return isPidAlive(pid) ? pid : null;
+}
+
+/**
  * Spawns `node server.js` detached from the current process tree.
  * Skips the spawn when a PID file already points to a live process.
  *
@@ -111,16 +125,8 @@ function atomicWriteJson(filePath, obj, mode) {
  * @returns {{ pid: number, started: boolean }}
  */
 function startServer(dataDir, port) {
-  const pidFile = path.join(dataDir, 'prism.pid');
-
-  // Check whether a live server is already running
-  if (fs.existsSync(pidFile)) {
-    const raw = fs.readFileSync(pidFile, 'utf8').trim();
-    const existingPid = parseInt(raw, 10);
-    if (!isNaN(existingPid) && isPidAlive(existingPid)) {
-      return { pid: existingPid, started: false };
-    }
-  }
+  const existingPid = runningPid(dataDir);
+  if (existingPid) return { pid: existingPid, started: false };
 
   // Spawn detached — server outlives the CLI process
   const serverScript = path.join(PACKAGE_ROOT, 'server.js');
@@ -132,7 +138,7 @@ function startServer(dataDir, port) {
   });
   child.unref();
 
-  fs.writeFileSync(pidFile, String(child.pid) + '\n', 'utf8');
+  fs.writeFileSync(path.join(dataDir, 'prism.pid'), String(child.pid) + '\n', 'utf8');
   return { pid: child.pid, started: true };
 }
 
@@ -259,10 +265,24 @@ async function run(flags = {}) {
 
   // ── Step 2: startServer ─────────────────────────────────────────────────
   let serverStarted = false;
+  let oldFile = null;
   if (flags.noStart) {
     log('[init] server     : not started (--no-start)');
   } else {
     try {
+      oldFile = locateDatabase(dataDirPath).oldFile;
+      const pid = runningPid(dataDirPath);
+      // Prism 2 has not started here yet, so what runs is the 1.x.
+      if (pid && oldFile) {
+        console.error(`[init] server     : a Prism 1.x is running here (pid=${pid}). Stop it with \`prism stop\` and run this again, or start Prism 2 next to it with \`prism start --port <n>\`.`);
+        process.exitCode = 1;
+        return;
+      }
+      if (!pid && await isPortTaken(port, resolveAccess({}).host)) {
+        console.error(`[init] server     : ${portTakenMessage(port)}`);
+        process.exitCode = 1;
+        return;
+      }
       const result = startServer(dataDirPath, port);
       serverStarted = result.started;
       if (result.started) {
@@ -281,6 +301,7 @@ async function run(flags = {}) {
     try {
       await waitForServer(port);
       log(`[init] server     : ready on port ${port}`);
+      if (oldFile) log(`[init] data       : ${startsFromScratch(oldFile)}`);
       const setupCode = readSetupCode(dataDirPath);
       if (setupCode) log(`[init] first account: ${setupUrl(setupCode, { loopback: true }, port)}`);
     } catch (err) {

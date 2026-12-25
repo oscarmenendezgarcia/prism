@@ -4,19 +4,13 @@
 process.env.PRISM_EXECUTOR = '1';
 
 /**
- * Issues: keys, statuses, epics and sub-tasks, per-field history, comments in their own
- * table, and the upgrade from tasks with arcs.
+ * Issues: keys, statuses, epics and sub-tasks, per-field history, and comments in their own table.
  */
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const http = require('node:http');
-const Database = require('better-sqlite3');
 
-const { createStore } = require('../src/services/store');
 const { startTestServer } = require('./helpers/server');
 
 describe('issues over HTTP', () => {
@@ -418,158 +412,5 @@ describe('issues over HTTP', () => {
       const board = (await call('GET', `/spaces/${space.id}/tasks`)).json;
       assert.equal(board.todo.find((t) => t.id === made.id).comments[0].text, 'hi');
     });
-  });
-});
-
-describe('upgrade from tasks with arcs', () => {
-  /** A database as the previous version left it. */
-  function oldDatabase(dir) {
-    const db = new Database(path.join(dir, 'prism.db'));
-    db.exec(`
-      CREATE TABLE spaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, working_directory TEXT, pipeline TEXT, project_claude_md TEXT,
-        agent_nicknames TEXT, folio_backend TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, pinned INTEGER NOT NULL DEFAULT 0,
-        pinned_rank INTEGER, stage_models TEXT, hooks TEXT);
-      CREATE TABLE tasks (id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
-        column TEXT NOT NULL CHECK(column IN ('todo','in-progress','done')), title TEXT NOT NULL, type TEXT NOT NULL,
-        description TEXT, assigned TEXT, pipeline TEXT, attachments TEXT, comments TEXT, arc TEXT, created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL, stage_models TEXT, depends_on TEXT, rank REAL DEFAULT 0);
-    `);
-    const space = db.prepare(`INSERT INTO spaces (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`);
-    space.run('s1', 'General', '2026-01-01', '2026-01-01');
-    space.run('s2', 'Géneral Ñu', '2026-01-02', '2026-01-02');
-    space.run('s3', 'Odd comments', '2026-01-03', '2026-01-03');
-    const task = db.prepare(`INSERT INTO tasks (id, space_id, column, title, type, comments, arc, rank, created_at, updated_at, depends_on)
-      VALUES (?, ?, ?, ?, 'feature', ?, ?, ?, ?, ?, ?)`);
-    const comment = JSON.stringify([{ id: 'c1', author: 'Ana', text: 'hello', type: 'question', resolved: true, createdAt: '2026-02-01T00:00:00Z' }]);
-    task.run('t3', 's1', 'done', 'Third', null, 'Billing', 1000, '2026-01-13', '2026-01-13', null);
-    task.run('t1', 's1', 'todo', 'First', comment, 'Billing', 2000, '2026-01-11', '2026-01-11', null);
-    task.run('t2', 's1', 'done', 'Second', '{broken', 'Finished', 3000, '2026-01-12', '2026-01-12', JSON.stringify(['t1']));
-    task.run('t4', 's1', 'todo', 'Fourth', null, null, 4000, '2026-01-14', '2026-01-14', null);
-    task.run('t5', 's2', 'in-progress', 'Other space', null, 'Billing', 1000, '2026-01-15', '2026-01-15', null);
-    for (const [id, odd] of [['o1', '[null]'], ['o2', '[{"text":{"a":1}}]'], ['o3', '{"note":"keep me"}'], ['o4', '["just text"]']]) {
-      task.run(id, 's3', 'todo', id, odd, null, 1000, '2026-01-20', '2026-01-20', null);
-    }
-    task.run('o5', 's3', 'todo', 'o5', '[{"text":"ok","author":true,"parentId":7}]', null, 1000, '2026-01-21', '2026-01-21', null);
-    db.pragma('user_version = 2');
-    db.close();
-  }
-
-  let dir, store;
-
-  before(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-upgrade-'));
-    oldDatabase(dir);
-    store = createStore(dir);
-  });
-
-  after(() => {
-    store.close();
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('keeps a copy of the old database', () => {
-    const copy = new Database(path.join(dir, 'prism.db.before-v3'), { readonly: true });
-    assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 10);
-    assert.equal(copy.pragma('user_version', { simple: true }), 2);
-    copy.close();
-  });
-
-  it('gives each space a key, and each task a number by creation order', () => {
-    assert.equal(store.getSpace('s1').key, 'GEN');
-    assert.equal(store.getSpace('s2').key, 'GN');
-    assert.equal(store.getTask('s1', 't1').key, 'GEN-1');
-    assert.equal(store.getTask('s1', 't2').key, 'GEN-2');
-    assert.equal(store.getTask('s1', 't3').key, 'GEN-3');
-    assert.equal(store.getTask('s1', 't4').key, 'GEN-4');
-  });
-
-  it('turns each arc into an epic of its space, holding its tasks', () => {
-    const epics = store.getAllTasksForSpace('s1').filter((t) => t.type === 'epic');
-    assert.deepEqual(epics.map((e) => e.title).sort(), ['Billing', 'Finished']);
-    const billing = epics.find((e) => e.title === 'Billing');
-    assert.equal(store.getTask('s1', 't1').parentId, billing.id);
-    assert.equal(store.getTask('s1', 't3').parentId, billing.id);
-    assert.equal(store.getTask('s1', 't4').parentId, undefined);
-    assert.equal(store.getTask('s1', 't1').arc, undefined);
-
-    assert.equal(billing.statusId, 'in-progress', 'part done, part to do');
-    assert.equal(epics.find((e) => e.title === 'Finished').statusId, 'done', 'all done');
-    assert.equal(store.getAllTasksForSpace('s2').find((t) => t.type === 'epic').statusId, 'in-progress');
-  });
-
-  it('numbers epics after the tasks and goes on from there', () => {
-    const numbers = store.getAllTasksForSpace('s1').map((t) => t.number).sort((a, b) => a - b);
-    assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6]);
-    const next = { id: 'new', title: 'New', type: 'bug', createdAt: 'x', updatedAt: 'x' };
-    store.insertTask(next, 's1', 'todo');
-    assert.equal(next.key, 'GEN-7');
-  });
-
-  it('keeps status, rank, dependencies and comments', () => {
-    assert.equal(store.getTask('s1', 't3').statusId, 'done');
-    assert.equal(store.getTask('s1', 't1').rank, 2000);
-    assert.deepEqual(store.getTask('s1', 't2').dependsOn, ['t1']);
-    assert.deepEqual(store.getTask('s1', 't1').comments, [
-      { id: 'c1', author: 'Ana', text: 'hello', type: 'question', resolved: true, createdAt: '2026-02-01T00:00:00Z' },
-    ]);
-  });
-
-  it('survives unreadable comments, leaving them in the old column', () => {
-    assert.equal(store.getTask('s1', 't2').comments, undefined);
-    assert.equal(store.getTask('s1', 't2').number, 2);
-    store.close();
-    const raw = new Database(path.join(dir, 'prism.db'), { readonly: true });
-    assert.equal(raw.prepare(`SELECT comments FROM tasks WHERE id = 't2'`).get().comments, '{broken');
-    raw.close();
-    store = createStore(dir);
-  });
-
-  it('leaves comments of an unexpected shape where they were, and starts anyway', () => {
-    store.close();
-    const raw = new Database(path.join(dir, 'prism.db'), { readonly: true });
-    const left = (id) => raw.prepare('SELECT comments FROM tasks WHERE id = ?').get(id).comments;
-    assert.equal(left('o1'), '[null]');
-    assert.equal(left('o2'), '[{"text":{"a":1}}]');
-    assert.equal(left('o3'), '{"note":"keep me"}');
-    assert.equal(left('o4'), '["just text"]');
-    raw.close();
-    store = createStore(dir);
-    assert.equal(store.getTask('s3', 'o3').comments, undefined);
-    const { author, parentId, text } = store.getTask('s3', 'o5').comments[0];
-    assert.deepEqual([author, parentId, text], ['unknown', undefined, 'ok']);
-  });
-
-  it('does not trust an empty backup', () => {
-    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-upgrade-empty-'));
-    oldDatabase(emptyDir);
-    fs.writeFileSync(path.join(emptyDir, 'prism.db.before-v3'), '');
-    createStore(emptyDir).close();
-    assert.ok(fs.statSync(path.join(emptyDir, 'prism.db.before-v3')).size > 0);
-    fs.rmSync(emptyDir, { recursive: true, force: true });
-  });
-
-  it('does nothing the second time', () => {
-    store.close();
-    store = createStore(dir);
-    assert.equal(store.getAllTasksForSpace('s1').filter((t) => t.type === 'epic').length, 2);
-    assert.equal(store.getTask('s1', 't1').comments.length, 1);
-    assert.equal(store.getTask('s1', 't1').key, 'GEN-1');
-  });
-
-  it('rolls back whole if the upgrade fails halfway', () => {
-    const failDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-upgrade-fail-'));
-    oldDatabase(failDir);
-    const db = new Database(path.join(failDir, 'prism.db'));
-    db.exec(`CREATE TRIGGER boom BEFORE UPDATE OF arc ON tasks WHEN new.id = 't5' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
-    db.close();
-
-    assert.throws(() => createStore(failDir), /boom/);
-    const check = new Database(path.join(failDir, 'prism.db'), { readonly: true });
-    assert.equal(check.pragma('user_version', { simple: true }), 2);
-    assert.equal(check.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE type = 'epic'`).get().n, 0);
-    assert.equal(check.prepare(`SELECT arc FROM tasks WHERE id = 't1'`).get().arc, 'Billing');
-    assert.equal(check.prepare(`SELECT COUNT(*) AS n FROM comments`).get().n, 0);
-    check.close();
-    fs.rmSync(failDir, { recursive: true, force: true });
   });
 });

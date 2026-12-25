@@ -42,6 +42,7 @@ const { createApp }          = require('./src/handlers/tasks');
 const { createRouter }       = require('./src/routes');
 const { resolveDataDir }     = require('./src/utils/dataDir');
 const { resolveAccess, allowRequest } = require('./src/utils/access');
+const { portTakenMessage }   = require('./src/utils/port');
 const { createAuth }         = require('./src/handlers/auth');
 const { withRequest }        = require('./src/utils/requestActor');
 const { loadOrCreateSetupCode, removeSetupCode, setupUrl } = require('./src/utils/setupCode');
@@ -64,43 +65,17 @@ const DEFAULT_DATA_DIR = _dataDirResult.path;
 // ---------------------------------------------------------------------------
 
 /**
- * Create and start an HTTP server.
+ * Open the data, and build what answers the requests from it.
  *
- * @param {object}  [options]
- * @param {number}  [options.port]      - Port to listen on. Pass 0 for OS-assigned port.
- * @param {string}  [options.dataDir]   - Absolute path to data directory.
- * @param {boolean} [options.silent]    - Suppress startup log.
- * @param {string}  [options.agentsDir] - Absolute path to agents dir (overrides env/default).
- * @param {string}  [options.host]      - Address to listen on (overrides PRISM_HOST, default 127.0.0.1).
- * @param {boolean} [options.auth]      - False to skip accounts. Only for tests: no flag or env var reaches it.
- * @returns {import('http').Server}
+ * @param {object} args
+ * @param {string} args.dataDir
+ * @param {{ host: string, loopback: boolean }} args.access
+ * @param {object} args.options - As for startServer.
+ * @returns {{ store: object, setupCode: string|null, handle: Function }}
  */
-function startServer(options = {}) {
-  // Resolve the data directory for this invocation.
-  // If options.dataDir is provided (e.g. from CLI --data-dir flag or tests),
-  // honour it directly. Otherwise use the module-level resolved default.
-  let dataDir, dataDirMode;
-  if (options.dataDir) {
-    dataDir     = options.dataDir;
-    dataDirMode = 'env';
-  } else {
-    const resolved = resolveDataDir({
-      env:         process.env,
-      packageRoot: __dirname,
-      homedir:     os.homedir(),
-    });
-    dataDir     = resolved.path;
-    dataDirMode = resolved.mode;
-  }
-
-  const port = options.port !== undefined ? options.port : DEFAULT_PORT;
-
+function openBoard({ dataDir, access, options }) {
   // Ensure the data directory exists before opening the SQLite store.
   fs.mkdirSync(dataDir, { recursive: true });
-
-  if (!options.silent) {
-    console.log(`[startup] data dir: ${dataDir} (mode=${dataDirMode})`);
-  }
 
   // Step 1: Open SQLite store (creates schema on first run).
   let store;
@@ -137,10 +112,7 @@ function startServer(options = {}) {
   // Step 4: Build the main request handler via the router factory.
   const mainRouter = createRouter({ dataDir, store, spaceManager, getApp, evictApp });
 
-  // Step 4b: Tagger startup info — log the configured CLI.
-  // Server start is NOT blocked — tagger is not a core feature (ADR-1 §Consequences).
-  // Step 5: Create and start the HTTP server.
-  const access = resolveAccess({ host: options.host });
+  // Step 5: Accounts.
   // Whoever arrives first must not become the admin, and a proxy on this machine looks like
   // a local visitor. So the first account always asks a code only this server's owner can see.
   const usesAccounts = options.auth !== false;
@@ -159,7 +131,7 @@ function startServer(options = {}) {
   }
 
   // Whatever a request changes knows who asks: the history reads it (utils/requestActor.js).
-  const server = http.createServer((req, res) => withRequest(req, () => {
+  const handle = (req, res) => withRequest(req, () => {
     if (!allowRequest(access, req, res)) return;
     if (!auth.admit(req, res)) return;
     auth.handle(req, res).then((handled) => (handled ? undefined : mainRouter(req, res))).catch((err) => {
@@ -168,9 +140,60 @@ function startServer(options = {}) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) });
       res.end(payload);
     });
-  }));
+  });
 
+  return { store, setupCode, handle };
+}
+
+/**
+ * Create and start an HTTP server.
+ *
+ * @param {object}  [options]
+ * @param {number}  [options.port]      - Port to listen on. Pass 0 for OS-assigned port.
+ * @param {string}  [options.dataDir]   - Absolute path to data directory.
+ * @param {boolean} [options.silent]    - Suppress startup log.
+ * @param {string}  [options.agentsDir] - Absolute path to agents dir (overrides env/default).
+ * @param {string}  [options.host]      - Address to listen on (overrides PRISM_HOST, default 127.0.0.1).
+ * @param {boolean} [options.auth]      - False to skip accounts. Only for tests: no flag or env var reaches it.
+ * @returns {import('http').Server}
+ */
+function startServer(options = {}) {
+  // Resolve the data directory for this invocation.
+  // If options.dataDir is provided (e.g. from CLI --data-dir flag or tests),
+  // honour it directly. Otherwise use the module-level resolved default.
+  let dataDir, dataDirMode;
+  if (options.dataDir) {
+    dataDir     = options.dataDir;
+    dataDirMode = 'env';
+  } else {
+    const resolved = resolveDataDir({
+      env:         process.env,
+      packageRoot: __dirname,
+      homedir:     os.homedir(),
+    });
+    dataDir     = resolved.path;
+    dataDirMode = resolved.mode;
+  }
+
+  const port = options.port !== undefined ? options.port : DEFAULT_PORT;
+
+  const access = resolveAccess({ host: options.host });
+  const server = http.createServer();
+  server._access = access;
+
+  server.once('error', (err) => {
+    console.error(`[startup] ${err.code === 'EADDRINUSE' ? portTakenMessage(port) : `Prism cannot listen on ${access.host}:${port}: ${err.message}`}`);
+    process.exit(1);
+  });
+
+  // The data waits for the port: a server that cannot have it, because another Prism does, opens nothing.
   server.listen(port, access.host, () => {
+    if (!options.silent) console.log(`[startup] data dir: ${dataDir} (mode=${dataDirMode})`);
+    const { store, setupCode, handle } = openBoard({ dataDir, access, options });
+    server.on('request', handle);
+    // For callers (the direct-invocation bootstrap, and tests that need to close it), once it listens.
+    server._store = store;
+
     const boundPort = server.address().port;
 
     // Agents and card moves default to localhost:3000. On another port or address they
@@ -186,12 +209,6 @@ function startServer(options = {}) {
     if (setupCode) console.log(`[startup] Create the first account: ${setupUrl(setupCode, access, boundPort)}`);
     console.log(access.loopback ? `Prism running at http://localhost:${boundPort}` : `Prism listening on ${access.host}:${boundPort}`);
   });
-
-  // Attach the store to the server instance so callers (e.g. the direct-
-  // invocation bootstrap and tests that need to close the DB) can reach it
-  // without breaking the existing `server.once('listening', ...)` pattern.
-  server._store = store;
-  server._access = access;
 
   return server;
 }
@@ -210,7 +227,6 @@ module.exports = { startServer, runServer };
 function runServer(options) {
   const { getActiveProcessCount } = taskRunner;
   const server = startServer(options);
-  const store  = server._store;
 
   // Graceful shutdown: wait up to 30s for active pipeline runs to finish
   // before closing the server. This prevents SIGPIPE killing child processes.
@@ -220,7 +236,7 @@ function runServer(options) {
       console.log('[server] HTTP server closed.');
     });
 
-    try { store.close(); } catch { /* ignore — may already be closed */ }
+    try { server._store?.close(); } catch { /* ignore — may already be closed */ }
     console.log('[server] SQLite store closed.');
 
     const active = typeof getActiveProcessCount === 'function' ? getActiveProcessCount() : 0;

@@ -145,7 +145,7 @@ describe('first run', () => {
   });
 
   test('stores no password or session in the clear, and only its owner can read it', () => {
-    const file = path.join(s.dataDir, 'prism.db');
+    const file = path.join(s.dataDir, 'prism-2.db');
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const db = new (require('better-sqlite3'))(file, { readonly: true });
     const dump = JSON.stringify(db.prepare('SELECT * FROM users').all()) + JSON.stringify(db.prepare('SELECT * FROM sessions').all());
@@ -372,7 +372,7 @@ describe('sessions over time', () => {
       assert.ok(Date.parse(expiresAt) > Date.now() + 29 * 24 * 3600 * 1000);
       assert.deepEqual(store.accounts.sessionFor(token), { user: { ...user, lastSeenAt: store.accounts.getUser(user.id).lastSeenAt }, renewed: false });
 
-      const db = new (require('better-sqlite3'))(path.join(dir, 'prism.db'));
+      const db = new (require('better-sqlite3'))(path.join(dir, 'prism-2.db'));
       const hours = (n) => new Date(Date.now() + n * 3600 * 1000).toISOString();
       db.prepare('UPDATE sessions SET used_at = ?, expires_at = ?').run(hours(-2), hours(1));
       assert.equal(store.accounts.sessionFor(token).renewed, true);
@@ -395,7 +395,7 @@ describe('a session in use', () => {
     const s = await serve();
     try {
       const { cookie } = await setUp(s);
-      const db = new (require('better-sqlite3'))(path.join(s.dataDir, 'prism.db'));
+      const db = new (require('better-sqlite3'))(path.join(s.dataDir, 'prism-2.db'));
       db.prepare('UPDATE sessions SET used_at = ?').run(new Date(Date.now() - 2 * 3600 * 1000).toISOString());
       db.close();
       const res = await s.call('GET', '/api/v1/spaces', { cookie });
@@ -480,7 +480,7 @@ describe('invitations', () => {
 
   test('an expired link does not work', async () => {
     const token = tokenOf(await invite({ email: 'late@example.com', role: 'member' }));
-    const db = new (require('better-sqlite3'))(path.join(s.dataDir, 'prism.db'));
+    const db = new (require('better-sqlite3'))(path.join(s.dataDir, 'prism-2.db'));
     db.prepare(`UPDATE account_links SET expires_at = '2020-01-01T00:00:00.000Z' WHERE email = 'late@example.com'`).run();
     db.close();
     assert.equal((await s.call('GET', `/api/v1/auth/links/${token}`)).status, 404);
@@ -552,42 +552,6 @@ describe('prism reset-password', () => {
       createStore(dir).close();
       assert.throws(() => run('a@b.c', '--data-dir', dir), /no active account/);
       assert.throws(() => run('--data-dir', dir), /Usage/);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('upgrading a database', () => {
-  test('keeps its data, keeps a copy, and adds accounts', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-upgrade-'));
-    try {
-      const first = createStore(dir);
-      first.close();
-      const db = new (require('better-sqlite3'))(path.join(dir, 'prism.db'));
-      db.exec('DROP TABLE account_links; DROP TABLE sessions; DROP TABLE users;');
-      db.pragma('user_version = 3');
-      db.prepare(`UPDATE spaces SET name = 'Kept'`).run();
-      db.close();
-
-      const store = createStore(dir);
-      assert.equal(store.listSpaces().every((sp) => sp.name === 'Kept'), true);
-      assert.equal(store.accounts.hasUsers(), false);
-      store.close();
-      assert.equal(fs.statSync(path.join(dir, 'prism.db.before-v4')).mode & 0o777, 0o600);
-      assert.ok(fs.existsSync(path.join(dir, 'prism.db.before-v4')));
-      const after = new (require('better-sqlite3'))(path.join(dir, 'prism.db'), { readonly: true });
-      assert.equal(after.pragma('user_version', { simple: true }), 5);
-      after.close();
-
-      // A database from a newer version keeps its number, so that going back to it still works.
-      const newer = new (require('better-sqlite3'))(path.join(dir, 'prism.db'));
-      newer.pragma('user_version = 9');
-      newer.close();
-      createStore(dir).close();
-      const again = new (require('better-sqlite3'))(path.join(dir, 'prism.db'), { readonly: true });
-      assert.equal(again.pragma('user_version', { simple: true }), 9);
-      again.close();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

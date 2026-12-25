@@ -824,26 +824,6 @@ describe('task runs', () => {
     assert.equal((await call('GET', '/runs/nope/log')).status, 404);
   });
 
-  test('a run of the pipeline versions ends at startup and stays on record', async () => {
-    const Database = require(path.join(ROOT, 'node_modules', 'better-sqlite3'));
-    await stopServer();
-    const db = new Database(path.join(work, 'data', 'prism.db'));
-    const now = new Date().toISOString();
-    db.prepare('INSERT INTO pipeline_runs (run_id, space_id, task_id, status, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      'old-run', space, 'old-task', 'running',
-      JSON.stringify({ runId: 'old-run', spaceId: space, taskId: 'old-task', status: 'running', stages: ['developer-agent'], stageStatuses: [{ status: 'running', pid: 1 }], createdAt: now, updatedAt: now }),
-      now, now,
-    );
-    db.close();
-    await startServer();
-    const reopened = new Database(path.join(work, 'data', 'prism.db'), { readonly: true });
-    const row = reopened.prepare('SELECT status, data FROM pipeline_runs WHERE run_id = ?').get('old-run');
-    reopened.close();
-    assert.equal(row.status, 'interrupted');
-    assert.deepEqual(JSON.parse(row.data).stages, ['developer-agent']);
-    assert.equal((await call('GET', '/runs/old-run/log')).status, 404, 'nothing here serves it');
-  });
-
   describe('pull requests', () => {
     let remote;
     const ghLog = () => fs.readFileSync(path.join(agentDir, 'gh-log'), 'utf8');

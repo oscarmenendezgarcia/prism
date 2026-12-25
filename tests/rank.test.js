@@ -5,7 +5,7 @@
  *
  * Covers:
  *   - Store: reorderTask, getTasksByStatus ordering, insertTask tail rank,
- *     moveTask tail rank in destination, null on missing task, migration seeding.
+ *     moveTask tail rank in destination, null on missing task, new tasks last.
  *   - HTTP: PATCH /spaces/:spaceId/tasks/:taskId/rank (200, 400s, 404).
  *
  * Run with: node tests/rank.test.js
@@ -302,10 +302,10 @@ async function runTests() {
   });
 
   // =========================================================================
-  // Store: migration seeds ranks from created_at order
+  // Store: new tasks go last
   // =========================================================================
 
-  suite('Store — migration seeds ranks from created_at order');
+  suite('Store — new tasks go last');
 
   await test('tasks inserted in created_at order get ranks 1000, 2000, 3000', async () => {
     const store = createStore(':memory:');
