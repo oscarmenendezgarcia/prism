@@ -140,7 +140,7 @@ function openBoard({ dataDir, access, options }) {
 }
 
 /**
- * Create and start an HTTP server.
+ * Create and start an HTTP server. It opens the data, and has it in `_store`, once it is listening.
  *
  * @param {object}  [options]
  * @param {number}  [options.port]      - Port to listen on. Pass 0 for OS-assigned port.

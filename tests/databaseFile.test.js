@@ -115,7 +115,7 @@ describe('where there was a 1.x', () => {
     assert.deepEqual(files(), ['prism-2.db', 'prism.db']);
   });
 
-  test('the same if it was killed, with its data still in the log', async () => {
+  test('leaves that of one that was killed, with its data still in the log', async () => {
     await killed(await serverOn(OF_1X));
     const read = () => ['prism.db', 'prism.db-wal'].map((name) => fs.readFileSync(inDir(name)));
     const before = read();
@@ -125,7 +125,7 @@ describe('where there was a 1.x', () => {
     assert.deepEqual(read(), before);
   });
 
-  test('the same while it runs, and it goes on with its own', async () => {
+  test('leaves that of one that is running, which goes on with it', async () => {
     const old = await serverOn(OF_1X);
     assert.deepEqual(open((store) => store.upsertSpace(SPACE)).spaces, ['Of 2.0']);
 

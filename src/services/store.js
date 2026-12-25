@@ -22,7 +22,7 @@ const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
-const { SCHEMA_VERSION, locateDatabase, startsFromScratch } = require('../utils/databaseFile');
+const { locateDatabase, startsFromScratch } = require('../utils/databaseFile');
 const { currentActor } = require('../utils/requestActor');
 
 /** Fields of content, where a person changing what an agent set is a correction. Not where an issue is. */
@@ -30,6 +30,9 @@ const CORRECTABLE_FIELDS = new Set(['title', 'description', 'type', 'priority', 
 const { FILTER_JOINS, LAST_ACTIVITY, isFiltering, issueConditions, issueOrder, nextLabels } = require('../utils/issueFilters');
 
 const DEFAULT_PRIORITY = 'medium';
+
+/** Bumped when a version changes what the data means. */
+const SCHEMA_VERSION = 5;
 
 /** A new space's statuses. Their ids stay when renamed: the API and agents use them. */
 const DEFAULT_STATUSES = [
