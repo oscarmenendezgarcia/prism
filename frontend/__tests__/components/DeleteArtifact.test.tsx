@@ -35,7 +35,7 @@ async function askOnPage(detail: ArtifactDetail, origin: ArtifactOrigin = { kind
   useAppStore.getState().openArtifact(detail.id, origin);
   render(<ArtifactPage />);
   fireEvent.click(await screen.findByRole('button', { name: `Delete ${detail.name}` }));
-  if (detail.cards.total === 0) await waitFor(() => expect(confirm()).toBeEnabled());
+  if (detail.cards.total === 0) await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
 }
 
 const NO_CARDS = { tasks: [], done: 0, total: 0 };
@@ -117,7 +117,8 @@ describe('from its page', () => {
     vi.mocked(api.getArtifact).mockRejectedValue(gone);
     fireEvent.click(confirm());
     await waitFor(() => expect(dialog()).toHaveTextContent('Someone has already deleted it.'));
-    expect(confirm()).toBeDisabled();
+    fireEvent.click(confirm());
+    expect(api.deleteArtifact).toHaveBeenCalledTimes(1);
   });
 
   it.each(['member', 'viewer'])('a %s is not offered it', async (role) => {
@@ -138,7 +139,7 @@ describe('from the library', () => {
     render(<ArtifactsView />);
     await ask(WIREFRAME.name);
     expect(useAppStore.getState().artifactPage).toBeNull();
-    await waitFor(() => expect(confirm()).toBeEnabled());
+    await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 0, quota: 1 }));
     fireEvent.click(confirm());
     await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
@@ -150,7 +151,8 @@ describe('from the library', () => {
     render(<ArtifactsView />);
     await ask(REPORT.name);
     await waitFor(() => expect(dialog()).toHaveTextContent('Prism could not check what uses it.'));
-    expect(confirm()).toBeDisabled();
+    fireEvent.click(confirm());
+    expect(api.deleteArtifact).not.toHaveBeenCalled();
   });
 
   it('says so when someone deleted it before', async () => {

@@ -23,6 +23,9 @@ interface DeleteDialogProps {
   children?: React.ReactNode;
 }
 
+// Not disabled while it deletes: the one that was pressed would throw the keyboard out of the dialog.
+const ACTION = 'max-sm:touch-hit aria-disabled:opacity-50 aria-disabled:cursor-wait';
+
 export function DeleteDialog({ open, onClose, title, description, note, onDelete, waits = false, deleting = false, children }: DeleteDialogProps) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -47,11 +50,13 @@ export function DeleteDialog({ open, onClose, title, description, note, onDelete
         {children}
       </ModalBody>
       {/* Under what scrolls, so that they are in sight however much there is to say. */}
-      <div className="flex items-center justify-center gap-3 px-6 pt-2 pb-8">
-        <Button variant={onDelete ? 'ghost' : 'secondary'} className="max-sm:touch-hit" onClick={onClose} disabled={deleting}>{onDelete ? 'Cancel' : 'Close'}</Button>
+      <div className={`flex items-center justify-center gap-3 px-6 ${children ? 'pt-4 pb-6 border-t border-border-subtle' : 'pt-2 pb-8'}`}>
+        <Button variant={onDelete ? 'ghost' : 'secondary'} className={ACTION} onClick={() => { if (!deleting) onClose(); }} aria-disabled={deleting || undefined}>
+          {onDelete ? 'Cancel' : 'Close'}
+        </Button>
         {onDelete && (
-          <Button variant="danger" className="max-sm:touch-hit" onClick={onDelete} disabled={deleting || waits}>
-            {deleting ? 'Deleting...' : 'Delete'}
+          <Button variant="danger" className={ACTION} onClick={() => { if (!deleting && !waits) onDelete(); }} aria-disabled={deleting || waits || undefined}>
+            {deleting ? 'Deleting…' : 'Delete'}
           </Button>
         )}
       </div>
