@@ -202,6 +202,7 @@ export function ArtifactPage(): React.ReactElement | null {
           spaceId={spaceId}
           artifact={shown}
           page={container}
+          beside={beside}
           wasOld={opened.old}
           back={back}
           actions={actions}

@@ -7,6 +7,9 @@ import { useEffect, useRef } from 'react';
 import { clock } from '@/utils/clock';
 import type { VideoPlayer } from '@/hooks/useVideo';
 
+const showPlayed = (bar: HTMLInputElement, at: number, duration: number | null) =>
+  bar.style.setProperty('--played', duration ? `${(at / duration) * 100}%` : '0%');
+
 export function SeekBar({ player: { video, duration, playing, second, seek }, className = '' }: { player: VideoPlayer; className?: string }) {
   const bar = useRef<HTMLInputElement>(null);
 
@@ -17,7 +20,7 @@ export function SeekBar({ player: { video, duration, playing, second, seek }, cl
       const [el, at] = [bar.current, video.current?.currentTime ?? 0];
       if (!el) return;
       el.value = String(at);
-      el.style.setProperty('--played', duration ? `${(at / duration) * 100}%` : '0%');
+      showPlayed(el, at, duration);
       if (playing) frame = requestAnimationFrame(follow);
     };
     follow();
@@ -34,8 +37,9 @@ export function SeekBar({ player: { video, duration, playing, second, seek }, cl
       defaultValue={0}
       disabled={duration === null}
       onChange={(e) => {
-        seek(Number(e.target.value));
-        e.target.style.setProperty('--played', `${(Number(e.target.value) / Number(e.target.max)) * 100}%`);
+        const at = Number(e.target.value);
+        seek(at);
+        showPlayed(e.target, at, duration);
       }}
       aria-label="Position"
       aria-valuetext={duration === null ? undefined : `${clock(second)} of ${clock(duration)}`}

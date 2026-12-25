@@ -12,6 +12,12 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   which asks first, so that a stray tap approves nothing. A question has *Already answered*, for one
   you answered in the chat of the agent: it goes away, stays on its issue as answered, and the agent
   is told where to look. (PB-89)
+- **A video fills its page, and the lights go down while it plays**, with controls of its own that get
+  out of the way and come back with a touch, the mouse or a key. On a phone a tall one takes the whole
+  screen, and so does any with the phone lying down. Space plays it, the arrows move it 5 seconds, and
+  full screen on an iPhone is Safari's own, with AirPlay. What it waits for is beside it, to approve it
+  or send it back while it plays, with its issues and its versions. Nothing others do stops it.
+  `producer` of `GET …/artifacts/:id` says whom its issue waits for, in `waitingFor`. (PB-91)
 - **An artifact can be deleted in Prism**, by whoever uploaded it, themselves or their agent, and by an
   admin, from its page and on a computer from the library too. With versions of several people, only by
   an admin. Never with a token, of an agent or personal. Prism asks first, and says how many versions go and which issues it is the result of:

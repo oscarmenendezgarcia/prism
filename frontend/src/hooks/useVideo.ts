@@ -19,6 +19,10 @@ interface VideoState {
   muted: boolean;
 }
 
+const EVENTS = [
+  'onLoadedMetadata', 'onDurationChange', 'onTimeUpdate', 'onSeeked', 'onVolumeChange', 'onPlay', 'onPlaying', 'onWaiting', 'onPause', 'onEnded',
+] as const;
+
 const START: VideoState = { width: 0, height: 0, duration: null, second: 0, playing: false, stalled: false, muted: false };
 
 function stateOf(video: HTMLVideoElement): VideoState {
@@ -37,7 +41,7 @@ function stateOf(video: HTMLVideoElement): VideoState {
 export interface VideoPlayer extends VideoState {
   video: RefObject<HTMLVideoElement | null>;
   /** For the <video>. */
-  events: Partial<Record<`on${string}`, () => void>>;
+  events: Record<(typeof EVENTS)[number], () => void>;
   toggle: () => void;
   seek: (to: number) => void;
 }
@@ -55,10 +59,7 @@ export function useVideo(): VideoPlayer {
   return {
     ...state,
     video,
-    events: {
-      onLoadedMetadata: read, onDurationChange: read, onTimeUpdate: read, onSeeked: read, onVolumeChange: read,
-      onPlay: read, onPlaying: read, onWaiting: read, onPause: read, onEnded: read,
-    },
+    events: Object.fromEntries(EVENTS.map((name) => [name, read])) as VideoPlayer['events'],
     toggle: () => {
       const el = video.current;
       if (!el) return;

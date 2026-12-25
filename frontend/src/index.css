@@ -613,11 +613,13 @@
   appearance: none;
   background: transparent;
   touch-action: none;
+  --track-h: 5px;
+  --thumb: 15px;
   --track: linear-gradient(to right, currentColor var(--played, 0%), color-mix(in srgb, currentColor 26%, transparent) var(--played, 0%));
-  &::-webkit-slider-runnable-track { height: 5px; border-radius: var(--radius-full); background: var(--track); }
-  &::-moz-range-track { height: 5px; border-radius: var(--radius-full); background: var(--track); }
-  &::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: var(--radius-full); background: currentColor; }
-  &::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: var(--radius-full); background: currentColor; }
+  &::-webkit-slider-runnable-track { height: var(--track-h); border-radius: var(--radius-full); background: var(--track); }
+  &::-moz-range-track { height: var(--track-h); border-radius: var(--radius-full); background: var(--track); }
+  &::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((var(--track-h) - var(--thumb)) / 2); border-radius: var(--radius-full); background: currentColor; }
+  &::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: var(--radius-full); background: currentColor; }
 }
 
 /* 44px for the thumb is a zone to hit, not a size to see (Oscar, 22/12/2026): growing the box
