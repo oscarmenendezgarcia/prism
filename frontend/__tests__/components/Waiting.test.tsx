@@ -294,6 +294,13 @@ describe('Notifications', () => {
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
   });
 
+  it('work handed in again while it asks is not what was about to be approved', () => {
+    openWith(issue);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    act(() => useWaitingStore.setState({ issues: [{ ...issue, since: new Date(Date.now() + 1000).toISOString() }] }));
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
   it('says why when it could not be done, and offers it again', async () => {
     vi.mocked(api.answerWait).mockRejectedValue(new Error('It moved on'));
     vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [issue] });
@@ -301,7 +308,7 @@ describe('Notifications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('It moved on', 'error'));
-    expect(screen.getByRole('button', { name: 'Approve PB-1' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve PB-1' })).toBeEnabled());
   });
 
   it('offers nothing on what an agent has to pick up, nor to who cannot write', () => {

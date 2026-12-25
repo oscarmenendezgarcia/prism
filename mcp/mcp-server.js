@@ -109,15 +109,19 @@ function errorResponse(code, message) {
 }
 
 /** What this session already heard of, of all that waits for its agent. */
-let told = new Set();
+const told = new Set();
+
+/** After Prism did not say what waits, how long the calls go on without asking it again: each would be slower. */
+const LOOK_AGAIN_MS = 60_000;
+let lookAgainAt = 0;
 
 /** What tells apart two things that wait: an issue asked about again, or sent back twice, is new each time. */
 const waitKey = ({ id, kind, since }) => `${id} ${kind} ${since}`;
 
-/** Remembers all that waits as heard of, and gives what was not. What waits no more is forgotten. */
+/** Remembers all this as heard of, and gives what was not. */
 function takeUntold(waiting) {
   const untold = waiting.filter((wait) => !told.has(waitKey(wait)));
-  told = new Set(waiting.map(waitKey));
+  untold.forEach((wait) => told.add(waitKey(wait)));
   return untold;
 }
 
@@ -127,9 +131,13 @@ function takeUntold(waiting) {
  * is said when Prism does not answer or does not know of this (an older one).
  */
 async function withWaiting(response) {
-  const isFirst = told.size === 0;
+  if (Date.now() < lookAgainAt) return response;
   const { waiting } = await listWaiting();
-  if (!waiting) return response;
+  if (!waiting) {
+    lookAgainAt = Date.now() + LOOK_AGAIN_MS;
+    return response;
+  }
+  const isFirst = told.size === 0;
   const { length } = takeUntold(waiting);
   if (!length) return response;
   const text = `${length}${isFirst ? '' : ' more'} ${length === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`;

@@ -93,9 +93,10 @@ export function Notifications() {
           {issues.length === 0 ? (
             <p className="px-2.5 pb-2.5 text-[13px] leading-[1.45] text-text-secondary">Nothing waits for you. Work to review and questions from your team show up here.</p>
           ) : (
-            <ul ref={listRef} className="flex flex-col">
+            <ul ref={listRef} role="list" className="flex flex-col">
               {issues.map((issue, index) => (
-                <NotificationRow key={issue.id} issue={issue} me={me} now={now} onOpen={() => void openIssue(issue)} onSettled={() => void settled(index)} />
+                // Asked again, it is another one: what was about to be approved is not this.
+                <NotificationRow key={`${issue.id} ${issue.since}`} issue={issue} me={me} now={now} onOpen={() => void openIssue(issue)} onSettled={() => settled(index)} />
               ))}
             </ul>
           )}

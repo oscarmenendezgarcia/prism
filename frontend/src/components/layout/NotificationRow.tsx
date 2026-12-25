@@ -1,7 +1,7 @@
 /**
  * One of the notifications: what waits, which opens its issue, and under it what can be done without
- * opening it. Approving asks first, because it cannot be told from a stray tap; Cancel comes where the
- * finger already is, so a double tap approves nothing.
+ * opening it. Approving asks first, and the question comes where the finger is, so that neither a stray
+ * tap nor a double one approves anything.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -35,8 +35,8 @@ interface NotificationRowProps {
   me: Me;
   now: number;
   onOpen: () => void;
-  /** Once it was answered here, or someone else had done it. */
-  onSettled: () => void;
+  /** It was answered here, or it could not be: the list may have changed. */
+  onSettled: () => Promise<void>;
 }
 
 export function NotificationRow({ issue, me, now, onOpen, onSettled }: NotificationRowProps) {
@@ -57,10 +57,10 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
       showToast(done, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'It could not be done', 'error');
-      setBusy(false);
       setAsking(false);
     }
-    onSettled();
+    await onSettled();
+    setBusy(false);
   };
 
   const stopAsking = () => {
@@ -86,7 +86,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
       </button>
 
       {mayAnswer(issue, me) && (
-        <div className="px-2.5 pt-1.5 pb-3">
+        <div className="px-2.5 pt-1.5 pb-4">
           {!isReview ? (
             <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} onClick={() => void send({ text: ANSWERED_IN_CHAT }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
           ) : !asking ? (
