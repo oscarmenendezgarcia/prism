@@ -128,6 +128,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 ## Ahora
 
 - **PB-80, subtítulos para los vídeos** [autónomo, sin prisa] · S — viene de PB-79: un `.vtt` ligado al vídeo.
+- ~~**PB-82, borrar un documento desde la interfaz**~~ [Oscar el 25/12: «no he visto que se puedan borrar»] · M — hecho 25/12: PR #298 fusionada en `v2` (8de9f3d) y en la beta. Solo un admin. Por decidir, sin prisa: si quien subió un documento puede borrar el suyo, y un «Unlink all» para el que tiene tarjetas.
 - ~~**PB-79, un vídeo puede ser el resultado de una tarjeta**~~ [Oscar el 25/12] · M — hecho 25/12: PR #297 fusionada en `v2` (cdc9590) y en la beta.
 - ~~**PB-77, la página de un documento se actualiza sola**~~ [Oscar el 25/12: «Si, hazlo así»] · M — hecho 25/12: PR #296 fusionada en `v2` (cd20723) y en la beta.
 - ~~**PB-74, los espacios se pisan al cambiar de uno a otro**~~ [Oscar el 25/12, con captura del iPhone] · S — hecho 25/12: PR #295 fusionada en `v2` (a5ee2a7) y en la beta.
