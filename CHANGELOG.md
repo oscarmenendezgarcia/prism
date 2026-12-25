@@ -110,6 +110,11 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **The question of an agent no longer goes away when you answer it.** It stays among the comments of the
+  issue, whole, with who asked and when, and your answer under it. It also stays when the agent goes on
+  without an answer, lets go of the issue or someone releases it. While it is open it is only at the top.
+  The agent gets its question with the answer, in `kanban_waiting_for_me` and in `waitingFor.question`.
+  Questions open when you update are kept too; those answered before are in the history. (PB-86)
 - **`install.sh` works where Node.js is missing.** The installer of nvm has to run with `bash`, and it was
   given to `sh`. At the end it says how to stop Prism and start it again, with the options it was given. (PB-63)
 - **A port in use stops the start before anything else.** `prism start` opened the database first, and with
