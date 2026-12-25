@@ -495,7 +495,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const parentIssue = parentIssueOf(issue);
   const epics = allEpics.filter((epic) => epic.id !== issue.id);
   // What is asked now is at the top, with its answer to give.
-  const askedNow = detailTask.waitingFor?.kind === 'question' ? detailTask.waitingFor.question?.id : undefined;
+  const askedNow = detailTask.waitingFor?.kind === 'question' ? detailTask.waitingFor.questionId : undefined;
   const comments = (detailTask.comments ?? []).filter((comment) => comment.id !== askedNow);
   const saveIssue = (patch: UpdateTaskPayload) => {
     if (detailLoaded) void updateTask(issue.id, patch);

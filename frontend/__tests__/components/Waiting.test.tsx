@@ -158,12 +158,8 @@ describe('WaitPanel', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('an answer comes with what was asked, and a question says it once', () => {
-    const question = { id: 'c1', text: '**Which** port?' };
-    const { unmount } = panel({ ...REVIEW, kind: 'question', text: question.text, question });
-    expect(screen.getAllByText(/port\?/)).toHaveLength(1);
-    unmount();
-    panel({ ...REVIEW, kind: 'answered', from: HEFESTO, text: '8901', question });
+  it('an answer comes with what was asked', () => {
+    panel({ ...REVIEW, kind: 'answered', from: HEFESTO, text: '8901', question: '**Which** port?' });
     expect(screen.getByTestId('wait-panel')).toHaveTextContent(/Hefesto answered.*Which port\?.*8901/);
   });
 

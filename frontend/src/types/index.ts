@@ -151,8 +151,10 @@ export interface IssueWait {
   /** What came out of the work, the question, what has to finish, the answer or what has to change. */
   text: string | null;
   since: string;
-  /** The comment that asks, for a question to someone and for its answer. */
-  question?: { id: string; text: string };
+  /** The comment that asks, of a question and of its answer. */
+  questionId?: string;
+  /** What was asked, with its answer. */
+  question?: string;
 }
 
 /** An issue that waits for whoever is signed in, in any space. */

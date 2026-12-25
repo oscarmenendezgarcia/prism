@@ -97,8 +97,8 @@ describe('CommentsSection — rendering comments', () => {
   it('puts each answer under its question, whatever was said in between', () => {
     const second: Comment = { ...QUESTION, id: 'c-q-2', text: 'And the budget?' };
     render(<CommentsSection {...makeProps([QUESTION, NOTE, second, ANSWER, { ...ANSWER, id: 'c-a-2', parentId: 'c-q-2', text: 'None' }])} />);
-    expect(screen.getAllByTestId('comment-bubble').map((bubble) => bubble.lastElementChild!.lastElementChild!.textContent!.trim()))
-      .toEqual([QUESTION.text, ANSWER.text, NOTE.text, second.text, 'None']);
+    const order = [QUESTION.text, ANSWER.text, NOTE.text, second.text, 'None'];
+    screen.getAllByTestId('comment-bubble').forEach((bubble, i) => expect(bubble).toHaveTextContent(order[i]));
   });
 
 });

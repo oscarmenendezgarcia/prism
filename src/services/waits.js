@@ -50,7 +50,8 @@ const short = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)
 /**
  * Runs on every start. Also makes the waits agree with the issues, which a version from before
  * them may have changed: no question without its blocked claim, no review outside the work in
- * progress, nothing sent back that is not to do, and a question for each claim blocked meanwhile.
+ * progress, nothing sent back that is not to do, a question for each claim blocked meanwhile, and
+ * no comment of an agent that still asks what nobody has to answer.
  */
 function addWaitsSchema(db) {
   db.exec(`
@@ -76,6 +77,8 @@ function addWaitsSchema(db) {
       AND task_id NOT IN (SELECT id FROM tasks WHERE column = 'todo');
     INSERT OR IGNORE INTO task_waits (task_id, kind, from_id, from_name, from_harness, from_label, text, created_at)
       SELECT task_id, 'question', member_id, member_name, harness, label, block_reason, last_seen_at FROM task_claims WHERE state = 'blocked';
+    UPDATE comments SET resolved = 1 WHERE type = 'question' AND resolved = 0 AND worker IS NOT NULL
+      AND id NOT IN (SELECT question_id FROM task_waits WHERE kind = 'question' AND question_id IS NOT NULL);
   `);
   keepOpenQuestions(db);
 }
@@ -84,7 +87,7 @@ function addWaitsSchema(db) {
 function keepOpenQuestions(db) {
   const insert = db.prepare(`INSERT INTO comments (id, task_id, author, author_id, text, type, created_at, worker)
     VALUES (@id, @taskId, @author, @authorId, @text, 'question', @createdAt, @worker)`);
-  const link = db.prepare('UPDATE task_waits SET question_id = @id, text = @text WHERE task_id = @taskId');
+  const link = db.prepare('UPDATE task_waits SET question_id = ? WHERE task_id = ?');
   const open = db.prepare(`SELECT tc.*, tw.created_at AS asked_at FROM task_waits tw JOIN task_claims tc ON tc.task_id = tw.task_id
     WHERE ${WAITS_FOR_ANSWER} AND tw.question_id IS NULL`);
   db.transaction(() => open.all().forEach((claim) => {
@@ -94,7 +97,7 @@ function keepOpenQuestions(db) {
       id, taskId: claim.task_id, author: member.name, authorId: accountId(member), text: claim.block_reason, createdAt: claim.asked_at,
       worker: JSON.stringify(workerSnapshot({ ...claim, member })),
     });
-    link.run({ id, taskId: claim.task_id, text: claim.block_reason });
+    link.run(id, claim.task_id);
   }))();
 }
 
@@ -167,15 +170,18 @@ function turnOf(row) {
 function waitOf(row) {
   if (row.w_kind == null) return null;
   const forProcess = row.w_member_id == null && row.w_member_name === PROCESS.name;
+  const isAsking = row.w_kind === 'question' && row.w_question_id != null;
   const member = sideOf(row, 'member');
   if (member?.agent) member.agent.turn = turnOf(row);
   return {
     kind: forProcess ? 'process' : row.w_kind,
     member,
     from: sideOf(row, 'from'),
-    text: row.w_text ?? null,
+    // What is asked is read whole where it is answered.
+    text: (isAsking ? row.w_question : row.w_text) ?? null,
     since: row.w_created_at,
-    ...(row.w_question_id != null && { question: { id: row.w_question_id, text: row.w_question } }),
+    ...(row.w_question_id != null && { questionId: row.w_question_id }),
+    ...(row.w_kind === 'answered' && row.w_question != null && { question: row.w_question }),
   };
 }
 
@@ -209,6 +215,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
   };
 
   /**
+   * Whom an issue waits for from now on, in place of what it waited for: a question it had is over.
+   *
    * @param {string} taskId
    * @param {'review'|'question'|'answered'|'returned'} kind
    * @param {{ member: object|null, from: object, text?: string|null, questionId?: string|null }} wait - Two sides
@@ -220,8 +228,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       taskId, kind,
       memberId: member?.id ?? null, memberName: member?.name ?? null, memberHarness: member?.agent?.harness ?? null, memberLabel: member?.agent?.label ?? null,
       fromId: from.id, fromName: from.name, fromHarness: from.agent?.harness ?? null, fromLabel: from.agent?.label ?? null,
-      // What is asked is read whole where it is answered.
-      text: text && kind !== 'question' ? short(text) : text ?? null, questionId, now: new Date().toISOString(),
+      text: text ? short(text) : null, questionId, now: new Date().toISOString(),
     });
   }
 
@@ -334,9 +341,9 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
       if (wait.kind !== 'review') {
         if (!text) return fail('VALIDATION_ERROR', 'text is required: your answer.');
-        comment(spaceId, taskId, who, text, wait.question && { type: 'answer', parentId: wait.question.id });
+        comment(spaceId, taskId, who, text, wait.questionId && { type: 'answer', parentId: wait.questionId });
         recordHistory(taskId, who.name, 'answered', sideName(wait.from), short(text), who.worker);
-        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text, questionId: wait.question?.id });
+        set(taskId, 'answered', { member: wait.from, from: asSide(who, who.worker), text, questionId: wait.questionId });
         return { task: getTask(spaceId, taskId) };
       }
 

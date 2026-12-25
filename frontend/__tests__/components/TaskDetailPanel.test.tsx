@@ -1239,17 +1239,16 @@ describe('TaskDetailPanel — what an agent asks', () => {
   const QUESTION = { ...said, id: 'q1', author: 'Iris', text: 'Which port?', type: 'question' as const };
   const ANSWER = { ...said, id: 'a1', author: 'Oscar', text: '8901', type: 'answer' as const, parentId: 'q1' };
   const side = (name: string) => ({ id: name.toLowerCase(), name, agent: null });
-  const question = { id: 'q1', text: 'Which port?' };
 
   it('is at the top while it waits, and with its answer among the comments after', () => {
-    const asks = { kind: 'question' as const, member: side('Oscar'), from: side('Iris'), text: question.text, since: said.createdAt, question };
+    const asks = { kind: 'question' as const, member: side('Oscar'), from: side('Iris'), text: QUESTION.text, since: said.createdAt, questionId: 'q1' };
     useAppStore.setState({ detailTask: { ...TASK, waitingFor: asks, comments: [EARLIER, QUESTION] } } as any);
     render(<TaskDetailPanel />);
     expect(within(screen.getByTestId('wait-panel')).getByText('Which port?')).toBeInTheDocument();
     expect(screen.getAllByTestId('comment-bubble')).toHaveLength(1);
     expect(screen.getByTestId('activity-tab-comments')).toHaveTextContent('comments1');
 
-    const answered = { ...asks, kind: 'answered' as const, member: side('Iris'), from: side('Oscar'), text: ANSWER.text };
+    const answered = { ...asks, kind: 'answered' as const, member: side('Iris'), from: side('Oscar'), text: ANSWER.text, question: QUESTION.text };
     act(() => useAppStore.setState({ detailTask: { ...TASK, waitingFor: answered, comments: [EARLIER, { ...QUESTION, resolved: true }, ANSWER] } } as any));
     expect(within(screen.getByTestId('comments-section')).getByText('Which port?')).toBeInTheDocument();
     expect(within(screen.getByTestId('comments-section')).getByText('8901')).toBeInTheDocument();

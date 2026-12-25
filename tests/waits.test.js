@@ -299,13 +299,13 @@ describe('waiting for an answer', () => {
     const asked = await t.iris.ok('POST', t.at(card, '/block'), { reason, waitsFor: 'Bea' });
     const [question] = asked.comments;
     assert.deepEqual([said(asked), question.authorId, question.resolved], [[['question', 'Codex', 'Iris', reason]], t.iris.id, false]);
-    assert.deepEqual([asked.waitingFor.text, asked.waitingFor.question], [reason, { id: question.id, text: reason }], 'whole where it is answered');
+    assert.deepEqual([asked.waitingFor.text, asked.waitingFor.questionId, asked.waitingFor.question], [reason, question.id, undefined], 'whole where it is answered, and once');
 
     const answered = await t.bea.ok('POST', t.at(card, '/answer'), { text: 'Green' });
     assert.deepEqual(said(answered), [['question', 'Codex', 'Iris', reason], ['answer', null, 'Bea', 'Green']]);
     assert.deepEqual([answered.comments[0].resolved, answered.comments[0].createdAt, answered.comments[1].parentId], [true, question.createdAt, question.id]);
     const [{ text, question: whole }] = await t.iris.waiting();
-    assert.deepEqual([whole.text, text], [reason, 'Green'], 'the agent gets both together');
+    assert.deepEqual([whole, text], [reason, 'Green'], 'the agent gets both together');
     await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Green it is' });
   });
 
@@ -320,7 +320,7 @@ describe('waiting for an answer', () => {
     const byId = new Map(comments.map((c) => [c.id, c.text]));
     assert.deepEqual(comments.map((c) => [c.text, byId.get(c.parentId), c.resolved]),
       [['First?', undefined, true], ['One', 'First?', false], ['Second?', undefined, true], ['Two', 'Second?', false], ['Third?', undefined, true], ['Or rather?', undefined, false]]);
-    assert.equal(waitingFor.question.text, 'Or rather?');
+    assert.equal(waitingFor.text, 'Or rather?');
     await t.ana.ok('DELETE', t.at(card, '/claim'), {});
   });
 
@@ -672,7 +672,7 @@ describe('data from before', () => {
     await t.hefesto.ok('POST', t.at(answered, '/answer'), { text: 'That' });
     await t.iris.ok('POST', t.at(running, '/block'), { reason: 'The build', waitsFor: 'process' });
     const db = new Database(path.join(t.dataDir, 'prism-2.db'));
-    db.exec("DELETE FROM comments; UPDATE task_waits SET text = substr(text, 1, 499) || '…' WHERE length(text) > 500; ALTER TABLE task_waits DROP COLUMN question_id");
+    db.exec("DELETE FROM comments; ALTER TABLE task_waits DROP COLUMN question_id");
     for (const start of [1, 2]) {
       require('../src/services/waits').addWaitsSchema(db);
       assert.deepEqual(db.prepare('SELECT task_id, text FROM comments').raw().all(), [[open.id, reason]], `start ${start}`);
@@ -683,6 +683,21 @@ describe('data from before', () => {
     assert.equal(waitingFor.text, reason);
     const after = await t.hefesto.ok('POST', t.at(open, '/answer'), { text: 'This one' });
     assert.equal(after.comments[1].parentId, question.id);
+    await t.close();
+  });
+
+  test('a question that an older version answered or replaced meanwhile is over, and the one it asked is kept', async () => {
+    const t = await team();
+    const [answered, again, open] = [await t.taken('Answered there'), await t.taken('Asked again there'), await t.taken('Still open')];
+    for (const card of [answered, again, open]) await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
+    const db = new Database(path.join(t.dataDir, 'prism-2.db'));
+    db.prepare("UPDATE task_waits SET kind = 'answered', question_id = NULL WHERE task_id = ?").run(answered.id);
+    db.prepare('UPDATE task_waits SET question_id = NULL WHERE task_id = ?').run(again.id);
+    db.prepare("UPDATE task_claims SET block_reason = 'Or which?' WHERE task_id = ?").run(again.id);
+    require('../src/services/waits').addWaitsSchema(db);
+    db.close();
+    const asked = async (card) => (await t.see(card)).comments.filter((c) => !c.resolved).map((c) => c.text);
+    assert.deepEqual([await asked(answered), await asked(again), await asked(open)], [[], ['Or which?'], ['Which?']]);
     await t.close();
   });
 
