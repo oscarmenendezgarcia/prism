@@ -110,7 +110,7 @@ describe('Board — empty-state (BoardEmptyState)', () => {
     const openCreateModal = vi.fn();
     useAppStore.setState({ tasks: EMPTY_TASKS, openCreateModal });
     render(<Board />);
-    const btn = screen.getByRole('button', { name: /Add your first task to start using Prism/i });
+    const btn = screen.getByRole('button', { name: /Add your first issue to start using Prism/i });
     fireEvent.click(btn);
     expect(openCreateModal).toHaveBeenCalledOnce();
   });

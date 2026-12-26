@@ -53,7 +53,7 @@ describe('BoardEmptyState — sin la etiqueta de encima del título', () => {
     const section = screen.getByRole('region', { name: 'Your board is empty' });
     expect(section).toBeInTheDocument();
     expect(section.querySelector('#onboarding-title')).not.toBeNull();
-    expect(screen.getByText(/Three steps to your first task/i)).toBeInTheDocument();
+    expect(screen.getByText(/Three steps to start/i)).toBeInTheDocument();
   });
 
   it('lo que queda encima del título es el propio bloque, no un párrafo suelto', () => {

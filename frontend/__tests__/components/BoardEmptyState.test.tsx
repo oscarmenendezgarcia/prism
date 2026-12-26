@@ -23,7 +23,7 @@ describe('BoardEmptyState — rendering', () => {
 
   it('renders the subtitle paragraph', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText(/Three steps to your first task/i)).toBeInTheDocument();
+    expect(screen.getByText(/Three steps to start/i)).toBeInTheDocument();
   });
 
   it('renders an ordered list with exactly 3 step items', () => {
@@ -32,11 +32,11 @@ describe('BoardEmptyState — rendering', () => {
     expect(items).toHaveLength(3);
   });
 
-  it('renders step titles: Create a space, Add a task, Give it to an agent', () => {
+  it('renders step titles: Choose a space, Add an issue, Connect an agent', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText('Create a space')).toBeInTheDocument();
-    expect(screen.getByText('Add a task')).toBeInTheDocument();
-    expect(screen.getByText('Give it to an agent')).toBeInTheDocument();
+    expect(screen.getByText('Choose a space')).toBeInTheDocument();
+    expect(screen.getByText('Add an issue')).toBeInTheDocument();
+    expect(screen.getByText('Connect an agent')).toBeInTheDocument();
   });
 
   it('renders step number circles 1, 2, 3', () => {
@@ -51,14 +51,14 @@ describe('BoardEmptyState — CTA button', () => {
   it('renders a primary CTA button', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     expect(
-      screen.getByRole('button', { name: /Add your first task to start using Prism/i }),
+      screen.getByRole('button', { name: /Add your first issue to start using Prism/i }),
     ).toBeInTheDocument();
   });
 
-  it('CTA button label contains "Add first task"', () => {
+  it('CTA button label contains "Add first issue"', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     const btn = screen.getByRole('button');
-    expect(btn).toHaveTextContent(/Add first task/i);
+    expect(btn).toHaveTextContent(/Add first issue/i);
   });
 
   it('calls onCreateTask once when CTA is clicked', async () => {
@@ -97,8 +97,9 @@ describe('BoardEmptyState — accessibility', () => {
 
   it('step body text is present for each step', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText(/Spaces group related tasks/i)).toBeInTheDocument();
-    expect(screen.getByText(/Describe what you want to build/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pick an agent and hit Run/i)).toBeInTheDocument();
+    expect(screen.getByText(/A board for each project or team/i)).toBeInTheDocument();
+    expect(screen.getByText(/Say what you want built/i)).toBeInTheDocument();
+    expect(screen.getByText(/Settings, in the account menu, has the steps/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\bRun\b/)).not.toBeInTheDocument(); // Prism 2 runs no agents
   });
 });

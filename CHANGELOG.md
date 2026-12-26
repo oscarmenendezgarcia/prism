@@ -103,6 +103,8 @@ what it no longer has.
 - **Signing in works while an old session is open.** It answered 403, also after accepting an invitation. (#266)
 - **Comments show their format**: bold, lists, links, code and tables. (#285)
 - **Changing space** no longer shows an empty board while the new one loads, and the tabs do not overlap. (#295)
+- **An empty board says how to start with 2.0**: connect an agent from *Settings*. It still told you to press the
+  *Run* of 1.x, which is gone. (#309)
 - **`install.sh` works where Node.js is missing.** (#292)
 - **The MCP server says its real version.** (#244)
 - **The npm package carries the documents its README links to.** (#308)

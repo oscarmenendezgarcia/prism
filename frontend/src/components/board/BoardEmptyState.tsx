@@ -40,20 +40,20 @@ const STEPS: StepProps[] = [
   {
     n: 1,
     icon: 'dashboard',
-    title: 'Create a space',
-    body: 'Spaces group related tasks. Pick one from the tabs, or create a new one with the + button.',
+    title: 'Choose a space',
+    body: 'A board for each project or team. Use this one, or make another with the + button.',
   },
   {
     n: 2,
     icon: 'add_task',
-    title: 'Add a task',
-    body: 'Describe what you want to build, fix, or research.',
+    title: 'Add an issue',
+    body: 'Say what you want built, fixed or found out.',
   },
   {
     n: 3,
-    icon: 'play_arrow',
-    title: 'Give it to an agent',
-    body: 'Pick an agent and hit Run. It works on its own branch and shows you the result.',
+    icon: 'smart_toy',
+    title: 'Connect an agent',
+    body: 'Settings, in the account menu, has the steps. Then ask your agent to take the issue.',
   },
 ];
 
@@ -77,7 +77,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
               Your board is empty
             </h2>
             <p className="mt-2 text-sm text-text-secondary leading-relaxed">
-              Three steps to your first task.
+              Three steps to start.
             </p>
           </div>
 
@@ -85,11 +85,11 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
             <Button
               variant="primary"
               onClick={onCreateTask}
-              aria-label="Add your first task to start using Prism"
+              aria-label="Add your first issue to start using Prism"
               className="min-h-[44px]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
-              Add first task
+              Add first issue
             </Button>
           </div>}
         </div>
