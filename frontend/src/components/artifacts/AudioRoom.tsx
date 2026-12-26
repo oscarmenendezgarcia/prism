@@ -142,7 +142,8 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
         />
       )}
 
-      <header className="flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 [@container_room_(max-height:18rem)]:hidden">
+      {/* Over the zone of a note, which on a phone reaches under it. */}
+      <header className="relative z-[1] flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 [@container_room_(max-height:18rem)]:hidden">
         {back}
         <h1 id="artifact-page-title" className="min-w-0 flex-1 text-[14.5px] md:text-base font-extrabold tracking-[-0.015em] truncate">{artifactDisplayName(name)}</h1>
         {review?.wait && <NextResult artifact={artifact} onOpen={onOpenVersion} />}
