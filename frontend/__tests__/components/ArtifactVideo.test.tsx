@@ -394,7 +394,7 @@ describe('uploading one', () => {
   it.each([
     ['launch.mp4', 200 * MB + 1, /A video can be 200 MB at most/],
     ['report.pdf', 5 * MB + 1, /An artifact can be 5 MB at most/],
-    ['old.avi', 10, /has to be \.mp4, \.mov or \.webm/],
+    ['old.avi', 10, /cannot keep old\.avi\. It takes documents .* \.mp4, \.mov or \.webm videos/],
   ])('%s of %i bytes is refused before it is sent', async (name, size, says) => {
     render(<IssueResults spaceId="space-1" task={ISSUE} canEdit onChanged={() => {}} onOpen={() => {}} />);
     pick(Object.defineProperty(new File(['x'], name), 'size', { value: size }));

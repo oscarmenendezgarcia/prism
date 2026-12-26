@@ -106,6 +106,12 @@ describe('Column', () => {
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
   });
 
+  it('empty under a filter, says that nothing matches it', () => {
+    useAppStore.setState({ filters: { priority: ['high'] } });
+    renderColumn(TODO);
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+  });
+
   it('shows what it was given whatever the epic filter: the server already applied it', () => {
     useAppStore.setState({ filters: { epic: ['e1'] }, columnTotals: { todo: 2 } });
     renderColumn(TODO, tasks);

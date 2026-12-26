@@ -176,7 +176,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({});
     await userEvent.click(screen.getByLabelText('Add dependency'));
     expect(screen.getByTestId('dep-search')).toBeInTheDocument();
-    expect(screen.getByLabelText('Search tasks to add as dependency')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search issues to add as dependency')).toBeInTheDocument();
   });
 
   it('should_query_api_on_search_input', async () => {
@@ -188,7 +188,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     await userEvent.type(input, 'Task');
 
     await waitFor(() => {
@@ -205,7 +205,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [DEP_ID_1], onUpdated });
 
     await userEvent.click(screen.getByLabelText('Add dependency'));
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -249,7 +249,7 @@ describe('DependsOnSection — add flow', () => {
     await userEvent.click(screen.getByLabelText('Add dependency'));
     expect(screen.getByTestId('dep-search')).toBeInTheDocument();
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.keyDown(input, { key: 'Escape' });
 
     await waitFor(() => {
@@ -274,7 +274,7 @@ describe('DependsOnSection — error handling', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -307,7 +307,7 @@ describe('DependsOnSection — error handling', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Gone' } });
 
     await waitFor(() => {

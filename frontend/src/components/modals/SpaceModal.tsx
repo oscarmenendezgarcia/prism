@@ -192,21 +192,21 @@ export function SpaceModal() {
 
         <div>
           <label htmlFor="space-key-input" className="block text-sm font-medium text-text-primary mb-1.5">
-            Key {mode === 'create' && <span className="text-text-disabled font-normal">(optional)</span>}
+            Key {mode === 'create' && <span className="text-text-tertiary font-normal">(optional)</span>}
           </label>
           <input
             id="space-key-input"
             className={`${inputClass} font-mono max-w-[160px] ${keyError ? 'border-error ring-1 ring-error' : ''}`}
             type="text"
             maxLength={10}
-            placeholder="WEB"
+            placeholder="e.g. WEB"
             value={key}
             onChange={(e) => { setKey(e.target.value.toUpperCase()); setKeyError(''); }}
             autoComplete="off"
             aria-describedby="space-key-hint"
           />
           {keyError && <span className="text-xs text-error mt-1 block" role="alert">{keyError}</span>}
-          <span id="space-key-hint" className="text-xs text-text-disabled mt-1 block">
+          <span id="space-key-hint" className="text-xs text-text-tertiary mt-1 block">
             Issues are numbered {key.trim() || 'WEB'}-1, {key.trim() || 'WEB'}-2… Old links keep working if you change it.
           </span>
         </div>
@@ -228,7 +228,7 @@ export function SpaceModal() {
 
         <div>
           <label htmlFor="space-wd-input" className="block text-sm font-medium text-text-primary mb-1.5">
-            Working directory <span className="text-text-disabled font-normal">(optional)</span>
+            Working directory <span className="text-text-tertiary font-normal">(optional)</span>
           </label>
           <input
             id="space-wd-input"
@@ -244,8 +244,8 @@ export function SpaceModal() {
           {directoryError && (
             <span className="text-xs text-error mt-1 block" role="alert">{directoryError}</span>
           )}
-          <span id="space-wd-hint" className="text-xs text-text-disabled mt-1 block">
-            A git repository on the server.
+          <span id="space-wd-hint" className="text-xs text-text-tertiary mt-1 block">
+            A git repository on the computer that runs Prism. Only for issues with files attached by their path.
           </span>
         </div>
 
@@ -261,7 +261,7 @@ export function SpaceModal() {
           disabled={submitting}
           onClick={handleSubmit}
         >
-          {submitting ? 'Saving...' : mode === 'create' ? 'Create Space' : 'Save'}
+          {submitting ? 'Saving…' : mode === 'create' ? 'Create space' : 'Save'}
         </Button>
       </ModalFooter>
     </Modal>

@@ -800,7 +800,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {detailTask.attachments && detailTask.attachments.length > 0 && (
                 <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border" data-testid="attachments-section">
                   <span className={SECTION_LABEL}>Attachments</span>
-                  <div className="flex flex-col gap-1.5" aria-label="Task attachments">
+                  <div className="flex flex-col gap-1.5" aria-label="Attachments">
                     {detailTask.attachments.map((att, index) => (
                       <React.Fragment key={index}>
                         {att.type === 'link' ? (
@@ -1093,7 +1093,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   <IssueHistory spaceId={activeSpaceId} taskId={detailTask.id} version={`${issue.updatedAt}|${issue.category}`} />
                 ) : (
               <div data-testid="comments-panel">
-                {!detailLoaded ? <p className="text-[12px] text-text-disabled italic">Loading…</p> : <CommentsSection
+                {!detailLoaded ? <p className="text-[12px] text-text-tertiary italic">Loading…</p> : <CommentsSection
                   spaceId={activeSpaceId}
                   taskId={detailTask.id}
                   comments={comments}

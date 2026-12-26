@@ -78,7 +78,7 @@ describe('asking', () => {
     vi.mocked(api.getCommandBar).mockResolvedValue({ model: false });
     const view = await type('move web-1 to done');
     expect(askOption()).toBeNull();
-    expect(field()).toHaveAttribute('placeholder', 'Search tasks…');
+    expect(field()).toHaveAttribute('placeholder', 'Search issues…');
     view.unmount();
     vi.mocked(api.getCommandBar).mockResolvedValue({ model: true });
     as('viewer');

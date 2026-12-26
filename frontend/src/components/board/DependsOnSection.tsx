@@ -159,7 +159,7 @@ export function DependsOnSection({
       if (apiErr.code === 'CYCLE_DETECTED') {
         showToast('Cannot add: this would create a circular dependency.', 'error');
       } else if (apiErr.code === 'DEPENDENCY_NOT_FOUND') {
-        showToast('Task not found in this space.', 'error');
+        showToast('Issue not found in this space.', 'error');
       } else {
         showToast(`Failed to add dependency: ${apiErr.message || 'Unknown error'}`, 'error');
       }
@@ -205,7 +205,7 @@ export function DependsOnSection({
 
       {/* Dep list */}
       {dependsOn.length === 0 ? (
-        <p className="text-[12px] text-text-disabled italic">{loading ? 'Loading…' : 'No dependencies'}</p>
+        <p className="text-[12px] text-text-tertiary italic">{loading ? 'Loading…' : 'No dependencies'}</p>
       ) : (
         <ul className="flex flex-col gap-1" aria-label="Dependencies">
           {dependsOn.map((depId) => {
@@ -230,7 +230,7 @@ export function DependsOnSection({
                     </span>
                   </>
                 ) : (
-                  <span className="flex-1 text-xs text-text-disabled font-mono truncate">{depId}</span>
+                  <span className="flex-1 text-xs text-text-tertiary font-mono truncate">{depId}</span>
                 )}
                 {!disabled && (
                   <button
@@ -262,9 +262,9 @@ export function DependsOnSection({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); setQuery(''); } }}
-              placeholder="Search tasks to add…"
+              placeholder="Search issues to add…"
               className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
-              aria-label="Search tasks to add as dependency"
+              aria-label="Search issues to add as dependency"
             />
             {searching && (
               <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin pointer-events-none" aria-hidden="true">
@@ -301,7 +301,7 @@ export function DependsOnSection({
           )}
 
           {!searching && query.trim() && results.length === 0 && (
-            <p className="text-xs text-text-disabled px-1">No tasks found</p>
+            <p className="text-xs text-text-tertiary px-1">No issues found</p>
           )}
 
           <button

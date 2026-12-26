@@ -15,6 +15,7 @@ vi.mock('../../src/api/client', () => ({
   updateSpace:          vi.fn(),
   getTasks:             vi.fn(),
   getBoard: vi.fn(),
+  getColumnTotals:      vi.fn(),
   getTaskForPanel: vi.fn().mockResolvedValue(null),
   createTask:           vi.fn(),
   moveTask:             vi.fn(),
@@ -120,6 +121,55 @@ describe('loadSpaces', () => {
     await useAppStore.getState().loadSpaces();
 
     expect(useAppStore.getState().activeSpaceId).toBe('other-space');
+  });
+
+  describe('for whoever has not been here before', () => {
+    const space = (id: string) => ({ id, name: id, createdAt: '', updatedAt: '' });
+    const open = async (issues: Record<string, number>, options = { pickStart: true }) => {
+      vi.mocked(api.getSpaces).mockResolvedValue(Object.keys(issues).map(space));
+      vi.mocked(api.getColumnTotals).mockImplementation(async (id) => ({ todo: issues[id], done: 0 }));
+      vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
+      await useAppStore.getState().loadSpaces(options);
+      return useAppStore.getState().activeSpaceId;
+    };
+    beforeEach(() => { localStorage.removeItem('prism-active-space'); vi.mocked(api.getColumnTotals).mockReset(); });
+
+    it.each([
+      [{ default: 0, empty: 0, bikes: 36 }, 'bikes'],
+      [{ bikes: 36, default: 2 }, 'default'],
+      [{ default: 0, empty: 0 }, 'default'],
+    ])('of %j opens %s', async (issues, expected) => {
+      expect(await open(issues)).toBe(expected);
+    });
+
+    it('stays where it is when it is not the start, or there is a link', async () => {
+      expect(await open({ default: 0, bikes: 36 }, { pickStart: false })).toBe('default');
+      expect(api.getColumnTotals).not.toHaveBeenCalled();
+    });
+
+    it('stays where they went while it was finding out', async () => {
+      const opening = open({ default: 0, bikes: 36, news: 0 });
+      vi.mocked(api.getColumnTotals).mockImplementation(async (id) => {
+        useAppStore.getState().setActiveSpace('news');
+        return { todo: id === 'bikes' ? 36 : 0 };
+      });
+      await opening;
+      expect(useAppStore.getState().activeSpaceId).toBe('news');
+    });
+
+    it('shows the board also when it cannot find out', async () => {
+      vi.mocked(api.getSpaces).mockResolvedValue(['default', 'bikes'].map(space));
+      vi.mocked(api.getColumnTotals).mockRejectedValue(new Error('No'));
+      vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
+      await useAppStore.getState().loadSpaces({ pickStart: true });
+      expect(useAppStore.getState().spaces).toHaveLength(2);
+      expect(useAppStore.getState().activeSpaceId).toBe('default');
+    });
+
+    it('goes on in the space they were last in, however empty', async () => {
+      localStorage.setItem('prism-active-space', 'default');
+      expect(await open({ default: 0, bikes: 36 })).toBe('default');
+    });
   });
 
   it('shows error toast on failure', async () => {

@@ -13,7 +13,7 @@ import { useCanEdit } from '@/stores/useAuthStore';
 // The global-search shortcut binds metaKey || ctrlKey (App.tsx), so it fires on both
 // platforms. Show the matching modifier label: ⌘K on macOS, Ctrl K elsewhere.
 const SEARCH_HINT = IS_MAC ? '⌘K' : 'Ctrl K';
-const SEARCH_LABEL = `Search tasks (${SEARCH_HINT})`;
+const SEARCH_LABEL = `Search issues (${SEARCH_HINT})`;
 
 export function Header() {
   const openCreateModal = useAppStore((s) => s.openCreateModal);

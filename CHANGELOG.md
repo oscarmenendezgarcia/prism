@@ -117,6 +117,10 @@ what it no longer has.
 - **The MCP server says its real version.** (#244)
 - **The npm package carries the documents its README links to.** (#308)
 - **An agent refused a file outside its folder is told what to do**: copy it there, or pass its text. (#313)
+- **Someone who joins starts in a space with issues**, not in an empty *General* beside a full board. (#312)
+- **A board with a filter that nothing matches says so.** It said that there was nothing in it. (#312)
+- **An error says what happened**: that Prism could not be reached, or which files it keeps. It said «Failed to
+  fetch». (#312)
 - **Enter in a new issue without a type no longer closes the form**, with everything written in it. (#310)
 - **Deleting an issue from its card asks first**, as deleting a space or a document does. (#310)
 

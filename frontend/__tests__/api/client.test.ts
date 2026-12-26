@@ -35,6 +35,19 @@ describe('apiFetch', () => {
     await expect(apiFetch('/spaces/bad-id')).rejects.toThrow('Space not found');
   });
 
+  it.each([
+    ['nobody answers', () => mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))],
+    ['a proxy answers with its own page', () => mockFetch.mockResolvedValue({ ok: false, status: 502, headers: new Headers(), json: () => Promise.reject(new SyntaxError("Unexpected token '<'")) })],
+  ])('says that Prism could not be reached when %s', async (_, answer) => {
+    answer();
+    await expect(apiFetch('/spaces')).rejects.toThrow('Prism could not be reached.');
+  });
+
+  it('leaves alone the error of a request its caller stopped', async () => {
+    mockFetch.mockRejectedValue(new DOMException('Stopped', 'AbortError'));
+    await expect(apiFetch('/spaces')).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('falls back to HTTP status in error message if no error.message', async () => {
     mockFetch.mockResolvedValue(makeResponse({ foo: 'bar' }, 500));
     await expect(apiFetch('/spaces')).rejects.toThrow('HTTP 500');

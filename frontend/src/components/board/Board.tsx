@@ -228,7 +228,7 @@ export function Board() {
 
     if (!resolved.ok) {
       const edge = direction === 'up' ? 'top' : 'bottom';
-      announce(`Task "${title}" is already at the ${edge} of ${columnLabel}.`);
+      announce(`Issue "${title}" is already at the ${edge} of ${columnLabel}.`);
       return;
     }
 
@@ -246,7 +246,7 @@ export function Board() {
     const newVisibleIndex = direction === 'up' ? resolved.visibleIndex - 1 : resolved.visibleIndex + 1;
     const newPosition = newVisibleIndex + 1;
     announce(
-      `Task "${title}" moved to position ${newPosition} of ${resolved.visibleCount} in ${columnLabel}.`
+      `Issue "${title}" moved to position ${newPosition} of ${resolved.visibleCount} in ${columnLabel}.`
     );
   }, [reorderTask, rebalanceColumn]); // stable — Zustand actions never change
 
