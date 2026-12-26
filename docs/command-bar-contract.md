@@ -76,7 +76,7 @@ Fuente única: el registro de herramientas de `mcp/mcp-server.js`. El backend no
 
 ## Interpretar
 
-> **Estado: en `v2` desde la PR #242. Desde el 23/12/2026 la barra ⌘K la usa: propone, y la persona acepta.**
+> **Estado: en `main`, desde la PR #242. Desde el 23/12/2026 la barra ⌘K la usa: propone, y la persona acepta.**
 
 ```
 GET  /api/v1/command-bar                  → {"model": true | false}: si la barra tiene modelo
