@@ -116,6 +116,7 @@ what it no longer has.
 - **`install.sh` works where Node.js is missing.** (#292)
 - **The MCP server says its real version.** (#244)
 - **The npm package carries the documents its README links to.** (#308)
+- **An agent refused a file outside its folder is told what to do**: copy it there, or pass its text. (#313)
 - **Enter in a new issue without a type no longer closes the form**, with everything written in it. (#310)
 - **Deleting an issue from its card asks first**, as deleting a space or a document does. (#310)
 

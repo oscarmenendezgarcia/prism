@@ -546,7 +546,7 @@ function openUploadable(path) {
   }
   const inside = relative(root, real);
   if (!inside || inside.startsWith('..') || inside.startsWith(sep) || resolve(root, inside) !== real) {
-    return refuse('Only files inside the working directory can be uploaded.');
+    return refuse('Only files inside the working directory can be uploaded. Copy it there first, or pass its text as `content`.');
   }
   if (inside.split(sep).some((part) => part.startsWith('.'))) return refuse('Hidden files and folders (.env, .ssh, .git…) are never uploaded.');
   const type = typeOfName(real);

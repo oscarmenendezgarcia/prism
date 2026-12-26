@@ -626,6 +626,11 @@ describe('artifacts', () => {
       const refused = await call('kanban_add_artifact', { path, name: 'x.md' }, id);
       assert.match(refused.error ?? '', /FORBIDDEN_PATH/, `${path} must be refused`);
     }
+    // One outside says what to do instead; a hidden one does not.
+    writeFileSync(join(TEST_WORK_DIR, '..', 'outside-report.md'), '# Report');
+    try {
+      assert.match((await call('kanban_add_artifact', { path: '../outside-report.md' }, 1019)).error ?? '', /Copy it there first, or pass its text as `content`/);
+    } finally { rmSync(join(TEST_WORK_DIR, '..', 'outside-report.md')); }
     // Another name for a hidden file is not a way around it.
     linkSync(join(TEST_WORK_DIR, '.env'), join(TEST_WORK_DIR, 'docs', 'creds.txt'));
     assert.match((await call('kanban_add_artifact', { path: 'docs/creds.txt' }, 1018)).error ?? '', /FORBIDDEN_PATH/);
