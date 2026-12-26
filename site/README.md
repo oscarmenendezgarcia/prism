@@ -19,11 +19,15 @@ To see it on your computer: `npx serve site/public`.
   The second one writes the average bit rate in the header. The first leaves a 0 there, and with it WebKit on
   Linux stops after a few frames. GitHub refuses files over 100 MB, and every version stays in the history of
   the repository: keep it light.
-  The picture before it plays is `poster.webp`, its first frame.
+  The picture before it plays is `poster.webp`, a frame of it.
 - **What it says** has to be true in the version that is out: check it against the [README](../README.md) and
   [what Prism does](../docs/features.md).
 - **Each colour means one thing**, always the same: the list is at the top of `public/style.css`. A new block
   takes the colour of what it talks about, and its text says it too.
+- **What moves**: a button when it is pressed, and one card of the board, once, when an agent claims it. That is
+  `public/board.js`, over two captures of the same board: `board-before.webp` (its first two columns, before the
+  claim) and `board.webp` (all of it, after). With new captures, the places of the cards in that file change too.
+  Without JavaScript, with reduced motion or on a phone, the board is still.
 - **The addresses** inside the page are relative, because it lives under `/prism/`. Only the ones in the
   `og:` tags are whole.
 - **The fonts** are DM Sans and JetBrains Mono, cut to the Latin characters of the page, under the licence in

@@ -37,14 +37,11 @@ section { position: relative; scroll-margin-top: calc(-1 * var(--bar)); backgrou
 .bar { position: sticky; top: 0; z-index: 2; background: var(--c); height: var(--bar); margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); display: flex; align-items: center; justify-content: space-between }
 .bar nav { display: flex; gap: 32px }
 .bar a { font-size: 18px; font-weight: 700; line-height: 1.5; letter-spacing: 0; text-decoration: none; padding: 12px 0 }
-.bar a:hover { text-decoration: underline }
 .logo { width: 117px; height: 32px; fill: currentColor; flex: none }
 
 .cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--ink); border-radius: 18px; padding: 6px 6px 6px 20px; width: fit-content; max-width: 100% }
 .cmd code { font-size: 17px; line-height: 1.5; padding: 10px 0 }
-.cmd button { font: 700 15px/1 'DM Sans', sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 13px; height: 44px; min-width: 82px; padding: 0 14px; flex: none; cursor: pointer; transition: transform .12s cubic-bezier(.23, 1, .32, 1) }
-.cmd button:hover { background: #fff }
-.cmd button:active { transform: scale(.97) }
+.cmd button { font: 700 15px/1 'DM Sans', sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 13px; height: 44px; min-width: 82px; padding: 0 14px; flex: none; cursor: pointer }
 .cmd button:focus-visible { outline-offset: 2px; border-radius: 13px }
 .long { align-items: flex-start }
 .long span { white-space: nowrap }
@@ -57,10 +54,17 @@ video:focus-visible { border-radius: 28px }
 
 .head { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 56px; align-items: end }
 .head p { padding-bottom: .4em }
-.cut { margin: 72px 0 calc(-1 * var(--foot)); overflow: hidden; border-radius: 20px 20px 0 0; max-height: min(72svh, 720px) }
+.cut { background: var(--paper); margin: 72px 0 calc(-1 * var(--foot)); overflow: hidden; border-radius: 20px 20px 0 0; max-height: min(72svh, 720px) }
 .cut img { width: 100% }
 
 .board { max-height: none }
+.board picture { display: block; position: relative }
+.board img { max-width: none }
+/* What board.js adds. The board under it is whole without it. */
+.before, .moves { display: none; position: absolute }
+.moves { inset: 0 }
+.moves div { position: absolute; overflow: hidden; background: var(--paper) }
+.moves img { position: absolute }
 
 .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: end }
 .ask p { margin-top: 32px }
@@ -83,22 +87,25 @@ video:focus-visible { border-radius: 28px }
 .end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 72px; padding-top: 72px; padding-bottom: 56px }
 .big { display: block; width: 205px; height: 56px }
 .go { display: inline-flex; align-items: center; height: 60px; padding: 0 28px; margin-top: 32px; border-radius: 19px; background: var(--paper); color: var(--violet); font-size: 20px; font-weight: 700; text-decoration: none }
-.go:hover { background: #fff }
 .go:focus-visible { border-radius: 19px }
 .contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 72px; font-size: 19px; line-height: 1.3 }
 .contact span { display: block }
 .contact a { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px }
 .end small { margin-top: 36px }
 
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth }
-  video { animation: open .9s cubic-bezier(.77, 0, .175, 1) both }
+/* A finger leaves the hover on after it is gone: only for a mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .bar a:hover { text-decoration: underline }
+  .cmd button:hover, .go:hover { background: #fff }
 }
-/* The square of the logo opens into the film, as the film itself starts. */
-@keyframes open {
-  0%, 18% { clip-path: inset(28% 37.4% round 60px) }
-  99% { clip-path: inset(0 round 28px) }
-  100% { clip-path: none }
+
+/* Two things move, and nothing waits for them: a button answers the press, and a card changes column once. */
+@media (prefers-reduced-motion: no-preference) {
+  .cmd button, .go { transition: transform .16s cubic-bezier(.23, 1, .32, 1) }
+  .cmd button:active, .go:active { transform: scale(.97) }
+}
+@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .before, .moves { display: block }
 }
 
 @media (max-width: 1100px) {
@@ -108,7 +115,7 @@ video:focus-visible { border-radius: 28px }
 
 /* On a tablet the whole board would be too small to read: its first columns, larger. */
 @media (min-width: 760px) and (max-width: 1100px) {
-  .board img { width: 960px; max-width: none }
+  .board picture { width: 960px }
 }
 
 @media (max-width: 759px) {
@@ -128,7 +135,7 @@ video:focus-visible { border-radius: 28px }
   .intro .cmd { margin-top: 22px }
   small { font-size: 16px }
   .intro small { margin-top: 10px }
-  video { border-radius: 18px; animation-name: open-phone }
+  video { border-radius: 18px }
   .head, .ask { display: block }
   .head p, .ask p { margin-top: 20px; padding: 0 }
   .ask p:last-child { padding: 0 }
@@ -144,11 +151,6 @@ video:focus-visible { border-radius: 28px }
   .end { grid-template-columns: minmax(0, 1fr); padding-top: 56px; gap: 48px }
   .big { width: 161px; height: 44px }
   .contact { grid-template-columns: minmax(0, 1fr); gap: 12px }
-}
-@keyframes open-phone {
-  0%, 18% { clip-path: inset(24% 35.4% round 34px) }
-  99% { clip-path: inset(0 round 18px) }
-  100% { clip-path: none }
 }
 
 @media (max-width: 359px) {

@@ -16,13 +16,13 @@ const found = (text, pattern) => [...text.matchAll(pattern)].map(([, value]) => 
 
 test('the files the website asks for are in it, by their relative address', () => {
   const asked = [
-    ...found(page, /\s(?:src|href|poster)="([^"]+)"/g),
+    ...found(page, /\s(?:src|href|poster|data-before)="([^"]+)"/g),
     ...found(page, /\ssrcset="([^"]+)"/g).flatMap((set) => set.split(',').map((one) => one.trim().split(/\s+/)[0])),
     ...found(page, /content="(https:[^"]+)"/g),
     ...found(read('style.css'), /url\(([^)]+)\)/g),
   ].map((address) => address.replace(HOME, './'));
   const own = asked.filter((address) => !/^([a-z]+:|#)/.test(address));
-  assert.ok(own.includes('media/prism-2-0.mp4') && own.includes('./share.png') && own.includes('fonts/dm-sans.woff2') && own.includes('img/board-small.webp'));
+  assert.ok(own.includes('media/prism-2-0.mp4') && own.includes('./share.png') && own.includes('fonts/dm-sans.woff2') && own.includes('img/board-small.webp') && own.includes('img/board-before.webp'));
   assert.deepEqual(own.filter((file) => file.startsWith('/') || !fs.existsSync(path.join(PUBLIC, file))), []);
 });
 
