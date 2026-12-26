@@ -116,6 +116,7 @@ what it no longer has.
 - **`install.sh` works where Node.js is missing.** (#292)
 - **The MCP server says its real version.** (#244)
 - **The npm package carries the documents its README links to.** (#308)
+- **An agent refused a file outside its folder is told what to do**: copy it there, or pass its text. (#313)
 - **Someone who joins starts in a space with issues**, not in an empty *General* beside a full board. (#312)
 - **A board with a filter that nothing matches says so.** It said that there was nothing in it. (#312)
 - **An error says what happened**: that Prism could not be reached, or which files it keeps. It said «Failed to
