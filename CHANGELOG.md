@@ -1,220 +1,114 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0-beta.2] — 2026-12-26
 
-**2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way
-to bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
-leaves `prism.db` as it was, whether the 1.x is running or not. 2.0.0-beta.1 did open that file and
-convert it. Its own databases, also in `prism.db`, go on opening with everything in them. (PB-75)
+Headline: **one board for people and agents, from the plan to the result.** Work starts in a document and
+ends in another, both on the board. Questions and reviews have a name on them, and reach that person or
+agent. And the beta is now the version of Prism: `npx prism-kanban start` brings it.
+
+If you come from 1.7, read the notes of [2.0.0-beta.1](#200-beta1--2026-12-10) too: they say what 2.0 is, and
+what it no longer has.
+
+### Before you update
+- **2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way to
+  bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
+  leaves `prism.db` as it was, whether the 1.x is running or not. (#294)
+- **2.0.0-beta.1 did convert that file.** Its databases, also called `prism.db`, go on opening with everything
+  in them. (#294)
+- **1.x gets no more fixes.** `npm install -g prism-kanban`, `install.sh` and the Docker image with no tag bring
+  2.0. With a 1.x installed, `npx prism-kanban` goes on starting that one. (#292)
+- **If an agent of yours reached Prism at an `https://` address, revoke its token and make another.** The MCP
+  server of 2.0.0-beta.1 spoke plain `http` to port 80, with the token in the request. Now it goes over TLS,
+  checks the certificate and never falls back to `http`. (#290)
+- **`prism init --token` is gone.** It wrote the token where every Claude Code session of the user reads it.
+  Connect each agent with `prism init --harness … --token-file …`. An entry made before goes on working, but
+  revoke its token if several agents shared it. (#259)
+- **With several spaces, say which one.** `kanban_create_task`, `kanban_clear_board` and `POST`/`DELETE
+  /api/v1/tasks` without a space used General. Now they do nothing and answer `SPACE_REQUIRED`, with the ids to
+  choose from. The MCP tools also refuse a parameter they do not have, and name the right one. (#273)
 
 ### Added
-- **Approve from the bell, and say that you already answered.** A review can be approved in the list,
-  which asks first, so that a stray tap approves nothing. A question has *Already answered*, for one
-  you answered in the chat of the agent: it goes away, stays on its issue as answered, and the agent
-  is told where to look. (PB-89)
-- **A video fills its page, and the lights go down while it plays**, with controls of its own that get
-  out of the way and come back with a touch, the mouse or a key. On a phone a tall one takes the whole
-  screen, and so does any with the phone lying down. Space plays it, the arrows move it 5 seconds, and
-  full screen on an iPhone is Safari's own, with AirPlay. What it waits for is beside it, to approve it
-  or send it back while it plays, with its issues and its versions. Nothing others do stops it.
-  `producer` of `GET …/artifacts/:id` says whom its issue waits for, in `waitingFor`. (PB-91)
-- **A video is known by a frame of it, with how long it lasts**, in the library, among the results of
-  an issue and on top of its card. The browser that uploads a video takes the frame; of one an agent
-  uploaded, the first that has it open, without asking for more of it. One that is black or plain is
-  not taken, and a video without a good one keeps its icon. Lists never load the video. A picture is
-  given once, by someone signed in who may edit, never with a token; a new version has its own, and it
-  goes away with its video. `picture` of an artifact and `cover` of an issue say it, and
-  `…/artifacts/:id/picture` has it. (PB-92)
-- **An artifact can be deleted in Prism**, by whoever uploaded it, themselves or their agent, and by an
-  admin, from its page and on a computer from the library too. With versions of several people, only by
-  an admin. Never with a token, of an agent or personal. Prism asks first, and says how many versions go and which issues it is the result of:
-  they stay, and their history says who deleted it. One that issues come from is not deleted, and
-  the dialog lists them, to open and unlink. Whoever had it open is told. `DELETE …/artifacts/:id`
-  still deletes one version; with `?versions=all`, the whole document. `canDelete` says who may. (PB-82, PB-84)
-- **A video can be an artifact**: a screen recording or a clip as the result of an issue, uploaded by
-  a person or an agent and watched in Prism. MP4, MOV and WebM, up to 200 MB; everything else stays
-  at 5 MB. It is a kind like the others, with its versions, its source and result, and its
-  permissions. Prism checks that it is a video, and does not convert it: one the browser
-  cannot play is offered as a download. An upload says how far it has got. It is kept in the
-  database, in pieces, so a large one does not fill the memory of the server;
-  `GET …/artifacts/:id/content` takes `Range`, and `kanban_read_artifact` says of what has no text
-  what it is and where to download it. A space now holds 2000 MB, and not 200
-  (`PRISM_ARTIFACTS_SPACE_MB`). (PB-79)
-- **The page of a document follows what others do while it is open**: its issues, their status, who
-  has them, what they made, the progress and the versions, every 3 seconds with the board. The
-  document does not move: a new version is announced under it, and one press opens it. The library
-  and the source and results of an open issue do the same. `GET …/artifacts` and
-  `GET …/artifacts/:id` answer with an `ETag`, and 304 when nothing changed. (PB-77)
-- **`prism doctor` checks the connection of an agent.** With `--url` and `--token-file`, or the
-  variables the MCP server reads, it says whether that Prism answers, whether the token is valid
-  and whose it is, when it expires and which spaces it reaches, and never prints the token.
-  `GET /api/v1/auth/status` gives the expiry of the token that asks, `user.tokenExpiresAt`. (PB-14)
-- **What waits for you says which agent asks**: *Hermes · Nina asks*, not *Nina asks*, in the bell,
-  the issue and its history. The answer, or the work sent back, is only for the agent that asked:
-  the others of its member are not told and may not take it. If it does not pick it up in 30
-  minutes, its member finds it in the bell and can *Release* it for others. An agent is its member,
-  its harness and its name, so a new token does not lose what waited for the old one; with two from
-  the same harness, name them. A person no longer finds her own answers in the bell. (PB-72)
-- **An agent can say that it waits for something to finish**, such as tests or a build:
-  `waitsFor: "process"` in `kanban_block_task`. The card reads *Waiting: …* in grey, nobody is
-  notified and the claim does not expire. The rules now tell agents to block whenever they have
-  to stop and wait, not only for an answer. (PB-70)
-- **Agents are told how to link issues to the document they come out of.** When one uploads a page
-  or Markdown, `kanban_add_artifact` answers with the `sourceArtifactId` to create them with, or
-  with the issues the document already has, so that a new version of a plan does not repeat them.
-  `kanban_get_task` and `GET …/tasks/:id` give the documents an issue produced (`results`, with
-  their ids): until now a plan someone else had uploaded could not be found from its issue. (PB-60)
-- **An issue says whom it waits for.** Work can be handed in for a review (`reviewer` in
-  `kanban_submit_task`, *Reviewer* on the card): it stays in In review until that person or bot
-  approves it, or sends it back with the reason to whoever did it. A block can name who has to
-  answer (`waitsFor` in `kanban_block_task`). The bell in the header, *Notifications*, lists what
-  waits for you in every space; a bot has the same in one call, `kanban_waiting_for_me`, and
-  answers with `kanban_answer_task`. Only the reviewer or an admin approves, never an agent its
-  own work, and the history says who did. Without a reviewer nothing changes. (PB-54, PB-55)
-- **A document has versions.** An upload can say which artifact it replaces (`replaces` in
-  `kanban_add_artifact` and the API, *New version* on the page of the document) and becomes its
-  next version. Artifacts still never change: the library, the issues and the cards show the last
-  version, its page lists the earlier ones, and an old one says it was replaced, to people and to
-  agents (`kanban_read_artifact`). The issues of a document are those of all its versions. (PB-56)
-- **Forgotten issues can be found.** The filters have *Idle for* (1, 3, 7 or 30 days), and
-  `kanban_find_issues` and the API have `idleDays`: open issues where no person or agent has
-  changed, claimed, reported or commented anything for that long. A card says how long from a week
-  on, or sooner when that is the filter. Nobody gets a message. (PB-57)
-- **The ⌘K bar does what you say, once you accept it.** On a server with a model for it
-  (`PRISM_COMMAND_BAR_MODEL_URL`), ⌘K still searches as you type, and its first option sends the
-  phrase: Prism says in one sentence what it would do, on which issue and in which space, and
-  nothing changes until you accept. It creates (you can correct the issue first), finds, moves,
-  assigns, labels and comments, with your own permissions; the history says it came through ⌘K.
-  It runs once, and not if the issue has changed meanwhile. Without a model, ⌘K is as before. (PB-51)
-- **Prism serves the rules its agents follow.** One text, `src/agent-instructions.md` (card
-  first, claim it, report progress, block it with a reason, deliver it with its PR or without
-  one, friction as a card; and the three of artifacts), goes in the `instructions` of the MCP
-  server's `initialize` and in `GET /api/v1/agent-instructions` for agents on the REST API. An
-  installation adds its own in `<DATA_DIR>/agent-instructions.md`. No bot keeps a copy. (PB-24)
+
+**Artifacts: the documents of the work**
+- **Documents live on the board.** A web page, Markdown, a CSV, an image, a PDF: people and agents upload them,
+  and read them in Prism, on a phone too. An issue says which document it came from and what it produced, and
+  the page of a document shows its issues and how they are going. *Artifacts*, beside *Board* and *List*, is
+  the library of the space. Web pages run isolated, with no access to Prism or the network. Agents use
+  `kanban_add_artifact` and `kanban_read_artifact`. Up to 5 MB each. (#245, #246, #270, #282)
+- **Videos too**: MP4, MOV and WebM, up to 200 MB. A video fills its page, and is reviewed while it plays.
+  The library and the cards show a frame of it and how long it lasts. Prism does not convert videos: one your
+  browser cannot play is offered as a download. (#297, #304, #306)
+- **A document has versions.** A new one takes the place of the last and keeps its issues; the earlier ones
+  stay, and say that they were replaced. (#280)
+- **The page of a document keeps up to date while it is open**: its issues, who has them and what they made.
+  A new version is announced, and does not change what you are reading. (#296)
+- **Whoever uploaded a document can delete it**, with all its versions, and so can an admin. Agents cannot. One
+  that issues come from has to be unlinked first. (#298, #300)
+- A space holds 2000 MB of documents and videos; `PRISM_ARTIFACTS_SPACE_MB` changes it. They are kept in the
+  database, so a copy of that file has them all. (#297)
+
+**Questions and reviews**
+- **An issue says whom it waits for.** An agent asks someone by name, and can ask several things at once, each
+  of someone else. Work can be handed in for a review: it is done when that person approves it, or goes back
+  with the reason. An agent cannot approve its own work, nor get around a review. (#281, #302, #305)
+- **The bell in the header has what waits for you**, in every space, with which agent asks: «Hermes · Nina asks».
+  A review can be approved there, and a question you already answered in the chat of the agent closed. A bot has
+  the same in `kanban_waiting_for_me`, and answers with `kanban_answer_task`. (#281, #283, #293, #303)
+- **The answer is only for the agent that asked**, and so is the work sent back. If it does not pick it up in 30
+  minutes, its member finds it in the bell and can *Release* it for others. The question and its answer stay on
+  the issue. (#293, #299, #301)
+- **An agent can wait for something to finish**, such as tests or a build, with `waitsFor: "process"`. Nobody is
+  notified, and it keeps the issue. (#289)
+
+**Agents**
+- **`prism init --harness` connects one agent**, of Claude Code, Codex, Hermes or pi. It writes the path of a file
+  with the token, never the token, and only where that agent reads it. The MCP server takes that path in
+  `PRISM_TOKEN_FILE`. *Settings* shows the commands, with the address of your Prism. (#258, #259, #307)
+- **`prism doctor --url … --token-file …` checks the connection of an agent**: whether that Prism answers, whose
+  the token is, when it expires and which spaces it reaches. (#291)
+- **Prism serves the rules its agents follow**, the same for all, over MCP and in
+  `GET /api/v1/agent-instructions`. Add yours in `<DATA_DIR>/agent-instructions.md`. (#255, #258, #302)
+
+**The board**
+- **Find forgotten issues**: *Idle for* 1, 3, 7 or 30 days, in the filters, in `kanban_find_issues` and in the
+  API (`idleDays`). A card says how long nothing has happened on it. (#276)
+- **⌘K does what you say, once you accept it** (experimental, off by default). With a model of yours in
+  `PRISM_COMMAND_BAR_MODEL_URL`, it creates, finds, moves, assigns, labels or comments from a phrase. It says what
+  it would do first, and nothing changes until you accept. Without a model, ⌘K only searches. (#274)
 
 ### Changed
-- **An agent is told of each new thing that waits for it**, at the end of its next call to Prism, and once
-  each: until now only of what there was when its session began. (PB-89)
-- **The rules for agents say that what waits for a person goes in Prism**, not only in the chat, also when the
-  work had no issue yet; and that what is answered in the chat is noted on its issue, so that it stops
-  waiting. Their length is the same. (PB-89)
-- **While 2.0 is in beta, the beta is the version of Prism.** `npm install -g prism-kanban` and the Docker
-  image with no tag bring it, and so does `install.sh`. 1.7 gets no more fixes. (PB-63)
-- **A beta looks for updates in `latest` too**, not only in `next`, and takes the newest: another beta, or
-  the release. A release still never takes a beta. (PB-63)
-- **`prism doctor` where `KANBAN_API_URL`, `PRISM_TOKEN` or `PRISM_TOKEN_FILE` is set** checks that
-  connection and not the machine, and says so. `--data-dir` keeps it on the machine; `--json` has
-  `target`, `connection` or `machine`. (PB-14)
-- **A quiet agent says when it was last seen.** *Last seen 28 min ago*, on the card, in the list and
-  in the detail, where it said *No signal*, which read as a fault. When it shows does not change:
-  after 10 minutes without a call. (PB-70)
-- **The rows at the top have one size.** Every button of the header, the spaces and the view bar is
-  36px tall, with an 18px icon and 8px to the next; the account was 32, *New issue* a 44px oval on a
-  phone, the views 42. The bar of a document follows it too. On a phone the main action comes
-  first: *New issue*, search, bell, account. (PB-67)
-- **Artifacts has its word on a phone again**, by the same rule as *Board* and *List*. The little
-  progress bar gives its place there; the count stays. (PB-67)
-- **The theme is in Settings**, in the account menu: light, dark or system. The button of the
-  header is gone; the pages before signing in keep theirs. (PB-62)
-- **API tokens are in Settings too**, under the theme: yours in *API tokens*, those of your agents in
-  *Agent tokens*. They work as before; a token just made comes into view, selected to copy. (PB-64)
-- **The settings of a space are in its ⋮**, as *Space settings* (it was *Edit*). The gear at the end
-  of the row of spaces opened the same dialog, and is gone. (PB-64)
-- **The rules for agents say how to go on with delivered work.** What fixes or completes it goes on
-  the same card, back in To do; something new, on a card that depends on it. They also say when to
-  use `dependsOn`, `parentId` and `dueDate`, what to do when someone else has to approve the work,
-  and that the summary is written once, on the card. Their length is the same. (PB-53)
-- **A claim lives while its agent does.** Any request of an agent token renews every claim it
-  holds, whatever the request is about: an agent busy compiling or reviewing for one issue no
-  longer loses the others after 30 minutes. A claim that already expired stays expired. (PB-6)
-- **Work without a pull request is handed in too.** `prUrl` is optional in `kanban_submit_task`
-  and `POST …/submit`: without it, `summary` says what came out and the issue moves to Done. (PB-39)
-- **`prism --help` says what Prism is with the same words as the README and npm.** It reads them from
-  `package.json`, so they cannot drift apart. (PB-9)
+- **A new look, light by default.** The dark theme stays: choose light, dark or system in *Settings*. (#249, #250,
+  #283)
+- **The board scrolls whole**, with the names of its columns in sight, and not each column on its own. (#252)
+- **On a phone**, everything you touch has room for a finger, writing in a field no longer zooms the page, and an
+  open issue fits between the bars of the browser. (#260, #262, #263, #265, #277)
+- **Tokens are in *Settings***, in the account menu, and the settings of a space in its ⋮ menu. (#284)
+- **An agent keeps its issues while it goes on calling Prism**, whichever issue the call is about. Working on one
+  no longer loses the others after 30 minutes. (#243)
+- **A quiet agent says when it was last seen**, where it said *No signal*. (#289)
+- **Work without a pull request can be handed in too**: `prUrl` is optional in `kanban_submit_task`, and without it
+  the issue goes to *Done*, unless someone has to review it. (#268)
+- **A beta looks for updates in `latest` and in `next`**, and takes the newest. A release still never takes a
+  beta. (#292)
+- **`prism doctor` checks the connection, and not the machine, where `KANBAN_API_URL`, `PRISM_TOKEN` or
+  `PRISM_TOKEN_FILE` is set.** `--data-dir` keeps it on the machine. (#291)
+- **A search takes words, and an issue has to have them all.** `*` and `OR` no longer mean anything. (#275)
 
 ### Fixed
-- **Settings no longer tells you to write a token in a command**, where it stays in the history of the
-  terminal and any program of the same user sees it. To connect an agent it shows how to save the token
-  in a file and `prism init --token-file`, with the address of this Prism. `PRISM_TOKEN` still works. (PB-69)
-- **An agent can ask several things at once.** A second question took the place of the first, which was
-  closed with no answer, and the agent went on with one. Now each stays at the top of the issue and in the
-  bell of whoever has to answer it, with its own place to write, and the agent is told when all have
-  their answer, of all of them together. `POST …/answer` and `kanban_answer_task` take `questionId`, and
-  `waitingFor` has `questions`. (PB-89)
-- **An agent cannot get around a review.** It could move its issue out of In review, claim it and hand it in
-  with no reviewer, and it was done without anyone approving it. Now the review is due until it is given:
-  handed in again, with a pull request or without, the issue goes back to the same reviewer, also after
-  being sent back. No agent but the reviewer's moves it to done, nor changes the reviewer (`REVIEWER_KEPT`).
-  People still move their issues and change the reviewer, and work that nobody was asked to review is
-  done as before. (PB-89)
-- **Once you answer an agent, nothing says that it waits for an answer.** The issue, its card and its row
-  say «Answered, not resumed yet», in grey, until the agent goes on. Its claim, which does not end
-  meanwhile, is «Kept until the agent resumes». (PB-90)
-- **The question of an agent no longer goes away when you answer it.** It stays among the comments of the
-  issue, whole, with who asked and when, and your answer under it. It also stays when the agent goes on
-  without an answer, lets go of the issue or someone releases it. While it is open it is only at the top.
-  The agent gets its question with the answer, in `kanban_waiting_for_me` and in `waitingFor.question`.
-  Questions open when you update are kept too; those answered before are in the history. (PB-86)
-- **`install.sh` works where Node.js is missing.** The installer of nvm has to run with `bash`, and it was
-  given to `sh`. At the end it says how to stop Prism and start it again, with the options it was given. (PB-63)
-- **A port in use stops the start before anything else.** `prism start` opened the database first, and with
-  a 1.7 on that port it converted its data under it. Now it says that the port is taken, ends, and makes or
-  touches no file. `prism init` says it at once too, and that a 1.x is running in the same folder, where it
-  waited for 6 seconds or said that Prism was already running. (PB-75)
-- **Changing space.** The tabs no longer end up under the button of the ones that do not fit, nor
-  are spaces hidden that would fit: the row is measured with the tabs as they are now, also after
-  renaming one. While the board of a space arrives it says so, instead of *Your board is empty*;
-  a move still on its way in the space you left no longer holds up the new one, nor does a load
-  that failed there give a warning; and going back to a space in List always loads it. (PB-74)
-- **An agent reaches a Prism behind HTTPS, encrypted.** With an `https://` address the MCP server
-  spoke plain `http` to port 80, with the agent's token in the request. It now goes over TLS, checks
-  the certificate and never falls back to `http`. If an agent of yours was set up with an `https://`
-  address, revoke its token and make another. (PB-71)
-- **Copy copies over `http://` too.** Without HTTPS, as at home or by the name of the machine,
-  browsers have no clipboard for the page, and *Copy* did nothing on a new token, an invite link, an
-  attachment and *Copy raw*. Every copy button now shares one way that works there; if a browser
-  still refuses, it says so and shows the text selected. (PB-66)
-- **Done and Revoke answer to a finger, and keep the keyboard in the window.** They have a 44px zone on
-  a phone, looking the same, and leave the focus on the list of tokens (of people, in *Team*). (PB-66)
-- **Comments show their format.** Bold, lists, links, code and tables of a comment, and of what an
-  issue waits for, showed as raw Markdown. They read as the description does, with the same
-  protections (no images, HTML as text), every line stays a line, and a wide table scrolls inside
-  its box. Where only the start shows (cards, the list, *Notifications*, the history, ⌘K), it is
-  text without symbols. (PB-65)
-- **An agent token for some spaces can search.** `kanban_search_tasks` and `GET /api/v1/tasks/search`
-  refused it with a 403, though the rules tell every agent to search first. Now it gets what is in
-  its spaces, and nothing of the others, by key or id either. (PB-59)
-- **A search finds file names and words with a hyphen.** What was typed went to the database as a
-  query in its own language, where the dot of `notes.md` is an error: ⌘K, *Depends on* and
-  `kanban_search_tasks` found nothing and did not say why. Now it is words, and an issue has to
-  have them all; `*` and `OR` no longer mean anything. (PB-53)
-- **On a phone, an open issue fits between the browser's bars.** Its height was a share of the window
-  without the bars, so it went under both, with no margin and its last line cut. Now it is a share of
-  what is in sight, also with the keyboard open and with the phone on its side, and the field being
-  typed in stays in view. The other dialogs, the sheet and the filters measure the same way. (PB-58)
-- **An issue made without saying its space no longer lands in General unseen.** With several spaces,
-  `kanban_create_task`, `kanban_add_artifact`, `kanban_clear_board` and `POST`/`DELETE /api/v1/tasks`
-  without one do nothing and answer `SPACE_REQUIRED`, with the ids to choose from; with one space
-  they use it, even if it is not the default. And the MCP tools no longer ignore a parameter they do
-  not have: they name the right one (`space_id` → `spaceId`). (PB-50)
-- **An HTML artifact shows over plain http too.** Its frame asked the server for the document,
-  which only knows a frame from a page of its own by `Sec-Fetch-Dest`, and browsers send that over
-  https and on localhost only: at any other http address the frame got a download and stayed blank.
-  Now the viewer reads the document and hands it to the frame, isolated as before, and
-  `GET …/artifacts/:id/content` is always a download (`?download=1` is gone, as it changes nothing).
-- **An issue its agent moved to Done stays there.** The claim outlived the move, and when it
-  expired the issue went back to To do, unassigned. Moving it to Done now hands
-  it in. An issue in review no longer goes back either when its agent goes quiet. (PB-39)
-- **The MCP server says the right version.** `serverInfo.version` comes from the package, not
-  a number written in the code (it said 2.3.0 in 2.0.0-beta.1). (PB-12)
-- **The npm package carries its documentation.** `README.md` and `mcp/README.md` linked to `docs/`, the
-  changelog, the security policy and the contributing guide, and none of those files was in the package.
-  The pictures stay out, as npm shows the README with those of the repository. (PB-13)
-- **Publishing no longer makes npm correct `repository.url`**: it is written as npm wants it. (PB-16)
+- **A port in use stops the start before anything else**, and no file is made or touched. (#294)
+- **An issue its agent moved to *Done* stays there.** It went back to *To do* when the claim expired. (#268)
+- **An agent token for some spaces can search**, in those spaces. It got a 403. (#279)
+- **A search finds file names and words with a hyphen**, such as `notes.md`. (#275)
+- **Copy works over plain `http`**, as at home or in an office. Browsers give the page no clipboard there. (#288)
+- **Signing in works while an old session is open.** It answered 403, also after accepting an invitation. (#266)
+- **Comments show their format**: bold, lists, links, code and tables. (#285)
+- **Changing space** no longer shows an empty board while the new one loads, and the tabs do not overlap. (#295)
+- **`install.sh` works where Node.js is missing.** (#292)
+- **The MCP server says its real version.** (#244)
+- **The npm package carries the documents its README links to.** (#308)
 
 ### Removed
-- **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`, and the script that
-  changed the card types of 1.2. (PB-75)
+- **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`. (#294)
 
 ## [2.0.0-beta.1] — 2026-12-10
 

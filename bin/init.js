@@ -236,7 +236,7 @@ async function run(flags = {}) {
   const port    = flags.port    ? Number(flags.port)  : DEFAULT_PORT;
 
   if (flags.token) {
-    console.error('[init] Error: --token is no longer taken: it wrote the token into ~/.claude.json, shared by every Claude Code session of this user (PB-15).');
+    console.error('[init] Error: --token is no longer taken: it wrote the token into ~/.claude.json, shared by every Claude Code session of this user.');
     console.error('[init]        Save the agent token to a file only you can read, e.g. (umask 077; cat > ~/.config/prism/<agent>.token),');
     console.error('[init]        then run: prism init --harness claude|hermes|pi|codex --token-file <that file>');
     process.exitCode = 2;
