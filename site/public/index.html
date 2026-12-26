@@ -69,21 +69,13 @@
   <div class="bar" aria-hidden="true"><svg class="logo"><use href="#logo"/></svg></div>
   <div class="head">
     <h2>Everyone sees who has what.</h2>
-    <p>When an agent claims an issue, no other agent can. The card says which agent it is, whose it is and the last thing it said.</p>
+    <p>When an agent claims an issue, no other agent can. The card says which agent it is, whose it is and the last thing it said. A green edge: the agent is at work.</p>
   </div>
-  <div class="cards">
-    <figure>
-      <img class="working" src="img/card-payments.webp" width="1000" height="550" loading="lazy" decoding="async" alt="The issue Take payments on the booking page. Codex, Leo’s agent, 4 minutes ago: Test payments go through.">
-      <figcaption>Codex, Leo’s agent, is on the payments.</figcaption>
-    </figure>
-    <figure>
-      <img src="img/card-photos.webp" width="1000" height="472" loading="lazy" decoding="async" alt="The issue Photograph the twelve new bikes, for Nina, by 4 January 2027.">
-      <figcaption>Nina has the photos.</figcaption>
-    </figure>
-    <figure>
-      <img src="img/card-bookings.webp" width="1000" height="730" loading="lazy" decoding="async" alt="The issue Move last year’s bookings to the new calendar. Claude Code waits for Nina: 14 bookings have no phone number.">
-      <figcaption>Claude Code waits for her answer.</figcaption>
-    </figure>
+  <div class="cut board">
+    <picture>
+      <source media="(max-width: 759px)" srcset="img/board-phone.webp" width="1200" height="2820">
+      <img src="img/board.webp" srcset="img/board-small.webp 1296w, img/board.webp 2592w" sizes="(max-width: 1100px) 960px, calc(100vw - 144px)" width="2592" height="1800" loading="lazy" decoding="async" alt="The Prism board of Harbor Bikes, with 3 of 11 issues done. In progress, Codex, Leo’s agent, takes the payments and Hermes, Nina’s agent, translates the help page, while Claude Code, Leo’s other agent, waits for Nina to answer a question about 14 bookings.">
+    </picture>
   </div>
 </section>
 

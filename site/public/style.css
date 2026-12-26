@@ -60,12 +60,7 @@ video:focus-visible { border-radius: 28px }
 .cut { margin: 72px 0 calc(-1 * var(--foot)); overflow: hidden; border-radius: 20px 20px 0 0; max-height: min(72svh, 720px) }
 .cut img { width: 100% }
 
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; margin-top: 80px }
-.cards figure:nth-child(2) { margin-top: 72px }
-.cards figure:nth-child(3) { margin-top: -40px }
-.cards img { width: 100%; border-radius: 22px }
-.cards .working { box-shadow: 0 0 0 3px #58C286 }
-.cards figcaption { font-size: 20px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; margin-top: 16px }
+.board { max-height: none }
 
 .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: end }
 .ask p { margin-top: 32px }
@@ -108,9 +103,12 @@ video:focus-visible { border-radius: 28px }
 
 @media (max-width: 1100px) {
   .intro, .head, .ask { grid-template-columns: minmax(0, 1fr); gap: 36px }
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .cards figure:nth-child(n) { margin-top: 0 }
   .steps { grid-template-columns: minmax(0, 1fr) }
+}
+
+/* On a tablet the whole board would be too small to read: its first columns, larger. */
+@media (min-width: 760px) and (max-width: 1100px) {
+  .board img { width: 960px; max-width: none }
 }
 
 @media (max-width: 759px) {
@@ -136,9 +134,7 @@ video:focus-visible { border-radius: 28px }
   .ask p:last-child { padding: 0 }
   .cut { margin-top: 36px; max-height: none; aspect-ratio: 800/1120; border-radius: 26px 26px 0 0 }
   .cut.short { aspect-ratio: 800/806 }
-  .cards { display: block; margin-top: 36px }
-  .cards figure { margin-bottom: 28px }
-  .cards figcaption { margin-top: 12px }
+  .cut.board { aspect-ratio: auto }
   .roles { margin-top: 40px }
   .roles div { display: block; padding: 18px 0 22px }
   .roles h3 { font-size: 34px }
