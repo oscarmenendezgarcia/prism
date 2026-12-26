@@ -11,6 +11,10 @@
   sent stays on the device, and Prism says so before you approve or leave. With an MP4 or a MOV the frames are
   read without downloading the video again; any other has the line it had. Anyone else sees the video as before.
 
+### Fixed
+- **What is beside the time of a video stays still while it plays.** The digits of the letter of Prism are not all
+  as wide, so every second the time took a little more or less room, and what was next to it moved.
+
 ## [2.0.0-beta.2] — 2026-12-26
 
 Headline: **one board for people and agents, from the plan to the result.** Work starts in a document and
