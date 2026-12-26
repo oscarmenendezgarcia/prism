@@ -124,8 +124,28 @@ describe('a note', () => {
     expect(listed()).toEqual(['0:07Too slow', '0:34Longer']);
     press('Delete the note at 0:07');
     expect(listed()).toEqual(['0:34Longer']);
-    act(() => useAppStore.getState().toast!.action!.onClick());
+    expect(button('Note deleted. Undo')).toHaveFocus();
+    press('Note deleted. Undo');
     expect(listed()).toEqual(['0:07Too slow', '0:34Longer']);
+    expect(screen.queryByTestId('notes-removed')).toBeNull();
+  });
+
+  it('emptied is deleted on leaving it, with a way back too', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast');
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(listed()).toEqual([]);
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fast']);
+  });
+
+  it('says that it is kept', async () => {
+    await open();
+    note(34, 'Longer');
+    expect(screen.getByText('Note kept at 0:34')).toHaveAttribute('role', 'status');
   });
 
   it('with nothing written is none', async () => {
@@ -204,6 +224,7 @@ describe('the answer', () => {
     expect(api.answerWait).not.toHaveBeenCalled();
     expect(screen.getByRole('group', { name: 'Approve?' })).toHaveTextContent('Your 1 note is not sent, and approving deletes it.');
     expect(button('Cancel')).toHaveFocus();
+    expect(button('Cancel')).toHaveAccessibleDescription('Your 1 note is not sent, and approving deletes it.');
     fireEvent.keyDown(button('Cancel'), { key: 'Escape' });
     expect(useAppStore.getState().artifactPage).not.toBeNull();
     press('Approve');
@@ -241,6 +262,26 @@ describe('the answer', () => {
     note(7, 'Too fast');
     await act(async () => press('Send back with 1 note'));
     expect(vi.mocked(api.answerWait).mock.calls[0][2].text).toBe('Shorter\n\nNotes on `wide.webm`, version 1:\n- 0:07 Too fast');
+  });
+
+  it('counts the notes that go with what has to change', async () => {
+    await open();
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox', { name: 'What has to change' }), { target: { value: 'x'.repeat(4990) } });
+    expect(button('Send back')).toBeEnabled();
+    note(7, 'Too fast');
+    expect(button('Send back with 1 note')).toBeDisabled();
+    expect(screen.getByText(/characters too long to send with your notes/)).toBeInTheDocument();
+  });
+
+  it('half written is not lost to another video without asking', async () => {
+    await open(inReview({ producer: TWO }));
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Shorter' } });
+    press('Video 1 of 2. Next: tall');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+    press('Keep writing');
+    expect(screen.getByRole('textbox')).toHaveValue('Shorter');
   });
 
   it('leaves what was changed in a note while it was on its way', async () => {
@@ -386,7 +427,9 @@ describe('whoever does not review it', () => {
     expect(screen.getByTestId('review-notes')).toHaveTextContent('ART-1 does not wait for your review any more, and nobody got these.');
     expect(document.querySelector('[data-unsent]')).toBeNull();
     press('Delete');
-    expect(screen.queryByTestId('review-notes')).toBeNull();
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fast']);
   });
 });
 

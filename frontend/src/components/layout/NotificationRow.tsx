@@ -47,7 +47,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const notes = useReviewNotes(issue.id);
-  const saysId = useId();
+  const [saysId, askedId] = [useId(), useId()];
   const cancelRef = useRef<HTMLButtonElement>(null);
   const approveRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (asking) cancelRef.current?.focus(); }, [asking]);
@@ -109,9 +109,9 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
               // The first Escape is for the question, not for the list.
               onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); stopAsking(); } }}
             >
-              <p className="text-xs leading-[1.4] text-text-primary">{isOwnWork(issue, me) ? 'Approve your own work? It will be done.' : `Approve the work of ${sideName(issue.from)}? It will be done.`}{notes.length > 0 && ` ${notesWouldBeLost(notes.length)}`}</p>
+              <p id={askedId} className="text-xs leading-[1.4] text-text-primary">{isOwnWork(issue, me) ? 'Approve your own work? It will be done.' : `Approve the work of ${sideName(issue.from)}? It will be done.`}{notes.length > 0 && ` ${notesWouldBeLost(notes.length)}`}</p>
               <div className="flex gap-2">
-                <Button ref={cancelRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={stopAsking}>Cancel</Button>
+                <Button ref={cancelRef} aria-describedby={askedId} variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={stopAsking}>Cancel</Button>
                 <Button variant="primary" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={() => void send({ approved: true }, `${issue.key} approved`)}>Approve</Button>
               </div>
             </div>

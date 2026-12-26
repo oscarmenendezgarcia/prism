@@ -53,7 +53,7 @@ function boxesIn(data: DataView, { body, end }: Pick<Box, 'body' | 'end'>): Box[
   const boxes: Box[] = [];
   for (let at = body; at + 8 <= end;) {
     const box = boxAt(data, at, end);
-    if (box.end <= at || box.end > end) break;
+    if (box.end < at + 8 || box.end > end) break;
     boxes.push(box);
     at = box.end;
   }

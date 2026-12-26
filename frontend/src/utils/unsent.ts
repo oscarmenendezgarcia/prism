@@ -30,6 +30,12 @@ export function saveWritten(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
+/** Goes somewhere else in Prism, or asks first. Not for what is kept: it is still there on coming back. */
+export function goAsking(go: () => void): void {
+  if (wouldLoseText()) useAppStore.getState().askDiscard(go);
+  else go();
+}
+
 /** Closes something, or asks first. */
 export function closeAsking(root: ParentNode | null, close: () => void): void {
   if (hasUnsent(root)) useAppStore.getState().askDiscard(close);

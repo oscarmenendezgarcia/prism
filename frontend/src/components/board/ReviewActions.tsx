@@ -14,6 +14,9 @@ import { countNotes, notesText, notesWouldBeLost } from '@/utils/reviewNotes';
 import { sideName } from '@/utils/waits';
 import type { IssueWait } from '@/types';
 
+/** Between what is written and the notes that go with it. */
+const BETWEEN = '\n\n';
+
 /** How far the answer has got, for whoever shows it: it outlives being shown somewhere else, as when a phone is turned. */
 export function useReviewAnswer() {
   const [step, setStep] = useState<'choose' | 'send-back' | 'approve'>('choose');
@@ -48,7 +51,7 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   const hasNotes = notes.length > 0;
   // With the last note gone, there is nothing left to ask, nor to ask again with the next.
   useEffect(() => { if (step === 'approve' && !hasNotes) setStep('choose'); }, [step, hasNotes, setStep]);
-  const tooLongId = useId();
+  const [tooLongId, warningId] = [useId(), useId()];
 
   const answer = (given: WaitAnswer, done: string) => void send(() => answerReview(spaceId, taskId, given, notes), done);
   const approve = () => answer({ approved: true }, 'Approved');
@@ -67,7 +70,7 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   if (step === 'send-back') {
     return (
       // Notes taken with this open go with it.
-      <AnswerForm label="What has to change" action={`Send back${withNotes}`} autoFocus draft={draft} onDraft={setDraft} busy={busy} onCancel={() => backTo(sendBackRef)} onSend={(text) => sendBack(hasNotes ? `${text}\n\n${said}` : text)}>
+      <AnswerForm label="What has to change" action={`Send back${withNotes}`} autoFocus draft={draft} onDraft={setDraft} busy={busy} onCancel={() => backTo(sendBackRef)} max={hasNotes ? Math.max(ANSWER_MAX - said.length - BETWEEN.length, 0) : undefined} onSend={(text) => sendBack(hasNotes ? `${text}${BETWEEN}${said}` : text)}>
         {children}
       </AnswerForm>
     );
@@ -75,9 +78,9 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   if (step === 'approve' && hasNotes) {
     return (
       <div role="group" aria-label={`${approveWord}?`} data-escape-local className="flex flex-col gap-2.5 w-full" onKeyDown={(e) => { if (e.key === 'Escape') backTo(approveRef); }}>
-        <p className="text-[13px] leading-[1.4]">{notesWouldBeLost(notes.length)}</p>
+        <p id={warningId} className="text-[13px] leading-[1.4]">{notesWouldBeLost(notes.length)}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button ref={cancelRef} type="button" variant="outlined" className={`max-sm:touch-hit ${width}`} disabled={busy} onClick={() => backTo(approveRef)}>Cancel</Button>
+          <Button ref={cancelRef} aria-describedby={warningId} type="button" variant="outlined" className={`max-sm:touch-hit ${width}`} disabled={busy} onClick={() => backTo(approveRef)}>Cancel</Button>
           <Button type="button" variant="primary" className={`max-sm:touch-hit ${width}`} disabled={busy} onClick={approve}>Approve anyway</Button>
         </div>
       </div>

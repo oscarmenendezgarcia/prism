@@ -16,7 +16,7 @@ interface NoteFieldProps {
 
 export function NoteField({ second, text, onWrite, onDone }: NoteFieldProps) {
   const momentId = useId();
-  const done = text ? 'Keep the note' : 'Cancel the note';
+  const done = text ? 'Keep the note' : 'Close with no note';
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); onDone(); }}

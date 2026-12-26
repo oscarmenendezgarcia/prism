@@ -28,7 +28,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
 import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
-import { closeAsking } from '@/utils/unsent';
+import { closeAsking, goAsking } from '@/utils/unsent';
 import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
 /** What the back button says. */
@@ -120,10 +120,10 @@ export function ArtifactPage(): React.ReactElement | null {
   const { closeArtifact, openDetailPanel, openArtifact, openCreateFromArtifact } = useAppStore.getState();
   const cameFrom = cameFromOf(page.origin);
 
-  const openIssue = (card: ArtifactCard) => {
+  const openIssue = (card: ArtifactCard) => goAsking(() => {
     setSheetAsked(false);
     openDetailPanel(taskOfCard(card));
-  };
+  });
   const newIssue = () => {
     if (!shown) return;
     setSheetAsked(false);
@@ -140,13 +140,13 @@ export function ArtifactPage(): React.ReactElement | null {
     if (useAppStore.getState().artifactPage?.id === page.id) closeArtifact();
   };
 
-  const openAnother = (next: string) => {
+  const openAnother = (next: string) => goAsking(() => {
     setSheetAsked(false);
     openArtifact(next, page.origin);
     // What was pressed goes away with the document it was in, and the page takes the keyboard once
     // the sheet no longer holds it.
     requestAnimationFrame(() => container.current?.focus());
-  };
+  });
 
   const links = shown && (
     <div className="flex flex-col gap-6">

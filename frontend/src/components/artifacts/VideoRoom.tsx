@@ -138,13 +138,10 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   // With no colour of its own: it changes with the walls, and not before them.
   const title = (look: string) => <h1 id="artifact-page-title" className={`font-extrabold ${look}`}>{artifactDisplayName(name)}</h1>;
 
+  const opensSheet = { type: 'button', onClick: () => onDetails(true), 'aria-haspopup': 'dialog', 'aria-expanded': detailsOpen, 'data-testid': 'video-details' } as const;
   const pill = (ground: string) => (
     <button
-      type="button"
-      onClick={() => onDetails(true)}
-      aria-haspopup="dialog"
-      aria-expanded={detailsOpen}
-      data-testid="video-details"
+      {...opensSheet}
       className={`${BAR_BUTTON} gap-2 pl-3 pr-2 min-w-0 max-w-full flex-shrink ${ground} text-text-primary`}
     >
       {reviewing ? <span className="truncate">Review{noteCount > 0 && ` · ${countNotes(noteCount)}`}</span> : <LinkedTo artifact={artifact} />}
@@ -183,6 +180,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       {...(notesAreKept ? unsentButKept : unsent)(noteCount > 0)}
       className={`relative flex-1 min-h-0 flex flex-col overflow-clip bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
+      <p role="status" className="sr-only">{review?.news}</p>
       <canvas ref={glow} width={32} height={18} aria-hidden="true" className={`${GLOW} ${glows ? 'opacity-40' : 'opacity-0'}`} />
 
       <div {...firstTouch} className={fullscreen ? 'hidden' : 'contents'}>
@@ -241,7 +239,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
               {title('sr-only')}
               {tools && <ReviewControlsNarrow {...tools} writing={Boolean(field)} />}
               {detailsUnder ? <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">{details}</div> : !field && (
-                <button type="button" onClick={() => onDetails(true)} aria-haspopup="dialog" aria-expanded={detailsOpen} data-testid="video-details" className="flex items-center gap-2 min-h-touch px-4 text-left text-[13px] flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                <button {...opensSheet} className="flex items-center gap-2 min-h-touch px-4 text-left text-[13px] flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                   <span className="min-w-0 flex-1 truncate">{reviewing.wait!.text ?? 'Waiting for your review'}</span>
                   <span className="font-bold whitespace-nowrap">{noteCount > 0 ? countNotes(noteCount) : 'Details'}</span>
                   <span className={BAR_ICON} aria-hidden="true">expand_less</span>
