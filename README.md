@@ -100,7 +100,7 @@ bell, «Hermes · Nina asks», and answers from her phone.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-bell-dark.webp">
-    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
+    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days. Under it, two buttons: Already answered, and Answer.">
   </picture>
   &nbsp;
   <picture>

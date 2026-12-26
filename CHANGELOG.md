@@ -60,8 +60,9 @@ what it no longer has.
   the reviewer. (#281, #302, #305)
 - **A card says for how long it has waited**, and stands out once it has waited a day for you. (#311)
 - **The bell in the header has what waits for you**, in every space, with which agent asks: «Hermes · Nina asks».
-  Each opens its issue. A review can be approved there, and a question you already answered in the chat of the agent closed. A bot has
-  the same in `kanban_waiting_for_me`, and answers with `kanban_answer_task`. (#281, #283, #293, #303)
+  Each opens its issue. A review can be approved there, and a question you already answered in the chat of the
+  agent closed. A bot has the same in `kanban_waiting_for_me`, and answers with `kanban_answer_task`. (#281, #283,
+  #293, #303, #314)
 - **The answer is only for the agent that asked**, and so is the work sent back. If it does not pick it up in 30
   minutes, the person whose agent it is finds it in the bell and can *Release* it for others. The question and
   its answer stay on the issue. (#293, #299, #301)
@@ -121,7 +122,7 @@ what it no longer has.
 - **A board with a filter that nothing matches says so.** It said that there was nothing in it. (#312)
 - **An error says what happened**: that Prism could not be reached, or which files it keeps. It said «Failed to
   fetch». (#312)
-- **Enter in a new issue without a type no longer closes the form**, with everything written in it. (#310)
+- **Enter in a new issue without a type no longer loses what you wrote.** It closed the form. (#310)
 - **Deleting an issue from its card asks first**, as deleting a space or a document does. (#310)
 
 ### Removed
