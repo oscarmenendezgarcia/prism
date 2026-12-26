@@ -1,6 +1,6 @@
-# Prism — Installation Guide
+# Prism — Installation
 
-This guide covers the one-liner installer, what it does, and how to verify the result.
+How to install Prism, open it from other devices, set it up and keep it up to date.
 
 ---
 
@@ -8,174 +8,287 @@ This guide covers the one-liner installer, what it does, and how to verify the r
 
 | Requirement | Notes |
 |-------------|-------|
-| **Node.js ≥ 20** | Installed automatically by the one-liner if missing |
-| **curl** or **wget** | Used to download nvm if Node.js needs to be installed |
-| **Internet access** | Required to fetch nvm and the npm package |
-| **Unix-like shell** | macOS, Linux, or WSL on Windows |
-
-> **Windows (native):** The one-liner requires a POSIX shell. Use WSL or install Node.js ≥ 20 manually from [nodejs.org](https://nodejs.org), then run `npm install -g prism-kanban && prism init`.
+| **Node.js ≥ 22** | [nodejs.org](https://nodejs.org) or [nvm](https://github.com/nvm-sh/nvm) |
+| **git** | Only for your agents, when they work with code. `prism doctor` counts it as a failure if it is missing |
 
 ---
 
-## One-liner
+## Install
+
+Prism 2.0 is in beta. If you have 1.x, install 2.0 over it with `npm install -g prism-kanban`, because `npx` would
+start the 1.x: 2.0 starts from scratch, and leaves the old database as it was.
+
+Run it once, without installing:
+
+```bash
+npx prism-kanban start           # → http://localhost:3000
+```
+
+Or install it:
+
+```bash
+npm install -g prism-kanban
+prism start                      # → http://localhost:3000, until you press Ctrl-C
+```
+
+`prism init` starts the server in the background instead, and `prism stop` stops that one.
+
+Or with one line, which also installs Node.js if it is missing, and starts Prism in the background:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh
 ```
 
-### What it does — step by step
+What you add after `sh -s --` goes to `prism init`, such as `| sh -s -- --port 3001`.
 
-| Step | Action |
-|------|--------|
-| 1 | Sources `~/.nvm/nvm.sh` if it exists (picks up an already-installed nvm) |
-| 2 | Checks `node --version`; if missing or < 20, continues to step 3 |
-| 3 | Downloads and runs the [nvm installer](https://github.com/nvm-sh/nvm) |
-| 4 | Runs `nvm install --lts && nvm use --lts && nvm alias default lts/*` |
-| 5 | Runs `npm install -g prism-kanban` |
-| 6 | Runs `prism init` (see below) |
-| 7 | Prints the post-install usage hint |
+### First run
 
-### Passing extra flags to `prism init`
+With no accounts yet, the server prints a link to create the first one, the admin:
 
-When piped via `curl | sh`, use `sh -s --` to forward arguments:
+```
+[startup] Create the first account: http://localhost:3000/?setup=<code>
+```
+
+The code is also in `<dataDir>/setup-code`, and goes away once the admin exists. Whoever opens
+the link first becomes the admin, so the code is only for the person who runs the server.
+
+The admin invites the rest of the team from *Team*, in the account menu, as viewers, members or admins.
+If the only admin forgets their password, run on the server, as the user that runs Prism:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh -s -- --data-dir /custom/path
-curl -fsSL https://raw.githubusercontent.com/oscarmenendezgarcia/prism/main/install.sh | sh -s -- --force
+prism reset-password <email>     # prints a link, valid for a day
 ```
+
+### Connect agents
+
+In short, [in the README](../README.md#connect-an-agent). Every agent, with its options, in
+[`harnesses.md`](harnesses.md); what an agent does step by step, in
+[`agent-contract.md`](agent-contract.md); the tools, in [`mcp-server.md`](mcp-server.md).
 
 ---
 
-## What `prism init` creates
+## Data directory
 
-`prism init` is idempotent — safe to run multiple times.
+Everything lives in `prism-2.db`, a SQLite file in the data directory. It is resolved in this
+order:
 
-### Data directory
+| Source | Path |
+|--------|------|
+| `--data-dir <path>` or `DATA_DIR` | that path |
+| A git checkout of Prism | `./data/` next to `server.js` |
+| `XDG_DATA_HOME` set | `$XDG_DATA_HOME/prism` |
+| Otherwise | `~/.local/share/prism` |
 
-The data directory is resolved in this order:
+A global npm install lands on one of the last two.
 
-| Source | Example |
-|--------|---------|
-| `--data-dir <path>` flag | `/custom/path` |
-| `DATA_DIR` environment variable | `$DATA_DIR` |
-| Global npm install | `~/.prism/data/` |
-| Local clone | `./data/` (alongside `server.js`) |
+If yours was made by 2.0.0-beta.1, the file is `prism.db`, and is opened where it is.
 
-Inside the data directory:
-
-```
-~/.prism/data/          (or your custom path)
-└── settings.json       ← created if absent (or overwritten with --force)
-```
-
-### `settings.json` defaults
-
-```json
-{
-  "pipeline": {
-    "agentsDir":    "~/.claude/agents",
-    "timeout":      600000,
-    "maxConcurrent": 5
-  },
-  "ui": {
-    "theme": "dark"
-  }
-}
-```
-
-| Field | Description |
-|-------|-------------|
-| `pipeline.agentsDir` | Directory where agent `.md` files live (Claude Code convention) |
-| `pipeline.timeout` | Kill timeout per pipeline stage in ms (default 10 min) |
-| `pipeline.maxConcurrent` | Max simultaneous pipeline runs |
-| `ui.theme` | UI theme (`dark` or `light`) |
-
-> `prism init` does **not** touch `~/.claude/settings.json` or `~/.claude/agents/` — those are managed by Claude Code itself.
+The documents and videos of the issues are in that file too, so a copy of it is a copy of everything.
+While Prism runs, make it with SQLite, which also takes what is still in `prism-2.db-wal`:
+`sqlite3 prism-2.db ".backup copy.db"`. A space holds up to 2000 MB of them
+(`PRISM_ARTIFACTS_SPACE_MB`), and every copy weighs as much as they do. Deleting them does not make the
+file smaller: what comes next uses the room.
 
 ---
 
-## Post-installation: basic usage
+## `prism init`
+
+Sets the server up. Safe to run again.
+
+1. Creates the data directory.
+2. Starts the server in the background (`--no-start` skips it) and prints the first-account
+   link.
+3. Says how to connect each agent.
+
+It writes no MCP configuration. Each agent is connected on its own, with its own agent token in
+a file only you can read, where its harness reads it for that agent alone:
 
 ```bash
-# Start the Prism server (default port 3000)
-prism start
+(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from user menu → Settings → Agent tokens
+prism init --harness claude --token-file ~/.config/prism/ares.token            # from the agent's folder
+prism init --harness hermes --profile ares --token-file ~/.config/prism/ares.token
+prism init --harness pi --token-file ~/.config/prism/ares.token --url http://localhost:4000
+```
 
-# Start on a custom port
-prism start --port 8080
+The entry gets the path of the file as `PRISM_TOKEN_FILE`, never the token. Every harness, and
+where each one goes: [`harnesses.md`](harnesses.md). `prism init --token` is gone: it wrote the
+token into the user scope of `~/.claude.json`, shared by every Claude Code session of the user.
 
-# Start with a custom data directory
-prism start --data-dir /custom/path
+---
 
-# Re-initialise (reset settings.json)
-prism init --force
+## Docker
 
-# Print version
+The image, for amd64 and arm64:
+
+```bash
+docker run -d --name prism -p 127.0.0.1:3000:3000 -v prism-data:/data ghcr.io/oscarmenendezgarcia/prism
+docker logs prism                                   # the first-account link: put localhost where it says <this-machine>
+docker exec prism prism reset-password <email>      # if the only admin forgets theirs
+```
+
+With no tag it is the newest release, or the newest beta of 2.0 until 2.0.0 is out. Each version has its own tag. `:2`, for every 2.x release, and `:2.0`,
+only for the fixes of 2.0, come with 2.0.0.
+
+Or from a clone of the repository, which builds the same image:
+
+```bash
+docker compose up -d --build     # → http://localhost:3000
+docker compose logs prism        # the first-account link
+```
+
+The board is kept in the `prism-data` volume (`/data` in the container). Inside the container
+Prism listens on all addresses; both commands publish the port on `127.0.0.1` only. To reach it
+from the network, publish it without `127.0.0.1:` (anyone who can reach that port reaches the
+sign-in page), or put a reverse proxy in front. Set `PORT` to change the host port of
+`docker compose`. The image has no agent CLIs: agents work from their own harness and connect
+with a token.
+
+---
+
+## From your phone or another computer
+
+Prism listens on `localhost`, so only your computer can open it. To open it from another device,
+listen on every address of the machine:
+
+```bash
+prism start --host 0.0.0.0       # then http://<name or address of your computer>:3000
+```
+
+With Docker, publish the port without `127.0.0.1:` (`-p 3000:3000`).
+
+Anyone who can reach that address gets the sign-in page, and over plain `http` what you send can be
+read on the way. Do it only in a network you trust. The two safer ways are a private network between
+your devices, such as a VPN, and listening only on its address (`--host <address>`), or a reverse
+proxy with HTTPS.
+
+For a team, open Prism at that address before you invite anyone from *Team*: the link of an invitation has
+the address you are using, and one with `localhost` only works on your computer.
+
+An agent on another machine needs that address too:
+`prism init --harness <h> --token-file <path> --url http://<address>:3000`.
+
+---
+
+## Behind a reverse proxy
+
+Prism listens on `127.0.0.1` by default. Behind a proxy on the same machine:
+
+| Variable | Set it to |
+|----------|-----------|
+| `ALLOWED_HOSTS` | The public host name, such as `prism.example.com`, when the proxy passes it on as `Host` |
+| `ALLOWED_ORIGINS` | The public URL, such as `https://prism.example.com`, when it does not |
+| `PRISM_TRUST_PROXY` | `1`, when the proxy sets `X-Forwarded-For` |
+
+If the proxy limits what may be uploaded, as nginx does to 1 MB, raise it to 200 MB
+(`client_max_body_size 200m`): what the largest video weighs.
+
+---
+
+## Settings
+
+Environment variables of the server. The flag of `prism start`, if there is one, is between brackets.
+
+| Variable | Default | |
+|----------|---------|---|
+| `PORT` | `3000` | HTTP port (`--port`) |
+| `PRISM_HOST` | `127.0.0.1` | Address to listen on (`--host`) |
+| `DATA_DIR` | [see above](#data-directory) | Where the database lives (`--data-dir`) |
+| `ALLOWED_ORIGINS` | localhost, ports 3000 and 5173 | Browser origins allowed, comma-separated. Your public URL behind a reverse proxy. Yours replace the default ones |
+| `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
+| `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
+| `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
+| `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
+| `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents and videos of a space may take, in MB |
+| `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
+| `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say; what you ask it to do is sent there. Without it, ⌘K only searches |
+| `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |
+| `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
+
+The MCP server, which runs next to each agent, reads its own:
+
+| Variable | Default | |
+|----------|---------|---|
+| `PRISM_TOKEN_FILE` | none | The file with the agent token (mode 600) |
+| `PRISM_TOKEN` | none | The token itself, instead of the file. Any program of the same user can see it in the environment of the process |
+| `KANBAN_API_URL` | `http://localhost:3000/api/v1` | Where Prism is |
+
+---
+
+## Commands
+
+```bash
+prism start [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
+prism stop [--force]                       # the server prism init started; waits up to 35 s, --force kills it
+prism init [--data-dir <path>] [--no-start]
+prism init --harness <h> --token-file <path> [--url <server url>]   # connect one agent
+prism reset-password <email>
+prism doctor [--json]                      # Node, git, better-sqlite3, claude (a warning unless PRISM_EXECUTOR=1), data dir, server
+prism doctor --url <server url> --token-file <path>   # the connection of an agent
+prism update                               # the newest version; a release never takes a beta
 prism --version
-
-# Print all commands and flags
 prism --help
 ```
 
-Open the board at **http://localhost:3000**.
-
 ---
 
-## Keeping nvm on PATH
-
-The installer sources nvm for the current shell session. To make it permanent, add this to your shell profile (`~/.bashrc`, `~/.zshrc`, or `~/.profile`):
+## Updating
 
 ```bash
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+prism update
 ```
 
----
-
-## Updating Prism
-
-```bash
-npm install -g prism-kanban@latest
-```
-
-`prism init` does not need to be re-run after updates unless the release notes say otherwise.
+A beta takes the next beta or the release, whichever is newer. A release never takes a beta: `prism update`
+says when there is one, with the command to install it. It never installs an older version than yours. Then start Prism again.
 
 ---
 
 ## Uninstalling
 
 ```bash
+prism stop
 npm uninstall -g prism-kanban
-rm -rf ~/.prism          # remove data directory (if using the default global path)
+rm -rf ~/.local/share/prism      # the data, if it is in the default place
 ```
 
 ---
 
 ## Troubleshooting
 
-### `prism: command not found` after install
+### `libatomic.so.1: cannot open shared object file`
 
-The npm global bin directory may not be on your `PATH`. Find it and add it:
+Recent versions of Node.js need that library, and a minimal Linux may not have it. On Debian and Ubuntu:
 
 ```bash
-npm prefix -g         # prints something like /Users/you/.nvm/versions/node/v22.x.x
+sudo apt install libatomic1
+```
+
+### `prism: command not found`
+
+The npm global bin directory is not on your `PATH`:
+
+```bash
 export PATH="$(npm prefix -g)/bin:$PATH"
 ```
 
-Add the `export` line to your shell profile to make it permanent.
+Add that line to your shell profile to keep it.
 
-### Node.js installed via nvm but not picked up in new terminals
+### `node-gyp` errors while installing
 
-Add the nvm source lines to your shell profile (see *Keeping nvm on PATH* above), then restart your terminal.
-
-### `node-gyp` / native build errors during `npm install -g prism-kanban`
-
-Prism depends on `better-sqlite3` and `node-pty`, both of which require native compilation.
+`better-sqlite3` is compiled when no prebuilt binary fits your platform. With Node.js 20 there is none:
+install Node.js 22 or later. Otherwise, install what it needs to compile:
 
 | OS | Fix |
 |----|-----|
 | macOS | `xcode-select --install` |
-| Ubuntu/Debian | `sudo apt install build-essential python3` |
+| Ubuntu/Debian, WSL | `sudo apt install build-essential python3` |
 | RHEL/Fedora | `sudo dnf groupinstall "Development Tools"` |
-| Windows (WSL) | `sudo apt install build-essential python3` |
 
-Then retry `npm install -g prism-kanban`.
+### `FORBIDDEN_HOST` or `FORBIDDEN_ORIGIN`
+
+The request came through a name or an origin Prism does not know. Add it to `ALLOWED_HOSTS` or
+`ALLOWED_ORIGINS`.
+
+### Port in use
+
+Prism does not start, and touches no data. Stop what uses the port, or choose another:
+`prism start --port 8080`, or `PORT=8080`.

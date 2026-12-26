@@ -17,16 +17,13 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
+    // The proxy reaches the backend as localhost, so it must not listen beyond this
+    // machine or it would bypass the token. `npm run dev -- --host` opens it.
+    host: 'localhost',
     port: 5173,
     proxy: {
       '/api/v1': {
         target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
-      '/ws': {
-        target: 'ws://localhost:3000',
-        ws: true,
         changeOrigin: true,
       },
     },

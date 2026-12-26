@@ -1,47 +1,29 @@
 /**
- * Three-column kanban board.
+ * Kanban board with a column per status of the space.
  * Reads tasks from the Zustand store and renders Column components.
  * ADR-002: replaces renderBoard() + static .board section in legacy app.js.
  */
 
-import React, { useState, useCallback } from 'react';
-import type { Column as ColumnType, Task } from '@/types';
+import React, { useRef, useState, useCallback } from 'react';
+import type { Column as ColumnType, Status, Task } from '@/types';
 import { useTasks, useAppStore } from '@/stores/useAppStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { useAnnouncer } from '@/stores/useAnnouncer';
 import { Column } from './Column';
-import { ArcBar } from './ArcBar';
 import { ColumnTabBar } from './ColumnTabBar';
 import { BoardEmptyState } from './BoardEmptyState';
 import { Announcer } from '@/components/shared/Announcer';
-import { COLUMNS, COLUMN_LABELS } from '@/constants/columns';
+import { own } from '@/utils/issues';
+import { hasFilters } from '@/utils/issueFilters';
+import { noteDragStart, noteDrop, useCardMotion } from '@/hooks/useCardMotion';
 
 /**
- * Given the sorted column, produce the visible list respecting the arc
- * filter (matches Column.tsx). Rank math still runs against the full column.
- */
-function getVisibleColumnTasks(
-  columnTasks: Task[],
-  arcFilter: string | null,
-): Task[] {
-  if (arcFilter === null) return columnTasks;
-  return columnTasks.filter((t) => t.arc === arcFilter);
-}
-
-/**
- * Resolve the keyboard-reorder neighbor for a card, honouring arc filter
- * and arc grouping (T-005). Returns either the neighbor id or a boundary
- * reason:
- *   - `column` — first/last in the visible column (or card missing)
- *   - `group`  — first/last within the arc group when grouping is on;
- *                moving further would cross into another arc, which would
- *                implicitly reassign `task.arc` (out of scope).
+ * Resolve the keyboard-reorder neighbor for a card among those loaded.
+ * At the first or last visible card of the column there is none.
  */
 export function resolveKeyboardNeighbor(
-  columnTasks: Task[],
+  visible: Task[],
   taskId: string,
-  arcFilter: string | null,
-  arcGrouping: boolean,
   direction: 'up' | 'down',
 ): {
   ok: true;
@@ -50,64 +32,61 @@ export function resolveKeyboardNeighbor(
   visibleCount: number;
 } | {
   ok: false;
-  reason: 'column' | 'group';
-  arcLabel: string | null;
   visibleIndex: number;
   visibleCount: number;
 } {
-  const visible = getVisibleColumnTasks(columnTasks, arcFilter);
   const idx = visible.findIndex((t) => t.id === taskId);
   const visibleCount = visible.length;
 
   if (idx === -1) {
-    return { ok: false, reason: 'column', arcLabel: null, visibleIndex: -1, visibleCount };
+    return { ok: false, visibleIndex: -1, visibleCount };
   }
-  const step = direction === 'up' ? -1 : 1;
-  const neighborIdx = idx + step;
+  const neighborIdx = idx + (direction === 'up' ? -1 : 1);
   if (neighborIdx < 0 || neighborIdx >= visible.length) {
-    return { ok: false, reason: 'column', arcLabel: null, visibleIndex: idx, visibleCount };
+    return { ok: false, visibleIndex: idx, visibleCount };
   }
-  const current  = visible[idx];
-  const neighbor = visible[neighborIdx];
-
-  if (arcGrouping) {
-    const currentArc  = current.arc ?? null;
-    const neighborArc = neighbor.arc ?? null;
-    if (currentArc !== neighborArc) {
-      return { ok: false, reason: 'group', arcLabel: currentArc, visibleIndex: idx, visibleCount };
-    }
-  }
-
-  return { ok: true, neighborId: neighbor.id, visibleIndex: idx, visibleCount };
+  return { ok: true, neighborId: visible[neighborIdx].id, visibleIndex: idx, visibleCount };
 }
 
-function computeDropRank(
-  tasks: import('@/types').Task[],
+/**
+ * The rank for a card dropped among those loaded. Past either end of them there may be cards
+ * that are not loaded, and the drop has to land before those: a Done column shows its last
+ * cards, so the first one shown is not the first of the column, and rank 0 would send the
+ * card out of sight. `bounds` says where those cards are.
+ */
+export function computeDropRank(
+  tasks: Task[],
   draggedId: string,
   overTaskId: string | null,
   insertBefore: boolean,
-): { newRank: number; needsRebalance: boolean; rebalancedTasks?: import('@/types').Task[] } {
+  bounds: { rankBefore?: number; rankAfter?: number } = {},
+): { newRank: number; needsRebalance: boolean; overId?: string | null; insertBefore?: boolean } {
   const withoutDragged = tasks.filter((t) => t.id !== draggedId);
+  // A card brought by id may lie past those bounds, and then they say nothing about its side.
+  const firstRank = withoutDragged[0]?.rank ?? 0;
+  const lastRank = withoutDragged.at(-1)?.rank ?? 0;
+  const floor = bounds.rankBefore !== undefined && (withoutDragged.length === 0 || bounds.rankBefore < firstRank) ? bounds.rankBefore : 0;
+  const ceiling = bounds.rankAfter !== undefined && (withoutDragged.length === 0 || bounds.rankAfter > lastRank) ? bounds.rankAfter : Infinity;
 
-  let prevRank = 0;
-  let nextRank = Infinity;
+  let prevRank = floor;
+  let nextRank = ceiling;
 
   if (overTaskId === null) {
-    prevRank = withoutDragged.at(-1)?.rank ?? 0;
-    nextRank = Infinity;
+    prevRank = withoutDragged.at(-1)?.rank ?? floor;
+    nextRank = ceiling;
   } else {
     const overIdx = withoutDragged.findIndex((t) => t.id === overTaskId);
     if (overIdx === -1) {
-      prevRank = withoutDragged.at(-1)?.rank ?? 0;
-      nextRank = Infinity;
+      prevRank = withoutDragged.at(-1)?.rank ?? floor;
+      nextRank = ceiling;
     } else if (insertBefore) {
-      prevRank = overIdx > 0 ? (withoutDragged[overIdx - 1]?.rank ?? 0) : 0;
-      nextRank = withoutDragged[overIdx]?.rank ?? Infinity;
+      prevRank = overIdx > 0 ? (withoutDragged[overIdx - 1]?.rank ?? 0) : floor;
+      nextRank = withoutDragged[overIdx]?.rank ?? ceiling;
     } else {
       prevRank = withoutDragged[overIdx]?.rank ?? 0;
       nextRank = overIdx + 1 < withoutDragged.length
-        ? (withoutDragged[overIdx + 1]?.rank ?? Infinity)
-        : Infinity;
+        ? (withoutDragged[overIdx + 1]?.rank ?? ceiling)
+        : ceiling;
     }
   }
 
@@ -118,31 +97,35 @@ function computeDropRank(
   const gap = nextRank === Infinity ? Infinity : nextRank - prevRank;
 
   if (gap < 0.001 && gap !== Infinity) {
-    const reinserted = [...withoutDragged];
-    let insertAt = overTaskId === null
-      ? reinserted.length
-      : insertBefore
-        ? reinserted.findIndex((t) => t.id === overTaskId)
-        : reinserted.findIndex((t) => t.id === overTaskId) + 1;
-    if (insertAt < 0) insertAt = reinserted.length;
-    const dragged = tasks.find((t) => t.id === draggedId);
-    if (dragged) reinserted.splice(insertAt, 0, dragged);
-    const rebalancedTasks = reinserted.map((t, i) => ({ ...t, rank: (i + 1) * 1000.0 }));
-    const draggedNewRank = rebalancedTasks.find((t) => t.id === draggedId)?.rank ?? newRank;
-    return { newRank: draggedNewRank, needsRebalance: true, rebalancedTasks };
+    // No room. Only where it goes: the server spreads out the column, which it sees all of.
+    const over = overTaskId !== null && withoutDragged.some((t) => t.id === overTaskId) ? overTaskId : null;
+    return over !== null
+      ? { newRank, needsRebalance: true, overId: over, insertBefore }
+      : { newRank, needsRebalance: true, overId: withoutDragged.at(-1)?.id ?? null, insertBefore: false };
   }
 
   return { newRank, needsRebalance: false };
 }
 
+const NO_STATUSES: Status[] = [];
+const NO_TASKS: Task[] = [];
+
 export function Board() {
   const tasks = useTasks();
   const moveTask = useAppStore((s) => s.moveTask);
   const reorderTask = useAppStore((s) => s.reorderTask);
-  const reorderTasks = useAppStore((s) => s.reorderTasks);
+  const rebalanceColumn = useAppStore((s) => s.rebalanceColumn);
   const openCreateModal = useAppStore((s) => s.openCreateModal);
-  // MB-1: active column for mobile single-column view
-  const [activeColumn, setActiveColumn] = useState<ColumnType>('todo');
+  const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
+  const columnTotals = useAppStore((s) => s.columnTotals);
+  // MB-1: active column for mobile single-column view. A removed status falls back to the first.
+  const [chosenColumn, setActiveColumn] = useState<ColumnType | null>(null);
+  const activeColumn = statuses.some((s) => s.id === chosenColumn) ? chosenColumn! : statuses[0]?.id;
+  const mainRef = useRef<HTMLElement>(null);
+  const filters = useAppStore((s) => s.filters);
+  // What the cards are of, which is not yet what was asked for until they arrive.
+  const boardScope = useAppStore((s) => s.boardScope);
+  useCardMotion(mainRef, tasks, boardScope);
 
   // PERF: All drag handlers read/write via useDragStore.getState() — no
   // subscription, so Board never re-renders from drag events. Only the two
@@ -152,6 +135,7 @@ export function Board() {
     e.stopPropagation();
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', taskId);
+    noteDragStart(e);
     useDragStore.getState().startDrag(taskId, sourceColumn);
   }, []); // stable — getState() never changes
 
@@ -188,34 +172,27 @@ export function Board() {
       return;
     }
 
+    noteDrop(taskId, e);
     useDragStore.getState().resetDrag();
 
     if (dragSourceColumn === targetColumn) {
       // Same column → reorder
-      const columnTasks = useAppStore.getState().tasks[targetColumn] ?? [];
-      const { newRank, needsRebalance, rebalancedTasks } = computeDropRank(
-        columnTasks, taskId, dragOverTaskId, insertBefore
+      const { tasks: board, columnBounds } = useAppStore.getState();
+      const columnTasks = own(board, targetColumn) ?? [];
+      const place = computeDropRank(
+        columnTasks, taskId, dragOverTaskId, insertBefore, own(columnBounds, targetColumn),
       );
 
-      if (needsRebalance && rebalancedTasks) {
-        // BUG-fix: batch the rebalance into a single atomic request. Previously
-        // this fired N independent PATCHes; a mid-batch failure (network blip,
-        // server restart) left the column with a mix of old and new ranks that
-        // persisted after reload. `reorderTasks` sends one request wrapped in a
-        // SQLite transaction and rolls back the whole column on failure.
-        reorderTasks(
-          targetColumn,
-          rebalancedTasks.map((t) => ({ id: t.id, rank: t.rank ?? 0 })),
-        );
+      if (place.needsRebalance) {
+        void rebalanceColumn(targetColumn, taskId, place.overId ?? null, place.insertBefore ?? false);
       } else {
-        reorderTask(taskId, targetColumn, newRank);
+        reorderTask(taskId, targetColumn, place.newRank);
       }
       return;
     }
 
-    const direction = COLUMNS.indexOf(targetColumn) > COLUMNS.indexOf(dragSourceColumn) ? 'right' : 'left';
-    moveTask(taskId, direction, dragSourceColumn);
-  }, [moveTask, reorderTask, reorderTasks]); // stable — Zustand actions never change
+    moveTask(taskId, targetColumn);
+  }, [moveTask, reorderTask, rebalanceColumn]); // stable — Zustand actions never change
 
   // Safety: if the drag is cancelled (dropped outside any valid target), the
   // browser fires dragend on the source element. Reset to avoid a ghost card.
@@ -239,66 +216,51 @@ export function Board() {
     const state = useAppStore.getState();
     if (state.isMutating) return;
 
-    const columnTasks = state.tasks[targetColumn] ?? [];
+    const columnTasks = own(state.tasks, targetColumn) ?? [];
     const task = columnTasks.find((t) => t.id === taskId);
     if (!task) return;
 
-    const columnLabel = COLUMN_LABELS[targetColumn];
+    const columnLabel = state.spaces.find((s) => s.id === state.activeSpaceId)?.statuses?.find((s) => s.id === targetColumn)?.name ?? targetColumn;
     const title = task.title;
     const announce = useAnnouncer.getState().announce;
 
-    const resolved = resolveKeyboardNeighbor(
-      columnTasks, taskId, state.arcFilter, state.arcGrouping, direction,
-    );
+    const resolved = resolveKeyboardNeighbor(columnTasks, taskId, direction);
 
     if (!resolved.ok) {
       const edge = direction === 'up' ? 'top' : 'bottom';
-      if (resolved.reason === 'group' && resolved.arcLabel) {
-        announce(
-          `Task "${title}" is already at the ${edge} of the "${resolved.arcLabel}" group in ${columnLabel}.`
-        );
-      } else {
-        announce(`Task "${title}" is already at the ${edge} of ${columnLabel}.`);
-      }
+      announce(`Issue "${title}" is already at the ${edge} of ${columnLabel}.`);
       return;
     }
 
-    const { newRank, needsRebalance, rebalancedTasks } = computeDropRank(
-      columnTasks, taskId, resolved.neighborId, /* insertBefore */ direction === 'up',
+    const place = computeDropRank(
+      columnTasks, taskId, resolved.neighborId, /* insertBefore */ direction === 'up', own(state.columnBounds, targetColumn),
     );
 
-    if (needsRebalance && rebalancedTasks) {
-      // BUG-001 fix: mirror handleDrop's atomic batch — N independent
-      // fire-and-forget PATCHes here would reintroduce the partial-rebalance
-      // corruption bug (see .folio/lessons/partial-rebalance-corruption.md).
-      reorderTasks(
-        targetColumn,
-        rebalancedTasks.map((t) => ({ id: t.id, rank: t.rank ?? 0 })),
-      );
+    if (place.needsRebalance) {
+      void rebalanceColumn(targetColumn, taskId, place.overId ?? null, place.insertBefore ?? false);
     } else {
-      reorderTask(taskId, targetColumn, newRank);
+      reorderTask(taskId, targetColumn, place.newRank);
     }
 
     // New 1-based position in the (unchanged-length) visible list.
     const newVisibleIndex = direction === 'up' ? resolved.visibleIndex - 1 : resolved.visibleIndex + 1;
     const newPosition = newVisibleIndex + 1;
     announce(
-      `Task "${title}" moved to position ${newPosition} of ${resolved.visibleCount} in ${columnLabel}.`
+      `Issue "${title}" moved to position ${newPosition} of ${resolved.visibleCount} in ${columnLabel}.`
     );
-  }, [reorderTask, reorderTasks]); // stable — Zustand actions never change
+  }, [reorderTask, rebalanceColumn]); // stable — Zustand actions never change
 
-  const taskCounts = {
-    todo: (tasks.todo || []).length,
-    'in-progress': (tasks['in-progress'] || []).length,
-    done: (tasks.done || []).length,
-  };
+  // One that has arrived has every status, even with no cards.
+  const isLoading = Object.keys(tasks).length === 0;
+  const taskCounts = Object.fromEntries(statuses.map((s) => [s.id, isLoading ? undefined : own(columnTotals, s.id) ?? own(tasks, s.id)?.length ?? 0]));
 
   // F1/ADR-1: show the onboarding guide when the active space has zero tasks.
-  // No persistence — visibility is derived purely from store state.
-  const isBoardEmpty =
-    (tasks.todo?.length ?? 0) === 0 &&
-    (tasks['in-progress']?.length ?? 0) === 0 &&
-    (tasks.done?.length ?? 0) === 0;
+  // No persistence — visibility is derived purely from store state. A filter with nothing to
+  // show says nothing about the space.
+  const isBoardEmpty = !isLoading
+    && !hasFilters(filters)
+    && Object.values(tasks).every((list) => list.length === 0)
+    && Object.values(columnTotals).every((total) => total === 0);
 
   if (isBoardEmpty) {
     return (
@@ -309,39 +271,55 @@ export function Board() {
   }
 
   return (
-    <>
+    <div className="flex flex-col h-full">
       {/* MB-1: Tab bar — only visible on mobile (< 640px) */}
       <div className="sm:hidden">
         <ColumnTabBar
+          statuses={statuses}
           activeColumn={activeColumn}
           taskCounts={taskCounts}
           onSelect={setActiveColumn}
         />
       </div>
 
-      {/* Arc filter / grouping bar */}
-      <ArcBar />
-
       {/* Shared SR-only aria-live region for keyboard reorder announcements. */}
       <Announcer />
+      <p role="status" className="sr-only">{isLoading ? 'Loading issues' : ''}</p>
 
       <main
+        ref={mainRef}
         role="main"
-        className="flex h-full overflow-x-auto overflow-y-hidden"
+        // The side padding is on the scroller, so that it stays after the last column when they
+        // overflow. The top one is on the grid: above the column names, which stick to the top.
+        // Opaque, with the page's background: overflowing, it gets a layer of its own, and on a
+        // transparent one Chrome draws the text grey instead of with subpixel. On the phone each
+        // column scrolls its own list; from sm on the board scrolls, all the columns at once, and
+        // a card brought into view (Tab, scrollIntoView) stops below the column names stuck on top.
+        // A size container, so that an empty column can centre its note in what is seen (cqh). Its
+        // height must come from its parent (flex-1 in a column of definite height), never from
+        // its content: a size container with an auto height collapses to 0.
+        className="flex flex-1 min-h-0 overflow-x-auto overflow-y-hidden sm:overflow-y-auto sm:scroll-pt-18 sm:[container-type:size] bg-background sm:px-page"
       >
-        <div className="flex gap-4 p-6 mx-auto min-w-fit h-full">
-        {COLUMNS.map((col) => (
+        {/* «B · Papel»: the columns share the width; past a few, they keep 240px and scroll.
+            From sm on, one row as tall as the tallest column, and never shorter than the board, so
+            that a short column still takes a drop anywhere down to the bottom. self-start: <main> is
+            a row flexbox, and stretched the grid would be only as tall as the board. */}
+        <div className="flex sm:grid sm:grid-flow-col sm:auto-cols-[minmax(240px,1fr)] sm:gap-gutter w-full h-full sm:h-auto sm:min-h-full sm:self-start sm:pt-7">
+        {statuses.map(({ id: col }) => (
           <div
             key={col}
             id={`column-panel-${col}`}
             role="tabpanel"
             aria-labelledby={col}
             // MB-1: on mobile only show the active column; on sm+ all are shown
-            className={`flex-1 min-w-64 max-w-96 h-full ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
+            className={`flex-1 w-full min-w-0 h-full sm:h-auto ${col !== activeColumn ? 'hidden sm:flex' : 'flex'} flex-col`}
           >
             <Column
               column={col}
-              tasks={tasks[col] || []}
+              status={statuses.find((s) => s.id === col)}
+              statuses={statuses}
+              tasks={own(tasks, col) ?? NO_TASKS}
+              isLoading={isLoading}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
@@ -355,15 +333,6 @@ export function Board() {
         </div>
       </main>
 
-      {/* MB-2: FAB — only visible on mobile (< 640px), fixed bottom-left with safe-area */}
-      <button
-        type="button"
-        onClick={openCreateModal}
-        aria-label="Create new task"
-        className="sm:hidden fixed bottom-safe-6 left-6 z-40 w-14 h-14 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover active:scale-95 transition-all duration-200 ease-spring flex items-center justify-center"
-      >
-        <span className="material-symbols-outlined text-2xl" aria-hidden="true">add</span>
-      </button>
-    </>
+    </div>
   );
 }

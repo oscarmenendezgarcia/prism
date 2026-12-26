@@ -4,10 +4,12 @@
  * ADR-1: onboarding guide is shown when the active space has zero tasks.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
+import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 
 describe('BoardEmptyState — rendering', () => {
   it('renders the section with aria-labelledby pointing to the title id', () => {
@@ -23,7 +25,7 @@ describe('BoardEmptyState — rendering', () => {
 
   it('renders the subtitle paragraph', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText(/Three steps to launch/i)).toBeInTheDocument();
+    expect(screen.getByText(/Three steps to start/i)).toBeInTheDocument();
   });
 
   it('renders an ordered list with exactly 3 step items', () => {
@@ -32,11 +34,11 @@ describe('BoardEmptyState — rendering', () => {
     expect(items).toHaveLength(3);
   });
 
-  it('renders step titles: Create a space, Add a task, Run the pipeline', () => {
+  it('renders step titles: Choose a space, Add an issue, Connect an agent', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText('Create a space')).toBeInTheDocument();
-    expect(screen.getByText('Add a task')).toBeInTheDocument();
-    expect(screen.getByText('Run the pipeline')).toBeInTheDocument();
+    expect(screen.getByText('Choose a space')).toBeInTheDocument();
+    expect(screen.getByText('Add an issue')).toBeInTheDocument();
+    expect(screen.getByText('Connect an agent')).toBeInTheDocument();
   });
 
   it('renders step number circles 1, 2, 3', () => {
@@ -51,27 +53,27 @@ describe('BoardEmptyState — CTA button', () => {
   it('renders a primary CTA button', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     expect(
-      screen.getByRole('button', { name: /Add your first task to start using Prism/i }),
+      screen.getByRole('button', { name: /Add your first issue to start using Prism/i }),
     ).toBeInTheDocument();
   });
 
-  it('CTA button label contains "Add first task"', () => {
+  it('CTA button label contains "Add first issue"', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    const btn = screen.getByRole('button');
-    expect(btn).toHaveTextContent(/Add first task/i);
+    const btn = screen.getByRole('button', { name: /first issue/ });
+    expect(btn).toHaveTextContent(/Add first issue/i);
   });
 
   it('calls onCreateTask once when CTA is clicked', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    await userEvent.click(screen.getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: /first issue/ }));
     expect(onCreateTask).toHaveBeenCalledOnce();
   });
 
   it('calls onCreateTask when CTA is activated via Enter key', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /first issue/ });
     btn.focus();
     await userEvent.keyboard('{Enter}');
     expect(onCreateTask).toHaveBeenCalledOnce();
@@ -80,10 +82,37 @@ describe('BoardEmptyState — CTA button', () => {
   it('calls onCreateTask when CTA is activated via Space key', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /first issue/ });
     btn.focus();
     await userEvent.keyboard(' ');
     expect(onCreateTask).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BoardEmptyState — by role', () => {
+  const signIn = (role: string) => useAuthStore.setState({ status: { needsSetup: false, user: { id: 'u', name: 'Bea', email: '', role, active: true } } } as never);
+  afterEach(() => useAuthStore.setState({ status: null }));
+
+  it('gives a viewer no steps: they cannot take any', () => {
+    signIn('viewer');
+    render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'No issues here yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('lets an admin make another space from its step, and nobody else', async () => {
+    const openSpaceModal = vi.fn();
+    useAppStore.setState({ openSpaceModal } as never);
+    signIn('admin');
+    const { unmount } = render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'make another' }));
+    expect(openSpaceModal).toHaveBeenCalledWith('create');
+    unmount();
+    signIn('member');
+    render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'make another' })).not.toBeInTheDocument();
+    expect(screen.getByText(/open another from its name above/)).toBeInTheDocument();
   });
 });
 
@@ -97,8 +126,9 @@ describe('BoardEmptyState — accessibility', () => {
 
   it('step body text is present for each step', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.getByText(/Spaces group related tasks/i)).toBeInTheDocument();
-    expect(screen.getByText(/Describe what you want the agent pipeline/i)).toBeInTheDocument();
-    expect(screen.getByText(/Open the task and hit Run Pipeline/i)).toBeInTheDocument();
+    expect(screen.getByText(/A board for each project or team/i)).toBeInTheDocument();
+    expect(screen.getByText(/Say what you want built/i)).toBeInTheDocument();
+    expect(screen.getByText(/Settings, in the account menu, has the steps/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\bRun\b/)).not.toBeInTheDocument(); // Prism 2 runs no agents
   });
 });

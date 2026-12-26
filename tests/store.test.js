@@ -11,6 +11,10 @@
 
 const { describe, it, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Database = require('better-sqlite3');
 
 const { createStore } = require('../src/services/store');
 
@@ -140,13 +144,13 @@ describe('Store — Task CRUD', () => {
   });
 
   it('should_return_empty_array_when_no_tasks_in_column', () => {
-    assert.deepEqual(store.getTasksByColumn('default', 'todo'), []);
+    assert.deepEqual(store.getTasksByStatus('default', 'todo'), []);
   });
 
   it('should_insert_and_retrieve_task_by_column', () => {
     const task = makeTask({ id: 'task-c1' });
     store.insertTask(task, 'default', 'todo');
-    const result = store.getTasksByColumn('default', 'todo');
+    const result = store.getTasksByStatus('default', 'todo');
     assert.equal(result.length, 1);
     assert.equal(result[0].id,    task.id);
     assert.equal(result[0].title, task.title);
@@ -185,15 +189,13 @@ describe('Store — Task CRUD', () => {
       id:          'task-opt',
       description: 'desc here',
       assigned:    'alice',
-      pipeline:    ['stage-1'],
       attachments: [{ name: 'f.txt', type: 'text', content: 'hello' }],
-      comments:    [{ id: 'c1', author: 'alice', text: 'hi', type: 'note', needsHuman: false, resolved: false, createdAt: '2026-01-01T00:00:00.000Z' }],
     });
     store.insertTask(task, 'default', 'todo');
+    store.addComment('default', 'task-opt', { id: 'c1', author: 'alice', text: 'hi', type: 'note', resolved: false, createdAt: '2026-01-01T00:00:00.000Z' });
     const result = store.getTask('default', 'task-opt');
     assert.equal(result.description, 'desc here');
     assert.equal(result.assigned, 'alice');
-    assert.deepEqual(result.pipeline, ['stage-1']);
     assert.equal(result.attachments[0].name, 'f.txt');
     assert.equal(result.comments[0].id, 'c1');
   });
@@ -262,11 +264,11 @@ describe('Store — moveTask (atomic)', () => {
     assert.equal(moved.id, 'mv-1');
 
     // Verify no longer in todo
-    const todo = store.getTasksByColumn('mv-space', 'todo');
+    const todo = store.getTasksByStatus('mv-space', 'todo');
     assert.equal(todo.find((t) => t.id === 'mv-1'), undefined);
 
     // Verify present in in-progress
-    const inProg = store.getTasksByColumn('mv-space', 'in-progress');
+    const inProg = store.getTasksByStatus('mv-space', 'in-progress');
     assert.equal(inProg.length, 1);
     assert.equal(inProg[0].id, 'mv-1');
   });
@@ -281,34 +283,6 @@ describe('Store — moveTask (atomic)', () => {
     store.insertTask(task, 'mv-space', 'todo');
     const moved = store.moveTask('mv-space', 'mv-2', 'done');
     assert.notEqual(moved.updatedAt, '2026-01-01T00:00:00.000Z');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// upsertTask — idempotency (for migration)
-// ---------------------------------------------------------------------------
-
-describe('Store — upsertTask (idempotent migration)', () => {
-  let store;
-
-  before(() => {
-    store = createStore(':memory:');
-    store.upsertSpace(makeSpace({ id: 'ug-space' }));
-  });
-
-  it('should_insert_task_on_first_upsert', () => {
-    const task = makeTask({ id: 'ug-1' });
-    store.upsertTask(task, 'ug-space', 'todo');
-    assert.equal(store.getTask('ug-space', 'ug-1').title, task.title);
-  });
-
-  it('should_not_overwrite_on_second_upsert_with_same_id', () => {
-    const task1 = makeTask({ id: 'ug-2', title: 'First' });
-    store.upsertTask(task1, 'ug-space', 'todo');
-    const task2 = makeTask({ id: 'ug-2', title: 'Second' });
-    store.upsertTask(task2, 'ug-space', 'todo');
-    // Still "First" — INSERT OR IGNORE
-    assert.equal(store.getTask('ug-space', 'ug-2').title, 'First');
   });
 });
 
@@ -413,13 +387,6 @@ describe('Store — searchTasks (FTS5)', () => {
     assert.ok(results.length <= 1, 'Results must not exceed limit');
   });
 
-  it('should_return_empty_array_on_malformed_fts_query', () => {
-    // Unmatched quote is a malformed FTS5 expression — should not throw.
-    const results = store.searchTasks('fts-space', '"unclosed');
-    assert.ok(Array.isArray(results));
-    assert.deepEqual(results, []);
-  });
-
   it('should_return_task_objects_in_standard_shape', () => {
     const results = store.searchTasks('fts-space', 'search');
     assert.ok(results.length >= 1);
@@ -447,5 +414,52 @@ describe('Store — rebuildFts()', () => {
     assert.equal(results.length, 1);
     assert.equal(results[0].id, 'rb-t1');
     store.close();
+  });
+});
+
+describe('Store — a database of v2, before agents', () => {
+  let dir;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-agents-upgrade-')); });
+
+  /** A database with the schema origin/v2 made, and an issue, a comment, its history and a token in it. */
+  const makeV2Db = () => {
+    const db = new Database(path.join(dir, 'prism.db'));
+    db.exec(fs.readFileSync(path.join(__dirname, 'fixtures', 'v2-schema.sql'), 'utf8'));
+    const at = '2026-11-01T10:00:00.000Z';
+    db.prepare(`INSERT INTO spaces (id, name, created_at, updated_at, key, next_number) VALUES ('web', 'Web', ?, ?, 'WEB', 2)`).run(at, at);
+    db.prepare('INSERT INTO space_keys (key, space_id) VALUES (?, ?)').run('WEB', 'web');
+    const status = db.prepare('INSERT INTO statuses (space_id, id, name, category, position) VALUES (?, ?, ?, ?, ?)');
+    [['todo', 'To do', 'todo'], ['in-progress', 'In progress', 'in-progress'], ['in-review', 'In review', 'in-progress'], ['done', 'Done', 'done']]
+      .forEach(([id, name, category], i) => status.run('web', id, name, category, i));
+    db.prepare(`INSERT INTO tasks (id, space_id, column, status_id, number, title, type, created_at, updated_at)
+      VALUES ('old-1', 'web', 'todo', 'todo', 1, 'Made before agents', 'feature', ?, ?)`).run(at, at);
+    db.prepare(`INSERT INTO comments (id, task_id, author, text, type, created_at) VALUES ('c1', 'old-1', 'Ana', 'Old note', 'note', ?)`).run(at);
+    db.prepare(`INSERT INTO task_history (task_id, actor, field, created_at) VALUES ('old-1', 'Ana', 'created', ?)`).run(at);
+    db.prepare(`INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('u1', 'ana@example.com', 'Ana', 'x', 'admin', ?)`).run(at);
+    db.prepare(`INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at) VALUES ('t1', 'hash', 'u1', 'cli', 'full', ?)`).run(at);
+    db.close();
+  };
+
+  it('opens with its data, and the agent columns and claims added', () => {
+    makeV2Db();
+    const store = createStore(dir);
+    try {
+      const task = store.getTask('web', 'old-1');
+      assert.equal(task.title, 'Made before agents');
+      assert.equal(task.agentsAllowed, true);
+      assert.equal(task.worker, null);
+      assert.equal(task.lastWorker, null);
+      assert.equal(task.prUrl, null);
+      assert.equal(task.comments[0].text, 'Old note');
+      assert.equal(store.getHistory('old-1')[0].actorMeta, null);
+      assert.equal(store.accounts.listApiTokens('u1')[0].kind, 'personal');
+
+      const worker = { tokenId: 't1', harness: 'codex', label: null, member: { id: 'u1', name: 'Ana' } };
+      assert.equal(store.claimTask('web', 'old-1', worker).task.worker.state, 'working');
+      const reported = store.reportProgress('web', 'old-1', worker, 'Half way');
+      assert.equal(reported.task.worker.lastProgress.text, 'Half way');
+    } finally {
+      store.close();
+    }
   });
 });

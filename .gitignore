@@ -33,3 +33,6 @@ frontend/coverage/
 /*.webp
 agent-docs/
 scripts/seed-demo.js
+
+# tsc output must never land next to the sources
+*.tsbuildinfo

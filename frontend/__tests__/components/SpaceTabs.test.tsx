@@ -37,8 +37,9 @@ vi.mock('../../src/api/client', () => ({
  */
 vi.mock('../../src/hooks/useOverflowItems', () => ({
   useOverflowItems: (items: { id: string }[]) => ({
-    containerRef: vi.fn(),
+    rowRef:       vi.fn(),
     setItemRef:   () => () => {},
+    moreRef:      { current: null },
     visible:      items,
     overflow:     [],
     measuring:    false,
@@ -76,7 +77,7 @@ describe('SpaceTabs — tab rendering', () => {
 
   it('renders add-space button', () => {
     render(<SpaceTabs />);
-    expect(screen.getByLabelText('Create new space')).toBeInTheDocument();
+    expect(screen.getByLabelText('New space')).toBeInTheDocument();
   });
 
   it('renders role="tablist" on the nav', () => {
@@ -152,7 +153,7 @@ describe('SpaceTabs — add space', () => {
     useAppStore.setState({ openSpaceModal: mockOpenModal } as any);
     render(<SpaceTabs />);
 
-    fireEvent.click(screen.getByLabelText('Create new space'));
+    fireEvent.click(screen.getByLabelText('New space'));
 
     expect(mockOpenModal).toHaveBeenCalledWith('create');
   });
@@ -191,7 +192,7 @@ describe('SpaceTabs — overflow menu integration', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Context menu (kebab → Edit / Delete)
+// Context menu (kebab → Space settings / Delete)
 // ---------------------------------------------------------------------------
 describe('SpaceTabs — context menu (kebab)', () => {
   it('opens context menu when kebab is clicked', () => {
@@ -201,14 +202,14 @@ describe('SpaceTabs — context menu (kebab)', () => {
     expect(document.body.querySelector('[role="menu"]')).toBeInTheDocument();
   });
 
-  it('calls openSpaceModal with "rename" when Edit is selected from context menu', () => {
+  it('opens the settings of the space when Space settings is selected from context menu', () => {
     const mockOpenModal = vi.fn();
     useAppStore.setState({ openSpaceModal: mockOpenModal } as any);
     render(<SpaceTabs />);
 
     const kebab = screen.getAllByTitle('Space options')[0];
     fireEvent.click(kebab);
-    fireEvent.click(screen.getByText('Edit'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Space settings' }));
 
     expect(mockOpenModal).toHaveBeenCalledWith('rename', MOCK_SPACES[0]);
   });
@@ -231,8 +232,9 @@ describe('SpaceTabs — context menu (kebab)', () => {
     // Re-mock overflow items for single space
     vi.doMock('../../src/hooks/useOverflowItems', () => ({
       useOverflowItems: (items: { id: string }[]) => ({
-        containerRef: vi.fn(),
+        rowRef:       vi.fn(),
         setItemRef:   () => () => {},
+    moreRef:      { current: null },
         visible:      items,
         overflow:     [],
         measuring:    false,
@@ -264,8 +266,20 @@ describe('SpaceTabs — pinning', () => {
     } as any);
     render(<SpaceTabs />);
     const ids = screen.getAllByRole('tab').map((t) => t.getAttribute('data-space-id'));
-    // Gamma (rank 0) → Beta (rank 1) → Alpha (non-pinned, original order)
-    expect(ids).toEqual(['c', 'b', 'a']);
+    // The active space (Alpha) is the page's title and comes first; then Gamma (rank 0) → Beta (rank 1).
+    expect(ids).toEqual(['a', 'c', 'b']);
+  });
+
+  it('puts the active space first in the DOM, so Tab meets it where the eye does', () => {
+    useAppStore.setState({
+      spaces: [
+        { id: 'a', name: 'Alpha', createdAt: '', updatedAt: '' },
+        { id: 'b', name: 'Beta', createdAt: '', updatedAt: '' },
+      ],
+      activeSpaceId: 'b',
+    } as any);
+    render(<SpaceTabs />);
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('data-space-id'))).toEqual(['b', 'a']);
   });
 
   it('shows "Pin" for a non-pinned space and calls pinSpace', () => {

@@ -2,7 +2,7 @@
  * T-013: TaskCard blocked badge rendering tests.
  *
  * Tests that the "blocked by N" badge appears/disappears based on
- * task.isBlocked and the current column.
+ * task.isBlocked and the category of its status.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -91,9 +91,9 @@ describe('TaskCard — blocked badge', () => {
     expect(screen.queryByTestId('blocked-badge')).toBeNull();
   });
 
-  it('should_NOT_render_blocked_badge_in_done_column_even_if_isBlocked_true', () => {
-    const task = makeTask({ isBlocked: true, blockedByCount: 1 });
-    render(<TaskCard task={task} column="done" />);
+  it('should_NOT_render_blocked_badge_in_a_done_status_even_if_isBlocked_true', () => {
+    const task = makeTask({ isBlocked: true, blockedByCount: 1, category: 'done' });
+    render(<TaskCard task={task} column="shipped" />);
     expect(screen.queryByTestId('blocked-badge')).toBeNull();
   });
 
@@ -101,14 +101,14 @@ describe('TaskCard — blocked badge', () => {
     const task = makeTask({ isBlocked: true, blockedByCount: 1 });
     render(<TaskCard task={task} column="todo" />);
     const badge = screen.getByTestId('blocked-badge');
-    expect(badge.getAttribute('aria-label')).toBe('Blocked by 1 task');
+    expect(badge.getAttribute('aria-label')).toBe('Blocked by 1 issue');
   });
 
   it('should_show_correct_plural_aria_label_for_multiple_blockers', () => {
     const task = makeTask({ isBlocked: true, blockedByCount: 3 });
     render(<TaskCard task={task} column="todo" />);
     const badge = screen.getByTestId('blocked-badge');
-    expect(badge.getAttribute('aria-label')).toBe('Blocked by 3 tasks');
+    expect(badge.getAttribute('aria-label')).toBe('Blocked by 3 issues');
   });
 
   it('should_render_lock_icon_inside_badge', () => {

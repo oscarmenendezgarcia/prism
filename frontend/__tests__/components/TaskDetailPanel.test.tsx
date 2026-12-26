@@ -1,14 +1,15 @@
 /**
  * Unit tests for TaskDetailPanel component.
  * T-006: covers open/close lifecycle, all four field save paths,
- * disabled state during isMutating, read-only state during activeRun,
+ * disabled state during isMutating,
  * keyboard accessibility (Escape), and focus management.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import type { Task } from '../../src/types';
 
@@ -17,8 +18,17 @@ import type { Task } from '../../src/types';
 // ---------------------------------------------------------------------------
 
 vi.mock('../../src/api/client', () => ({
+  listArtifacts:      vi.fn().mockResolvedValue({ data: { artifacts: [], used: 0, quota: 1 }, etag: null }),
+  uploadArtifact:     vi.fn(),
+  getArtifactText:    vi.fn().mockResolvedValue({ text: '', truncated: false }),
+  artifactContentUrl: vi.fn((spaceId: string, id: string) => `/api/v1/spaces/${spaceId}/artifacts/${id}/content`),
+  getUsers:          vi.fn().mockResolvedValue([]),
   getSpaces:         vi.fn(),
   getTasks:          vi.fn(),
+  getBoard:          vi.fn().mockResolvedValue(null),
+  getTaskForPanel:   vi.fn().mockResolvedValue(null),
+  getChildren:       vi.fn().mockResolvedValue({ tasks: [], done: 0, total: 0 }),
+  getTasksByIds:     vi.fn().mockResolvedValue({ tasks: [], total: 0 }),
   createTask:        vi.fn(),
   moveTask:          vi.fn(),
   deleteTask:        vi.fn(),
@@ -27,7 +37,7 @@ vi.mock('../../src/api/client', () => ({
   deleteSpace:       vi.fn(),
   getAttachmentContent: vi.fn(),
   updateTask:        vi.fn(),
-  getArcs:           vi.fn().mockResolvedValue({ arcs: [] }),
+  getTaskHistory:    vi.fn().mockResolvedValue({ history: [] }),
   getAgents:         vi.fn(),
   generatePrompt:    vi.fn(),
   getSettings:       vi.fn().mockResolvedValue({}),
@@ -41,11 +51,38 @@ vi.mock('../../src/api/client', () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Width
+// ---------------------------------------------------------------------------
+
+/** The panel renders one tree or the other by width, and jsdom is narrow unless a test says otherwise. */
+function stubWidth(wide: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: wide, media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+afterEach(() => stubWidth(false));
+
+// ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
+const STATUSES = [
+  { id: 'todo', name: 'Todo', category: 'todo' as const },
+  { id: 'doing', name: 'In Progress', category: 'in-progress' as const },
+  { id: 'done', name: 'Done', category: 'done' as const },
+];
+
 const TASK: Task = {
   id: 'task-abc-1234567',
+  key: 'WEB-7',
+  statusId: 'todo',
+  category: 'todo',
   title: 'Build auth flow',
   type: 'feature',
   description: 'Implement JWT-based authentication',
@@ -64,28 +101,28 @@ const TASK_WITH_ATTACHMENTS: Task = {
   ],
 };
 
-const TASK_WITH_PIPELINE: Task = {
-  ...TASK,
-  id: 'task-pipeline-456',
-  pipeline: ['developer-agent', 'qa-engineer-e2e'],
-};
 
-const AVAILABLE_AGENTS = [
-  { id: 'senior-architect',   name: 'senior-architect.md',   displayName: 'Senior Architect',   path: '/tmp/senior-architect.md',   sizeBytes: 100 },
-  { id: 'developer-agent',    name: 'developer-agent.md',    displayName: 'Developer Agent',    path: '/tmp/developer-agent.md',    sizeBytes: 100 },
-  { id: 'qa-engineer-e2e',    name: 'qa-engineer-e2e.md',    displayName: 'QA Engineer E2E',    path: '/tmp/qa-engineer-e2e.md',    sizeBytes: 100 },
-  { id: 'ux-api-designer',    name: 'ux-api-designer.md',    displayName: 'UX API Designer',    path: '/tmp/ux-api-designer.md',    sizeBytes: 100 },
-];
+const descriptionView = () => screen.queryByTestId('detail-description-view');
+/** The description's textarea: a description with text shows as Markdown until Edit is pressed. */
+function editDescription() {
+  const edit = screen.queryByTestId('edit-description');
+  if (edit) fireEvent.click(edit);
+  return screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+}
+/** A click on the rendered description waits 250 ms to be sure it is not a double click. */
+const clickTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+const settleClick = () => act(() => { vi.advanceTimersByTime(300); });
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({
     detailTask: null,
+    detailLoaded: true,
+    epics: [],
     isMutating: false,
     mutatingTaskIds: new Set<string>(),
-    activeRun: null,
-    tasks: { todo: [TASK, TASK_WITH_PIPELINE, TASK_WITH_ATTACHMENTS], 'in-progress': [], done: [] },
+    tasks: { todo: [TASK, TASK_WITH_ATTACHMENTS], doing: [], done: [] },
     activeSpaceId: 'space-1',
-    availableAgents: AVAILABLE_AGENTS,
+    spaces: [{ id: 'space-1', name: 'Space', statuses: STATUSES, createdAt: '', updatedAt: '' }],
     ...overrides,
   } as any);
 }
@@ -95,8 +132,34 @@ function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> 
 // ---------------------------------------------------------------------------
 
 beforeEach(() => {
+  useAppStore.setState(useAppStore.getInitialState());
   resetStore();
   vi.clearAllMocks();
+  // jsdom says the document has no focus while a field blurs; a browser says whether the window has it.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+
+describe('TaskDetailPanel — on a phone', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  // jsdom lays nothing out: the pixels are measured in WebKit, with the browser's bars.
+  it('is a part of what is in sight: between the bars, and above the keyboard', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 772, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+
+    const card = screen.getByRole('dialog', { name: /issue detail/i }).parentElement!;
+    const frame = card.parentElement!;
+    expect(card).toHaveClass('h-[90%]');
+    expect(frame).toHaveClass('fixed', 'top-in-sight', 'h-[var(--visible-height,100%)]');
+    expect(frame.style.getPropertyValue('--visible-height')).toBe('772px');
+
+    Object.assign(viewport, { height: 436, offsetTop: 120 });
+    act(() => { viewport.dispatchEvent(new Event('resize')); });
+    expect(frame.style.getPropertyValue('--visible-height')).toBe('436px');
+    expect(frame.style.getPropertyValue('--visible-top')).toBe('120px');
+  });
 });
 
 describe('TaskDetailPanel — render state', () => {
@@ -120,19 +183,58 @@ describe('TaskDetailPanel — render state', () => {
   it('pre-populates assigned input with task assigned', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/assigned/i)).toHaveValue(TASK.assigned);
+    expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
   });
 
-  it('pre-populates description textarea with task description', () => {
+  it('pre-populates the description with the task description', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(descriptionView()).toHaveTextContent(TASK.description!);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
-  it('shows the task short ID in the header', () => {
+  it('shows the issue key in the header', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByText(`#${TASK.id.slice(-7)}`)).toBeInTheDocument();
+    expect(screen.getByTestId('detail-key')).toHaveTextContent('WEB-7');
+  });
+
+  it('shows no key buttons on an issue without a key', () => {
+    useAppStore.setState({ detailTask: { ...TASK, key: undefined }, tasks: {} } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.queryByTestId('detail-key')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /copy link/i })).not.toBeInTheDocument();
+  });
+
+  it('shows what the whole issue says over the copy it opened with', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValueOnce({
+      data: { ...TASK, statusId: 'doing', category: 'in-progress', priority: 'high' },
+      etag: '"v1"',
+    });
+    render(<TaskDetailPanel />);
+    act(() => useAppStore.getState().openDetailPanel(TASK));
+    await waitFor(() => expect(screen.getByLabelText(/^status$/i)).toHaveValue('doing'));
+    expect(screen.getByLabelText(/^priority$/i)).toHaveValue('high');
+  });
+
+  it('follows the issue while it is open, when the board finds out it changed', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue({ data: TASK, etag: '"v1"' });
+    render(<TaskDetailPanel />);
+    act(() => useAppStore.getState().openDetailPanel(TASK));
+    await waitFor(() => expect(useAppStore.getState().detailLoaded).toBe(true));
+    vi.mocked(api.getTaskForPanel).mockResolvedValue({ data: { ...TASK, priority: 'urgent' }, etag: '"v2"' });
+    await act(async () => { await useAppStore.getState().refreshDetail(); });
+    expect(screen.getByLabelText(/^priority$/i)).toHaveValue('urgent');
+  });
+
+  it('follows the epics of the space, none of which need be loaded', () => {
+    useAppStore.setState({
+      tasks: { todo: [TASK] },
+      epics: [{ id: 'far', key: 'WEB-9', title: 'A long way down', statusId: 'done', category: 'done', done: 0, total: 0 }],
+    } as any);
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    expect(Array.from(screen.getByLabelText(/^epic$/i).querySelectorAll('option')).map((o) => o.textContent)).toEqual(['None', 'A long way down']);
   });
 
   it('shows a relative timestamp in the header with created/updated in the tooltip', () => {
@@ -152,7 +254,7 @@ describe('TaskDetailPanel — close actions', () => {
     useAppStore.setState({ detailTask: TASK, closeDetailPanel } as any);
     render(<TaskDetailPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: /close task detail/i }));
+    fireEvent.click(screen.getByRole('button', { name: /close issue detail/i }));
     expect(closeDetailPanel).toHaveBeenCalled();
   });
 
@@ -188,7 +290,7 @@ describe('TaskDetailPanel — auto-save on blur: title', () => {
     fireEvent.change(titleInput, { target: { value: 'New Title' } });
     fireEvent.blur(titleInput);
 
-    expect(updateTask).toHaveBeenCalledWith(TASK.id, { title: 'New Title' });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ title: 'New Title' }));
   });
 
   it('does NOT call updateTask when title blur has no change', () => {
@@ -218,16 +320,15 @@ describe('TaskDetailPanel — auto-save on blur: title', () => {
 });
 
 describe('TaskDetailPanel — auto-save on blur: assigned', () => {
-  it('calls store.updateTask with { assigned } when assigned input is blurred with a changed value', () => {
+  it('calls store.updateTask with { assigned } as soon as another assignee is chosen', () => {
     const updateTask = vi.fn().mockResolvedValue(undefined);
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
+    useAuthStore.setState({ people: [{ id: 'b', name: 'Bea Ruiz', email: '', role: 'member', active: true }], loadPeople: vi.fn() } as any);
     render(<TaskDetailPanel />);
 
-    const assignedInput = screen.getByLabelText(/assigned/i);
-    fireEvent.change(assignedInput, { target: { value: 'senior-architect' } });
-    fireEvent.blur(assignedInput);
+    fireEvent.change(screen.getByLabelText(/assignee/i), { target: { value: 'Bea Ruiz' } });
 
-    expect(updateTask).toHaveBeenCalledWith(TASK.id, { assigned: 'senior-architect' });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { assigned: 'Bea Ruiz' });
   });
 
   it('sends empty string for assigned when user clears the field', () => {
@@ -235,7 +336,7 @@ describe('TaskDetailPanel — auto-save on blur: assigned', () => {
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
 
-    const assignedInput = screen.getByLabelText(/assigned/i);
+    const assignedInput = screen.getByLabelText(/assignee/i);
     fireEvent.change(assignedInput, { target: { value: '' } });
     fireEvent.blur(assignedInput);
 
@@ -244,151 +345,508 @@ describe('TaskDetailPanel — auto-save on blur: assigned', () => {
 });
 
 describe('TaskDetailPanel — auto-save on change: type', () => {
-  it('calls store.updateTask with { type } immediately when type button is clicked', () => {
+  it('calls store.updateTask with { type } immediately when another type is chosen', () => {
     const updateTask = vi.fn().mockResolvedValue(undefined);
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
 
-    // Task starts as 'feature', click 'bug' to change it
-    const bugButton = screen.getByRole('radio', { name: /^bug$/i });
-    fireEvent.click(bugButton);
+    // Task starts as 'feature', choose 'bug' to change it
+    fireEvent.change(screen.getByLabelText(/^type$/i), { target: { value: 'bug' } });
 
     expect(updateTask).toHaveBeenCalledWith(TASK.id, { type: 'bug' });
   });
+});
 
-  it('does NOT call updateTask when same type is clicked again', () => {
-    const updateTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ detailTask: TASK, updateTask } as any);
+describe('TaskDetailPanel — status', () => {
+  it('offers the statuses of the space and shows the current one', () => {
+    useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
+    const select = screen.getByLabelText(/^status$/i);
+    expect(select).toHaveValue('todo');
+    expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Todo', 'In Progress', 'Done']);
+  });
 
-    // Click the currently-active 'feature' button — no change should occur
-    const featureButton = screen.getByRole('radio', { name: /^feature$/i });
-    fireEvent.click(featureButton);
-
-    expect(updateTask).not.toHaveBeenCalled();
+  it('moves the issue when another is chosen', () => {
+    const moveTask = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ detailTask: TASK, moveTask } as any);
+    render(<TaskDetailPanel />);
+    fireEvent.change(screen.getByLabelText(/^status$/i), { target: { value: 'doing' } });
+    expect(moveTask).toHaveBeenCalledWith(TASK.id, 'doing');
   });
 });
 
-describe('TaskDetailPanel — explicit save: description', () => {
-  it('calls store.updateTask with { description } when Save description button is clicked', async () => {
+describe('TaskDetailPanel — issue fields', () => {
+  function open(detail: Task = TASK, tasks: Record<string, Task[]> = { todo: [detail] }) {
+    const updateTask = vi.fn().mockResolvedValue(undefined);
+    const openDetailPanel = vi.fn();
+    useAppStore.setState({ detailTask: detail, tasks, updateTask, openDetailPanel } as any);
+    render(<TaskDetailPanel />);
+    return { updateTask, openDetailPanel };
+  }
+
+  const EPIC: Task = { ...TASK, id: 'epic-1', key: 'WEB-1', title: 'Checkout', type: 'epic' };
+  const BOARD_EPIC = { id: 'epic-1', key: 'WEB-1', title: 'Checkout', statusId: 'todo', category: 'todo', done: 0, total: 0 };
+
+  it('saves the priority, showing medium when it has none', () => {
+    const { updateTask } = open();
+    const select = screen.getByLabelText(/^priority$/i);
+    expect(select).toHaveValue('medium');
+    fireEvent.change(select, { target: { value: 'urgent' } });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { priority: 'urgent' });
+  });
+
+  it('puts the issue in an epic and takes it out', () => {
+    const inEpic = { ...TASK, parentId: 'epic-1', parentKey: null };
+    useAppStore.setState({ epics: [BOARD_EPIC] } as any);
+    const { updateTask } = open(inEpic, { todo: [inEpic] });
+    const select = screen.getByLabelText(/^epic$/i);
+    expect(select).toHaveValue('epic-1');
+    fireEvent.change(select, { target: { value: '' } });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { parentId: null });
+  });
+
+  it('offers the epics of the space, none other', () => {
+    useAppStore.setState({ epics: [BOARD_EPIC] } as any);
+    const { updateTask } = open(TASK, { todo: [TASK] });
+    const select = screen.getByLabelText(/^epic$/i);
+    expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['None', 'Checkout']);
+    fireEvent.change(select, { target: { value: 'epic-1' } });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { parentId: 'epic-1' });
+  });
+
+  it('shows the parent of a sub-task instead of an epic, which opens it, and lets it go', () => {
+    const sub: Task = { ...TASK, id: 's1', key: 'WEB-3', parentId: 'p1', parent: { id: 'p1', key: 'WEB-2', title: 'Parent issue', type: 'feature' } };
+    const { updateTask, openDetailPanel } = open(sub, { todo: [sub] });
+    expect(screen.queryByLabelText(/^epic$/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('parent-link')).toHaveTextContent('WEB-2Parent issue');
+    fireEvent.click(screen.getByTestId('parent-link'));
+    expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', key: 'WEB-2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make it an issue of its own' }));
+    expect(updateTask).toHaveBeenCalledWith('s1', { parentId: null });
+  });
+
+  it('has neither epic, estimate nor agent on an epic, and does have its issues', () => {
+    open(EPIC, { todo: [EPIC] });
+    expect(screen.queryByLabelText(/^epic$/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/estimate/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('child-issues')).toHaveTextContent('Issues in this epic');
+  });
+
+  it('saves labels', () => {
+    const { updateTask } = open({ ...TASK, labels: ['ui'] }, { todo: [{ ...TASK, labels: ['ui'] }] });
+    const input = screen.getByRole('textbox', { name: 'Add a label' });
+    fireEvent.change(input, { target: { value: 'api' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { labels: ['ui', 'api'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove label ui' }));
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { labels: [] });
+  });
+
+  it('saves the due date and clears it with null', () => {
+    const dated = { ...TASK, dueDate: '2030-01-02' };
+    const { updateTask } = open(dated, { todo: [dated] });
+    const input = screen.getByLabelText(/due date/i);
+    expect(input).toHaveValue('2030-01-02');
+    // Typing can make a valid date at each digit, such as year 0002: nothing saves until leaving.
+    fireEvent.change(input, { target: { value: '0002-03-11' } });
+    fireEvent.change(input, { target: { value: '2030-02-03' } });
+    expect(updateTask).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(updateTask).toHaveBeenCalledTimes(1);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { dueDate: '2030-02-03' });
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { dueDate: null });
+  });
+
+  it('closes, saying so, when the issue is deleted elsewhere', async () => {
+    open(TASK, { todo: [TASK] });
+    vi.mocked(api.getTaskForPanel).mockRejectedValueOnce(Object.assign(new Error('Gone'), { code: 'TASK_NOT_FOUND' }));
+    await act(async () => { await useAppStore.getState().refreshDetail(); });
+    expect(useAppStore.getState().detailTask).toBeNull();
+    expect(useAppStore.getState().toast?.message).toContain('deleted');
+  });
+
+  it('stays open when its card is simply not among those loaded', () => {
+    open(TASK, { todo: [TASK] });
+    act(() => { useAppStore.setState({ tasks: { todo: [] } } as any); });
+    expect(useAppStore.getState().detailTask?.id).toBe(TASK.id);
+  });
+
+  it('Escape saves the field being edited as it closes', () => {
+    const { updateTask } = open(TASK, { todo: [TASK] });
+    const input = screen.getByLabelText(/issue title/i) as HTMLTextAreaElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: 'Someone new' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ title: 'Someone new' }));
+  });
+
+  it('Escape leaves the panel alone when another dialog is on top', () => {
+    open(TASK, { todo: [TASK] });
+    const other = document.createElement('div');
+    other.setAttribute('aria-modal', 'true');
+    document.body.appendChild(other);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    other.remove();
+    expect(useAppStore.getState().detailTask).not.toBeNull();
+  });
+
+  it('measures the description again each time it is opened', () => {
+    const long = { ...TASK, description: 'line\n'.repeat(20) };
+    Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', { configurable: true, value: 400 });
+    open(long, { todo: [long] });
+    expect(editDescription()).toHaveStyle({ height: '400px' });
+    act(() => useAppStore.setState({ detailTask: null }));
+    act(() => useAppStore.setState({ detailTask: long }));
+    expect(editDescription()).toHaveStyle({ height: '400px' });
+    delete (HTMLTextAreaElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+  });
+
+  it('says None while there is no due date, as the other empty fields', () => {
+    open({ ...TASK, dueDate: null });
+    const due = screen.getByLabelText('Due date');
+    const field = due.parentElement!;
+    expect(field).toHaveTextContent('None');
+    expect(field).toHaveClass('relative'); // None is absolute: without this it stays behind when the card scrolls
+    fireEvent.change(due, { target: { value: '2030-01-02' } });
+    expect(field).not.toHaveTextContent('None');
+    expect(due).not.toHaveClass('not-focus:text-transparent');
+  });
+
+  it('says when it is overdue', () => {
+    const late = { ...TASK, dueDate: '2020-01-02' };
+    open(late, { todo: [late] });
+    expect(screen.getByLabelText(/Due date \(overdue\)/)).toHaveClass('text-error');
+    expect(screen.getByLabelText(/Due date \(overdue\)/)).not.toHaveClass('text-text-primary');
+  });
+
+  it('does not say overdue when it is done', () => {
+    const late = { ...TASK, dueDate: '2020-01-02', category: 'done' as const };
+    open(late, { done: [late] });
+    expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
+  });
+
+  it('saves the estimate as a number on blur', () => {
+    const { updateTask } = open();
+    const input = screen.getByLabelText(/estimate/i);
+    fireEvent.change(input, { target: { value: '5' } });
+    fireEvent.blur(input);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { estimate: 5 });
+  });
+
+  it('saves a cleared estimate as null', () => {
+    const sized = { ...TASK, estimate: 3 };
+    const { updateTask } = open(sized, { todo: [sized] });
+    const input = screen.getByLabelText(/estimate/i);
+    expect(input).toHaveValue(3);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { estimate: null });
+  });
+
+  it('does not save an estimate that did not change', () => {
+    const sized = { ...TASK, estimate: 3 };
+    const { updateTask } = open(sized, { todo: [sized] });
+    fireEvent.blur(screen.getByLabelText(/estimate/i));
+    expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  it('reverts a negative estimate', () => {
+    const sized = { ...TASK, estimate: 3 };
+    const { updateTask } = open(sized, { todo: [sized] });
+    const input = screen.getByLabelText(/estimate/i);
+    fireEvent.change(input, { target: { value: '-1' } });
+    fireEvent.blur(input);
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(input).toHaveValue(3);
+  });
+});
+
+describe('TaskDetailPanel — comments and history', () => {
+  it('shows the comments first, and the history of the issue on its tab', async () => {
+    vi.mocked(api.getTaskHistory).mockResolvedValue({
+      history: [{ id: 1, actor: 'user', field: 'created', oldValue: null, newValue: null, createdAt: '2026-01-01T00:00:00.000Z' }],
+    });
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.getByTestId('comments-panel')).toBeInTheDocument();
+    expect(api.getTaskHistory).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('activity-tab-history'));
+
+    expect(await screen.findByTestId('history-entry')).toHaveTextContent('user created it');
+    expect(api.getTaskHistory).toHaveBeenCalledWith('space-1', TASK.id);
+    expect(screen.queryByTestId('comments-panel')).not.toBeInTheDocument();
+  });
+
+  it('reloads the history when the issue changes on the board', async () => {
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    fireEvent.click(screen.getByTestId('activity-tab-history'));
+    await waitFor(() => expect(api.getTaskHistory).toHaveBeenCalledTimes(1));
+    act(() => {
+      useAppStore.setState({ detailTask: { ...TASK, statusId: 'doing', updatedAt: '2026-04-01T00:00:00.000Z' } } as any);
+    });
+    await waitFor(() => expect(api.getTaskHistory).toHaveBeenCalledTimes(2));
+  });
+
+  // Fails today: the panel's Escape listener on document (capture) runs first, stops the
+  // event and closes the panel, so the field never sees it.
+  it('cancels adding a sub-task on Escape without closing the panel', () => {
+    const closeDetailPanel = vi.fn();
+    useAppStore.setState({ detailTask: TASK, closeDetailPanel } as any);
+    render(<TaskDetailPanel />);
+    fireEvent.click(screen.getByTestId('add-child-issue'));
+    const input = screen.getByRole('textbox', { name: 'New sub-task title' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('textbox', { name: 'New sub-task title' })).not.toBeInTheDocument();
+    expect(closeDetailPanel).not.toHaveBeenCalled();
+  });
+});
+
+describe('TaskDetailPanel — save on blur: description', () => {
+  it('does not save a description nobody changed, which could undo an agent\'s edit', () => {
+    const updateTask = vi.fn();
+    useAppStore.setState({ detailTask: TASK, updateTask } as any);
+    render(<TaskDetailPanel />);
+    fireEvent.blur(editDescription());
+    expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  it('calls store.updateTask with { description } when the description is blurred with a changed value', async () => {
     const updateTask = vi.fn().mockResolvedValue(undefined);
     useAppStore.setState({ detailTask: TASK, updateTask } as any);
     render(<TaskDetailPanel />);
 
-    const textarea = screen.getByLabelText(/description/i);
+    const textarea = editDescription();
     // Use fireEvent directly to avoid cross-test focus contamination with userEvent.
     fireEvent.change(textarea, { target: { value: 'Updated description text' } });
     fireEvent.blur(textarea);
 
     await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(TASK.id, { description: 'Updated description text' });
+      expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Updated description text' }));
     });
   });
 });
 
+describe('TaskDetailPanel — description as Markdown', () => {
+  const MARKDOWN = '## Plan\n\nShip **auth** with [docs](https://example.com/docs).\n\n- one\n- two';
+  const show = (description: string, extra: Record<string, unknown> = {}) => {
+    const updateTask = vi.fn().mockResolvedValue(undefined);
+    const task = { ...TASK, description };
+    useAppStore.setState({ detailTask: task, updateTask, ...extra } as any);
+    render(<TaskDetailPanel />);
+    return { updateTask };
+  };
+  afterEach(() => {
+    useAuthStore.setState({ status: null } as any);
+    vi.useRealTimers();
+  });
+
+  it('renders the description as Markdown, not as raw text in a field', () => {
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    expect(view.querySelector('strong')).toHaveTextContent('auth');
+    expect(view.querySelectorAll('li')).toHaveLength(2);
+    expect(view).not.toHaveTextContent('**');
+  });
+
+  it('clicking the text starts editing the source, and leaving saves it and renders it again', async () => {
+    clickTimers();
+    const { updateTask } = show(MARKDOWN);
+    fireEvent.click(screen.getByRole('heading', { name: 'Plan' }), { detail: 1 });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(document.getElementById('detail-description')).toBeNull();
+    settleClick();
+    vi.useRealTimers();
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' }) as HTMLTextAreaElement;
+    expect(textarea).toHaveValue(MARKDOWN);
+    expect(textarea).toHaveFocus();
+    expect(textarea.selectionStart).toBe(MARKDOWN.length);
+    fireEvent.change(textarea, { target: { value: '# Changed' } });
+    fireEvent.blur(textarea);
+    expect(screen.getByRole('heading', { name: 'Changed' })).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: '# Changed' })));
+  });
+
+  it('the Edit button starts editing', () => {
+    show(MARKDOWN);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
+  });
+
+  it('is reachable by keyboard: Enter on the text starts editing, Enter on a link inside does not', () => {
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(screen.getByRole('link', { name: 'docs' }), { key: 'Enter' });
+    expect(descriptionView()).toBeInTheDocument();
+    fireEvent.keyDown(view, { key: 'Enter' });
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveFocus();
+  });
+
+  it('clicking a link follows it instead of starting an edit', () => {
+    clickTimers();
+    show(MARKDOWN);
+    fireEvent.click(screen.getByRole('link', { name: 'docs' }), { detail: 1 });
+    settleClick();
+    expect(descriptionView()).toBeInTheDocument();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('double- or triple-clicking to select words does not start an edit', () => {
+    clickTimers();
+    show(MARKDOWN);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    act(() => { vi.advanceTimersByTime(150); });
+    fireEvent.click(descriptionView()!, { detail: 2 });
+    fireEvent.click(descriptionView()!, { detail: 3 });
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('a click waiting to become an edit is dropped when the panel goes', () => {
+    clickTimers();
+    useAppStore.setState({ detailTask: { ...TASK, description: MARKDOWN } } as any);
+    const { unmount } = render(<TaskDetailPanel />);
+    fireEvent.click(descriptionView()!, { detail: 1 });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a click that leaves text selected does not start an edit', async () => {
+    show(MARKDOWN);
+    // Focus moving to the panel as it opens would clear the selection.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    clickTimers();
+    const view = descriptionView()!;
+    fireEvent.click(view, { detail: 1 });
+    window.getSelection()!.selectAllChildren(view);
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it('Escape leaves the edit, saving it, and keeps the panel open', async () => {
+    const closeDetailPanel = vi.fn();
+    const { updateTask } = show(MARKDOWN, { closeDetailPanel });
+    const textarea = editDescription();
+    fireEvent.change(textarea, { target: { value: 'Short' } });
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(descriptionView()).toHaveTextContent('Short');
+    expect(closeDetailPanel).not.toHaveBeenCalled();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Short' })));
+    await waitFor(() => expect(descriptionView()).toHaveFocus());
+  });
+
+  it('switching to another window saves the edit but stays in it', async () => {
+    const { updateTask } = show(MARKDOWN);
+    const textarea = editDescription();
+    fireEvent.change(textarea, { target: { value: 'Half written' } });
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    fireEvent.blur(textarea);
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveValue('Half written');
+    expect(descriptionView()).toBeNull();
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith(TASK.id, expect.objectContaining({ description: 'Half written' })));
+  });
+
+  it('an empty description is the field with its placeholder', () => {
+    show('');
+    expect(descriptionView()).toBeNull();
+    expect(screen.getByLabelText(/^description$/i, { selector: 'textarea' })).toHaveAttribute('placeholder', 'Add a description…');
+  });
+
+  it('a viewer reads it rendered, with no way into editing', () => {
+    clickTimers();
+    useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
+    show(MARKDOWN);
+    const view = descriptionView()!;
+    expect(view).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
+    fireEvent.click(view, { detail: 1 });
+    fireEvent.keyDown(view, { key: 'Enter' });
+    settleClick();
+    expect(document.getElementById('detail-description')).toBeNull();
+  });
+
+  it('Escape in a read-only empty description closes the panel, as before', () => {
+    useAuthStore.setState({ status: { user: { role: 'viewer' } } } as any);
+    const closeDetailPanel = vi.fn();
+    show('', { closeDetailPanel });
+    const textarea = screen.getByLabelText(/^description$/i, { selector: 'textarea' });
+    expect(textarea).toHaveAttribute('readonly');
+    expect(textarea).not.toHaveAttribute('data-escape-local');
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(closeDetailPanel).toHaveBeenCalled();
+  });
+
+  it('shows an image as a link to it, so opening the issue requests nothing', () => {
+    show('![x](https://evil.test/p.png)');
+    const view = descriptionView()!;
+    expect(view.querySelector('img')).toBeNull();
+    expect(screen.getByRole('link', { name: 'x' })).toHaveAttribute('href', 'https://evil.test/p.png');
+  });
+
+  it('renders untrusted text safely: no raw HTML, no script links, links open in a new tab without access back', () => {
+    show([
+      '<script>window.__pwned = true</script>',
+      '<img src="x" onerror="window.__pwned = true">',
+      '<a href="https://evil.example">raw anchor</a>',
+      '[click me](javascript:window.__pwned=true)',
+      '[safe](https://example.com)',
+    ].join('\n\n'));
+    const view = descriptionView()!;
+    expect(view.querySelector('script')).toBeNull();
+    expect(view.querySelector('img')).toBeNull();
+    expect(view.querySelector('[onerror]')).toBeNull();
+    expect(view.querySelector('a[href="https://evil.example"]')).toBeNull();
+    for (const link of view.querySelectorAll('a')) {
+      expect(link.getAttribute('href') ?? '').not.toMatch(/^\s*javascript:/i);
+    }
+    const safe = screen.getByRole('link', { name: 'safe' });
+    expect(safe).toHaveAttribute('href', 'https://example.com');
+    expect(safe).toHaveAttribute('target', '_blank');
+    expect(safe).toHaveAttribute('rel', 'noopener noreferrer');
+    expect((window as unknown as Record<string, unknown>).__pwned).toBeUndefined();
+  });
+});
+
 describe('TaskDetailPanel — disabled state during isMutating', () => {
-  it('disables title input when isMutating is true', () => {
+  it('keeps every field enabled while its own save is in flight, so focus stays where it is', () => {
     useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/title/i)).toBeDisabled();
+    for (const label of [/title/i, /assignee/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
+      expect(screen.getByLabelText(label)).toBeEnabled();
+    }
+    expect(editDescription()).toBeEnabled();
+    expect(editDescription()).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('textbox', { name: 'Add a label' })).toBeEnabled();
   });
 
-  it('disables assigned input when isMutating is true', () => {
-    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
+  it('leaves the panel editable while ANOTHER task is mutating', () => {
+    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set(['other']) } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/assigned/i)).toBeDisabled();
-  });
-
-  it('disables description textarea when isMutating is true', () => {
-    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/description/i)).toBeDisabled();
-  });
-
-  it('disables type radio buttons when isMutating is true', () => {
-    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
-    render(<TaskDetailPanel />);
-    const radios = screen.getAllByRole('radio');
-    radios.forEach((r) => expect(r).toBeDisabled());
-  });
-
-  it('disables Save description button when isMutating is true', () => {
-    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
-    render(<TaskDetailPanel />);
-    // The button is disabled; text changes to "Saving..."
-    const btn = document.body.querySelector('button[disabled]') as HTMLButtonElement;
-    expect(btn).not.toBeNull();
+    expect(screen.getByLabelText(/^status$/i)).toBeEnabled();
+    expect(screen.getByLabelText(/assignee/i)).toBeEnabled();
   });
 });
 
-describe('TaskDetailPanel — read-only state during activeRun', () => {
-  it('disables all inputs when activeRun matches task id', () => {
-    useAppStore.setState({
-      detailTask: TASK,
-      activeRun: {
-        taskId: TASK.id,
-        agentId: 'developer-agent',
-        spaceId: 'space-1',
-        startedAt: new Date().toISOString(),
-        cliCommand: 'claude',
-        promptPath: '/tmp/prompt.md',
-      },
-    } as any);
-    render(<TaskDetailPanel />);
-
-    expect(screen.getByLabelText(/title/i)).toBeDisabled();
-    expect(screen.getByLabelText(/assigned/i)).toBeDisabled();
-    expect(screen.getByLabelText(/description/i)).toBeDisabled();
-  });
-
-  it('shows the active run warning banner', () => {
-    useAppStore.setState({
-      detailTask: TASK,
-      activeRun: {
-        taskId: TASK.id,
-        agentId: 'developer-agent',
-        spaceId: 'space-1',
-        startedAt: new Date().toISOString(),
-        cliCommand: 'claude',
-        promptPath: '/tmp/prompt.md',
-      },
-    } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByText(/pipeline running/i)).toBeInTheDocument();
-  });
-
-  it('does NOT disable inputs when activeRun is for a different task', () => {
-    useAppStore.setState({
-      detailTask: TASK,
-      isMutating: false,
-      activeRun: {
-        taskId: 'different-task-id',
-        agentId: 'developer-agent',
-        spaceId: 'space-1',
-        startedAt: new Date().toISOString(),
-        cliCommand: 'claude',
-        promptPath: '/tmp/prompt.md',
-      },
-    } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/title/i)).not.toBeDisabled();
-  });
-});
-
-describe('TaskDetailPanel — ID copy', () => {
-  it('renders the full task ID in the ID field', () => {
+describe('TaskDetailPanel — key copy', () => {
+  it('renders a copy button with aria-label "Copy key WEB-7"', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByText(TASK.id)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy key WEB-7' })).toBeInTheDocument();
   });
 
-  it('renders a copy button with aria-label "Copy task ID"', () => {
-    useAppStore.setState({ detailTask: TASK } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByRole('button', { name: /copy task id/i })).toBeInTheDocument();
-  });
-
-  it('calls navigator.clipboard.writeText with full task ID on copy button click', async () => {
+  it('calls navigator.clipboard.writeText with the key on copy button click', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
 
@@ -396,15 +854,31 @@ describe('TaskDetailPanel — ID copy', () => {
     useAppStore.setState({ detailTask: TASK, showToast } as any);
     render(<TaskDetailPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: /copy task id/i }));
+    fireEvent.click(screen.getByRole('button', { name: /copy key/i }));
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(TASK.id);
-      expect(showToast).toHaveBeenCalledWith('Task ID copied to clipboard', 'success');
+      expect(writeText).toHaveBeenCalledWith('WEB-7');
+      expect(showToast).toHaveBeenCalledWith('WEB-7 copied to clipboard', 'success');
     });
   });
 
-  it('calls showToast with error when clipboard.writeText throws', async () => {
+  it('copies a link that opens the issue by its key', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    const showToast = vi.fn();
+    useAppStore.setState({ detailTask: TASK, showToast } as any);
+    render(<TaskDetailPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}?issue=WEB-7`);
+      expect(showToast).toHaveBeenCalledWith('Link copied to clipboard', 'success');
+    });
+  });
+
+  it('opens the text to copy by hand when the browser does not copy', async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
@@ -413,11 +887,12 @@ describe('TaskDetailPanel — ID copy', () => {
     useAppStore.setState({ detailTask: TASK, showToast } as any);
     render(<TaskDetailPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: /copy task id/i }));
+    fireEvent.click(screen.getByRole('button', { name: /copy key/i }));
 
     await waitFor(() => {
-      expect(showToast).toHaveBeenCalledWith('Failed to copy ID', 'error');
+      expect(useAppStore.getState().manualCopy).toBe('WEB-7');
     });
+    expect(showToast).not.toHaveBeenCalled();
   });
 });
 
@@ -429,216 +904,16 @@ describe('TaskDetailPanel — ARIA accessibility', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'true');
   });
 
-  it('has aria-label="Task detail"', () => {
+  it('has aria-label="Issue detail"', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'Task detail');
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'Issue detail');
   });
 
-  it('close button has aria-label="Close task detail"', () => {
+  it('close button has aria-label="Close issue detail"', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByRole('button', { name: /close task detail/i })).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// T-011: Pipeline field editor in TaskDetailPanel
-// ---------------------------------------------------------------------------
-
-describe('TaskDetailPanel — pipeline field: collapsed state (no pipeline)', () => {
-  it('shows Pipeline label and "(space default)" when task has no pipeline', () => {
-    useAppStore.setState({ detailTask: TASK } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByText(/pipeline/i)).toBeInTheDocument();
-    expect(screen.getByText(/\(space default\)/i)).toBeInTheDocument();
-  });
-
-  it('shows a "Configure" button when task has no pipeline', () => {
-    useAppStore.setState({ detailTask: TASK } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByRole('button', { name: /configure pipeline/i })).toBeInTheDocument();
-  });
-
-  it('does not show an agent chain when pipeline is absent', () => {
-    useAppStore.setState({ detailTask: TASK } as any);
-    render(<TaskDetailPanel />);
-    // The arrow separator → only appears in the chip chain
-    expect(screen.queryByText(/→/)).not.toBeInTheDocument();
-  });
-});
-
-describe('TaskDetailPanel — pipeline field: collapsed state (pipeline set)', () => {
-  it('shows the agent chain as text with → separators', () => {
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE } as any);
-    render(<TaskDetailPanel />);
-    // The component resolves agent IDs to display names via resolveAgentName.
-    // Without a space with agentNicknames, STAGE_DISPLAY is used as fallback.
-    const pipelineSection = document.body.querySelector('[data-testid="pipeline-collapsed"]') ?? document.body;
-    expect(pipelineSection.textContent).toMatch(/Developer Agent.*QA Engineer E2E/);
-  });
-
-  it('shows Edit and Clear buttons when pipeline is set', () => {
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE } as any);
-    render(<TaskDetailPanel />);
-    expect(screen.getByRole('button', { name: /edit pipeline/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /clear pipeline/i })).toBeInTheDocument();
-  });
-
-  it('Clear button calls updateTask with empty array (clear semantics)', () => {
-    const updateTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE, updateTask } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /clear pipeline/i }));
-    expect(updateTask).toHaveBeenCalledWith(TASK_WITH_PIPELINE.id, { pipeline: [] });
-  });
-});
-
-// BUG-001: loadAgents() called when panel opens and agents are not yet loaded
-describe('TaskDetailPanel — pipeline field: agent loading (BUG-001)', () => {
-  it('calls loadAgents when the panel opens and availableAgents is empty', () => {
-    const loadAgents = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({
-      detailTask: TASK,
-      availableAgents: [],
-      loadAgents,
-    } as any);
-    render(<TaskDetailPanel />);
-    expect(loadAgents).toHaveBeenCalled();
-  });
-
-  it('does NOT call loadAgents when availableAgents is already populated', () => {
-    const loadAgents = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({
-      detailTask: TASK,
-      availableAgents: AVAILABLE_AGENTS,
-      loadAgents,
-    } as any);
-    render(<TaskDetailPanel />);
-    expect(loadAgents).not.toHaveBeenCalled();
-  });
-
-  it('does NOT call loadAgents when the panel is closed (detailTask is null)', () => {
-    const loadAgents = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({
-      detailTask: null,
-      availableAgents: [],
-      loadAgents,
-    } as any);
-    render(<TaskDetailPanel />);
-    expect(loadAgents).not.toHaveBeenCalled();
-  });
-});
-
-describe('TaskDetailPanel — pipeline field: edit mode', () => {
-  it('clicking Configure opens the edit mode with empty stage list', () => {
-    useAppStore.setState({ detailTask: TASK } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /configure pipeline/i }));
-    // Edit mode shows the add-stage dropdown
-    expect(screen.getByRole('combobox', { name: /add a stage/i })).toBeInTheDocument();
-    // Save and Cancel buttons appear
-    expect(screen.getByRole('button', { name: /save pipeline/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
-  });
-
-  it('clicking Edit opens the edit mode with current stages pre-populated', () => {
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /edit pipeline/i }));
-    // Both pipeline stages should appear in the ordered list
-    const items = screen.getAllByRole('listitem');
-    expect(items.some((el) => el.textContent?.includes('developer-agent'))).toBe(true);
-    expect(items.some((el) => el.textContent?.includes('qa-engineer-e2e'))).toBe(true);
-  });
-
-  it('clicking Cancel in edit mode restores the collapsed view without saving', () => {
-    const updateTask = vi.fn();
-    useAppStore.setState({ detailTask: TASK, updateTask } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /configure pipeline/i }));
-    expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
-
-    // Collapsed state restored — Configure button visible again
-    expect(screen.getByRole('button', { name: /configure pipeline/i })).toBeInTheDocument();
-    expect(updateTask).not.toHaveBeenCalled();
-  });
-
-  it('clicking Save calls updateTask with the current draft stages', async () => {
-    const updateTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE, updateTask } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /edit pipeline/i }));
-    fireEvent.click(screen.getByRole('button', { name: /save pipeline/i }));
-
-    await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(
-        TASK_WITH_PIPELINE.id,
-        { pipeline: ['developer-agent', 'qa-engineer-e2e'] },
-      );
-    });
-  });
-
-  it('removing a stage in edit mode and saving calls updateTask with reduced array', async () => {
-    const updateTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE, updateTask } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /edit pipeline/i }));
-
-    // Remove the first stage (developer-agent)
-    const removeBtn = screen.getByRole('button', { name: /remove developer-agent from pipeline/i });
-    fireEvent.click(removeBtn);
-
-    fireEvent.click(screen.getByRole('button', { name: /save pipeline/i }));
-
-    await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(
-        TASK_WITH_PIPELINE.id,
-        { pipeline: ['qa-engineer-e2e'] },
-      );
-    });
-  });
-
-  it('Save with empty stage list calls updateTask with empty array', async () => {
-    const updateTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE, updateTask } as any);
-    render(<TaskDetailPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /edit pipeline/i }));
-
-    // Remove all stages
-    const removeBtns = screen.getAllByRole('button', { name: /remove .* from pipeline/i });
-    for (const btn of removeBtns) {
-      fireEvent.click(btn);
-    }
-
-    fireEvent.click(screen.getByRole('button', { name: /save pipeline/i }));
-
-    await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(
-        TASK_WITH_PIPELINE.id,
-        { pipeline: [] },
-      );
-    });
-  });
-
-  it('pipeline editor is disabled when fieldDisabled is true (isMutating)', () => {
-    useAppStore.setState({ detailTask: TASK_WITH_PIPELINE, isMutating: true, mutatingTaskIds: new Set([TASK_WITH_PIPELINE.id]) } as any);
-    render(<TaskDetailPanel />);
-
-    const editBtn = screen.getByRole('button', { name: /edit pipeline/i });
-    expect(editBtn).toBeDisabled();
-
-    const clearBtn = screen.getByRole('button', { name: /clear pipeline/i });
-    expect(clearBtn).toBeDisabled();
+    expect(screen.getByRole('button', { name: /close issue detail/i })).toBeInTheDocument();
   });
 });
 
@@ -759,12 +1034,12 @@ describe('TaskDetailPanel — attachments section', () => {
 // ---------------------------------------------------------------------------
 
 describe('TaskDetailPanel — centered modal layout', () => {
-  it('renders a centered modal with animate-modal-dialog-in entrance', () => {
+  it('renders a centered modal with animate-scale-in entrance', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     const { container } = render(<TaskDetailPanel />);
 
-    // animate-modal-dialog-in is on the outer bezel wrapper (parent of the dialog)
-    const bezel = container.querySelector('.animate-modal-dialog-in');
+    // animate-scale-in is on the outer bezel wrapper (parent of the dialog)
+    const bezel = container.querySelector('.animate-scale-in');
     expect(bezel).toBeInTheDocument();
     // Slide-over animation is NOT used anywhere
     expect(container.querySelector('.animate-slide-in-right')).toBeNull();
@@ -783,7 +1058,7 @@ describe('TaskDetailPanel — centered modal layout', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveAttribute('aria-label', 'Task detail');
+    expect(dialog).toHaveAttribute('aria-label', 'Issue detail');
   });
 
   it('renders all editable fields inside the modal', () => {
@@ -791,8 +1066,8 @@ describe('TaskDetailPanel — centered modal layout', () => {
     render(<TaskDetailPanel />);
 
     expect(screen.getByLabelText(/title/i)).toHaveValue(TASK.title);
-    expect(screen.getByLabelText(/assigned/i)).toHaveValue(TASK.assigned);
-    expect(screen.getByLabelText(/description/i)).toHaveValue(TASK.description);
+    expect(screen.getByLabelText(/assignee/i)).toHaveValue(TASK.assigned);
+    expect(editDescription()).toHaveValue(TASK.description);
   });
 
   it('renders the comments panel (two-column layout)', () => {
@@ -809,7 +1084,7 @@ describe('TaskDetailPanel — centered modal layout', () => {
     useAppStore.setState({ detailTask: TASK, closeDetailPanel } as any);
     render(<TaskDetailPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: /close task detail/i }));
+    fireEvent.click(screen.getByRole('button', { name: /close issue detail/i }));
     expect(closeDetailPanel).toHaveBeenCalled();
   });
 
@@ -831,6 +1106,40 @@ describe('TaskDetailPanel — centered modal layout', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(closeDetailPanel).toHaveBeenCalled();
+  });
+
+  describe('leaving with an animation', () => {
+    let finish: () => void;
+    let cancel: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      cancel = vi.fn();
+      const finished = new Promise<void>((resolve) => { finish = resolve; });
+      HTMLElement.prototype.animate = vi.fn(() => ({ finished, cancel })) as never;
+    });
+    afterEach(() => { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
+    const settle = () => act(async () => { finish(); await new Promise((r) => setTimeout(r)); });
+
+    it('closes once, when the animation ends, however many times it is asked', async () => {
+      const closeDetailPanel = vi.fn();
+      useAppStore.setState({ detailTask: TASK, closeDetailPanel } as any);
+      render(<TaskDetailPanel />);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(closeDetailPanel).not.toHaveBeenCalled();
+      await settle();
+      expect(closeDetailPanel).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not close an issue that opened on the way out', async () => {
+      const closeDetailPanel = vi.fn();
+      useAppStore.setState({ detailTask: TASK, closeDetailPanel } as any);
+      render(<TaskDetailPanel />);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      act(() => { useAppStore.setState({ detailTask: TASK_WITH_ATTACHMENTS } as any); });
+      await settle();
+      expect(closeDetailPanel).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
+    });
   });
 
   it('BUG-003: Escape key does NOT close panel when MarkdownModal is open', () => {
@@ -873,17 +1182,76 @@ describe('TaskDetailPanel — centered modal layout', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('shows the task short ID in the modal header', () => {
+  it('shows the issue key in the modal header', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByText(`#${TASK.id.slice(-7)}`)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('WEB-7');
   });
 
-  it('disables all inputs when isMutating is true', () => {
-    useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
+});
+
+describe('TaskDetailPanel — agents', () => {
+  it('should_show_the_working_block_and_toggle_agentsAllowed', () => {
+    const updateTask = vi.fn().mockResolvedValue(true);
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any, updateTask } as any);
     render(<TaskDetailPanel />);
-    expect(screen.getByLabelText(/title/i)).toBeDisabled();
-    expect(screen.getByLabelText(/assigned/i)).toBeDisabled();
-    expect(screen.getByLabelText(/description/i)).toBeDisabled();
+    expect(screen.getByTestId('worker-panel')).toBeInTheDocument();
+    const toggle = screen.getByTestId('agents-allowed');
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(updateTask).toHaveBeenCalledWith(TASK.id, { agentsAllowed: false });
+  });
+
+  it('on a phone the agent that has the issue shows in the one column, with its state', () => {
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'blocked', blockReason: 'Which database?',
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
+    render(<TaskDetailPanel />);
+    // No shortcut to another tab: on a phone the agent is in the Details block, where the reader already is.
+    const panel = within(screen.getByTestId('detail-details')).getByTestId('worker-panel');
+    expect(within(panel).getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
+    expect(within(panel).getByTestId('worker-state')).toHaveTextContent('Waiting for an answer');
+    expect(panel).toHaveTextContent('Codex · Pam');
+  });
+
+  it('on a desktop the agent sits in the column on the right', () => {
+    stubWidth(true);
+    const worker = {
+      harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null, state: 'working', blockReason: null,
+      branch: null, claimedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    useAppStore.setState({ detailTask: { ...TASK, worker } as any } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.getByTestId('worker-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-details')).not.toBeInTheDocument();
+  });
+});
+
+describe('TaskDetailPanel — what an agent asks', () => {
+  const said = { resolved: false, createdAt: '2026-12-25T17:20:00.000Z' };
+  const EARLIER = { ...said, id: 'q0', author: 'Iris', text: 'Blue?', type: 'question' as const, resolved: true };
+  const QUESTION = { ...said, id: 'q1', author: 'Iris', text: 'Which port?', type: 'question' as const };
+  const ANSWER = { ...said, id: 'a1', author: 'Oscar', text: '8901', type: 'answer' as const, parentId: 'q1' };
+  const side = (name: string) => ({ id: name.toLowerCase(), name, agent: null });
+
+  it('is at the top while it waits, and with its answer among the comments after', () => {
+    const asks = { kind: 'question' as const, member: side('Oscar'), from: side('Iris'), text: QUESTION.text, since: said.createdAt, questionId: 'q1' };
+    useAppStore.setState({ detailTask: { ...TASK, waitingFor: asks, comments: [EARLIER, QUESTION] } } as any);
+    render(<TaskDetailPanel />);
+    expect(within(screen.getByTestId('wait-panel')).getByText('Which port?')).toBeInTheDocument();
+    expect(screen.getAllByTestId('comment-bubble')).toHaveLength(1);
+    expect(screen.getByTestId('activity-tab-comments')).toHaveTextContent('comments1');
+
+    const answered = { ...asks, kind: 'answered' as const, member: side('Iris'), from: side('Oscar'), text: ANSWER.text, question: QUESTION.text };
+    act(() => useAppStore.setState({ detailTask: { ...TASK, waitingFor: answered, comments: [EARLIER, { ...QUESTION, resolved: true }, ANSWER] } } as any));
+    expect(within(screen.getByTestId('comments-section')).getByText('Which port?')).toBeInTheDocument();
+    expect(within(screen.getByTestId('comments-section')).getByText('8901')).toBeInTheDocument();
+    expect(screen.getByTestId('activity-tab-comments')).toHaveTextContent('comments3');
   });
 });

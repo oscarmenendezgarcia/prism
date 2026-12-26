@@ -1,6 +1,6 @@
 /**
  * Unit tests for the redesigned TaskCard component.
- * T-007: Verifies three-zone layout, conditional rendering, active-run dot,
+ * T-007: Verifies three-zone layout, conditional rendering,
  *        more_vert button, hover overlay presence, and absence of old elements.
  */
 
@@ -8,9 +8,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { useRunHistoryStore } from '../../src/stores/useRunHistoryStore';
 import { useDragStore } from '../../src/stores/useDragStore';
-import type { Task, AgentRun } from '../../src/types';
+import type { Task } from '../../src/types';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -42,6 +41,14 @@ vi.mock('../../src/api/client', () => ({
 // Fixtures
 // ---------------------------------------------------------------------------
 
+const STATUSES = [
+  { id: 'todo', name: 'Todo', category: 'todo' as const },
+  { id: 'in-progress', name: 'In Progress', category: 'in-progress' as const },
+  { id: 'done', name: 'Done', category: 'done' as const },
+];
+
+const SPACE = { id: 'space-1', name: 'Test Space', statuses: STATUSES, createdAt: '', updatedAt: '' };
+
 const BASE_TASK: Task = {
   id: 'task-1',
   title: 'Implement user auth flow',
@@ -61,15 +68,6 @@ const TASK_WITH_ALL: Task = {
   ],
 };
 
-const ACTIVE_RUN: AgentRun = {
-  taskId: 'task-1',
-  agentId: 'developer-agent',
-  spaceId: 'space-1',
-  startedAt: '2026-03-26T00:00:00.000Z',
-  cliCommand: 'claude --agent developer-agent',
-  promptPath: '/tmp/prompt.md',
-};
-
 // isDragging and isDragOver are no longer props — they come from useDragStore.
 // Tests that need drag state set useDragStore.setState() directly.
 const DRAG_HANDLERS = {
@@ -86,15 +84,11 @@ const DRAG_HANDLERS = {
 function resetStores(overrides: Record<string, unknown> = {}) {
   useAppStore.setState({
     activeSpaceId: 'space-1',
-    spaces: [{ id: 'space-1', name: 'Test Space', createdAt: '', updatedAt: '' }],
-    availableAgents: [],
-    activeRun: null,
+    spaces: [SPACE],
     isMutating: false,
+    mutatingTaskIds: new Set<string>(),
     tasks: { todo: [], 'in-progress': [], done: [] },
     ...overrides,
-  });
-  useRunHistoryStore.setState({
-    runs: [],
   });
 }
 
@@ -111,28 +105,35 @@ beforeEach(() => {
 describe('TaskCard — Zone A (identity)', () => {
   it('renders the badge with the correct type (feature)', () => {
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.getByText('feature')).toBeInTheDocument();
+    expect(screen.getByTestId('type-badge')).toHaveTextContent('Feature');
   });
 
   it('renders a bug badge when type is bug', () => {
     render(
       <TaskCard task={{ ...BASE_TASK, type: 'bug' }} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(screen.getByText('bug')).toBeInTheDocument();
+    expect(screen.getByTestId('type-badge')).toHaveTextContent('Bug');
   });
 
   it('renders a tech-debt badge when type is tech-debt', () => {
     render(
       <TaskCard task={{ ...BASE_TASK, type: 'tech-debt' }} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(screen.getByText('tech-debt')).toBeInTheDocument();
+    expect(screen.getByTestId('type-badge')).toHaveTextContent('Tech debt');
   });
 
   it('renders a chore badge when type is chore', () => {
     render(
       <TaskCard task={{ ...BASE_TASK, type: 'chore' }} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(screen.getByText('chore')).toBeInTheDocument();
+    expect(screen.getByTestId('type-badge')).toHaveTextContent('Chore');
+  });
+
+  it('renders an epic badge when type is epic', () => {
+    render(
+      <TaskCard task={{ ...BASE_TASK, type: 'epic' }} column="todo" {...DRAG_HANDLERS} />
+    );
+    expect(screen.getByTestId('type-badge')).toHaveTextContent('Epic');
   });
 
   it('renders the title text', () => {
@@ -150,52 +151,7 @@ describe('TaskCard — Zone A (identity)', () => {
 
   it('does NOT render an open_in_full expand button', () => {
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.queryByLabelText(/open task detail/i)).not.toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Zone A — active run indicator
-// ---------------------------------------------------------------------------
-
-describe('TaskCard — active run dot', () => {
-  it('dot is absent when no agent is running', () => {
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(
-      screen.queryByRole('button', { name: /agent running/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('dot is absent when a different task is the active task', () => {
-    resetStores({ activeRun: { ...ACTIVE_RUN, taskId: 'other-task' } });
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(
-      screen.queryByRole('button', { name: /agent running/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('applies animate-glow-pulse when this task is the active task (Trend A)', () => {
-    resetStores({ activeRun: ACTIVE_RUN });
-    const { container } = render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('animate-glow-pulse');
-  });
-
-  it('applies border-primary/30 when this task is the active task (Trend A)', () => {
-    resetStores({ activeRun: ACTIVE_RUN });
-    const { container } = render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('border-primary/30');
-  });
-
-  it('does not apply glow-pulse when a different task is active', () => {
-    resetStores({ activeRun: { ...ACTIVE_RUN, taskId: 'other-task' } });
-    const { container } = render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).not.toContain('animate-glow-pulse');
+    expect(screen.queryByLabelText(/open (task|issue) detail/i)).not.toBeInTheDocument();
   });
 });
 
@@ -219,7 +175,9 @@ describe('TaskCard — Zone B (assigned)', () => {
 
   it('renders initials avatar when task.assigned is set', () => {
     render(<TaskCard task={TASK_WITH_ALL} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.getByTestId('avatar')).toHaveTextContent('DA');
+    // «B · Papel»: one letter in a round avatar, and the name for a screen reader.
+    expect(screen.getByTestId('avatar')).toHaveTextContent(/^D/);
+    expect(screen.getByTestId('assigned-name')).toBeInTheDocument();
   });
 
   it('does not render assigned row when task.assigned is undefined', () => {
@@ -227,6 +185,9 @@ describe('TaskCard — Zone B (assigned)', () => {
       <TaskCard task={{ ...BASE_TASK, description: 'Some desc' }} column="todo" {...DRAG_HANDLERS} />
     );
     expect(screen.queryByTestId('assigned-name')).not.toBeInTheDocument();
+    // Nobody is said by no avatar: «Unassigned» is not seen on the card, only told to a screen reader.
+    expect(screen.queryByTestId('avatar')).not.toBeInTheDocument();
+    expect(screen.getByText('Unassigned')).toHaveClass('sr-only');
   });
 });
 
@@ -280,27 +241,132 @@ describe('TaskCard — Zone B (attachment count)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Zone B — description preview
+// Epic, parent, labels, progress and due date
 // ---------------------------------------------------------------------------
 
-describe('TaskCard — Zone B (description preview)', () => {
-  it('description preview is absent when task.description is undefined', () => {
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
+describe('TaskCard — issue tags', () => {
+  const issue = (over: Partial<Task>): Task => ({ ...BASE_TASK, ...over });
+  const EPIC = issue({ id: 'epic-1', key: 'WEB-1', title: 'Checkout epic', type: 'epic' });
+
+  it('shows the key and the priority', () => {
+    render(<TaskCard task={issue({ key: 'WEB-142', priority: 'urgent' })} column="todo" />);
+    expect(screen.getByTestId('issue-key')).toHaveTextContent('WEB-142');
+    // Urgent is a red pill with the word; high and low, an arrow.
+    expect(screen.getByTestId('priority-icon')).toHaveAttribute('aria-label', 'Urgent priority');
+    expect(screen.getByTestId('priority-icon')).toHaveTextContent('Urgent');
+  });
+
+  it('shows an arrow for a high priority', () => {
+    render(<TaskCard task={issue({ priority: 'high' })} column="todo" />);
+    expect(screen.getByTestId('priority-icon')).toHaveAttribute('aria-label', 'High priority');
+    expect(screen.getByTestId('priority-icon')).toHaveTextContent('keyboard_arrow_up');
+  });
+
+  it('shows nothing for a medium priority, nor for an issue without one, and tells a screen reader', () => {
+    render(<TaskCard task={BASE_TASK} column="todo" />);
+    expect(screen.queryByTestId('priority-icon')).not.toBeInTheDocument();
+    expect(screen.getByText('Medium priority')).toHaveClass('sr-only');
+  });
+
+  it('has no tags at all when the issue has none of them', () => {
+    render(<TaskCard task={BASE_TASK} column="todo" />);
+    expect(screen.queryByTestId('issue-tags')).not.toBeInTheDocument();
+  });
+
+  it('shows the epic of an issue in one', () => {
+    const task = issue({ parentId: 'epic-1', epic: { id: 'epic-1', title: 'Checkout epic' }, parentKey: null });
+    render(<TaskCard task={task} column="todo" />);
+    expect(screen.getByTestId('epic-tag')).toHaveTextContent('Checkout epic');
+    expect(screen.queryByTestId('parent-tag')).not.toBeInTheDocument();
+  });
+
+  it('shows the same epic tag in any status', () => {
+    const task = issue({ parentId: 'epic-1', category: 'done', epic: { id: 'epic-1', title: 'Checkout epic' } });
+    render(<TaskCard task={task} column="done" />);
+    expect(screen.getByTestId('epic-tag')).toHaveTextContent('Checkout epic');
+  });
+
+  it('shows the parent and the epic of a sub-task', () => {
+    const task = issue({ parentId: 'parent-1', parentKey: 'WEB-2', epic: { id: 'epic-1', title: 'Checkout epic' } });
+    render(<TaskCard task={task} column="todo" />);
+    expect(screen.getByTestId('parent-tag')).toHaveTextContent('WEB-2');
+    expect(screen.getByTestId('epic-tag')).toHaveTextContent('Checkout epic');
+  });
+
+  it('shows no epic tag on the epic itself', () => {
+    render(<TaskCard task={{ ...EPIC, epic: null }} column="todo" />);
+    expect(screen.queryByTestId('epic-tag')).not.toBeInTheDocument();
+  });
+
+  it('shows the labels', () => {
+    render(<TaskCard task={issue({ labels: ['ui', 'urgent-fix'] })} column="todo" />);
+    // The first label in the foot, how many more beside it, and all of them in its title.
+    const label = screen.getByTestId('card-label');
+    expect(label).toHaveTextContent('ui +1');
+    expect(label).toHaveAttribute('title', 'ui, urgent-fix');
+  });
+
+  it('shows the progress of an epic', () => {
+    render(<TaskCard task={{ ...EPIC, category: 'todo', progress: { done: 1, total: 2 } }} column="todo" />);
+    expect(screen.getByTestId('epic-progress')).toHaveTextContent('50% · 1 of 2 done');
+    expect(screen.queryByTestId('subtask-count')).not.toBeInTheDocument();
+  });
+
+  it('counts the sub-tasks of an issue', () => {
+    render(<TaskCard task={{ ...BASE_TASK, progress: { done: 1, total: 2 } }} column="todo" />);
+    expect(screen.getByTestId('subtask-count')).toHaveTextContent('1/2');
+    expect(screen.queryByTestId('epic-progress')).not.toBeInTheDocument();
+  });
+
+  it('marks a due date in the past as overdue', () => {
+    render(<TaskCard task={issue({ dueDate: '2020-03-04', category: 'todo' })} column="todo" />);
+    const due = screen.getByTestId('due-date');
+    expect(due).toHaveTextContent('Mar 4, 2020');
+    expect(due).toHaveClass('text-error');
+    expect(due).toHaveAttribute('title', 'Overdue');
+  });
+
+  it('does not mark a due date in the past as overdue once the issue is done', () => {
+    render(<TaskCard task={issue({ dueDate: '2020-03-04', category: 'done' })} column="done" />);
+    expect(screen.getByTestId('due-date')).not.toHaveClass('text-error');
+  });
+
+  it('has no due date when none is set', () => {
+    render(<TaskCard task={BASE_TASK} column="todo" />);
+    expect(screen.queryByTestId('due-date')).not.toBeInTheDocument();
+  });
+
+  it('offers no Run, even for an issue assigned to an agent that is on', () => {
+    resetStores({ spaces: [{ ...SPACE, workingDirectory: '/repo', hooks: { checkCommand: null, autoPr: false, agents: { claude: { enabled: true } } } }] });
+    render(<TaskCard task={issue({ category: 'todo', assigned: 'claude' })} column="todo" />);
+    expect(screen.queryByRole('button', { name: /^.*run$/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument();
+  });
+
+  it('a person and an agent read by their names', () => {
+    const { unmount } = render(<TaskCard task={issue({ category: 'todo', assigned: 'Ana López' })} column="todo" />);
+    expect(screen.getByTestId('avatar')).toBeInTheDocument();
+    unmount();
+    render(<TaskCard task={issue({ category: 'todo', assigned: 'claude' })} column="todo" />);
+    expect(screen.getByTestId('agent-avatar')).toBeInTheDocument();
+    expect(screen.getByTestId('assigned-name')).toHaveTextContent('Claude Code');
+  });
+
+  it('shows the description as plain text, in one line', () => {
+    render(<TaskCard task={{ ...BASE_TASK, description: '## Goal\n\nThe **login** must work' }} column="todo" />);
+    const preview = screen.getByTestId('desc-preview');
+    expect(preview).toHaveTextContent('Goal · The login must work');
+    expect(preview.className).toContain('truncate');
+  });
+
+  it('shows the description of an epic too', () => {
+    render(<TaskCard task={issue({ type: 'epic', description: 'Everything about paying' })} column="todo" />);
+    expect(screen.getByTestId('desc-preview')).toHaveTextContent('Everything about paying');
+  });
+
+  it.each([undefined, '', '   \n ', '---'])('shows no description row for %j', (description) => {
+    render(<TaskCard task={{ ...BASE_TASK, description }} column="todo" />);
     expect(screen.queryByTestId('desc-preview')).not.toBeInTheDocument();
-  });
-
-  it('description preview is present when task.description is set', () => {
-    render(
-      <TaskCard task={{ ...BASE_TASK, description: 'My description' }} column="todo" {...DRAG_HANDLERS} />
-    );
-    expect(screen.getByTestId('desc-preview')).toHaveTextContent('My description');
-  });
-
-  it('description preview has line-clamp-2 class', () => {
-    render(
-      <TaskCard task={{ ...BASE_TASK, description: 'My description' }} column="todo" {...DRAG_HANDLERS} />
-    );
-    expect(screen.getByTestId('desc-preview')).toHaveClass('line-clamp-2');
   });
 });
 
@@ -362,14 +428,27 @@ describe('TaskCard — hover overlay', () => {
 // ---------------------------------------------------------------------------
 
 describe('TaskCard — move actions (in overlay)', () => {
-  it('move-left absent on todo column', () => {
+  it('move-left absent on the first status', () => {
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.queryByRole('button', { name: /move to todo/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^move to /i, hidden: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
   });
 
-  it('move-right absent on done column', () => {
+  it('move-right absent on the last status', () => {
     render(<TaskCard task={BASE_TASK} column="done" {...DRAG_HANDLERS} />);
-    expect(screen.queryByRole('button', { name: /move to done/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^move to /i, hidden: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
+  });
+
+  it('moves between the statuses next to it, whatever they are', () => {
+    const moveTask = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({
+      moveTask,
+      spaces: [{ ...SPACE, statuses: [...STATUSES.slice(0, 2), { id: 'rev', name: 'In review', category: 'in-progress' as const }, STATUSES[2]] }],
+    } as never);
+    render(<TaskCard task={BASE_TASK} column="rev" {...DRAG_HANDLERS} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to In Progress', hidden: true }));
+    expect(moveTask).toHaveBeenCalledWith('task-1', 'in-progress');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Done', hidden: true }));
+    expect(moveTask).toHaveBeenCalledWith('task-1', 'done');
   });
 
   it('both arrows present on in-progress column', () => {
@@ -384,15 +463,16 @@ describe('TaskCard — move actions (in overlay)', () => {
     useAppStore.setState({ moveTask: mockMoveTask } as never);
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
     fireEvent.click(screen.getByRole('button', { name: /move to in progress/i, hidden: true }));
-    expect(mockMoveTask).toHaveBeenCalledWith('task-1', 'right', 'todo');
+    expect(mockMoveTask).toHaveBeenCalledWith('task-1', 'in-progress');
   });
 
-  it('calls deleteTask when delete clicked', () => {
+  it('asks before deleting when delete clicked', () => {
     const mockDeleteTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ deleteTask: mockDeleteTask } as never);
+    useAppStore.setState({ deleteTask: mockDeleteTask, deleteTaskDialog: null } as never);
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    fireEvent.click(screen.getByRole('button', { name: /delete task/i, hidden: true }));
-    expect(mockDeleteTask).toHaveBeenCalledWith('task-1');
+    fireEvent.click(screen.getByRole('button', { name: /delete issue/i, hidden: true }));
+    expect(mockDeleteTask).not.toHaveBeenCalled();
+    expect(useAppStore.getState().deleteTaskDialog).toEqual({ open: true, task: BASE_TASK });
   });
 
   it('move buttons are disabled when this task is mutating', () => {
@@ -416,21 +496,22 @@ describe('TaskCard — move actions (in overlay)', () => {
 // ---------------------------------------------------------------------------
 
 describe('TaskCard — done state', () => {
-  it('applies opacity-50 and grayscale-[25%] when column is done', () => {
+  it('drops its paper for only its edge when its status is in the done category', () => {
     const { container } = render(
-      <TaskCard task={BASE_TASK} column="done" {...DRAG_HANDLERS} />
+      <TaskCard task={{ ...BASE_TASK, category: 'done' }} column="shipped" {...DRAG_HANDLERS} />
     );
     const article = container.querySelector('[data-testid="task-card"]');
-    expect(article?.className).toContain('opacity-50');
-    expect(article?.className).toContain('grayscale-[25%]');
+    expect(article?.className).toContain('bg-transparent');
+    expect(article?.className).toContain('shadow-card-done');
   });
 
-  it('does not apply done styles when column is todo', () => {
+  it('does not apply done styles when its status is in another category', () => {
     const { container } = render(
-      <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
+      <TaskCard task={{ ...BASE_TASK, category: 'in-progress' }} column="done" {...DRAG_HANDLERS} />
     );
     const article = container.querySelector('[data-testid="task-card"]');
-    expect(article?.className).not.toContain('opacity-50');
+    expect(article?.className).not.toContain('shadow-card-done');
+    expect(article?.className).toContain('bg-surface');
   });
 });
 
@@ -448,22 +529,22 @@ describe('TaskCard — card wrapper styles', () => {
     ).toContain('relative');
   });
 
-  it('article uses p-4 padding', () => {
+  it('article uses the padding tokens of «Aire en Papel»', () => {
     const { container } = render(
       <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('p-4');
+    const className = container.querySelector('[data-testid="task-card"]')?.className;
+    expect(className).toContain('px-card-x');
+    expect(className).toContain('py-card-y');
   });
 
-  it('article has rounded-xl class', () => {
+  it('article has the radius and the shadow of a card', () => {
     const { container } = render(
       <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
     );
-    expect(
-      container.querySelector('[data-testid="task-card"]')?.className
-    ).toContain('rounded-xl');
+    const className = container.querySelector('[data-testid="task-card"]')?.className;
+    expect(className).toContain('rounded-card');
+    expect(className).toContain('shadow-card');
   });
 
   it('drag-handle has no coarse-pointer visibility class (ADR-1 touch-reorder)', () => {

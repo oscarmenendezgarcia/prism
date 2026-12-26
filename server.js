@@ -7,12 +7,12 @@
  *   nested REST routes with legacy backward-compatibility shim.
  *
  * Usage: node server.js
- * Port: 3000 (or PORT env var)
+ * Port: 3000 (or PORT env var). Listens on 127.0.0.1 unless PRISM_HOST says otherwise.
  *
  * Module layout:
  *   src/services/store.js          — SQLite Store (better-sqlite3), all CRUD ops (ADR-1 sqlite-migration)
  *   src/services/spaceManager.js   — space CRUD backed by Store
- *   src/services/pipelineManager.js — pipeline run lifecycle
+ *   src/services/taskRunner.js — task run lifecycle
  *   src/services/agentResolver.js  — agent file resolution for pipeline
  *   src/services/templateManager.js — pipeline template CRUD
  *   src/routes/index.js            — URL pattern matching and handler dispatch
@@ -37,18 +37,24 @@ const os   = require('os');
 
 const { createStore }        = require('./src/services/store');
 const { createSpaceManager } = require('./src/services/spaceManager');
-const pipelineManager        = require('./src/services/pipelineManager');
-const { readSettings }       = require('./src/handlers/settings');
+const taskRunner             = require('./src/services/taskRunner');
 const { createApp }          = require('./src/handlers/tasks');
-const { cleanupOldPromptFiles } = require('./src/handlers/prompt');
 const { createRouter }       = require('./src/routes');
 const { resolveDataDir }     = require('./src/utils/dataDir');
+const { resolveAccess, allowRequest } = require('./src/utils/access');
+const { portTakenMessage }   = require('./src/utils/port');
+const { createAuth }         = require('./src/handlers/auth');
+const { withRequest }        = require('./src/utils/requestActor');
+const { loadOrCreateSetupCode, removeSetupCode, setupUrl } = require('./src/utils/setupCode');
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 const DEFAULT_PORT = parseInt(process.env.PORT || '3000', 10);
+
+/** How long a request may take to arrive: a video of 200 MB at 1 Mb/s, and some more. */
+const UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;
 
 const _dataDirResult = resolveDataDir({
   env:         process.env,
@@ -62,13 +68,96 @@ const DEFAULT_DATA_DIR = _dataDirResult.path;
 // ---------------------------------------------------------------------------
 
 /**
- * Create and start an HTTP server.
+ * Open the data, and build what answers the requests from it.
+ *
+ * @param {object} args
+ * @param {string} args.dataDir
+ * @param {{ host: string, loopback: boolean }} args.access
+ * @param {object} args.options - As for startServer.
+ * @returns {{ store: object, setupCode: string|null, handle: Function }}
+ */
+function openBoard({ dataDir, access, options }) {
+  // Ensure the data directory exists before opening the SQLite store.
+  fs.mkdirSync(dataDir, { recursive: true });
+
+  // Step 1: Open SQLite store (creates schema on first run).
+  const store = createStore(dataDir);
+  store.artifacts.dropUnfinished();
+
+  // Step 2: Create SpaceManager bound to the store and ensure default space.
+  const spaceManager = createSpaceManager(store);
+  spaceManager.ensureAllSpaces();
+
+  // Step 2b: Pick up the runs of the previous server.
+  taskRunner.init(dataDir, store);
+
+  // Step 3: Build a Map-based cache of createApp instances by spaceId.
+  /** @type {Map<string, ReturnType<import('./src/handlers/tasks').createApp>>} */
+  const appCache = new Map();
+
+  function getApp(spaceId) {
+    if (!appCache.has(spaceId)) {
+      const app = createApp(spaceId, store);
+      appCache.set(spaceId, app);
+    }
+    return appCache.get(spaceId);
+  }
+
+  function evictApp(spaceId) {
+    appCache.delete(spaceId);
+  }
+
+  // Step 4: Build the main request handler via the router factory.
+  const mainRouter = createRouter({ dataDir, store, spaceManager, getApp, evictApp });
+
+  // Step 5: Accounts.
+  // Whoever arrives first must not become the admin, and a proxy on this machine looks like
+  // a local visitor. So the first account always asks a code only this server's owner can see.
+  const usesAccounts = options.auth !== false;
+  const setupCode = usesAccounts && !store.accounts.hasUsers() ? loadOrCreateSetupCode(dataDir) : null;
+  const auth = createAuth({
+    store,
+    required: usesAccounts,
+    setupCode,
+    onSetUp: () => removeSetupCode(dataDir),
+    onLostAccess: (userId) => { void taskRunner.stopRunsStartedBy(userId); },
+    trustProxy: !!process.env.PRISM_TRUST_PROXY,
+  });
+
+  if (process.env.PRISM_TOKEN && !options.silent) {
+    console.warn('[startup] PRISM_TOKEN no longer gives access to this server. Remove it, and sign in with an account.');
+  }
+
+  // Whatever a request changes knows who asks: the history reads it (utils/requestActor.js).
+  const handle = (req, res) => withRequest(req, () => {
+    if (!allowRequest(access, req, res)) return;
+    if (!auth.admit(req, res)) return;
+    auth.handle(req, res).then((handled) => (handled ? undefined : mainRouter(req, res))).catch((err) => {
+      console.error('Unhandled error in router:', err);
+      // It was answered already, whole or halfway: a second answer would throw, and stop the server.
+      if (res.headersSent) {
+        if (!res.writableEnded) res.destroy();
+        return;
+      }
+      const payload = JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } });
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) });
+      res.end(payload);
+    });
+  });
+
+  return { store, setupCode, handle };
+}
+
+/**
+ * Create and start an HTTP server. It opens the data, and has it in `_store`, once it is listening.
  *
  * @param {object}  [options]
  * @param {number}  [options.port]      - Port to listen on. Pass 0 for OS-assigned port.
  * @param {string}  [options.dataDir]   - Absolute path to data directory.
  * @param {boolean} [options.silent]    - Suppress startup log.
  * @param {string}  [options.agentsDir] - Absolute path to agents dir (overrides env/default).
+ * @param {string}  [options.host]      - Address to listen on (overrides PRISM_HOST, default 127.0.0.1).
+ * @param {boolean} [options.auth]      - False to skip accounts. Only for tests: no flag or env var reaches it.
  * @returns {import('http').Server}
  */
 function startServer(options = {}) {
@@ -91,148 +180,63 @@ function startServer(options = {}) {
 
   const port = options.port !== undefined ? options.port : DEFAULT_PORT;
 
-  // Ensure the data directory exists before opening the SQLite store.
-  fs.mkdirSync(dataDir, { recursive: true });
+  const access = resolveAccess({ host: options.host });
+  const server = http.createServer({ requestTimeout: UPLOAD_TIMEOUT_MS });
+  server._access = access;
 
-  if (!options.silent) {
-    console.log(`[startup] data dir: ${dataDir} (mode=${dataDirMode})`);
-  }
-
-  // Step 1: Open SQLite store (creates schema on first run).
-  let store;
-  try {
-    store = createStore(dataDir);
-  } catch (err) {
-    console.error('[startup] Failed to open SQLite store — server cannot start:', err);
+  server.once('error', (err) => {
+    console.error(`[startup] ${err.code === 'EADDRINUSE' ? portTakenMessage(port) : `Prism cannot listen on ${access.host}:${port}: ${err.message}`}`);
     process.exit(1);
-  }
-
-  // Step 2: Create SpaceManager bound to the store and ensure default space.
-  const spaceManager = createSpaceManager(store);
-  spaceManager.ensureAllSpaces();
-
-  // Step 2b: Initialize pipeline manager (startup recovery).
-  // Marks any run with status='running' as 'interrupted' from a previous crash.
-  pipelineManager.init(dataDir, store);
-
-  // Step 2c: Backfill orphaned "running" agent-runs entries whose parent
-  // pipeline run is already terminal (see ADR runs-zombie-active-fix).
-  // Non-fatal — a failure must never block server startup.
-  try {
-    const { runBackfill } = require('./src/services/agentRunsBackfill');
-    runBackfill({ dataDir, store });
-  } catch (err) {
-    console.warn(`[agent-runs-backfill] load failed (non-fatal): ${err.message}`);
-  }
-  // Propagate pipeline.agentsDir from settings to env (if not already set via env var).
-  if (!process.env.PIPELINE_AGENTS_DIR) {
-    const startupSettings = readSettings(dataDir);
-    if (startupSettings.pipeline && startupSettings.pipeline.agentsDir) {
-      process.env.PIPELINE_AGENTS_DIR = startupSettings.pipeline.agentsDir;
-    }
-  }
-
-  // ── Agent auto-sync ─────────────────────────────────────────────────────────
-  // Sync Prism-managed agent definitions to the runtime agents directory on
-  // every startup. Safe-sync: never overwrites user-customised files.
-  try {
-    const { syncAgents } = require('./src/services/agentSync');
-    const _agentsDir = options.agentsDir
-      || process.env.PIPELINE_AGENTS_DIR
-      || path.join(os.homedir(), '.claude', 'agents');
-    const { version: _prismVersion } = require('./package.json');
-    const _syncLog = options.silent ? () => {} : (msg) => console.log(msg);
-
-    const _syncResult = syncAgents({
-      packageRoot:  __dirname,
-      agentsDir:    _agentsDir,
-      prismVersion: _prismVersion,
-      log:          _syncLog,
-    });
-
-    if (!options.silent) {
-      const parts = [];
-      if (_syncResult.synced.length)   parts.push(`synced ${_syncResult.synced.length}`);
-      if (_syncResult.skipped.length)  parts.push(`skipped (user-modified) ${_syncResult.skipped.length}`);
-      if (_syncResult.errors.length)   parts.push(`errors ${_syncResult.errors.length}`);
-      if (parts.length > 0) {
-        console.log(`[agent-sync] ${parts.join(', ')}`);
-      }
-    }
-    // Always log errors, even in silent mode
-    if (_syncResult.errors.length > 0) {
-      console.error(`[agent-sync] errors syncing: ${_syncResult.errors.join(', ')}`);
-    }
-  } catch (err) {
-    // Never let sync failure bring down the server
-    console.error(`[agent-sync] sync failed (non-fatal): ${err.message}`);
-  }
-  // ────────────────────────────────────────────────────────────────────────────
-
-  // Step 3: Build a Map-based cache of createApp instances by spaceId.
-  /** @type {Map<string, ReturnType<import('./src/handlers/tasks').createApp>>} */
-  const appCache = new Map();
-
-  function getApp(spaceId) {
-    if (!appCache.has(spaceId)) {
-      const app = createApp(spaceId, store);
-      appCache.set(spaceId, app);
-    }
-    return appCache.get(spaceId);
-  }
-
-  function evictApp(spaceId) {
-    appCache.delete(spaceId);
-  }
-
-  // Step 4: Build the main request handler via the router factory.
-  const mainRouter = createRouter({ dataDir, store, spaceManager, getApp, evictApp });
-
-  // Step 4b: Tagger startup info — log the configured CLI.
-  // Server start is NOT blocked — tagger is not a core feature (ADR-1 §Consequences).
-  const taggerCli = process.env.TAGGER_CLI || 'claude';
-  console.log(`[tagger] using CLI '${taggerCli}' (override with TAGGER_CLI env var)`);
-
-  // Step 5: Run startup cleanup for old prompt files.
-  cleanupOldPromptFiles(dataDir);
-  setInterval(() => cleanupOldPromptFiles(dataDir), 6 * 60 * 60 * 1000).unref();
-
-  // Step 6: Create and start the HTTP server.
-  const server = http.createServer((req, res) => {
-    mainRouter(req, res).catch((err) => {
-      console.error('Unhandled error in router:', err);
-      const payload = JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } });
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) });
-      res.end(payload);
-    });
   });
 
-  server.listen(port, () => {
-    if (!options.silent) {
-      console.log(`Prism running at http://localhost:${server.address().port}`);
+  // The data waits for the port: a server that cannot have it, because another Prism does, opens nothing.
+  server.listen(port, access.host, () => {
+    if (!options.silent) console.log(`[startup] data dir: ${dataDir} (mode=${dataDirMode})`);
+    let board;
+    try {
+      board = openBoard({ dataDir, access, options });
+    } catch (err) {
+      console.error('[startup] Prism cannot open its data, and does not start:', err);
+      process.exit(1);
     }
-  });
+    const { store, setupCode, handle } = board;
+    server.on('request', handle);
+    // For callers (the direct-invocation bootstrap, and tests that need to close it), once it listens.
+    server._store = store;
 
-  // Attach the store to the server instance so callers (e.g. the direct-
-  // invocation bootstrap and tests that need to close the DB) can reach it
-  // without breaking the existing `server.once('listening', ...)` pattern.
-  server._store = store;
+    const boundPort = server.address().port;
+
+    // Agents and card moves default to localhost:3000. On another port or address they
+    // would miss this server, or send their credentials to whatever listens there. Port 0
+    // is tests, where several servers share one process.
+    if (!process.env.KANBAN_API_URL && port !== 0) {
+      const wildcard = ['0.0.0.0', '::'].includes(access.host);
+      const urlHost  = wildcard ? '127.0.0.1' : access.host.includes(':') ? `[${access.host}]` : access.host;
+      process.env.KANBAN_API_URL = `http://${urlHost}:${boundPort}/api/v1`;
+    }
+
+    if (options.silent) return;
+    if (setupCode) console.log(`[startup] Create the first account: ${setupUrl(setupCode, access, boundPort)}`);
+    console.log(access.loopback ? `Prism running at http://localhost:${boundPort}` : `Prism listening on ${access.host}:${boundPort}`);
+  });
 
   return server;
 }
 
-module.exports = { startServer };
+module.exports = { startServer, runServer };
 
 // ---------------------------------------------------------------------------
 // Direct invocation bootstrap
 // ---------------------------------------------------------------------------
 
-if (require.main === module) {
-  const { setupTerminalWebSocket } = require('./terminal');
-  const { getActiveProcessCount } = require('./src/services/pipelineManager');
-  const server = startServer();
-  const store  = server._store;
-  setupTerminalWebSocket(server);
+/**
+ * Run a server until told to stop, letting active runs finish first.
+ *
+ * @param {object} [options] - As for startServer.
+ */
+function runServer(options) {
+  const { getActiveProcessCount } = taskRunner;
+  const server = startServer(options);
 
   // Graceful shutdown: wait up to 30s for active pipeline runs to finish
   // before closing the server. This prevents SIGPIPE killing child processes.
@@ -242,7 +246,7 @@ if (require.main === module) {
       console.log('[server] HTTP server closed.');
     });
 
-    try { store.close(); } catch { /* ignore — may already be closed */ }
+    try { server._store?.close(); } catch { /* ignore — may already be closed */ }
     console.log('[server] SQLite store closed.');
 
     const active = typeof getActiveProcessCount === 'function' ? getActiveProcessCount() : 0;
@@ -272,3 +276,5 @@ if (require.main === module) {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT',  () => gracefulShutdown('SIGINT'));
 }
+
+if (require.main === module) runServer();

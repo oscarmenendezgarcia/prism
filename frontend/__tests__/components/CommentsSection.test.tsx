@@ -1,6 +1,6 @@
 /**
  * Unit tests for CommentsSection component.
- * Covers: empty state, note/question/answer rendering, threading, resolve toggle,
+ * Covers: empty state, note/question/answer rendering, threading,
  *         add-comment form (type selector, submit, ⌘↵ shortcut), disabled state.
  */
 
@@ -31,12 +31,6 @@ const QUESTION: Comment = {
   createdAt: '2026-04-16T11:00:00.000Z',
 };
 
-const RESOLVED_QUESTION: Comment = {
-  ...QUESTION,
-  id: 'c-q-resolved',
-  resolved: true,
-};
-
 const ANSWER: Comment = {
   id: 'c-a-1',
   author: 'user',
@@ -47,17 +41,7 @@ const ANSWER: Comment = {
   createdAt: '2026-04-16T11:30:00.000Z',
 };
 
-const QUESTION_WITH_TARGET: Comment = {
-  ...QUESTION,
-  id: 'c-q-target',
-  targetAgent: 'senior-architect',
-};
 
-const QUESTION_NEEDS_HUMAN: Comment = {
-  ...QUESTION,
-  id: 'c-q-human',
-  needsHuman: true,
-};
 
 // ---------------------------------------------------------------------------
 // Default props factory
@@ -69,8 +53,6 @@ function makeProps(comments: Comment[] = [], overrides = {}) {
     taskId: 'task-1',
     comments,
     onCommentCreated: vi.fn().mockResolvedValue(undefined),
-    onCommentUpdated: vi.fn().mockResolvedValue(undefined),
-    onAnswerQuestion: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -80,22 +62,12 @@ function makeProps(comments: Comment[] = [], overrides = {}) {
 // ---------------------------------------------------------------------------
 
 describe('CommentsSection — empty state', () => {
-  it('renders the Comments section heading', () => {
-    render(<CommentsSection {...makeProps()} />);
-    expect(screen.getByText('Comments')).toBeInTheDocument();
-  });
-
   it('shows the add-comment form when comments array is empty (no empty-state text)', () => {
     render(<CommentsSection {...makeProps()} />);
     expect(screen.queryByTestId('comments-empty')).toBeNull();
     expect(screen.queryByText('No comments yet')).toBeNull();
     // Input is still present
     expect(screen.getByPlaceholderText(/write a comment/i)).toBeInTheDocument();
-  });
-
-  it('does not render unresolved badge when no questions exist', () => {
-    render(<CommentsSection {...makeProps()} />);
-    expect(screen.queryByTestId('unresolved-badge')).toBeNull();
   });
 
   it('renders the add-comment form', () => {
@@ -116,89 +88,20 @@ describe('CommentsSection — rendering comments', () => {
     expect(screen.queryByTestId('comment-type-badge')).toBeNull();
   });
 
-  it('renders an unresolved question with amber "question" badge', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.getByText('What is the SLA requirement?')).toBeInTheDocument();
-    // The type-badge pill (not the form type-selector button)
-    expect(screen.getByTestId('comment-type-badge')).toHaveTextContent('question');
+  it('says which is a question, answered or not, and offers nothing on it', () => {
+    render(<CommentsSection {...makeProps([QUESTION, { ...QUESTION, id: 'c-q-2', resolved: true }])} />);
+    expect(screen.getAllByTestId('comment-type-badge').map((badge) => badge.textContent)).toEqual(['Question', 'Question']);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('renders a resolved question with "resolved" badge', () => {
-    render(<CommentsSection {...makeProps([RESOLVED_QUESTION])} />);
-    // Badge switches to "resolved" text — not "question"
-    const badge = screen.getByTestId('comment-type-badge');
-    expect(badge).toHaveTextContent('resolved');
-    expect(badge).not.toHaveTextContent('question');
+  it('puts each answer under its question, whatever was said in between', () => {
+    const second: Comment = { ...QUESTION, id: 'c-q-2', text: 'And the budget?' };
+    render(<CommentsSection {...makeProps([QUESTION, NOTE, second, ANSWER, { ...ANSWER, id: 'c-a-2', parentId: 'c-q-2', text: 'None' }])} />);
+    const order = [QUESTION.text, ANSWER.text, NOTE.text, second.text, 'None'];
+    screen.getAllByTestId('comment-bubble').forEach((bubble, i) => expect(bubble).toHaveTextContent(order[i]));
+    expect(screen.getAllByText('Answer')).toHaveLength(2);
   });
 
-  it('renders an answer indented under its parent question', () => {
-    render(<CommentsSection {...makeProps([QUESTION, ANSWER])} />);
-    expect(screen.getByText('p99 < 200 ms')).toBeInTheDocument();
-  });
-
-  it('shows comment count next to heading', () => {
-    render(<CommentsSection {...makeProps([NOTE, QUESTION])} />);
-    expect(screen.getByText('(2)')).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Unresolved question badge
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — unresolved badge', () => {
-  it('shows unresolved badge count when there are pending questions', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    const badge = screen.getByTestId('unresolved-badge');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('1 pending');
-  });
-
-  it('hides badge when all questions are resolved', () => {
-    render(<CommentsSection {...makeProps([RESOLVED_QUESTION])} />);
-    expect(screen.queryByTestId('unresolved-badge')).toBeNull();
-  });
-
-  it('counts only unresolved questions', () => {
-    render(<CommentsSection {...makeProps([QUESTION, RESOLVED_QUESTION])} />);
-    const badge = screen.getByTestId('unresolved-badge');
-    expect(badge).toHaveTextContent('1 pending');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Resolve toggle
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — resolve toggle', () => {
-  it('calls onCommentUpdated with resolved=true when the resolve-without-answering button is clicked', async () => {
-    const onCommentUpdated = vi.fn().mockResolvedValue(undefined);
-    render(
-      <CommentsSection {...makeProps([QUESTION], { onCommentUpdated })} />,
-    );
-    const resolveBtn = screen.getByRole('button', { name: /resolve without answering/i });
-    fireEvent.click(resolveBtn);
-    await waitFor(() => {
-      expect(onCommentUpdated).toHaveBeenCalledWith(QUESTION.id, { resolved: true });
-    });
-  });
-
-  it('calls onCommentUpdated with resolved=false when un-resolve button clicked', async () => {
-    const onCommentUpdated = vi.fn().mockResolvedValue(undefined);
-    render(
-      <CommentsSection {...makeProps([RESOLVED_QUESTION], { onCommentUpdated })} />,
-    );
-    const unResolveBtn = screen.getByRole('button', { name: /mark as unresolved/i });
-    fireEvent.click(unResolveBtn);
-    await waitFor(() => {
-      expect(onCommentUpdated).toHaveBeenCalledWith(RESOLVED_QUESTION.id, { resolved: false });
-    });
-  });
-
-  it('does not render resolve button for notes', () => {
-    render(<CommentsSection {...makeProps([NOTE])} />);
-    expect(screen.queryByRole('button', { name: /resolve without answering/i })).toBeNull();
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -255,54 +158,6 @@ describe('CommentsSection — add-comment form', () => {
 
 
 // ---------------------------------------------------------------------------
-// NEEDS_HUMAN badge (feature 2)
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — NEEDS_HUMAN badge', () => {
-  it('does not show needs-human badge when needsHuman is false/undefined', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.queryByTestId('needs-human-badge')).toBeNull();
-  });
-
-  it('shows needs-human badge when needsHuman===true', () => {
-    render(<CommentsSection {...makeProps([QUESTION_NEEDS_HUMAN])} />);
-    const badge = screen.getByTestId('needs-human-badge');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('needs human');
-  });
-
-  it('needs-human badge is visible alongside the question type badge', () => {
-    render(<CommentsSection {...makeProps([QUESTION_NEEDS_HUMAN])} />);
-    expect(screen.getByTestId('comment-type-badge')).toBeInTheDocument();
-    expect(screen.getByTestId('needs-human-badge')).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// targetAgent display in bubble (feature 3)
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — targetAgent display in bubble', () => {
-  it('does not render target-agent indicator when targetAgent is absent', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.queryByTestId('comment-target-agent')).toBeNull();
-  });
-
-  it('renders "→ <targetAgent>" when targetAgent is set', () => {
-    render(<CommentsSection {...makeProps([QUESTION_WITH_TARGET])} />);
-    const indicator = screen.getByTestId('comment-target-agent');
-    expect(indicator).toBeInTheDocument();
-    expect(indicator).toHaveTextContent('→ senior-architect');
-  });
-
-  it('target-agent indicator appears in the header row', () => {
-    render(<CommentsSection {...makeProps([QUESTION_WITH_TARGET])} />);
-    const bubble = screen.getByTestId('comment-bubble');
-    expect(bubble.querySelector('[data-testid="comment-target-agent"]')).not.toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Disabled state
 // ---------------------------------------------------------------------------
 
@@ -312,102 +167,30 @@ describe('CommentsSection — disabled state', () => {
     const textarea = screen.getByRole('textbox', { name: /write a comment/i });
     expect(textarea).toBeDisabled();
   });
+});
 
-  it('hides the resolve button when disabled=true', () => {
-    render(<CommentsSection {...makeProps([QUESTION], { disabled: true })} />);
-    expect(screen.queryByRole('button', { name: /resolve without answering/i })).toBeNull();
+describe('CommentsSection — notes from an agent', () => {
+  const FROM_AGENT: Comment = {
+    ...NOTE,
+    worker: { harness: 'codex', harnessLabel: 'Codex', member: { id: 'm1', name: 'Pam' }, model: null, label: null },
+  };
+
+  it('should_name_the_agent_once_with_its_mark_and_offer_no_answer', () => {
+    render(<CommentsSection {...makeProps([FROM_AGENT])} />);
+    expect(screen.queryByTestId('worker-chip')).toBeNull();
+    expect(screen.getAllByTestId('worker-mark')).toHaveLength(1);
+    expect(screen.getByTestId('comment-author')).toHaveTextContent(`${FROM_AGENT.worker!.harnessLabel} · ${FROM_AGENT.worker!.member.name}`);
+    expect(screen.queryByTestId('answer-form')).toBeNull();
   });
 });
 
-// ---------------------------------------------------------------------------
-// Answer form (HUMAN-LOOP: answer open questions inline)
-// ---------------------------------------------------------------------------
-
-describe('CommentsSection — answer form', () => {
-  it('renders an inline answer form under an open question', () => {
-    render(<CommentsSection {...makeProps([QUESTION])} />);
-    expect(screen.getByTestId('answer-form')).toBeInTheDocument();
-    expect(
-      screen.getByRole('textbox', { name: /answer to question from developer-agent/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('does not render an answer form for a resolved question', () => {
-    render(<CommentsSection {...makeProps([RESOLVED_QUESTION])} />);
-    expect(screen.queryByTestId('answer-form')).toBeNull();
-  });
-
-  it('does not render an answer form for a note', () => {
-    render(<CommentsSection {...makeProps([NOTE])} />);
-    expect(screen.queryByTestId('answer-form')).toBeNull();
-  });
-
-  it('submits the answer via the Answer button and clears the textarea', async () => {
-    const onAnswerQuestion = vi.fn().mockResolvedValue(undefined);
-    render(<CommentsSection {...makeProps([QUESTION], { onAnswerQuestion })} />);
-
-    const textarea = screen.getByRole('textbox', { name: /answer to question/i });
-    fireEvent.change(textarea, { target: { value: 'The SLA is p99 < 200 ms' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-
-    await waitFor(() => {
-      expect(onAnswerQuestion).toHaveBeenCalledWith(QUESTION.id, 'The SLA is p99 < 200 ms');
-    });
-    expect((textarea as HTMLTextAreaElement).value).toBe('');
-  });
-
-  it('submits the answer via Enter', async () => {
-    const onAnswerQuestion = vi.fn().mockResolvedValue(undefined);
-    render(<CommentsSection {...makeProps([QUESTION], { onAnswerQuestion })} />);
-
-    const textarea = screen.getByRole('textbox', { name: /answer to question/i });
-    fireEvent.change(textarea, { target: { value: 'via enter' } });
-    fireEvent.keyDown(textarea, { key: 'Enter' });
-
-    await waitFor(() => {
-      expect(onAnswerQuestion).toHaveBeenCalledWith(QUESTION.id, 'via enter');
-    });
-  });
-
-  it('does not submit on Shift+Enter', async () => {
-    const onAnswerQuestion = vi.fn().mockResolvedValue(undefined);
-    render(<CommentsSection {...makeProps([QUESTION], { onAnswerQuestion })} />);
-
-    const textarea = screen.getByRole('textbox', { name: /answer to question/i });
-    fireEvent.change(textarea, { target: { value: 'multiline draft' } });
-    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: true });
-
-    await new Promise((r) => setTimeout(r, 50));
-    expect(onAnswerQuestion).not.toHaveBeenCalled();
-  });
-
-  it('does not submit an empty answer', async () => {
-    const onAnswerQuestion = vi.fn().mockResolvedValue(undefined);
-    render(<CommentsSection {...makeProps([QUESTION], { onAnswerQuestion })} />);
-
-    const textarea = screen.getByRole('textbox', { name: /answer to question/i });
-    fireEvent.change(textarea, { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-
-    await new Promise((r) => setTimeout(r, 50));
-    expect(onAnswerQuestion).not.toHaveBeenCalled();
-  });
-
-  it('keeps the draft text when answering fails', async () => {
-    const onAnswerQuestion = vi.fn().mockRejectedValue(new Error('boom'));
-    render(<CommentsSection {...makeProps([QUESTION], { onAnswerQuestion })} />);
-
-    const textarea = screen.getByRole('textbox', { name: /answer to question/i });
-    fireEvent.change(textarea, { target: { value: 'draft survives' } });
-    fireEvent.keyDown(textarea, { key: 'Enter' });
-
-    await new Promise((r) => setTimeout(r, 50));
-    expect((textarea as HTMLTextAreaElement).value).toBe('draft survives');
-    expect(onAnswerQuestion).toHaveBeenCalled();
-  });
-
-  it('hides the answer form when disabled=true', () => {
-    render(<CommentsSection {...makeProps([QUESTION], { disabled: true })} />);
-    expect(screen.queryByTestId('answer-form')).toBeNull();
+describe('CommentsSection — dates', () => {
+  it('should_show_how_long_ago_with_the_exact_date_on_hover', () => {
+    const createdAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    render(<CommentsSection {...makeProps([{ ...NOTE, createdAt }])} />);
+    const time = screen.getByText('5 min ago');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('title', expect.stringMatching(/\d{4} - \d{2}:\d{2}$/));
   });
 });
+

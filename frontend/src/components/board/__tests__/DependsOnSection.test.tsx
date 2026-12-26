@@ -15,6 +15,7 @@ import * as api from '@/api/client';
 // ── Mock API client ───────────────────────────────────────────────────────────
 vi.mock('@/api/client', () => ({
   apiFetch: vi.fn(),
+  getTasksByIds: vi.fn(),
   updateTask: vi.fn(),
   getSpaces: vi.fn(),
   getTasks: vi.fn(),
@@ -69,11 +70,18 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   useAppStore.setState({
-    spaces: [],
+    spaces: [{
+      id: SPACE_ID, name: 'Space', createdAt: '', updatedAt: '',
+      statuses: [
+        { id: 'todo', name: 'Backlog', category: 'todo' },
+        { id: 'in-progress', name: 'Doing', category: 'in-progress' },
+        { id: 'done', name: 'Done', category: 'done' },
+      ],
+    }],
     activeSpaceId: SPACE_ID,
     tasks: {
-      todo:          [{ id: DEP_ID_1, title: 'Task B', type: 'feature', createdAt: '', updatedAt: '' }],
-      'in-progress': [{ id: DEP_ID_2, title: 'Task C', type: 'bug',     createdAt: '', updatedAt: '' }],
+      todo:          [{ id: DEP_ID_1, title: 'Task B', type: 'feature', category: 'todo',        createdAt: '', updatedAt: '' }],
+      'in-progress': [{ id: DEP_ID_2, title: 'Task C', type: 'bug',     category: 'in-progress', createdAt: '', updatedAt: '' }],
       done:          [],
     },
     detailTask: null,
@@ -112,13 +120,13 @@ describe('DependsOnSection — rendering', () => {
 
   it('should_show_column_pill_for_dep', () => {
     renderSection({ dependsOn: [DEP_ID_1] });
-    // DEP_ID_1 is in 'todo'
-    expect(screen.getByText('todo')).toBeInTheDocument();
+    // DEP_ID_1 is in the status called 'Backlog'
+    expect(screen.getByText('Backlog')).toBeInTheDocument();
   });
 
   it('should_show_column_pill_for_in_progress_dep', () => {
     renderSection({ dependsOn: [DEP_ID_2] });
-    expect(screen.getByText('in progress')).toBeInTheDocument();
+    expect(screen.getByText('Doing')).toBeInTheDocument();
   });
 
   it('should_not_show_add_button_when_disabled', () => {
@@ -168,7 +176,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({});
     await userEvent.click(screen.getByLabelText('Add dependency'));
     expect(screen.getByTestId('dep-search')).toBeInTheDocument();
-    expect(screen.getByLabelText('Search tasks to add as dependency')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search issues to add as dependency')).toBeInTheDocument();
   });
 
   it('should_query_api_on_search_input', async () => {
@@ -180,7 +188,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     await userEvent.type(input, 'Task');
 
     await waitFor(() => {
@@ -197,7 +205,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -219,7 +227,7 @@ describe('DependsOnSection — add flow', () => {
     renderSection({ dependsOn: [DEP_ID_1], onUpdated });
 
     await userEvent.click(screen.getByLabelText('Add dependency'));
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -241,7 +249,7 @@ describe('DependsOnSection — add flow', () => {
     await userEvent.click(screen.getByLabelText('Add dependency'));
     expect(screen.getByTestId('dep-search')).toBeInTheDocument();
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.keyDown(input, { key: 'Escape' });
 
     await waitFor(() => {
@@ -266,7 +274,7 @@ describe('DependsOnSection — error handling', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Task' } });
 
     await waitFor(() => {
@@ -299,7 +307,7 @@ describe('DependsOnSection — error handling', () => {
     renderSection({ dependsOn: [] });
     await userEvent.click(screen.getByLabelText('Add dependency'));
 
-    const input = screen.getByLabelText('Search tasks to add as dependency');
+    const input = screen.getByLabelText('Search issues to add as dependency');
     fireEvent.change(input, { target: { value: 'Gone' } });
 
     await waitFor(() => {
@@ -341,5 +349,48 @@ describe('DependsOnSection — read-only mode', () => {
     expect(screen.getByText(/dep-2/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /add/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('DependsOnSection — a dependency whose card is not loaded', () => {
+  const STATUSES = [
+    { id: 'todo', name: 'Todo', category: 'todo' as const },
+    { id: 'shipped', name: 'Shipped', category: 'done' as const },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppStore.setState({
+      tasks: { todo: [], shipped: [] },
+      boardVersion: null,
+      spaces: [{ id: SPACE_ID, name: 'S', statuses: STATUSES, createdAt: '', updatedAt: '' }],
+    } as never);
+  });
+
+  it('asks the server, and shows it with its key, title and status', async () => {
+    vi.mocked(api.getTasksByIds).mockResolvedValue({
+      tasks: [{ id: DEP_ID_1, key: 'WEB-9', title: 'Far away', statusId: 'shipped', category: 'done', type: 'chore', createdAt: '', updatedAt: '' }],
+      total: 1,
+    });
+    renderSection({ dependsOn: [DEP_ID_1] });
+    expect(await screen.findByText('Far away')).toBeInTheDocument();
+    expect(screen.getByText('WEB-9')).toBeInTheDocument();
+    expect(screen.getByLabelText('Status: Shipped')).toBeInTheDocument();
+    expect(api.getTasksByIds).toHaveBeenCalledWith(SPACE_ID, [DEP_ID_1]);
+  });
+
+  it('asks nothing for one that is loaded', () => {
+    useAppStore.setState({ tasks: { todo: [{ id: DEP_ID_1, key: 'WEB-1', title: 'Near', statusId: 'todo', category: 'todo', type: 'chore', createdAt: '', updatedAt: '' }] } } as never);
+    renderSection({ dependsOn: [DEP_ID_1] });
+    expect(screen.getByText('Near')).toBeInTheDocument();
+    expect(api.getTasksByIds).not.toHaveBeenCalled();
+  });
+
+  it('shows its id, and can still remove it, if the server does not answer', async () => {
+    vi.mocked(api.getTasksByIds).mockRejectedValue(new Error('Network'));
+    renderSection({ dependsOn: [DEP_ID_1] });
+    await waitFor(() => expect(api.getTasksByIds).toHaveBeenCalled());
+    expect(screen.getByText(DEP_ID_1)).toBeInTheDocument();
+    expect(screen.getByTestId('remove-dep-btn')).toBeInTheDocument();
   });
 });

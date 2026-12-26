@@ -14,6 +14,7 @@ import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useAppStore } from '@/stores/useAppStore';
 import * as api from '@/api/client';
 import type { AttachmentContent } from '@/types';
+import { copyText } from '@/utils/clipboard';
 
 const TITLE_ID = 'attachment-modal-title';
 
@@ -45,6 +46,7 @@ export function AttachmentModal() {
   const closeModal = useAppStore((s) => s.closeAttachmentModal);
   const openAttachmentModal = useAppStore((s) => s.openAttachmentModal);
   const openMarkdownModal = useAppStore((s) => s.openMarkdownModal);
+  const showToast = useAppStore((s) => s.showToast);
 
   const [viewState, setViewState] = useState<ViewState>({ kind: 'loading' });
 
@@ -236,10 +238,8 @@ export function AttachmentModal() {
                 ) : (
                   <Button
                     variant="primary"
-                    onClick={() => {
-                      if (viewState.kind === 'content') {
-                        navigator.clipboard.writeText(viewState.data.content).catch(() => {});
-                      }
+                    onClick={async () => {
+                      if (await copyText(viewState.data.content)) showToast('Copied to clipboard', 'success');
                     }}
                   >
                     Copy

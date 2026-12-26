@@ -6,31 +6,28 @@
  * [×] button removes a dep.
  * Calls PUT /tasks/:id with merged/filtered dependsOn.
  *
- * Section is hidden when column is 'done'.
+ * Read-only when the issue is done.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/stores/useAppStore';
-import { apiFetch, updateTask } from '@/api/client';
-import type { Column, Task } from '@/types';
+import { apiFetch, getTasksByIds, updateTask } from '@/api/client';
+import type { Status, StatusCategory, Task } from '@/types';
+import { keepFieldFocus } from '@/utils/touch';
 
 // Column pill styles
-const COLUMN_PILL_CLASS: Record<Column, string> = {
+const COLUMN_PILL_CLASS: Record<StatusCategory, string> = {
   'todo':        'bg-info/[0.12] text-info',
   'in-progress': 'bg-warning/[0.12] text-warning',
   'done':        'bg-success/[0.12] text-success',
 };
 
-const COLUMN_LABELS: Record<Column, string> = {
-  'todo':        'todo',
-  'in-progress': 'in progress',
-  'done':        'done',
-};
-
 interface DepTask {
   id: string;
+  key?: string;
   title: string;
-  column: Column;
+  category: StatusCategory;
+  statusName: string;
 }
 
 interface DependsOnSectionProps {
@@ -38,6 +35,8 @@ interface DependsOnSectionProps {
   taskId: string;
   dependsOn: string[];
   disabled?: boolean;
+  /** The issue is not here yet, so what it depends on is not known. */
+  loading?: boolean;
   /** Called after a successful update so the parent can refresh. */
   onUpdated: (newDependsOn: string[]) => void;
 }
@@ -47,10 +46,13 @@ export function DependsOnSection({
   taskId,
   dependsOn,
   disabled = false,
+  loading = false,
   onUpdated,
 }: DependsOnSectionProps) {
   const tasks = useAppStore((s) => s.tasks);
+  const boardVersion = useAppStore((s) => s.boardVersion);
   const showToast = useAppStore((s) => s.showToast);
+  const statuses: Status[] = useAppStore((s) => s.spaces.find((sp) => sp.id === spaceId)?.statuses) ?? [];
 
   const [searchOpen,   setSearchOpen]   = useState(false);
   const [query,        setQuery]        = useState('');
@@ -59,14 +61,47 @@ export function DependsOnSection({
   const [mutating,     setMutating]     = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
+  const [notLoaded, setNotLoaded] = useState<Task[]>([]);
 
-  // Build a task → { title, column } lookup straight from the board's columns —
-  // the column is the loop key, so no per-task scan is needed.
+  // Build a task → { title, status } lookup straight from the board's columns —
+  // the status is the loop key, so no per-task scan is needed.
   const depTaskMap = new Map<string, DepTask>();
-  for (const col of ['todo', 'in-progress', 'done'] as const) {
-    for (const t of tasks[col]) {
-      depTaskMap.set(t.id, { id: t.id, title: t.title, column: col });
+  for (const [statusId, list] of Object.entries(tasks)) {
+    for (const t of list) {
+      depTaskMap.set(t.id, {
+        id: t.id,
+        key: t.key,
+        title: t.title,
+        category: t.category ?? 'todo',
+        statusName: statuses.find((s) => s.id === statusId)?.name ?? statusId,
+      });
     }
+  }
+
+  // A dependency may well not be among the cards loaded, and it still has a name and a status.
+  const missing = dependsOn.filter((id) => !depTaskMap.has(id)).join(',');
+  useEffect(() => {
+    if (!missing) return undefined;
+    let current = true;
+    void (async () => {
+      try {
+        const { tasks: found } = await getTasksByIds(spaceId, missing.split(','));
+        if (current) setNotLoaded(found);
+      } catch {
+        // It shows by its id until the next change of the board.
+      }
+    })();
+    return () => { current = false; };
+  }, [missing, spaceId, boardVersion]);
+  for (const t of notLoaded) {
+    if (depTaskMap.has(t.id)) continue;
+    depTaskMap.set(t.id, {
+      id: t.id,
+      key: t.key,
+      title: t.title,
+      category: t.category ?? 'todo',
+      statusName: statuses.find((s) => s.id === t.statusId)?.name ?? t.statusId ?? '',
+    });
   }
 
   // Focus search input when opened
@@ -124,7 +159,7 @@ export function DependsOnSection({
       if (apiErr.code === 'CYCLE_DETECTED') {
         showToast('Cannot add: this would create a circular dependency.', 'error');
       } else if (apiErr.code === 'DEPENDENCY_NOT_FOUND') {
-        showToast('Task not found in this space.', 'error');
+        showToast('Issue not found in this space.', 'error');
       } else {
         showToast(`Failed to add dependency: ${apiErr.message || 'Unknown error'}`, 'error');
       }
@@ -152,7 +187,7 @@ export function DependsOnSection({
     <div className="flex flex-col gap-2" data-testid="depends-on-section">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.10em]">
+        <span className="text-xs text-text-secondary">
           Depends on
         </span>
         {!disabled && !searchOpen && (
@@ -161,7 +196,7 @@ export function DependsOnSection({
             onClick={() => setSearchOpen(true)}
             aria-label="Add dependency"
             title="Add dependency"
-            className="p-2.5 -m-1 flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-[180ms] ease-spring"
+            className="p-2.5 -m-1 max-sm:touch-hit max-sm:touch-hit-up flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
           >
             <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">add</span>
           </button>
@@ -170,7 +205,7 @@ export function DependsOnSection({
 
       {/* Dep list */}
       {dependsOn.length === 0 ? (
-        <p className="text-[12px] text-text-disabled italic">No dependencies</p>
+        <p className="text-[12px] text-text-tertiary italic">{loading ? 'Loading…' : 'No dependencies'}</p>
       ) : (
         <ul className="flex flex-col gap-1" aria-label="Dependencies">
           {dependsOn.map((depId) => {
@@ -184,17 +219,18 @@ export function DependsOnSection({
                 {dep ? (
                   <>
                     <span
-                      className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap ${COLUMN_PILL_CLASS[dep.column]}`}
-                      aria-label={`Status: ${COLUMN_LABELS[dep.column]}`}
+                      className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap ${COLUMN_PILL_CLASS[dep.category]}`}
+                      aria-label={`Status: ${dep.statusName}`}
                     >
-                      {COLUMN_LABELS[dep.column]}
+                      {dep.statusName}
                     </span>
                     <span className="flex-1 text-xs text-text-secondary truncate" title={dep.title}>
+                      {dep.key && <span className="font-mono mr-1">{dep.key}</span>}
                       {dep.title}
                     </span>
                   </>
                 ) : (
-                  <span className="flex-1 text-xs text-text-disabled font-mono truncate">{depId}</span>
+                  <span className="flex-1 text-xs text-text-tertiary font-mono truncate">{depId}</span>
                 )}
                 {!disabled && (
                   <button
@@ -202,7 +238,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -217,41 +253,46 @@ export function DependsOnSection({
       {/* Search input */}
       {searchOpen && !disabled && (
         <div className="flex flex-col gap-1 mt-1" data-testid="dep-search">
-          <div className="relative">
+          {/* A label, so that its thumb's zone on the phone focuses the field. */}
+          <label className="relative block max-sm:touch-hit" onMouseDown={keepFieldFocus}>
             <input
               ref={searchRef}
+              data-escape-local
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); setQuery(''); } }}
-              placeholder="Search tasks to add…"
-              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-disabled/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-all duration-[220ms] ease-spring"
-              aria-label="Search tasks to add as dependency"
+              placeholder="Search issues to add…"
+              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
+              aria-label="Search issues to add as dependency"
             />
             {searching && (
-              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin" aria-hidden="true">
+              <span className="material-symbols-outlined text-[14px] text-text-disabled absolute right-3 top-1/2 -translate-y-1/2 animate-spin pointer-events-none" aria-hidden="true">
                 progress_activity
               </span>
             )}
-          </div>
+          </label>
 
           {results.length > 0 && (
             <ul className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" role="listbox" aria-label="Search results">
               {results.map((t) => {
-                const col = depTaskMap.get(t.id)?.column ?? 'done';
+                const known = depTaskMap.get(t.id);
                 return (
                   <li key={t.id} role="option" aria-selected={false}>
                     <button
                       type="button"
                       onClick={() => handleAdd(t.id)}
                       disabled={mutating}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-surface-variant transition-colors disabled:opacity-50"
+                      className="w-full flex items-center gap-2 max-sm:min-h-touch px-3 py-2 text-left hover:bg-surface-variant transition-colors disabled:opacity-50"
                       data-testid="search-result-item"
                     >
-                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${COLUMN_PILL_CLASS[col]}`}>
-                        {COLUMN_LABELS[col]}
+                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${COLUMN_PILL_CLASS[known?.category ?? t.category ?? 'todo']}`}>
+                        {known?.statusName ?? statuses.find((s) => s.id === t.statusId)?.name ?? t.statusId}
                       </span>
-                      <span className="text-xs text-text-primary truncate">{t.title}</span>
+                      <span className="text-xs text-text-primary truncate">
+                        {t.key && <span className="font-mono mr-1">{t.key}</span>}
+                        {t.title}
+                      </span>
                     </button>
                   </li>
                 );
@@ -260,13 +301,13 @@ export function DependsOnSection({
           )}
 
           {!searching && query.trim() && results.length === 0 && (
-            <p className="text-xs text-text-disabled px-1">No tasks found</p>
+            <p className="text-xs text-text-tertiary px-1">No issues found</p>
           )}
 
           <button
             type="button"
             onClick={() => { setSearchOpen(false); setQuery(''); }}
-            className="text-[11px] text-text-secondary hover:text-text-primary self-start transition-colors"
+            className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors"
           >
             Cancel
           </button>

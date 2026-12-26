@@ -1,57 +1,22 @@
 /**
  * Unit tests for CardActionMenu.
- * T-006: renders correct buttons per column, disabled states, aria-labels.
+ * T-006: renders the buttons for the statuses on each side, disabled states, aria-labels.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type React from 'react';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CardActionMenu } from '../../src/components/board/CardActionMenu';
-import { useAppStore } from '../../src/stores/useAppStore';
-import type { AgentRun } from '../../src/types';
-
-// ---------------------------------------------------------------------------
-// Mocks
-// ---------------------------------------------------------------------------
-
-vi.mock('../../src/api/client', () => ({
-  getSpaces: vi.fn(),
-  getTasks: vi.fn(),
-  createTask: vi.fn(),
-  moveTask: vi.fn(),
-  deleteTask: vi.fn(),
-  createSpace: vi.fn(),
-  renameSpace: vi.fn(),
-  deleteSpace: vi.fn(),
-  getAttachmentContent: vi.fn(),
-  getAgents: vi.fn(),
-  getAgent: vi.fn(),
-  generatePrompt: vi.fn(),
-  getSettings: vi.fn(),
-  saveSettings: vi.fn(),
-  listRuns: vi.fn(),
-  getRun: vi.fn(),
-}));
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-const SAMPLE_RUN: AgentRun = {
-  taskId: 'task-1',
-  agentId: 'developer-agent',
-  spaceId: 'space-1',
-  startedAt: '2026-03-26T00:00:00.000Z',
-  cliCommand: 'claude --agent developer-agent',
-  promptPath: '/tmp/prompt.md',
-};
-
 function renderMenu(overrides: Partial<React.ComponentProps<typeof CardActionMenu>> = {}) {
   const defaults: React.ComponentProps<typeof CardActionMenu> = {
-    taskId: 'task-1',
-    column: 'in-progress',
-    spaceId: 'space-1',
+    leftLabel: 'Todo',
+    rightLabel: 'Done',
     isMutating: false,
-    activeRun: null,
     onMoveLeft: vi.fn(),
     onMoveRight: vi.fn(),
     onDelete: vi.fn(),
@@ -59,48 +24,43 @@ function renderMenu(overrides: Partial<React.ComponentProps<typeof CardActionMen
   return render(<CardActionMenu {...defaults} {...overrides} />);
 }
 
-beforeEach(() => {
-  useAppStore.setState({
-    activeSpaceId: 'space-1',
-    spaces: [{ id: 'space-1', name: 'Test Space', createdAt: '', updatedAt: '' }],
-    availableAgents: [],
-    activeRun: null,
-    isMutating: false,
-  });
-  vi.clearAllMocks();
-});
-
 // ---------------------------------------------------------------------------
 // Move-left button tests
 // ---------------------------------------------------------------------------
 
 describe('CardActionMenu — move-left button', () => {
-  it('is absent on the todo column', () => {
-    renderMenu({ column: 'todo' });
-    expect(screen.queryByRole('button', { name: /move to todo/i })).not.toBeInTheDocument();
+  it('is absent when there is no status to the left', () => {
+    renderMenu({ leftLabel: undefined, rightLabel: 'In Progress' });
+    expect(screen.getAllByRole('button', { name: /^move to /i }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
   });
 
-  it('is present on the in-progress column', () => {
-    renderMenu({ column: 'in-progress' });
-    expect(screen.getByRole('button', { name: /move to todo/i })).toBeInTheDocument();
+  it('is present when there is a status to the left, with its name', () => {
+    renderMenu({ leftLabel: 'Todo', rightLabel: undefined });
+    expect(screen.getByRole('button', { name: 'Move to Todo' })).toBeInTheDocument();
   });
 
-  it('is present on the done column', () => {
-    renderMenu({ column: 'done' });
-    expect(screen.getByRole('button', { name: /move to in progress/i })).toBeInTheDocument();
+  it('names whatever the status is called', () => {
+    renderMenu({ leftLabel: 'In review', rightLabel: undefined });
+    expect(screen.getByRole('button', { name: 'Move to In review' })).toBeInTheDocument();
   });
 
   it('calls onMoveLeft when clicked', () => {
     const onMoveLeft = vi.fn();
-    renderMenu({ column: 'in-progress', onMoveLeft });
+    const onMoveRight = vi.fn();
+    renderMenu({ onMoveLeft, onMoveRight });
     fireEvent.click(screen.getByRole('button', { name: /move to todo/i }));
     expect(onMoveLeft).toHaveBeenCalledOnce();
+    expect(onMoveRight).not.toHaveBeenCalled();
+  });
+
+  it('is disabled when isMutating is true', () => {
+    renderMenu({ isMutating: true });
+    expect(screen.getByRole('button', { name: /move to todo/i })).toBeDisabled();
   });
 
   it('has an aria-label', () => {
-    renderMenu({ column: 'in-progress' });
-    const btn = screen.getByRole('button', { name: /move to todo/i });
-    expect(btn).toHaveAttribute('aria-label');
+    renderMenu();
+    expect(screen.getByRole('button', { name: /move to todo/i })).toHaveAttribute('aria-label', 'Move to Todo');
   });
 });
 
@@ -109,32 +69,33 @@ describe('CardActionMenu — move-left button', () => {
 // ---------------------------------------------------------------------------
 
 describe('CardActionMenu — move-right button', () => {
-  it('is absent on the done column', () => {
-    renderMenu({ column: 'done' });
-    expect(screen.queryByRole('button', { name: /move to done/i })).not.toBeInTheDocument();
+  it('is absent when there is no status to the right', () => {
+    renderMenu({ leftLabel: 'In Progress', rightLabel: undefined });
+    expect(screen.getAllByRole('button', { name: /^move to /i }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
   });
 
-  it('is present on the todo column', () => {
-    renderMenu({ column: 'todo' });
-    expect(screen.getByRole('button', { name: /move to in progress/i })).toBeInTheDocument();
-  });
-
-  it('is present on the in-progress column', () => {
-    renderMenu({ column: 'in-progress' });
-    expect(screen.getByRole('button', { name: /move to done/i })).toBeInTheDocument();
+  it('is present when there is a status to the right, with its name', () => {
+    renderMenu({ leftLabel: undefined, rightLabel: 'In Progress' });
+    expect(screen.getByRole('button', { name: 'Move to In Progress' })).toBeInTheDocument();
   });
 
   it('calls onMoveRight when clicked', () => {
+    const onMoveLeft = vi.fn();
     const onMoveRight = vi.fn();
-    renderMenu({ column: 'in-progress', onMoveRight });
+    renderMenu({ onMoveLeft, onMoveRight });
     fireEvent.click(screen.getByRole('button', { name: /move to done/i }));
     expect(onMoveRight).toHaveBeenCalledOnce();
+    expect(onMoveLeft).not.toHaveBeenCalled();
+  });
+
+  it('is disabled when isMutating is true', () => {
+    renderMenu({ isMutating: true });
+    expect(screen.getByRole('button', { name: /move to done/i })).toBeDisabled();
   });
 
   it('has an aria-label', () => {
-    renderMenu({ column: 'in-progress' });
-    const btn = screen.getByRole('button', { name: /move to done/i });
-    expect(btn).toHaveAttribute('aria-label');
+    renderMenu();
+    expect(screen.getByRole('button', { name: /move to done/i })).toHaveAttribute('aria-label', 'Move to Done');
   });
 });
 
@@ -144,57 +105,30 @@ describe('CardActionMenu — move-right button', () => {
 
 describe('CardActionMenu — delete button', () => {
   it('is always rendered', () => {
-    renderMenu({ column: 'todo' });
-    expect(screen.getByRole('button', { name: /delete task/i })).toBeInTheDocument();
+    renderMenu({ leftLabel: undefined, rightLabel: undefined });
+    expect(screen.getByRole('button', { name: 'Delete issue' })).toBeInTheDocument();
   });
 
   it('is disabled when isMutating is true', () => {
     renderMenu({ isMutating: true });
-    expect(screen.getByRole('button', { name: /delete task/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete issue' })).toBeDisabled();
   });
 
-  it('is disabled when activeRun is non-null', () => {
-    renderMenu({ activeRun: SAMPLE_RUN });
-    expect(screen.getByRole('button', { name: /delete task/i })).toBeDisabled();
-  });
-
-  it('is enabled when isMutating is false and activeRun is null', () => {
-    renderMenu({ isMutating: false, activeRun: null });
-    expect(screen.getByRole('button', { name: /delete task/i })).not.toBeDisabled();
+  it('is enabled when isMutating is false', () => {
+    renderMenu({ isMutating: false });
+    expect(screen.getByRole('button', { name: 'Delete issue' })).not.toBeDisabled();
   });
 
   it('calls onDelete when clicked', () => {
     const onDelete = vi.fn();
     renderMenu({ onDelete });
-    fireEvent.click(screen.getByRole('button', { name: /delete task/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete issue' }));
     expect(onDelete).toHaveBeenCalledOnce();
   });
 
   it('has an aria-label', () => {
     renderMenu();
-    expect(screen.getByRole('button', { name: /delete task/i })).toHaveAttribute('aria-label');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// AgentLauncherMenu (run-agent) — only on todo column
-// ---------------------------------------------------------------------------
-
-describe('CardActionMenu — run-agent (AgentLauncherMenu)', () => {
-  it('run agent button is present when column is todo', () => {
-    renderMenu({ column: 'todo' });
-    // AgentLauncherMenu renders a button with aria-label "Run agent"
-    expect(screen.getByRole('button', { name: /run agent/i })).toBeInTheDocument();
-  });
-
-  it('run agent button is absent when column is in-progress', () => {
-    renderMenu({ column: 'in-progress' });
-    expect(screen.queryByRole('button', { name: /run agent/i })).not.toBeInTheDocument();
-  });
-
-  it('run agent button is absent when column is done', () => {
-    renderMenu({ column: 'done' });
-    expect(screen.queryByRole('button', { name: /run agent/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete issue' })).toHaveAttribute('aria-label', 'Delete issue');
   });
 });
 
@@ -217,7 +151,6 @@ describe('CardActionMenu — move-up / move-down buttons', () => {
 
   it('render leftmost (before the move-left / move-right pair)', () => {
     const { container } = renderMenu({
-      column: 'in-progress',
       onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true,
     });
     const buttons = Array.from(container.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
@@ -254,10 +187,12 @@ describe('CardActionMenu — move-up / move-down buttons', () => {
     expect(screen.getByRole('button', { name: 'Move down' })).toBeDisabled();
   });
 
-  it('tooltips include the shortcut hint', () => {
+  it('tooltips include the shortcut hint, and the buttons name it', async () => {
     renderMenu({ onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true });
-    expect(screen.getByRole('button', { name: 'Move up' })).toHaveAttribute('title', 'Move up (Alt+↑)');
-    expect(screen.getByRole('button', { name: 'Move down' })).toHaveAttribute('title', 'Move down (Alt+↓)');
+    expect(screen.getByRole('button', { name: 'Move up' })).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp');
+    expect(screen.getByRole('button', { name: 'Move down' })).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowDown');
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Move up' }).parentElement!, { pointerType: 'mouse' });
+    expect(await screen.findByText('Move up (Alt+↑)', {}, { timeout: 1500 })).toBeInTheDocument();
   });
 
   it('aria-label stays stable at the boundary — does not switch to "Already at top" text', () => {
@@ -278,12 +213,18 @@ describe('CardActionMenu — move-up / move-down buttons', () => {
   });
 
   it('preserves ARIA toolbar role and shows ↑↓ alongside ←→, with a divider between the groups', () => {
-    renderMenu({ column: 'in-progress', onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true });
+    const { container } = renderMenu({ onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true });
     const toolbar = screen.getByRole('toolbar', { name: /card actions/i });
     expect(toolbar).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Move up' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Move down' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /move to todo/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /move to done/i })).toBeInTheDocument();
+    expect(container.querySelector('[role="toolbar"] > .w-px')).toBeInTheDocument();
+  });
+
+  it('has no divider when no horizontal group follows', () => {
+    const { container } = renderMenu({ leftLabel: undefined, rightLabel: undefined, onMoveUp: vi.fn(), onMoveDown: vi.fn(), canMoveUp: true, canMoveDown: true });
+    expect(container.querySelector('[role="toolbar"] > .w-px')).toBeNull();
   });
 });

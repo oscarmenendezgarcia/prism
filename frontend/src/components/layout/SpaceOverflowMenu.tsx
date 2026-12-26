@@ -13,10 +13,14 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 import type { Space } from '@/types';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from '@/components/shared/barButton';
 
 export interface SpaceOverflowMenuProps {
+  /** The button, which whoever renders it measures. */
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** Spaces that did not fit the visible tab bar */
   spaces: Space[];
   activeSpaceId: string;
@@ -28,6 +32,7 @@ export interface SpaceOverflowMenuProps {
 }
 
 export function SpaceOverflowMenu({
+  triggerRef,
   spaces,
   activeSpaceId,
   onSelect,
@@ -39,7 +44,6 @@ export function SpaceOverflowMenu({
   const [filter, setFilter] = useState('');
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
 
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const filterInputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -65,6 +69,8 @@ export function SpaceOverflowMenu({
     setFocusedIdx(-1);
     triggerRef.current?.focus();
   }
+
+  useClosesOnBack(open, closeDropdown);
 
   function selectSpace(spaceId: string) {
     onSelect(spaceId);
@@ -203,14 +209,15 @@ export function SpaceOverflowMenu({
   // Portal position — anchored below the trigger button
   // ---------------------------------------------------------------------------
   const triggerRect = triggerRef.current?.getBoundingClientRect() ?? null;
+  // keep within viewport (280px + 16px margin)
+  const dropdownLeft = triggerRect ? Math.min(triggerRect.left, window.innerWidth - 296) : 0;
   const dropdownStyle: React.CSSProperties = triggerRect
     ? {
         position: 'fixed',
         top: triggerRect.bottom + 4,
-        left: Math.min(
-          triggerRect.left,
-          window.innerWidth - 296, // keep within viewport (280px + 16px margin)
-        ),
+        left: dropdownLeft,
+        // It grows from the button that opened it, wherever the edge of the screen pushed it.
+        transformOrigin: `${Math.round(triggerRect.left + triggerRect.width / 2 - dropdownLeft)}px top`,
         zIndex: 200,
       }
     : { position: 'fixed', top: 0, left: 0, zIndex: 200 };
@@ -228,18 +235,15 @@ export function SpaceOverflowMenu({
         data-overflow-count={spaces.length}
         onClick={() => (open ? closeDropdown() : openDropdown())}
         className={[
-          'flex items-center gap-0.5 pl-3 pr-2 py-1.5 rounded-md text-sm font-medium',
-          'flex-shrink-0 transition-[color,background-color,transform] duration-fast active:scale-95 select-none whitespace-nowrap',
-          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-          open
-            ? 'bg-surface-variant text-text-primary'
-            : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
+          BAR_BUTTON, BAR_BUTTON_COUNT, 'tabular-nums',
+          open ? 'bg-surface-variant text-text-primary' : BAR_BUTTON_QUIET,
         ].join(' ')}
       >
-        <span className="tabular-nums">{spaces.length}</span>
+        {spaces.length}
         <span
           className={[
-            'material-symbols-outlined text-base leading-none transition-transform duration-fast',
+            // -mr: the glyph leaves about 0.2em empty beside it; the drawn chevron sits as far from the edge as the count.
+            BAR_ICON, '-mr-[0.18em] transition-transform duration-fast',
             open ? 'rotate-180' : '',
           ].join(' ')}
           aria-hidden="true"
@@ -254,7 +258,7 @@ export function SpaceOverflowMenu({
           <div
             ref={dropdownRef}
             style={dropdownStyle}
-            className="w-[280px] max-w-[90vw] bg-surface-elevated border border-border rounded-md shadow-md overflow-hidden animate-scale-in origin-top-left"
+            className="w-[280px] max-w-[90vw] bg-surface-elevated rounded-2xl shadow-lg overflow-hidden animate-pop-in"
           >
             {/* Filter input */}
             {showFilter && (
@@ -297,7 +301,7 @@ export function SpaceOverflowMenu({
                       className={[
                         'absolute right-2 flex items-center justify-center w-6 h-6 rounded-sm',
                         'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
-                        'active:scale-90 transition-[color,background-color,transform] duration-fast',
+                        'press',
                       ].join(' ')}
                     >
                       <span className="material-symbols-outlined text-base leading-none">close</span>
@@ -379,7 +383,7 @@ export function SpaceOverflowMenu({
                           // devices, stay calm and reveal on row hover / keyboard focus.
                           'opacity-100 [@media(hover:hover)]:opacity-0',
                           '[@media(hover:hover)]:group-hover/ovitem:opacity-100 focus-visible:opacity-100',
-                          'active:scale-90 transition-[color,background-color,transform,opacity] duration-fast',
+                          'press',
                         ].join(' ')}
                       >
                         <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">

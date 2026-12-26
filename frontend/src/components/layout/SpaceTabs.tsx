@@ -2,7 +2,7 @@
  * SpaceTabs — responsive space tab bar with overflow handling.
  *
  * Architecture:
- *   - useOverflowItems measures which spaces fit the container width.
+ *   - useOverflowItems measures which spaces fit in the row.
  *   - Visible spaces render as <SpaceTab> components.
  *   - Overflow spaces are reached via <SpaceOverflowMenu> (+N button).
  *   - Active space is always pinned to the visible set (never hidden in overflow).
@@ -10,17 +10,20 @@
  *
  * Behaviour preserved:
  *   - Switch space → loads board.
- *   - Kebab → Edit (rename) / Delete (disabled when last space).
+ *   - Kebab → Space settings / Pin / Delete (disabled when last space): the way to a space's settings.
  *   - Add space button.
  *   - ARIA role="tablist" / role="tab" / aria-selected.
  */
 
 import React, { useState } from 'react';
+import { Tooltip } from '@/components/shared/Tooltip';
 import { ContextMenu } from '@/components/shared/ContextMenu';
 import { useAppStore } from '@/stores/useAppStore';
+import { useIsAdmin } from '@/stores/useAuthStore';
 import { useOverflowItems } from '@/hooks/useOverflowItems';
 import { SpaceTab } from './SpaceTab';
 import { SpaceOverflowMenu } from './SpaceOverflowMenu';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import type { Space } from '@/types';
 
 export function SpaceTabs() {
@@ -29,6 +32,7 @@ export function SpaceTabs() {
   const setActiveSpace   = useAppStore((s) => s.setActiveSpace);
   const loadBoard        = useAppStore((s) => s.loadBoard);
   const openSpaceModal   = useAppStore((s) => s.openSpaceModal);
+  const isAdmin          = useIsAdmin();
   const openDeleteDialog = useAppStore((s) => s.openDeleteSpaceDialog);
   const pinSpace         = useAppStore((s) => s.pinSpace);
   const unpinSpace       = useAppStore((s) => s.unpinSpace);
@@ -37,7 +41,6 @@ export function SpaceTabs() {
   // ---------------------------------------------------------------------------
   // Ordering: pinned spaces always come first, in the order they were pinned
   // (pinnedRank). Non-pinned keep their existing relative order (stable sort).
-  // The width-based overflow then naturally keeps the pinned ones as visible tabs.
   // ---------------------------------------------------------------------------
   const orderedSpaces = [...spaces].sort((a, b) => {
     const ap = a.pinned ? 0 : 1;
@@ -50,32 +53,20 @@ export function SpaceTabs() {
   // ---------------------------------------------------------------------------
   // Overflow measurement
   // ---------------------------------------------------------------------------
-  // Forced-visible = the active space + every pinned space. Pinned tabs must win
-  // the visible slots over non-pinned ones (otherwise a short non-pinned space
-  // like "General" can take a slot while a pinned space sits in overflow).
-  const forcedVisibleIds = orderedSpaces
-    .filter((s) => s.pinned || s.id === activeSpaceId)
-    .map((s) => s.id);
-
-  // The set of pinned spaces drives whether tabs show a pin icon — i.e. their
-  // rendered width. Feed it as measureKey so pin/unpin forces a fresh measure
-  // pass (same ids, different widths) instead of computing with stale widths.
-  const pinnedSetKey = orderedSpaces.filter((s) => s.pinned).map((s) => s.id).join('\0');
-
-  const { containerRef, setItemRef, visible, overflow, measuring } =
+  // Pinned tabs must win the visible slots over non-pinned ones (otherwise a short
+  // non-pinned space like "General" can take a slot while a pinned space sits in overflow).
+  const pinnedOrder = orderedSpaces.filter((s) => s.pinned).map((s) => s.id);
+  const { rowRef, setItemRef, moreRef, visible, overflow, measuring } =
     useOverflowItems<Space>(orderedSpaces, {
-      pinnedIds: forcedVisibleIds,
-      activeId: activeSpaceId ?? undefined,
-      measureKey: pinnedSetKey,
-      // 122 = nav px-4 padding (32) + overflowBtn "N ⌄" (~44) + divider (~9) + addBtn (~28) + gaps (~7) + 2px safety
-      reservedTrailingPx: 122,
-      gapPx: 2,
+      activeId: activeSpaceId,
+      pinnedIds: pinnedOrder,
+      // What a tab shows besides: its name, and its kebab for an admin.
+      measureKey: [orderedSpaces.map((s) => s.name), isAdmin],
     });
 
   // ---------------------------------------------------------------------------
   // Pinned drag-and-drop reorder state
   // ---------------------------------------------------------------------------
-  const pinnedOrder = orderedSpaces.filter((s) => s.pinned).map((s) => s.id);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
@@ -136,7 +127,7 @@ export function SpaceTabs() {
 
   function handleMenuSelect(itemId: string) {
     const { spaceId } = menuState;
-    if (itemId === 'rename') {
+    if (itemId === 'settings') {
       const space = spaces.find((s) => s.id === spaceId);
       if (space) openSpaceModal('rename', space);
     } else if (itemId === 'delete') {
@@ -157,7 +148,7 @@ export function SpaceTabs() {
   const isLastSpace = spaces.length <= 1;
   const isTargetPinned = (spaces.find((s) => s.id === menuState.spaceId)?.pinned) ?? false;
   const menuItems = [
-    { id: 'rename', label: 'Edit', icon: 'edit' },
+    { id: 'settings', label: 'Space settings', icon: 'settings' },
     { id: isTargetPinned ? 'unpin' : 'pin', label: isTargetPinned ? 'Unpin' : 'Pin', icon: 'push_pin' },
     { id: 'delete', label: 'Delete', icon: 'delete', danger: true, disabled: isLastSpace },
   ];
@@ -166,26 +157,26 @@ export function SpaceTabs() {
   // Render
   // ---------------------------------------------------------------------------
 
-  // During the measure pass, render all tabs invisible so the hook can read widths.
-  // After measurement, render only the visible set.
-  const tabsToRender: Space[] = measuring ? orderedSpaces : visible;
+  // The active space is the page's title and comes first: first in the DOM too, so Tab meets it
+  // where the eye does (CSS order would leave the keyboard in the old order).
+  const tabsToRender: Space[] = [...visible.filter((s) => s.id === activeSpaceId), ...visible.filter((s) => s.id !== activeSpaceId)];
 
   return (
     <nav
-      ref={containerRef as React.RefCallback<HTMLElement>}
-      className="flex items-center gap-1 border-b border-border bg-surface-elevated px-4 overflow-hidden"
+      // «B · Papel»: the spaces are type. The active one is the page's title and comes first.
+      className="flex flex-shrink-0 items-end gap-2 h-14 sm:h-16 pb-1 px-page overflow-hidden"
       role="tablist"
       aria-label="Spaces"
     >
-      {/* Tab strip — invisible during measure pass to prevent flash */}
+      {/* Tab strip — while measuring it has every tab, out of sight */}
       <div
+        ref={rowRef}
         className={[
           // flex-1: the strip fills the remaining width so the trailing controls
           // (+N / divider / +) are pushed to the far right edge — the bar reads as
-          // two anchors (nav left, actions right). min-w-0 lets it still yield
-          // width to the shrink-0 buttons in the rare overshoot (force-pin) so the
-          // + is never clipped past the nav's overflow-hidden edge.
-          'flex flex-1 items-center min-w-0 gap-1 py-1.5',
+          // two anchors (nav left, actions right). min-w-0: it is as wide as the room
+          // they leave, whatever it has in it, which is what the hook measures.
+          'flex flex-1 items-baseline min-w-0 gap-[22px]',
           measuring ? 'invisible' : '',
         ].join(' ')}
       >
@@ -195,10 +186,10 @@ export function SpaceTabs() {
             space={space}
             active={space.id === activeSpaceId}
             onSelect={handleTabClick}
-            onKebab={handleKebabClick}
+            onKebab={isAdmin ? handleKebabClick : undefined}
             refCb={setItemRef(space.id)}
             // Only pinned tabs are draggable, and they reorder within the pinned block.
-            draggable={!!space.pinned}
+            draggable={isAdmin && !!space.pinned}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
@@ -209,34 +200,35 @@ export function SpaceTabs() {
         ))}
       </div>
 
-      {/* Overflow button (+N) — only shown after measurement and when there is overflow */}
-      {!measuring && overflow.length > 0 && (
+      {/* Overflow button (+N) — also while measuring, which needs its width */}
+      {overflow.length > 0 && (
         <SpaceOverflowMenu
+          triggerRef={moreRef}
           spaces={overflow}
-          activeSpaceId={activeSpaceId ?? ''}
+          activeSpaceId={activeSpaceId}
           onSelect={handleOverflowSelect}
-          onUnpin={unpinSpace}
+          onUnpin={isAdmin ? unpinSpace : undefined}
           filterThreshold={6}
         />
       )}
 
-      {/* Divider — separates space navigation (tabs + overflow) from the create action */}
-      <span className="w-px h-5 bg-border mx-1 flex-shrink-0" aria-hidden="true" />
-
       {/* Add space button */}
-      <button
-        id="space-add-btn"
-        aria-label="Create new space"
-        title="Create new space"
-        onClick={() => openSpaceModal('create')}
-        className="flex items-center justify-center w-7 h-7 rounded-md text-text-secondary hover:bg-surface-variant hover:text-primary active:scale-90 transition-[color,background-color,transform] duration-fast flex-shrink-0"
-      >
-        <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">
-          add
-        </span>
-      </button>
+      {isAdmin && (
+        <Tooltip label="New space" className="flex-shrink-0">
+        <button
+          id="space-add-btn"
+          aria-label="New space"
+          onClick={() => openSpaceModal('create')}
+          className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}
+        >
+          <span className={BAR_ICON} aria-hidden="true">
+            add
+          </span>
+        </button>
+        </Tooltip>
+      )}
 
-      {/* Context menu (portal) — for Edit / Delete from kebab */}
+      {/* Context menu (portal) — what the kebab opens */}
       <ContextMenu
         open={menuState.open}
         anchorRect={menuState.anchorRect}

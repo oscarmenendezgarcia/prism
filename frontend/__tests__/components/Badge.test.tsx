@@ -5,27 +5,27 @@ import { Badge } from '../../src/components/shared/Badge';
 describe('Badge', () => {
   it('renders feature badge with correct text', () => {
     render(<Badge type="feature" />);
-    expect(screen.getByText('feature')).toBeInTheDocument();
+    expect(screen.getByText('Feature')).toBeInTheDocument();
   });
 
   it('renders bug badge', () => {
     render(<Badge type="bug" />);
-    expect(screen.getByText('bug')).toBeInTheDocument();
+    expect(screen.getByText('Bug')).toBeInTheDocument();
   });
 
   it('renders tech-debt badge', () => {
     render(<Badge type="tech-debt" />);
-    expect(screen.getByText('tech-debt')).toBeInTheDocument();
+    expect(screen.getByText('Tech debt')).toBeInTheDocument();
   });
 
   it('renders chore badge', () => {
     render(<Badge type="chore" />);
-    expect(screen.getByText('chore')).toBeInTheDocument();
+    expect(screen.getByText('Chore')).toBeInTheDocument();
   });
 
   it('renders done badge', () => {
     render(<Badge type="done" />);
-    expect(screen.getByText('done')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
   });
 
   it('applies feature purple color class via CSS custom property token', () => {

@@ -51,12 +51,16 @@ afterEach(() => {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('useTheme', () => {
-  it('defaults to system theme when localStorage is empty', () => {
+  it('defaults to light when localStorage is empty, even with a dark OS («B · Papel»)', () => {
+    mockMatchMedia(true);
     const { result } = renderHook(() => useTheme());
-    expect(result.current.theme).toBe('system');
+    expect(result.current.theme).toBe('light');
+    expect(result.current.resolvedTheme).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('resolves system theme to light when OS prefers light', () => {
+    localStorage.setItem('prism-theme', 'system');
     mockMatchMedia(false);
     const { result } = renderHook(() => useTheme());
     expect(result.current.resolvedTheme).toBe('light');
@@ -64,6 +68,7 @@ describe('useTheme', () => {
   });
 
   it('resolves system theme to dark when OS prefers dark', () => {
+    localStorage.setItem('prism-theme', 'system');
     mockMatchMedia(true);
     const { result } = renderHook(() => useTheme());
     expect(result.current.resolvedTheme).toBe('dark');
@@ -109,11 +114,11 @@ describe('useTheme', () => {
     expect(localStorage.getItem('prism-theme')).toBe('light');
   });
 
-  it('setTheme("system") removes prism-theme from localStorage', () => {
+  it('setTheme("system") stores system, since with no key the theme is light', () => {
     localStorage.setItem('prism-theme', 'dark');
     const { result } = renderHook(() => useTheme());
     act(() => result.current.setTheme('system'));
-    expect(localStorage.getItem('prism-theme')).toBeNull();
+    expect(localStorage.getItem('prism-theme')).toBe('system');
     expect(result.current.theme).toBe('system');
   });
 
@@ -133,6 +138,7 @@ describe('useTheme', () => {
   });
 
   it('removes matchMedia event listener on unmount', () => {
+    localStorage.setItem('prism-theme', 'system');
     const { mq } = mockMatchMedia(false);
     const { unmount } = renderHook(() => useTheme());
     unmount();

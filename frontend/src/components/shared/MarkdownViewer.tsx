@@ -8,88 +8,14 @@
  * Usage:
  *   <MarkdownViewer content="# Hello\n\nWorld" />
  *   <MarkdownViewer content={md} className="max-h-96 overflow-y-auto" />
+ *   <MarkdownViewer content={comment.text} variant="comment" />
  */
 
-import React from 'react';
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import React, { Component, createContext, memo, useContext } from 'react';
+import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
-import { useAppStore } from '@/stores/useAppStore';
-import { useFolioStore } from '@/stores/useFolioStore';
-
-// ---------------------------------------------------------------------------
-// Folio reference linkification
-// ---------------------------------------------------------------------------
-
-/**
- * A complete reference: [[chapter/page]] or [[chapter/page#section]].
- * Slug grammar mirrors the Folio core (lowercase alphanumerics + hyphens).
- * Incomplete/whitespace tokens (mid-typing) never match — only finished refs.
- */
-const FOLIO_REF_RE = /\[\[([a-z0-9-]+\/[a-z0-9-]+(?:#[a-z0-9-]+)?)\]\]/g;
-
-/**
- * Rewrite the raw markdown so each complete [[chapter/page]] becomes a real
- * markdown link with a `folio:` destination — e.g. `[\[\[a/b\]\]](folio:a/b)`,
- * which renders the bracketed text and an href the <a> renderer intercepts.
- *
- * Done on the SOURCE STRING, not the mdast: CommonMark parses `[[…]]` as
- * bracketed link-reference syntax, so the full token never survives as a single
- * text node a tree visitor could catch (it gets split across nodes). The link
- * text keeps escaped brackets so the reader still sees `[[a/b]]`.
- */
-function linkifyFolioRefs(src: string): string {
-  const replaceRefs = (segment: string) =>
-    segment.replace(FOLIO_REF_RE, (full, slug) => {
-      const text = full.replace(/\[/g, '\\[').replace(/\]/g, '\\]');
-      return `[${text}](folio:${slug})`;
-    });
-
-  // Keep code verbatim: a [[ref]] inside a fenced block or inline code is
-  // literal text, and rewriting it there would both be wrong and corrupt the
-  // code. Tokenise into code / non-code and only linkify the non-code parts.
-  const CODE = /(```[\s\S]*?```|`[^`\n]*`)/g;
-  let out = '';
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = CODE.exec(src)) !== null) {
-    out += replaceRefs(src.slice(last, m.index)) + m[0];
-    last = m.index + m[0].length;
-  }
-  out += replaceRefs(src.slice(last));
-  return out;
-}
-
-/**
- * Renders a clicked folio reference: opens the Folio panel and navigates to the
- * referenced page (section anchors are stripped — we open the page). The folio
- * is space-scoped, so this resolves against the active space's folio.
- */
-function FolioRefLink({ slug, children }: { slug: string; children: React.ReactNode }) {
-  const openFolio = useAppStore((s) => s.openFolio);
-  const openPage  = useFolioStore((s) => s.openPage);
-
-  const navigate = () => {
-    const slashIdx = slug.indexOf('/');
-    if (slashIdx === -1) return;
-    const chapterSlug = slug.slice(0, slashIdx);
-    const pageSlug    = slug.slice(slashIdx + 1).split('#')[0];
-    if (!chapterSlug || !pageSlug) return;
-    openFolio();
-    void openPage(chapterSlug, pageSlug);
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={navigate}
-      className="text-primary font-medium hover:underline underline-offset-2 rounded-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-      title={`Open folio page: ${slug}`}
-    >
-      {children}
-    </button>
-  );
-}
+import { keepLines, onlyWrittenCells } from '@/utils/markdownPlugins';
 
 interface MarkdownViewerProps {
   /** The raw markdown string to render. */
@@ -100,8 +26,37 @@ interface MarkdownViewerProps {
    * Rendering variant:
    * - "default": compact styles (text-sm, leading-relaxed) — for previews/panels.
    * - "prose": comfortable reading styles (text-base, leading-[1.7]) — for the document reader.
+   * - "comment": what people and agents write on an issue. It takes the colour of the text around
+   *   it, keeps every line, and shows no images, whatever `allowImages` says.
    */
-  variant?: 'default' | 'prose';
+  variant?: 'default' | 'prose' | 'comment';
+  /**
+   * When false, Markdown images render as a link to the image (its alt text, or
+   * the URL) and nothing is fetched: for untrusted text, where an image could
+   * make the reader's browser request any address.
+   */
+  allowImages?: boolean;
+}
+
+const LINK_CLASS = 'text-primary underline underline-offset-2 hover:text-primary-hover transition-colors duration-fast';
+
+/** True inside a rendered link: a link must not hold another one. */
+const InsideLink = createContext(false);
+
+/** True inside a fenced block, which already has the box that code in a line draws around itself. */
+const InsideBlock = createContext(false);
+
+/** Code: in a line, a pill of the size `inlineSize`; in a fenced block, only its letter. */
+function Code({ children, className = '', inlineSize = 'text-xs' }: { children?: React.ReactNode; className?: string; inlineSize?: string }) {
+  const insideBlock = useContext(InsideBlock);
+  return (
+    <code className={insideBlock
+      ? `${className} text-xs font-mono text-text-primary`
+      : `px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 ${inlineSize} font-mono text-primary`}
+    >
+      {children}
+    </code>
+  );
 }
 
 /**
@@ -182,32 +137,11 @@ const components: Components = {
   /** Fenced code blocks — uses mono font + surface-variant bg */
   pre: ({ children }) => (
     <pre className="bg-surface-variant border border-border rounded-md p-4 my-3 overflow-x-auto text-sm font-mono text-text-primary whitespace-pre leading-relaxed">
-      {children}
+      <InsideBlock value>{children}</InsideBlock>
     </pre>
   ),
 
-  /**
-   * Inline code vs. fenced code block.
-   * react-markdown passes the `node` prop; fenced code appears as <pre><code>.
-   * When inside a <pre> the <pre> already handles styling, so we omit the
-   * inline pill styles.
-   */
-  code: ({ children, className: langClassName }) => {
-    // Fenced code (has a language class like "language-ts")
-    if (langClassName) {
-      return (
-        <code className={`${langClassName} text-xs font-mono text-text-primary`}>
-          {children}
-        </code>
-      );
-    }
-    // Inline code
-    return (
-      <code className="px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 text-xs font-mono text-primary">
-        {children}
-      </code>
-    );
-  },
+  code: ({ children, className }) => <Code className={className}>{children}</Code>,
 
   // ── Table (GFM) ────────────────────────────────────────────────────────
 
@@ -228,7 +162,7 @@ const components: Components = {
   ),
 
   tr: ({ children }) => (
-    <tr className="border-t border-border hover:bg-surface-variant/50 transition-colors duration-100">
+    <tr className="border-t border-border hover:bg-surface-variant/50 transition-colors duration-fast">
       {children}
     </tr>
   ),
@@ -248,19 +182,16 @@ const components: Components = {
   // ── Inline elements ────────────────────────────────────────────────────
 
   a: ({ href, children }) => {
-    // Folio references ([[chapter/page]]) are encoded as folio: links by the
-    // remarkFolioRefs plugin — render them as in-app navigation, not <a href>.
-    if (href && href.startsWith('folio:')) {
-      return <FolioRefLink slug={href.slice('folio:'.length)}>{children}</FolioRefLink>;
-    }
+    // Nothing in the text has an id to go to: a link within it, as that of a footnote, is its text.
+    if (href?.startsWith('#')) return <>{children}</>;
     return (
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary underline underline-offset-2 hover:text-primary-hover transition-colors duration-150"
+        className={LINK_CLASS}
       >
-        {children}
+        <InsideLink value>{children}</InsideLink>
       </a>
     );
   },
@@ -310,6 +241,20 @@ const components: Components = {
   },
 };
 
+/** An image shown as a link to it, so nothing is requested until someone follows it. */
+function ImageAsLink({ src, alt }: React.ComponentProps<'img'>) {
+  const insideLink = useContext(InsideLink);
+  const url = typeof src === 'string' ? src : '';
+  const label = alt || url;
+  // A badge such as [![build](…/b.svg)](…/run) is already a link: its label is enough.
+  if (!url || insideLink) return <span>{label}</span>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" title={url} className={LINK_CLASS}>
+      {label}
+    </a>
+  );
+}
+
 /**
  * Element-level renderers for prose variant — larger text and comfortable
  * line-height for long-form document reading.
@@ -324,20 +269,7 @@ const proseComponents: Components = {
   ),
 
   // Inline code in prose: text-sm so it doesn't feel tiny next to text-base body.
-  code: ({ children, className: langClassName }) => {
-    if (langClassName) {
-      return (
-        <code className={`${langClassName} text-xs font-mono text-text-primary`}>
-          {children}
-        </code>
-      );
-    }
-    return (
-      <code className="px-1.5 py-0.5 rounded-xs bg-surface-variant border border-border/60 text-sm font-mono text-primary">
-        {children}
-      </code>
-    );
-  },
+  code: ({ children, className }) => <Code className={className} inlineSize="text-sm">{children}</Code>,
 
   ul: ({ children }) => (
     <ul className="list-disc list-outside pl-5 mb-4 space-y-1.5 text-base text-text-primary">
@@ -356,20 +288,103 @@ const proseComponents: Components = {
   ),
 };
 
-export function MarkdownViewer({ content, className = '', variant = 'default' }: MarkdownViewerProps) {
-  const resolvedComponents = variant === 'prose' ? proseComponents : components;
-  // Turn [[chapter/page]] into folio: links before parsing (see linkifyFolioRefs).
-  const source = React.useMemo(() => linkifyFolioRefs(content), [content]);
+/** A heading in a comment: smaller than the title of the issue (22px), and under its sections, which are h3. */
+const COMMENT_HEADING = 'mt-3 mb-1 first:mt-0 font-bold';
+const MinorHeading = ({ children }: { children?: React.ReactNode }) => <h6 className={COMMENT_HEADING}>{children}</h6>;
+
+/**
+ * What may be wider than a comment scrolls inside its box, also with the keyboard: Safari does not
+ * give the focus to a box only because it scrolls.
+ */
+function ScrollBox({ label, className = '', children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className={`markdown-viewer ${className}`}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        // Preserve the folio: scheme; react-markdown's default transform would strip it.
-        urlTransform={(url) => (url.startsWith('folio:') ? url : defaultUrlTransform(url))}
-        components={resolvedComponents}
-      >
-        {source}
-      </ReactMarkdown>
+    <div
+      role="group"
+      aria-label={label}
+      tabIndex={0}
+      className={`mb-2 last:mb-0 overflow-x-auto overscroll-x-contain rounded-note border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
+    >
+      {children}
     </div>
   );
 }
+
+/**
+ * Element-level renderers for a comment: tight, with the colours of the text around it, since that
+ * may be a box in amber. A cell of a table is wide enough to read, though the table gets wider than
+ * the comment.
+ */
+const commentComponents: Components = {
+  ...components,
+
+  h1: ({ children }) => <h4 className={`${COMMENT_HEADING} text-base`}>{children}</h4>,
+  h2: ({ children }) => <h5 className={`${COMMENT_HEADING} text-sm`}>{children}</h5>,
+  h3: MinorHeading,
+  h4: MinorHeading,
+  h5: MinorHeading,
+  h6: MinorHeading,
+
+  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="list-disc pl-5 mb-2 last:mb-0 space-y-0.5">{children}</ul>,
+  ol: ({ children, start }) => <ol start={start} className="list-decimal pl-5 mb-2 last:mb-0 space-y-0.5">{children}</ol>,
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  blockquote: ({ children }) => <blockquote className="mb-2 last:mb-0 pl-3 border-l border-border">{children}</blockquote>,
+
+  pre: ({ children }) => (
+    <ScrollBox label="Code" className="bg-surface-variant">
+      <pre className="w-max min-w-full px-3 py-2.5 whitespace-pre"><InsideBlock value>{children}</InsideBlock></pre>
+    </ScrollBox>
+  ),
+  table: ({ children }) => (
+    <ScrollBox label="Table"><table className="w-full border-collapse">{children}</table></ScrollBox>
+  ),
+  th: ({ children }) => <th className="min-w-32 px-2.5 py-1.5 text-left align-top font-semibold border-r border-border last:border-r-0">{children}</th>,
+  td: ({ children }) => <td className="min-w-32 px-2.5 py-1.5 align-top border-r border-border last:border-r-0">{children}</td>,
+
+  strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+  em: ({ children }) => <em className="italic">{children}</em>,
+  del: ({ children }) => <del className="line-through">{children}</del>,
+  img: ImageAsLink,
+};
+
+const VARIANTS = { default: components, prose: proseComponents, comment: commentComponents };
+
+/**
+ * A line that opens more lists and quotes, one inside another, than anyone needs. Reading them takes
+ * longer the deeper they go: a comment of nothing else froze the page for seconds.
+ */
+const TOO_NESTED = /^(?:[ \t]*(?:>|[*+-][ \t]|\d{1,9}[.)][ \t])){50}/m;
+
+/** Shows something else when the text overflows the parser, which would take the whole app down. */
+class ReadBoundary extends Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/** Reading Markdown takes a while, and an issue has up to 200 comments: only what changes is read again. */
+export const MarkdownViewer = memo(function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
+  const isComment = variant === 'comment';
+  const resolvedComponents = allowImages ? VARIANTS[variant] : { ...VARIANTS[variant], img: ImageAsLink };
+  const asWritten = <p className="whitespace-pre-wrap break-words">{content}</p>;
+  return (
+    <div className={`markdown-viewer ${isComment ? 'text-field leading-normal break-words [&_a]:text-on-primary-container' : ''} ${className}`}>
+      {TOO_NESTED.test(content) ? asWritten : (
+        <ReadBoundary key={content} fallback={asWritten}>
+          <ReactMarkdown
+            remarkPlugins={isComment ? [remarkGfm, onlyWrittenCells, keepLines] : [remarkGfm, onlyWrittenCells]}
+            components={resolvedComponents}
+          >
+            {content}
+          </ReactMarkdown>
+        </ReadBoundary>
+      )}
+    </div>
+  );
+});

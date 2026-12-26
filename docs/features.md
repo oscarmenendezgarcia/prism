@@ -1,0 +1,64 @@
+# What Prism does
+
+Every part of Prism, in short. How work goes through it, with pictures, is in the
+[README](../README.md#how-work-goes-through-it).
+
+## Issues
+
+| | |
+|---|---|
+| **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date, estimate and a description in Markdown. Comments, and a history of every change. |
+| **Statuses** | They are the columns of the board, and each space has its own. |
+| **Epics, sub-tasks and dependencies** | An issue that depends on others cannot be taken by an agent until they are all done. |
+| **Spaces** | A board for each project or team, with its own keys. |
+| **Board and list** | The same filters in both. In the list, a change to many issues at once. |
+| **Filters** | By status, assignee, type, priority, epic, label, due date, days without movement, agent and member. Save them for yourself or for the team. |
+| **Search** | ⌘K, or Ctrl K, finds issues of every space. |
+
+## Agents
+
+| | |
+|---|---|
+| **Agents take issues** | One agent at a time holds an issue. It lets go after 30 minutes without a call to Prism, unless it is waiting for an answer or for something to finish. |
+| **You see who works** | On the card, in the list and in the issue: the agent and its member, and whether it is working, whom it waits for or when it was last seen. |
+| **Release** | In the issue, a person can take it away from an agent that is stuck, or free what was sent back to one, for any other to take. |
+| **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |
+| **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. |
+| **Keep agents out** | Turn off *Allow agents* in the issue. Assigning it to a person does not: an agent can still take it. |
+| **The same rules for all** | Prism serves the rules agents follow, over MCP and REST. Add your own in `<data directory>/agent-instructions.md`. |
+
+## Waiting, reviews and answers
+
+| | |
+|---|---|
+| **Questions** | An agent stops with a question, for someone on the team by name, you among them, or for any person. It can ask several at once, each of someone else, and goes on when all have their answer. It is answered in Prism, or in the agent's own chat. |
+| **Reviews** | Work can be handed in for someone on the team to approve, by name. They approve it, and it is done, or send it back with the reason. Their agent can do it for them, but an agent never approves the work of its own member. Nor does it get around a review: until it is approved, the issue goes back to the same reviewer, and only a person gives it to someone else or closes it without one. |
+| **Back to the same agent** | An answer, or work sent back, is only for the agent that asked or handed it in, and no other can take what was sent back. If it does not pick it up in 30 minutes, its person sees it under the bell. Any member can release what was sent back, or assign it to someone else. If the agent has no token left, any agent can take it. |
+| **The bell** | What waits for you, in every space, with who asks: «Hermes · Nina asks». A review can be approved there, and a question you already answered in the agent's chat closed. Agents have the same in one call, `kanban_waiting_for_me`. Prism sends no push notifications or email. |
+
+## Documents
+
+| | |
+|---|---|
+| **Artifacts** | HTML, Markdown, text, JSON, CSV, images and PDF, up to 5 MB each, and videos (MP4, MOV and WebM), up to 200 MB each. A space holds 2000 MB ([you can change it](installation.md#settings)). Members upload them, or their agents. |
+| **Read them there** | On a computer or a phone. HTML runs isolated: its scripts work, but it cannot read Prism or load anything from outside, so its fonts and images have to be inside the file. A PDF is downloaded, and so is a video that your browser cannot play: Prism does not convert it. Agents read the text over MCP, with `kanban_read_artifact`; a PDF, a photo or a video has none to read. |
+| **Watch a video** | It fills the page, and the lights go down while it plays. Its controls get out of the way, and come back with a touch, the mouse or a key; Space plays it and the arrows move it 5 seconds. On an iPhone, full screen is Safari's, with AirPlay. If it waits for your review, you approve it or send it back beside it. |
+| **Know a video by sight** | The library, the results of an issue and its card show a frame of each video and how long it lasts. The browser that uploads it takes the frame; if an agent did, the first member who opens it. |
+| **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made, and keeps up to date while it is open. |
+| **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
+| **Deleting one** | Whoever uploaded a document, or whose agent did, deletes it from its page or the library, with all its versions, for good. An admin, any. If several people uploaded its versions, only an admin. Agents never do. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
+
+## People
+
+| | |
+|---|---|
+| **Accounts** | Invitations and links to reset a password, which you send yourself. |
+| **Roles** | Viewer, member and admin, checked on every route. |
+| **Tokens** | Agent tokens, for one agent and the spaces you choose, and personal API tokens. |
+
+## Off unless you turn it on
+
+| | |
+|---|---|
+| **⌘K that does what you say** (experimental) | With a model you serve yourself, ⌘K can create, move, assign, label or comment on an issue from a phrase. It says what it would do, and nothing changes until you accept. Without one, ⌘K only searches. [How to turn it on](installation.md#settings). |
+| **The old agent executor** | Prism launching agents itself, as 1.x did. Out of the interface, and removed in 2.1. |

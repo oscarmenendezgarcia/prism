@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Header } from '../../src/components/layout/Header';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 
 vi.mock('../../src/api/client', () => ({
   getSpaces: vi.fn(), getTasks: vi.fn(), createTask: vi.fn(), moveTask: vi.fn(),
@@ -15,6 +16,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  useAuthStore.setState(useAuthStore.getInitialState());
   vi.restoreAllMocks();
 });
 
@@ -25,39 +27,47 @@ function renderHeader() {
 describe('Header', () => {
   it('renders Prism title', () => {
     renderHeader();
-    expect(screen.getByText('Prism')).toBeInTheDocument();
+    // «B · Papel» writes the name in lower case, beside a violet square.
+    expect(screen.getByText('prism')).toBeInTheDocument();
   });
 
-  it('renders New Task button', () => {
+  it('renders New issue button', () => {
     renderHeader();
-    expect(screen.getByText('New Task')).toBeInTheDocument();
+    expect(screen.getByText('New issue')).toBeInTheDocument();
   });
 
-  it('renders Terminal toggle button', () => {
-    renderHeader();
-    // Terminal toggle is icon-only; check for the aria-label instead.
-    expect(screen.getByRole('button', { name: /toggle terminal panel/i })).toBeInTheDocument();
-  });
-
-  it('opens create modal when New Task button clicked', () => {
+  it('opens create modal when New issue button clicked', () => {
     const mockOpen = vi.fn();
     useAppStore.setState({ openCreateModal: mockOpen } as any);
     renderHeader();
-    fireEvent.click(screen.getByText('New Task'));
+    fireEvent.click(screen.getByText('New issue'));
     expect(mockOpen).toHaveBeenCalled();
   });
 
-  it('does not render a standalone theme toggle or Agent Settings button (moved into Config → Preferences)', () => {
+  it('has no theme button: the theme is in Settings', () => {
     renderHeader();
-    expect(screen.queryByLabelText(/switch to/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/agent settings/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/switch to/i)).toBeNull();
+  });
+
+  it('goes from the main action to the account, with the bell just before it', () => {
+    useAuthStore.setState({ status: { user: { id: 'u', name: 'Oscar', role: 'admin' } } } as never);
+    renderHeader();
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    // The first search is the pill of the desktop; the second, the icon of the phone.
+    expect(names).toEqual([expect.stringMatching(/^Search/), 'Add new issue', expect.stringMatching(/^Search/), 'Notifications', 'Account: Oscar']);
+  });
+
+  it('every button is as tall as the others', () => {
+    useAuthStore.setState({ status: { user: { id: 'u', name: 'Oscar', role: 'admin' } } } as never);
+    renderHeader();
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveClass('h-control');
   });
 
   describe('Search pill (QOL-4)', () => {
     it('renders search pill with aria-label', () => {
       renderHeader();
       // There are two buttons with this label (desktop pill + mobile icon button — both in DOM)
-      const pills = screen.getAllByLabelText(/search tasks/i);
+      const pills = screen.getAllByLabelText(/search issues/i);
       expect(pills.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -72,7 +82,7 @@ describe('Header', () => {
       useAppStore.setState({ openGlobalSearch: mockOpenGlobalSearch } as any);
       renderHeader();
       // The desktop pill is the entry point carrying the "Search…" label text.
-      const desktopPill = screen.getAllByLabelText(/search tasks/i)
+      const desktopPill = screen.getAllByLabelText(/search issues/i)
         .find((b) => b.textContent?.includes('Search…'))!;
       fireEvent.click(desktopPill);
       expect(mockOpenGlobalSearch).toHaveBeenCalledTimes(1);
@@ -84,7 +94,7 @@ describe('Header', () => {
       renderHeader();
       // Mobile entry point is the compact icon-only button (md:hidden) on the left —
       // same aria-label but no "Search…" text. No hamburger needed.
-      const mobileIcon = screen.getAllByLabelText(/search tasks/i)
+      const mobileIcon = screen.getAllByLabelText(/search issues/i)
         .find((b) => !b.textContent?.includes('Search…'))!;
       fireEvent.click(mobileIcon);
       expect(mockOpenGlobalSearch).toHaveBeenCalledTimes(1);
@@ -93,13 +103,13 @@ describe('Header', () => {
     it('renders both desktop pill and mobile icon search entry points', () => {
       renderHeader();
       // Two always-rendered entry points (CSS toggles visibility): desktop pill + mobile icon.
-      const pills = screen.getAllByLabelText(/search tasks/i);
+      const pills = screen.getAllByLabelText(/search issues/i);
       expect(pills.length).toBe(2);
     });
 
     it('search pill is keyboard-accessible (has accessible role button)', () => {
       renderHeader();
-      const pills = screen.getAllByRole('button', { name: /search tasks/i });
+      const pills = screen.getAllByRole('button', { name: /search issues/i });
       expect(pills.length).toBeGreaterThanOrEqual(1);
     });
   });

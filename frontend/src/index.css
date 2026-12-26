@@ -1,17 +1,20 @@
+/* In a layer: its rule for icons sets 24px, and outside a layer it would beat every text-* utility. */
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap") layer(fonts);
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   DARK MODE — preserve html.dark class-based switcher.
+   DARK MODE — a class: on <html> the whole of Prism, on an element what is inside it.
    Must come before @theme so the variant is available throughout the file.
 ───────────────────────────────────────────────────────────────────────────── */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ─────────────────────────────────────────────────────────────────────────────
    THEME — CSS-first token declaration (Tailwind v4)
-   Light-mode baseline values. html.dark overrides below with the new
-   Trend-A dark palette (violet accent, near-black surfaces, rich motion).
+   «B · Papel» (decided by Oscar, 22/12/2026): white and airy, colour only where
+   something happens (an agent works, someone waits for you). Light is the
+   default; .dark below is the same design with other values.
 
-   Naming convention (unchanged):
+   Naming convention:
      --color-* → bg-*, text-*, border-* utilities
      --shadow-* → shadow-* utilities
      --radius-* → rounded-* utilities
@@ -22,95 +25,164 @@
 ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Surfaces (light mode — violet-tinted whites) ───────────────────────── */
-  --color-background:        #F3F3F8;
+  /* «B · Papel» sets one line-height, 1.45, and the text inherits it; the small sizes keep it. */
+  --text-xs--line-height: 1.45;
+  --text-sm--line-height: 1.45;
+  --text-base--line-height: 1.45;
+  --text-field: 13.5px;  /* what is written in an issue: the value of a detail, a comment */
+
+  /* ── Surfaces: paper on a warm off-white ───────────────────────────────── */
+  --color-background:        #FAF9F6;
   --color-surface:           #FFFFFF;
-  --color-surface-variant:   rgba(0, 0, 0, 0.04);
-  --color-surface-elevated:  #EAEAF2;
-  --color-surface-sunken:    #EBEBF0;
+  --color-surface-variant:   #EFEDE7;  /* grey pills: search, segmented control, chips */
+  --color-surface-elevated:  #FFFFFF;  /* the active option of a segmented control, menus */
+  --color-surface-sunken:    #F3F1EC;
 
   /* ── Text ─────────────────────────────────────────────────────────────── */
-  --color-text-primary:    #1A1A2E;
-  --color-text-secondary:  rgba(26, 26, 46, 0.66);
-  --color-text-tertiary:   rgba(26, 26, 46, 0.40);
-  --color-text-disabled:   rgba(26, 26, 46, 0.30);
+  --color-text-primary:    #1B1A26;
+  --color-text-secondary:  #5A5966;
+  --color-text-tertiary:   #686774;
+  --color-text-disabled:   rgba(27, 26, 38, 0.30);
 
   /* ── On-surface ───────────────────────────────────────────────────────── */
-  --color-on-surface:            #1A1A2E;
+  --color-on-surface:            #1B1A26;
   --color-on-primary:            #FFFFFF;
-  --color-on-primary-container:  #3B2E9E;
+  --color-on-primary-container:  #4636C9;  /* links and text on the violet tint */
 
-  /* ── Primary accent — Indigo-Violet ────────────────────────────────────── */
-  --color-primary:           #6C60E0;
-  --color-primary-hover:     #5B50C8;
-  --color-primary-active:    #4A40B0;
-  --color-primary-container: rgba(108, 96, 224, 0.10);
+  /* ── Primary accent — violet, used sparingly ─────────────────────────── */
+  --color-primary:           #5746E0;
+  --color-primary-hover:     #4B3BD0;
+  --color-primary-active:    #3F31B8;
+  --color-primary-container: #ECE9FC;
 
   /* ── Secondary ───────────────────────────────────────────────────────── */
-  --color-secondary:       rgba(26, 26, 46, 0.60);
-  --color-secondary-hover: rgba(26, 26, 46, 0.80);
+  --color-secondary:       rgba(27, 26, 38, 0.60);
+  --color-secondary-hover: rgba(27, 26, 38, 0.80);
 
   /* ── Borders ─────────────────────────────────────────────────────────── */
-  --color-border:          rgba(26, 26, 46, 0.12);
-  --color-border-subtle:   rgba(26, 26, 46, 0.06);
-  --color-border-focus:    #6C60E0;
-  --color-border-disabled: rgba(26, 26, 46, 0.06);
+  --color-border:          rgba(27, 26, 38, 0.10);
+  --color-border-subtle:   rgba(27, 26, 38, 0.06);
+  --color-border-focus:    #5746E0;
+  --color-border-disabled: rgba(27, 26, 38, 0.06);
 
-  /* ── Semantic ────────────────────────────────────────────────────────── */
-  --color-error:             #D93025;
-  --color-error-hover:       #C22820;
-  --color-error-container:   rgba(217, 48, 37, 0.10);
-  --color-success:           #1E8E3E;
-  --color-success-container: rgba(30, 142, 62, 0.10);
-  --color-warning:           #F29900;
-  --color-warning-container: rgba(242, 153, 0, 0.10);
-  --color-warning-on:        #7A4F00;
-  --color-info:              #1A73E8;
-  --color-info-container:    rgba(26, 115, 232, 0.10);
+  /* ── Semantic ────────────────────────────────────────────────────────────
+     success/warning come in four parts: the text, the dot, the line around a
+     card with an agent, and the tint behind a note. */
+  --color-error:             #B42318;
+  --color-error-hover:       #981B12;
+  --color-error-container:   #FCE4E1;
+  --color-urgent:            #C2352B;
+  --color-success:           #17753D;
+  --color-success-dot:       #2FB463;
+  --color-success-line:      #58C286;
+  --color-success-container: #E2F3E4;
+  --color-warning:           #E09A00;
+  --color-warning-line:      #E7B13C;
+  --color-warning-container: #FFF1CC;
+  --color-warning-on:        #7D5200;
+  --color-warning-ink:       #3D2C06;
+  --color-info:              #1A6FD8;
+  --color-info-container:    #E5EEFC;
   --color-info-on:           #174EA6;
 
-  /* ── Glass effects ───────────────────────────────────────────────────── */
-  --color-glass-surface-bg: rgba(255, 255, 255, 0.72);
-  --color-glass-heavy-bg:   rgba(255, 255, 255, 0.85);
+  /* ── Glass effects (menus) ───────────────────────────────────────────── */
+  --color-glass-surface-bg: rgba(255, 255, 255, 0.86);
+  --color-glass-heavy-bg:   rgba(250, 249, 246, 0.88);
 
-  /* ── Column accents ──────────────────────────────────────────────────── */
-  --color-col-todo:             rgba(26, 26, 46, 0.15);
-  --color-col-in-progress:      #6C60E0;
-  --color-col-done:             #1E8E3E;
-  --color-col-in-progress-pill: rgba(108, 96, 224, 0.10);
-  --color-col-done-pill:        rgba(30, 142, 62, 0.10);
+  /* ── Columns: one dot per state, no background ───────────────────────── */
+  --color-col-todo:             #8B7BE8;
+  --color-col-in-progress:      #4C8DF0;
+  --color-col-review:           #E09A00;
+  --color-col-done:             #3BA55D;
+  --color-col-in-progress-pill: #E5EEFC;
+  --color-col-done-pill:        #E2F3E4;
 
-  /* ── Badge text colors ───────────────────────────────────────────────── */
-  --color-badge-feature-text:   #6C60E0;
-  --color-badge-bug-text:       #D93025;
-  --color-badge-tech-debt-text: #E37400;
-  --color-badge-chore-text:     rgba(26, 26, 46, 0.55);
-  --color-badge-done-text:      #1E8E3E;
+  /* ── Badges: solid tint and its text ─────────────────────────────────── */
+  --color-badge-epic-bg:        #5746E0;
+  --color-badge-feature-bg:     #ECE9FC;
+  --color-badge-feature-text:   #4636C9;
+  --color-badge-bug-bg:         #FCE4E1;
+  --color-badge-bug-text:       #B42318;
+  --color-badge-tech-debt-bg:   #FFF1CC;
+  --color-badge-tech-debt-text: #7D5200;
+  --color-badge-chore-bg:       #ECEAE4;
+  --color-badge-chore-text:     #55534C;
+  --color-badge-done-bg:        #E2F3E4;
+  --color-badge-done-text:      #17753D;
+
+  /* ── Harness marks: a square of its tone with white ink ──────────────── */
+  --color-harness-ink:         #FFFFFF;
+  --color-harness-claude-code: #BC4F25;
+  --color-harness-codex:       #3F4A5C;
+  --color-harness-pi:          #1F6F7A;
+  --color-harness-opencode:    #6448C8;
+  --color-harness-hermes:      #8A5A00;
+  --color-harness-codync:      #237A50;
+  --color-harness-cursor:      #4B5260;
+  --color-harness-gemini:      #2F62C0;
+  --color-harness-other:       #646372;
+
+  /* ── People: a round avatar of one tone with white ink ───────────────── */
+  --color-avatar-1: #B4471F;
+  --color-avatar-2: #A23B72;
+  --color-avatar-3: #5746E0;
+  --color-avatar-4: #2E7D4A;
+  --color-avatar-5: #256F76;
+  --color-avatar-6: #2F62C0;
+  --color-avatar-7: #8A5A00;
+  --color-avatar-8: #5B5A68;
 
   /* ── Agent accent colors ─────────────────────────────────────────────── */
-  --color-agent-architect: #9B5CF6;
-  --color-agent-ux:        #EC4899;
-  --color-agent-dev:       #3B82F6;
-  --color-agent-reviewer:  #F59E0B;
-  --color-agent-qa:        #10B981;
+  --color-agent-architect: #7C4DDB;
+  --color-agent-ux:        #C23A85;
+  --color-agent-dev:       #2F62C0;
+  --color-agent-reviewer:  #8A5A00;
+  --color-agent-qa:        #1F7A57;
 
-  /* ── Terminal colors ─────────────────────────────────────────────────── */
-  --color-terminal-bg:              #FFFFFF;
-  --color-terminal-text:            #1A1A2E;
-  --color-terminal-input-bg:        rgba(0, 0, 0, 0.04);
-  --color-terminal-stderr:          #D93025;
-  --color-terminal-prompt:          #6C60E0;
-  --color-terminal-tab-active:      rgba(0, 0, 0, 0.08);
-  --color-terminal-tab-hover:       rgba(0, 0, 0, 0.04);
-  --color-terminal-tab-close-hover: rgba(0, 0, 0, 0.10);
+  /* ── Browser surfaces ────────────────────────────────────────────────── */
+  --color-selection:  rgba(87, 70, 224, 0.22);
+  --color-scrollbar:  rgba(27, 26, 38, 0.18);
+  --color-scrim:      rgba(27, 26, 38, 0.28);
 
-  /* ── Shadows (light mode) ────────────────────────────────────────────── */
-  --shadow-card:       0 1px 3px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-card-hover: 0 8px 24px rgba(108, 96, 224, 0.12), 0 0 0 1px rgba(108, 96, 224, 0.15);
-  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-lg:         0 12px 32px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-modal:      0 24px 80px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  /* ── Shadows: soft, warm, never violet ───────────────────────────────── */
+  --shadow-card:         0 0 0 1px rgba(27, 26, 38, 0.06), 0 1px 2px rgba(27, 26, 38, 0.05), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  --shadow-card-hover:   0 0 0 1px rgba(27, 26, 38, 0.08), 0 4px 14px -6px rgba(27, 26, 38, 0.25);
+  /* A card an agent holds: a whole line in the colour of its state. */
+  --shadow-card-working: 0 0 0 1.5px var(--color-success-line), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  --shadow-card-waiting: 0 0 0 1.5px var(--color-warning-line), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
+  /* A done card: no paper, only its edge. */
+  --shadow-card-done:    0 0 0 1px var(--color-border);
+  --shadow-segment:      0 1px 2px rgba(27, 26, 38, 0.10);
+  --shadow-sm:           0 1px 2px rgba(27, 26, 38, 0.06);
+  --shadow-md:           0 0 0 1px rgba(27, 26, 38, 0.06), 0 8px 24px -8px rgba(27, 26, 38, 0.18);
+  --shadow-lg:           0 0 0 1px rgba(27, 26, 38, 0.06), 0 16px 40px -12px rgba(27, 26, 38, 0.22);
+  --shadow-modal:        0 0 0 1px rgba(27, 26, 38, 0.06), 0 24px 80px -16px rgba(27, 26, 38, 0.28);
+  --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(27, 26, 38, 0.14);
+
+  /* ── Spacing: what repeats, by name; the rest is the 4px scale (p-4 = 16px) ──
+     «Aire en Papel» (Oscar, 22/12/2026): a card with room inside, and more room
+     between cards than inside them, so that each one reads as one thing. */
+  --spacing-card-x:     1.25rem;   /* 20px: a card's side padding */
+  --spacing-card-y:     1.125rem;  /* 18px: its top and bottom padding */
+  --spacing-card-stack: 0.875rem;  /* 14px between cards; 12px on the phone (below) */
+  /* The page's side margin grows with the screen: 4% of the width, from 32 to 72px; 20px on the
+     phone (below). The header, the spaces, the view bar and the board share it. */
+  --spacing-page:       clamp(2rem, 4vw, 4.5rem);
+  /* Full-width rows (the list) reach 8px past the margin, so their hover shows around the content. */
+  --spacing-page-bleed: calc(var(--spacing-page) - 0.5rem);
+  --spacing-gutter:     2rem;      /* 32px between the board's columns */
+  /* Touch targets (Oscar, 22/12/2026): on a phone a filter row and a column tab are as tall as a
+     thumb, and the filter lists still show five of them whole. Desktop keeps the tighter rows. */
+  --spacing-filter-row:  1.75rem;   /* 28px: a filter row; 44px on the phone (below) */
+  --spacing-col-tab:     2.375rem;  /* 38px: a column tab; 44px on the phone (below) */
+  --spacing-filter-list: 9rem;      /* 144px: five rows of 28px and a sliver of the sixth, which
+                                       hints that the list scrolls; 220px on the phone (below) */
+  /* The size of the zone a finger hits in everything else, not of what is seen: `touch-hit` and
+     `touch-pad-*` (below) leave each control's look, and the layout, as with a mouse. */
+  --spacing-touch:       2.75rem;   /* 44px */
+  /* What is seen: every button of the rows at the top (the header, the spaces, the view bar) is this
+     tall, and as wide when it is only an icon. See barButton.ts. */
+  --spacing-control:     2.25rem;   /* 36px */
 
   /* ── Border radius ───────────────────────────────────────────────────── */
   --radius:       0.25rem;
@@ -118,156 +190,202 @@
   --radius-sm:    8px;
   --radius-md:    12px;
   --radius-lg:    16px;
-  --radius-card:  12px;
-  --radius-modal: 16px;
+  --radius-card:  16px;
+  --radius-note:  10px;
+  --radius-doc:   18px;
+  --radius-modal: 18px;
+  --radius-sheet: 22px;
   --radius-full:  9999px;
 
   /* ── Font families ───────────────────────────────────────────────────── */
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
-  --font-slab: "Roboto Slab", Georgia, serif;
 
-  /* ── Motion duration scale (Trend A) ────────────────────────────────── */
-  --duration-instant: 80ms;
-  --duration-fast:    150ms;
-  --duration-base:    220ms;
-  --duration-slow:    350ms;
-  --duration-slower:  500ms;
-
-  /* ── Transition timing functions ─────────────────────────────────────── */
-  --ease-apple:      cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-default:    cubic-bezier(0.2, 0, 0, 1);
-  --ease-enter:      cubic-bezier(0.0, 0, 0.2, 1);
-  --ease-exit:       cubic-bezier(0.4, 0, 1, 1);
-  --ease-spring:     cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-smooth:     cubic-bezier(0.4, 0, 0.2, 1);
+  /* ── Motion: a few durations and three curves, with no bounce ────────────
+     fast answers the pointer (a press, a hover), base opens things (a menu, a dialog), slow moves
+     them (a card to its place), sheet is the phone's drawer. Closing is quicker than opening.
+     Animate only transform and opacity. Keyboard actions repeated all day (⌘K) do not animate.
+     JS reads these same variables (utils/motion.ts): one source for both. */
+  --duration-fast:  100ms;
+  --duration-base:  160ms;
+  --duration-slow:  220ms;
+  --duration-exit:  120ms;
+  --duration-sheet: 280ms;
+  /* What makes duration-fast and the others exist as classes in Tailwind v4. */
+  --transition-duration-fast:  100ms;
+  --transition-duration-base:  160ms;
+  --transition-duration-slow:  220ms;
+  --transition-duration-exit:  120ms;
+  --transition-duration-sheet: 280ms;
+  /* The lights of the room of a video: slow enough to be seen going down. */
+  --transition-duration-lights: 500ms;
+  /* ease-out for what enters, leaves or answers a press: it moves at once and settles.
+     ease-in-out for what travels on screen. drawer for the sheet (iOS-like). Never ease-in. */
+  --ease-out:      cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out:   cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer:   cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-default:  cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* ── Animation tokens ────────────────────────────────────────────────── */
-  --animate-fade-in-up:       fade-in-up 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-scale-in:         scale-in 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-search-in:        search-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-search-out:       search-out 140ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-backdrop-in:      backdrop-in 180ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-backdrop-out:     backdrop-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-slide-in-bottom:  slide-in-bottom 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-slide-in-right:   slide-in-right 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-slide-out-right:  slide-out-right 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-modal-out:        modal-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-toast-in:         toast-in 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-toast-out:        toast-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-empty-pulse:      empty-pulse 3s ease-in-out infinite;
-  --animate-hover-overlay-in: hover-overlay-in 150ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-loop-pop:         loop-pop 350ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-log-line-in:      log-line-in 80ms linear both;
-  --animate-run-pulse:        run-pulse 2s ease-in-out infinite;
-  --animate-stagger-in:       stagger-in 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-drop-pulse:       drop-pulse 350ms ease-in-out;
-  --animate-tab-slide:        tab-slide 150ms cubic-bezier(0.4, 0, 0.2, 1) both;
-  --animate-panel-in:         slide-in-right 220ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-panel-out:        slide-out-right 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  --animate-panel-back:       slide-in-left 180ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  --animate-detail-in:        slide-in-right 320ms cubic-bezier(0.0, 0, 0.2, 1) both;
-  /* Modal dialog: subtle scale 0.96→1 + fade, no spring bounce */
-  --animate-modal-dialog-in:  modal-dialog-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  /* Tab content: opacity-only fade for smooth tab switching */
-  --animate-tab-content-fade: tab-content-fade 150ms cubic-bezier(0.0, 0, 0.2, 1) both;
+  /* `backwards`, not `both`: once in, they leave no transform behind. A transform kept for good
+     keeps the dialog in a layer of its own, where Chrome draws text grey instead of in colour. */
+  --animate-fade-in-up:  fade-in-up 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-scale-in:    scale-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  /* A menu or a panel: from its trigger (set transform-origin), a little further than a dialog. */
+  --animate-pop-in:      pop-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  /* A tooltip: the first one only (the next opens at once, without it). */
+  --animate-tooltip-in:  pop-in 125ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-modal-out:   modal-out 120ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-backdrop-in: backdrop-in 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-backdrop-out: backdrop-out 120ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-run-pulse:   run-pulse 2s ease-in-out infinite;
+  /* A quicker turn reads as a quicker load. */
+  --animate-spin:        spin 0.75s linear infinite;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   DARK MODE OVERRIDES — Trend A: near-black surfaces, violet accent, rich motion
-   Applied when html.dark class is present on <html>.
+   DARK — «B · Papel» in dark: the same tokens with other values, no rule of its
+   own. On <html> when it is chosen in Settings, and on the room of a video while
+   it plays, whatever was chosen.
 ───────────────────────────────────────────────────────────────────────────── */
 
-html.dark {
+.dark {
   /* Base surfaces */
-  --color-background:        #0A0A0F;
-  --color-surface:           #111118;
-  --color-surface-variant:   rgba(255, 255, 255, 0.05);
-  --color-surface-elevated:  #1A1A24;
-  --color-surface-sunken:    #07070B;
+  --color-background:        #121117;
+  --color-surface:           #1C1B24;
+  --color-surface-variant:   #25242F;
+  --color-surface-elevated:  #34333F;
+  --color-surface-sunken:    #0E0D12;
 
   /* Text */
-  --color-text-primary:    rgba(245, 245, 250, 0.96);
-  --color-text-secondary:  rgba(245, 245, 250, 0.60);
-  --color-text-tertiary:   rgba(245, 245, 250, 0.40);
-  --color-text-disabled:   rgba(245, 245, 250, 0.30);
+  --color-text-primary:    #F3F2F7;
+  --color-text-secondary:  #B5B4C2;
+  --color-text-tertiary:   #9392A1;
+  --color-text-disabled:   rgba(243, 242, 247, 0.30);
 
   /* On-surface */
-  --color-on-surface:            rgba(245, 245, 250, 0.96);
-  --color-on-primary:            #FFFFFF;
-  --color-on-primary-container:  rgba(245, 245, 250, 0.90);
+  --color-on-surface:            #F3F2F7;
+  --color-on-primary:            #121117;
+  --color-on-primary-container:  #B8AEFF;
 
-  /* Primary accent — Indigo-Violet #7C6DFA */
-  --color-primary:           #7C6DFA;
-  --color-primary-hover:     #8B7DFB;
-  --color-primary-active:    #6B5CE7;
-  --color-primary-container: rgba(124, 109, 250, 0.15);
+  /* Primary accent */
+  --color-primary:           #8E80FF;
+  --color-primary-hover:     #9D91FF;
+  --color-primary-active:    #7F70F5;
+  --color-primary-container: rgba(142, 128, 255, 0.18);
 
   /* Secondary */
-  --color-secondary:       rgba(245, 245, 250, 0.60);
-  --color-secondary-hover: rgba(245, 245, 250, 0.80);
+  --color-secondary:       rgba(243, 242, 247, 0.60);
+  --color-secondary-hover: rgba(243, 242, 247, 0.80);
 
   /* Borders */
-  --color-border:          rgba(255, 255, 255, 0.08);
-  --color-border-subtle:   rgba(255, 255, 255, 0.04);
-  --color-border-focus:    #7C6DFA;
-  --color-border-disabled: rgba(255, 255, 255, 0.04);
+  --color-border:          rgba(255, 255, 255, 0.10);
+  --color-border-subtle:   rgba(255, 255, 255, 0.06);
+  --color-border-focus:    #B8AEFF;
+  --color-border-disabled: rgba(255, 255, 255, 0.06);
 
   /* Semantic */
-  --color-error:             #FF5A5F;
-  --color-error-hover:       #E5474C;
-  --color-error-container:   rgba(255, 90, 95, 0.12);
-  --color-success:           #3BD671;
-  --color-success-container: rgba(59, 214, 113, 0.12);
-  --color-warning:           #FFB454;
-  --color-warning-container: rgba(255, 180, 84, 0.12);
-  --color-warning-on:        #FFB454;
-  --color-info:              #55C2FF;
-  --color-info-container:    rgba(85, 194, 255, 0.12);
-  --color-info-on:           #55C2FF;
+  --color-error:             #FF9A8F;
+  --color-error-hover:       #FFB2A9;
+  --color-error-container:   rgba(255, 120, 105, 0.16);
+  --color-urgent:            #C93C32;
+  --color-success:           #74DBA0;
+  --color-success-dot:       #4FCB83;
+  --color-success-line:      #2F9E62;
+  --color-success-container: rgba(79, 203, 131, 0.14);
+  --color-warning:           #F0B03B;
+  --color-warning-line:      #B98522;
+  --color-warning-container: rgba(240, 176, 59, 0.14);
+  --color-warning-on:        #F4C063;
+  --color-warning-ink:       #F7E3B5;
+  --color-info:              #6BA4F7;
+  --color-info-container:    rgba(107, 164, 247, 0.14);
+  --color-info-on:           #9DC2FA;
 
   /* Glass effect backgrounds */
-  --color-glass-surface-bg: rgba(17, 17, 24, 0.82);
-  --color-glass-heavy-bg:   rgba(26, 26, 36, 0.90);
+  --color-glass-surface-bg: rgba(28, 27, 36, 0.90);
+  --color-glass-heavy-bg:   rgba(18, 17, 23, 0.88);
 
-  /* Column accents */
-  --color-col-todo:             rgba(255, 255, 255, 0.10);
-  --color-col-in-progress:      #7C6DFA;
-  --color-col-done:             #3BD671;
-  --color-col-in-progress-pill: rgba(124, 109, 250, 0.12);
-  --color-col-done-pill:        rgba(59, 214, 113, 0.12);
+  /* Columns */
+  --color-col-todo:             #9B8DF5;
+  --color-col-in-progress:      #6BA4F7;
+  --color-col-review:           #F0B03B;
+  --color-col-done:             #4FCB83;
+  --color-col-in-progress-pill: rgba(107, 164, 247, 0.14);
+  --color-col-done-pill:        rgba(79, 203, 131, 0.14);
 
-  /* Badge text colors */
-  --color-badge-feature-text:   #9B8BFF;
-  --color-badge-bug-text:       #FF5A5F;
-  --color-badge-tech-debt-text: #FFB454;
-  --color-badge-chore-text:     rgba(245, 245, 250, 0.50);
-  --color-badge-done-text:      #3BD671;
+  /* Badges */
+  --color-badge-feature-bg:     rgba(142, 128, 255, 0.18);
+  --color-badge-feature-text:   #B8AEFF;
+  --color-badge-bug-bg:         rgba(255, 120, 105, 0.16);
+  --color-badge-bug-text:       #FF9A8F;
+  --color-badge-tech-debt-bg:   rgba(240, 176, 59, 0.14);
+  --color-badge-tech-debt-text: #F4C063;
+  --color-badge-chore-bg:       rgba(255, 255, 255, 0.08);
+  --color-badge-chore-text:     #C0BFCB;
+  --color-badge-done-bg:        rgba(79, 203, 131, 0.14);
+  --color-badge-done-text:      #74DBA0;
 
-  /* Agent accent colors — same in both modes */
+  /* Harness marks */
+  --color-harness-claude-code: #B94E24;
+  --color-harness-codex:       #56637A;
+  --color-harness-pi:          #23808C;
+  --color-harness-opencode:    #7058D0;
+  --color-harness-hermes:      #94650A;
+  --color-harness-codync:      #2A8459;
+  --color-harness-cursor:      #5A6170;
+  --color-harness-gemini:      #3A6CC8;
+  --color-harness-other:       #6E6D7C;
+
+  /* People */
+  --color-avatar-1: #C2522A;
+  --color-avatar-2: #AE4580;
+  --color-avatar-3: #6A5AE8;
+  --color-avatar-4: #348A53;
+  --color-avatar-5: #2A7C84;
+  --color-avatar-6: #3A6CC8;
+  --color-avatar-7: #94650A;
+  --color-avatar-8: #666573;
+
+  /* Agent accent colors */
   --color-agent-architect: #A78BFA;
   --color-agent-ux:        #F472B6;
   --color-agent-dev:       #60A5FA;
   --color-agent-reviewer:  #FBBF24;
   --color-agent-qa:        #34D399;
 
-  /* Shadows — dark mode (violet bloom on hover) */
-  --shadow-card:       0 1px 3px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --shadow-card-hover: 0 8px 24px rgba(124, 109, 250, 0.20), 0 0 0 1px rgba(124, 109, 250, 0.25);
-  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.50);
-  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --shadow-lg:         0 12px 32px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --shadow-modal:      0 24px 80px rgba(0, 0, 0, 0.70), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  /* Browser surfaces */
+  --color-selection:  rgba(142, 128, 255, 0.35);
+  --color-scrollbar:  rgba(255, 255, 255, 0.18);
+  --color-scrim:      rgba(0, 0, 0, 0.55);
 
-  /* Terminal — dark theme */
-  --color-terminal-bg:              #07070B;
-  --color-terminal-text:            #E4E4EB;
-  --color-terminal-input-bg:        rgba(255, 255, 255, 0.06);
-  --color-terminal-stderr:          #FF5A5F;
-  --color-terminal-prompt:          #7C6DFA;
-  --color-terminal-tab-active:      rgba(255, 255, 255, 0.10);
-  --color-terminal-tab-hover:       rgba(255, 255, 255, 0.06);
-  --color-terminal-tab-close-hover: rgba(255, 255, 255, 0.12);
+  /* Shadows: in the dark a card is its edge; the drop shadow would not show */
+  --shadow-card:         0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.40);
+  --shadow-card-hover:   0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px -6px rgba(0, 0, 0, 0.60);
+  --shadow-card-working: 0 0 0 1.5px var(--color-success-line);
+  --shadow-card-waiting: 0 0 0 1.5px var(--color-warning-line);
+  /* The same words as in light: it takes the colour of the edge where it is written. */
+  --shadow-card-done:    0 0 0 1px var(--color-border);
+  --shadow-segment:      none;
+  --shadow-sm:           0 1px 2px rgba(0, 0, 0, 0.50);
+  --shadow-md:           0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.60);
+  --shadow-lg:           0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.70);
+  --shadow-modal:        0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 80px -16px rgba(0, 0, 0, 0.70);
+  --shadow-sheet:        0 -1px 0 var(--color-border), 0 -12px 32px rgba(0, 0, 0, 0.50);
+}
+
+/* The phone: a fixed margin, cards a little closer, and rows and tabs tall enough for a thumb.
+   Unlayered, so that it wins over @theme. */
+@media (width < 40rem) {
+  :root {
+    --spacing-page:        1.25rem;
+    --spacing-card-stack:  0.75rem;
+    --spacing-filter-row:  2.75rem;   /* 44px */
+    --spacing-col-tab:     2.75rem;   /* 44px */
+    --spacing-filter-list: 13.75rem;  /* 220px: five rows of 44px, none cut off */
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -287,24 +405,42 @@ html.dark {
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-text-primary);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Material Symbols Outlined — use font-variation-settings for filled icons */
+  /* Under a finger, the small text sizes are 16px inside a field: Safari on the iPhone zooms in on
+     a focused field with less, and stays zoomed. Never maximum-scale: people must be able to zoom. */
+  @media (pointer: coarse) {
+    input, textarea {
+      --text-xs: var(--text-base);
+      --text-field: var(--text-base);
+      --text-sm: var(--text-base);
+    }
+  }
+
+  /* Native controls (date icon, select lists) follow the theme. */
+  .dark { color-scheme: dark; }
+
+  /* Selection and caret carry the palette too. */
+  ::selection { background-color: var(--color-selection); }
+  input, textarea { caret-color: var(--color-primary); }
+
+  /* The class keeps its old name; the face is Material Symbols Rounded at 500 («B · Papel»).
+     Use font-variation-settings for filled icons. */
   .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-    font-family: 'Material Symbols Outlined';
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    font-family: 'Material Symbols Rounded';
+    font-weight: 400;
     font-style: normal;
     display: inline-block;
     line-height: 1;
     text-transform: none;
-    letter-spacing: normal;
     word-wrap: normal;
     white-space: nowrap;
     direction: ltr;
@@ -337,13 +473,13 @@ html.dark {
   }
 
   *:hover {
-    scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+    scrollbar-color: var(--color-scrollbar) transparent;
   }
   *:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--color-scrollbar);
   }
   *:hover::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.22);
+    background: var(--color-text-tertiary);
   }
 }
 
@@ -352,14 +488,9 @@ html.dark {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @layer utilities {
-  /* iOS safe-area bottom inset for FAB */
-  .bottom-safe-6 {
-    bottom: max(1.5rem, env(safe-area-inset-bottom, 1.5rem));
-  }
-
   /* Filled material icon variant (replaces inline style) */
   .icon-filled {
-    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
   }
 
   /* Tight tracking for body copy */
@@ -397,45 +528,35 @@ html.dark {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @utility h-header {
-  height: 64px;
+  height: 56px;
+}
+
+/* Where the part of the window that useVisibleArea measures begins. Never further down than it
+   fits: with the keyboard open some iPhones have already moved the layer there. */
+@utility top-in-sight {
+  top: clamp(0px, var(--visible-top, 0px), 100% - var(--visible-height, 100%));
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    KEYFRAMES — referenced by --animate-* in @theme
 ───────────────────────────────────────────────────────────────────────────── */
 
-/* Card / element entrance — fade + slight rise */
+/* Entrance of small pieces of a screen */
 @keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(124,109,250,0), 0 0 8px rgba(124,109,250,0.2); }
-  50%       { box-shadow: 0 0 0 3px rgba(124,109,250,0.15), 0 0 20px rgba(124,109,250,0.35); }
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 2s ease-in-out infinite;
-}
-
-/* Modal / popover spring entrance */
+/* Dialogs, menus and search: all of them open the same way */
 @keyframes scale-in {
-  from { opacity: 0; transform: scale(0.93) translateY(6px); }
-  to   { opacity: 1; transform: scale(1)    translateY(0); }
+  from { opacity: 0; transform: scale(0.98); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes modal-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.98); }
 }
 
-/* Command-palette / search modal — drops from slightly above */
-@keyframes search-in {
-  from { opacity: 0; transform: scale(0.97) translateY(-10px); }
-  to   { opacity: 1; transform: scale(1)    translateY(0); }
-}
-@keyframes search-out {
-  from { opacity: 1; transform: scale(1)    translateY(0); }
-  to   { opacity: 0; transform: scale(0.97) translateY(-6px); }
-}
-
-/* Backdrop fade */
 @keyframes backdrop-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -445,264 +566,172 @@ html.dark {
   to   { opacity: 0; }
 }
 
-/* Sheet slide in from bottom */
-@keyframes slide-in-bottom {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Right-side panel slide in */
-@keyframes slide-in-right {
-  from { transform: translateX(100%); }
-  to   { transform: translateX(0); }
-}
-
-/* Right-side panel slide out */
-@keyframes slide-out-right {
-  from { transform: translateX(0); }
-  to   { transform: translateX(100%); }
-}
-
-/* Back navigation: subtle slide from left + fade */
-@keyframes slide-in-left {
-  from { transform: translateX(-20%); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
-}
-
-/* Modal spring close exit */
-@keyframes modal-out {
-  from { opacity: 1; transform: scale(1); }
-  to   { opacity: 0; transform: scale(0.97); }
-}
-
-/* Task detail / MarkdownModal: spring-physics scale+lift entrance */
-@keyframes modal-dialog-in {
-  from { opacity: 0; transform: scale(0.96) translateY(10px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-/* Tab content: opacity-only fade when switching tabs */
-@keyframes tab-content-fade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-/* Toast entrance — slide up + fade */
-@keyframes toast-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
-/* Toast exit — slide down + fade */
-@keyframes toast-out {
-  from { opacity: 1; transform: translateX(-50%) translateY(0); }
-  to   { opacity: 0; transform: translateX(-50%) translateY(8px); }
-}
-
-/* Hover overlay entrance */
-@keyframes hover-overlay-in {
+/* Menus and panels: from the control that opened them */
+@keyframes pop-in {
   from { opacity: 0; transform: scale(0.96); }
   to   { opacity: 1; transform: scale(1); }
 }
 
-/* Loop-inject: new stage node pops in */
-@keyframes loop-pop {
-  0%   { opacity: 0; transform: translateX(12px) scale(0.7); }
-  70%  { transform: translateX(-2px) scale(1.06); }
-  100% { opacity: 1; transform: translateX(0) scale(1); }
-}
-
-/* S-1 / S-2: empty state ambient pulse */
-@keyframes empty-pulse {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50%       { opacity: 0.65; transform: scale(1.05); }
-}
-
-/* S-07: pipeline log line fade-in (instant, 80ms) */
-@keyframes log-line-in {
+/* What reduced motion keeps of the others: the fade, without the travel. */
+@keyframes fade-in {
   from { opacity: 0; }
-  to   { opacity: 1; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
 }
 
-/* S-08: running run status — pulsing dot */
+/* A run is under way */
 @keyframes run-pulse {
   0%, 100% { opacity: 1;   transform: scale(1); }
-  50%       { opacity: 0.4; transform: scale(0.75); }
+  50%      { opacity: 0.4; transform: scale(0.75); }
+}
+@keyframes run-fade {
+  50% { opacity: 0.4; }
 }
 
-/* S-06/S-08: staggered entrance for list items */
-@keyframes stagger-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* Names what changes instead of `all`, which would also animate layout and repaint for it. */
+@utility transition-ui {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale, rotate;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-default);
 }
 
-/* Stagger delay utilities — used in place of inline animation-delay */
-.stagger-delay-0 { animation-delay:   0ms; }
-.stagger-delay-1 { animation-delay:  28ms; }
-.stagger-delay-2 { animation-delay:  56ms; }
-.stagger-delay-3 { animation-delay:  84ms; }
-.stagger-delay-4 { animation-delay: 112ms; }
-.stagger-delay-5 { animation-delay: 140ms; }
-.stagger-delay-6 { animation-delay: 168ms; }
-.stagger-delay-7 { animation-delay: 200ms; }
-
-/* Drag drop-target column border pulse */
-@keyframes drop-pulse {
-  0%, 100% { opacity: 0.6; }
-  50%       { opacity: 1; }
-}
-
-/* Tab indicator slide */
-@keyframes tab-slide {
-  from { opacity: 0; transform: scaleX(0.7); }
-  to   { opacity: 1; transform: scaleX(1); }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   AUTO-TASK FAB — pill button aligned to MD3 design system tokens
-───────────────────────────────────────────────────────────────────────────── */
-
-.autotask-fab {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
-  height: 48px;
-  padding: 0 20px;
-  border-radius: 9999px;
-  background: var(--color-primary);
-  box-shadow: var(--shadow-md);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-on-primary);
-  font-size: 14px;
-  font-weight: 500;
-  font-family: 'Inter', sans-serif;
-  border: none;
-  outline: none;
-  cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1),
-              box-shadow 200ms ease,
-              background 150ms ease;
-}
-
-.autotask-fab:hover {
-  transform: scale(1.04);
-  background: var(--color-primary-hover);
-  box-shadow: var(--shadow-lg);
-}
-
-.autotask-fab:active {
-  transform: scale(0.97);
-}
-
-.autotask-fab:focus-visible {
-  outline: 2px solid var(--color-on-primary);
-  outline-offset: 3px;
-}
-
-/* Mobile: icon-only circle */
-@media (max-width: 599px) {
-  .autotask-fab {
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .autotask-fab__label {
-    display: none;
+/* Anything pressable gives way a little under the finger or the mouse: the interface heard it.
+   It is the control's whole transition (colours, shadow, opacity and the scale): use it instead of
+   transition-colors or transition-ui, not beside them, since only one transition-property wins.
+   Only while pressed: at rest it has no scale, and so no layer of its own (no grey text). */
+@utility press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   XTERM.JS — override hardcoded backgrounds to match design token
-───────────────────────────────────────────────────────────────────────────── */
-
-.xterm .xterm-viewport {
-  background-color: var(--color-terminal-bg) !important;
-  /* Mobile: let the browser own vertical panning of the scrollback so touch
-     scrolling is smooth instead of janky, with iOS momentum. Without this,
-     xterm's own handlers make touch scroll the viewport poorly on phones. */
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
+/* How far a video has got, and the way to move along it: a range whose track is full up to
+   --played, which whoever moves it sets. In the colour of the text around it. */
+@utility seek-bar {
+  appearance: none;
+  background: transparent;
+  touch-action: none;
+  --track-h: 5px;
+  --thumb: 15px;
+  --track: linear-gradient(to right, currentColor var(--played, 0%), color-mix(in srgb, currentColor 40%, transparent) var(--played, 0%));
+  &::-webkit-slider-runnable-track { height: var(--track-h); border-radius: var(--radius-full); background: var(--track); }
+  &::-moz-range-track { height: var(--track-h); border-radius: var(--radius-full); background: var(--track); }
+  &::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((var(--track-h) - var(--thumb)) / 2); border-radius: var(--radius-full); background: currentColor; }
+  &::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: var(--radius-full); background: currentColor; }
 }
 
-.xterm .composition-view {
-  background: var(--color-terminal-bg) !important;
+/* 44px for the thumb is a zone to hit, not a size to see (Oscar, 22/12/2026): growing the box
+   pushed the open card apart on the iPhone. `touch-hit` gives a control an invisible zone of at
+   least --spacing-touch each way, centred on it, out of the layout: what is seen, and where
+   everything sits, does not change. Used as `max-sm:touch-hit`.
+   <select>, <input> and <textarea> draw no pseudo-elements: a text field goes inside a <label>
+   that has the zone (tapping a label focuses its field), and a select uses touch-pad-*.
+   The zone sits under the control's own content (its own layer, z-index -1), so a tap on the
+   field inside a label still lands on the field, where the caret goes. */
+@utility touch-hit {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: var(--touch-hit-top, 50%);
+    left: 50%;
+    width: max(100%, var(--spacing-touch));
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: -50% var(--touch-hit-ty, -50%);
+  }
+}
+
+/* The same, only upwards and downwards: for controls that sit side by side with no gap (the
+   segments of the View switch, a card's row of actions on the board). Each keeps its own width,
+   so that its zone never covers its neighbour; together they fill the row, with no dead space. */
+@utility touch-hit-y {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--spacing-touch));
+    translate: 0 -50%;
+  }
+}
+
+/* The same, growing only towards the end: for a small icon at the end of a row of text (remove a
+   dependency), so that the zone takes the empty side and never the text of its row. */
+@utility touch-hit-end {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: var(--touch-hit-top, 50%);
+    inset-inline-start: 0;
+    width: max(100%, var(--spacing-touch));
+    height: max(100%, var(--touch-hit-h, var(--spacing-touch)));
+    translate: 0 var(--touch-hit-ty, -50%);
+  }
+}
+
+/* Where the zone may grow in height, with touch-hit or touch-hit-end, when the text beside the control
+   is not its own (a tap there must not act on it): only upwards (its bottom on the control's), only
+   downwards, or no taller than 24px. A zone cut short by a neighbour is fine; one over another's text is not. */
+/* The variables are not registered with @property inherits:false: the ::after reads them by
+   inheritance from its control. Nothing that has a zone sits inside another that has one. */
+@utility touch-hit-up {
+  --touch-hit-top: 100%;
+  --touch-hit-ty: -100%;
+}
+@utility touch-hit-down {
+  --touch-hit-top: 0%;
+  --touch-hit-ty: 0%;
+}
+@utility touch-hit-flat {
+  --touch-hit-h: 1.5rem; /* 24px: the least a target may measure (WCAG 2.5.8) */
+}
+
+/* The same for a select whose visible height is the value (`pointer-coarse:touch-pad-8` for a 32px pill,
+   `touch-pad-[21px]`): a transparent border takes it to --spacing-touch, the background stays
+   inside it, and a negative margin gives the space back, so the row keeps its height. */
+@utility touch-pad-* {
+  --touch-seen: --spacing(--value(number));
+  --touch-seen: --value([length]);
+  height: var(--spacing-touch);
+  min-height: 0;
+  border-block: calc((var(--spacing-touch) - var(--touch-seen)) / 2) solid transparent;
+  margin-block: calc((var(--touch-seen) - var(--spacing-touch)) / 2);
+  background-clip: padding-box;
+  --tw-ring-inset: inset; /* the focus ring goes around what is seen, not around the zone */
+}
+
+/* A filled pill with touch-pad and no side border (the type chip): its background stops at the
+   padding box, so the outer corners must be taller than wide for the inner ones to stay round. */
+@utility rounded-touch-pill {
+  border-radius: calc(var(--touch-seen) / 2) / calc(var(--spacing-touch) / 2);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   ACCESSIBILITY — reduce motion
+   REDUCED MOTION — fewer and gentler, not none. What travels or scales stops
+   travelling; what fades in or out still fades, so that something appearing or
+   leaving is still seen to. Unlayered: it wins over every utility.
 ───────────────────────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up, .animate-scale-in, .animate-pop-in, .animate-tooltip-in { animation-name: fade-in; }
+  .animate-modal-out { animation-name: fade-out; }
+  .animate-run-pulse { animation-name: run-fade; }
+  /* No transition moves or scales anything: hover lifts, presses, chevrons, the toast's drop. */
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   FOLIO — shared-element morph for the "New Page" button
-   The same button lives in the panel header (chapter index) and in the page-list
-   sub-header. Giving both instances the same view-transition-name lets the View
-   Transitions API glide it between the two positions instead of pop in/out. The
-   JS side (FolioScreen) only starts a transition when motion is allowed.
-───────────────────────────────────────────────────────────────────────────── */
-.folio-newpage-shared { view-transition-name: folio-new-page; }
-
-/* Only the New Page button glides; the rest of the panel content swaps instantly
-   (no full-page cross-fade). */
-::view-transition-group(root) { animation: none; }
-
-::view-transition-group(folio-new-page) {
-  animation-duration: 260ms;
-  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   SIDE PANELS — responsive shell (terminal, runs, config, agent-settings, folio)
-   Desktop: fixed-width resizable asides in a flex row next to the board.
-   Mobile (<640px): a fixed-width aside would be pushed off-screen by the board,
-   so each becomes a full-screen overlay. The app store enforces one-open-at-a-time
-   on mobile so overlays never stack. The resize grip is meaningless full-screen,
-   so it is hidden. `!important` on width overrides the per-panel w-[var(--panel-w)].
-───────────────────────────────────────────────────────────────────────────── */
-/* When the board + open side panels would overflow a medium viewport, let the
-   panels shrink to fit (their content reflows) instead of the rightmost panel
-   being clipped off the edge — the panel row is overflow-hidden, and the panels
-   are otherwise shrink-0. min-width:0 lets a flex item shrink below its content;
-   flex-shrink:1 overrides the per-panel `shrink-0`. The flex board (flex-1,
-   basis 0) still absorbs/releases space first, so panels only shrink once the
-   board is squeezed to nothing. (Below 640px the overlay rule above takes over.) */
-.panel-shell { min-width: 20rem; flex-shrink: 1; }
-
-@media (max-width: 639px) {
-  .panel-shell {
-    position: fixed;
-    inset: 0;
-    width: 100% !important;
-    /* Full-screen takeover: must sit ABOVE the sticky app header (z-[100]) so the
-       panel's own header + close button aren't covered by the Prism bar / menu.
-       Matches the header dropdown tier; only one panel is open at a time. */
-    z-index: 110;
-    border-left: 0;
-  }
-  .panel-resize-handle { display: none; }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   REDUCED MOTION — respect the OS-level "reduce motion" preference.
-   Collapses all durations/animations to near-instant instead of disabling them
-   outright, so state changes (open/close, tab switches) still complete without
-   relying on transitionend/animationend listeners that assume nonzero duration.
-───────────────────────────────────────────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow, opacity !important;
     scroll-behavior: auto !important;
   }
+  .press:active { scale: none; }
 }

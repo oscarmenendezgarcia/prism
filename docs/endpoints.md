@@ -8,21 +8,63 @@
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/spaces` | List all spaces |
-| POST | `/spaces` | Create a space `{ name, workingDirectory?, pipeline? }` |
-| PUT | `/spaces/:id` | Rename/update a space `{ name?, workingDirectory?, pipeline? }` |
+| POST | `/spaces` | Create a space `{ name, key?, workingDirectory? }` |
+| GET | `/spaces/:id` | Get a space |
+| PUT | `/spaces/:id` | Rename/update a space `{ name?, key?, workingDirectory?, pinned?, pinnedRank? }` |
 | DELETE | `/spaces/:id` | Delete a space and all its tasks |
 
 ## Tasks (space-scoped)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/spaces/:spaceId/tasks` | List tasks. Params: `?column=`, `?assigned=`, `?limit=` (default 50, max 200), `?cursor=` |
-| POST | `/spaces/:spaceId/tasks` | Create task `{ title, type, description?, assigned?, attachments?, dependsOn? }` |
+| GET | `/spaces/:spaceId/board` | What the board shows: `{ columns: { [statusId]: { tasks, total, rankBefore?, rankAfter? } }, epics }`. The first 100 cards of a column, the last 50 of a done one, in rank order. Params: `?limits=<statusId>:<n>,...` (max 2000), the filters of `/issues`, `?include=<id>,...` (max 20: cards to bring past the limit of their column, not added to `total`), `?totals=1` (just `{ totals: { [statusId]: n } }`). Cards carry `epic`, `parentKey`, `progress`, `lastActivityAt` and at most 400 characters of description (`descriptionTruncated`), and no comments. Answers with an `ETag`, and 304 to an `If-None-Match` that still holds |
+| GET | `/spaces/:spaceId/issues` | A page of the issues that match: `{ tasks, total }`, with what a card carries and without descriptions. Filters, any of the values of a field, and fields together: `?status=`, `?assignee=`, `?type=`, `?priority=`, `?epic=`, `?label=`, repeated for several (an empty `assignee` or `epic` means none; an epic holds itself, its issues and their sub-tasks); `?due=overdue\|week\|none` with `?today=YYYY-MM-DD` for the day of whoever asks; `?idleDays=N` (1 to 365: open issues, epics apart, where nothing has happened for N days of 24 hours, counted from their `lastActivityAt`: the last change, claim, progress, block or delivery by a person or an agent, or the last comment; not what Prism does on its own, such as ending a claim, nor the place in the column); `?q=` (title or key); of agents `?claimable=1` (an agent could take it now: to do, `agentsAllowed`, no live claim, nothing open it waits for, not an epic; asked with an agent token, not assigned to another harness), `?waiting=1` (an agent waits for an answer nobody gave yet), `?harness=` (working on it now, or delivered it) and `?workingFor=<member id>` (working on it now), the last two repeated for several. `?sort=key\|title\|status\|priority\|assignee\|type\|epic\|estimate\|due\|updated\|created`, `?dir=asc\|desc` (default `key`, `desc`; no value goes last), `?offset=`, `?limit=` (default 100, max 200). `ETag` and 304 as the board. `?fields=id` gives `{ ids, total }` of the first 500 |
+| GET | `/spaces/:spaceId/issues/labels` | The labels in use: `{ labels }` |
+| PATCH | `/spaces/:spaceId/tasks/bulk` | Change up to 500 issues, all or none, each with its history: `{ ids, changes: { statusId?, assigned?, priority?, addLabels?, removeLabels? } }`, where an empty `assigned` unassigns. Answers `{ updated }`, those that changed. What stops one stops them all and says which: 404 with `missing`, the ids that are not there; 400; or 409 `TASK_RUN_ACTIVE` |
+| GET | `/spaces/:spaceId/filters` | The saved filters someone can use, their own and the team's: `{ filters: [{ id, name, shared, filters, mine, canChange }] }` |
+| POST | `/spaces/:spaceId/filters` | Save a filter `{ name, filters, shared? }`, where `filters` has the fields of `/issues` as lists, and `due` and `q`. Up to 100 per person and space. `shared` needs a member. 409 `NAME_TAKEN` if they already have one with that name |
+| PUT | `/spaces/:spaceId/filters/:id` | Change `{ name?, filters?, shared? }`. Only whoever made it; an admin can rename one the team sees |
+| DELETE | `/spaces/:spaceId/filters/:id` | Delete it: whoever made it, or an admin if the team sees it |
+| GET | `/spaces/:spaceId/tasks` | List issues grouped by status id. Params: `?status=` (or `?column=`), `?category=todo\|in-progress\|done`, `?assigned=`, `?limit=` (default 50, max 200), `?cursor=` |
+| GET | `/spaces/:spaceId/tasks?parent=<id>` | The issues under one, without descriptions: `{ tasks, done, total }`. `?limit=` (default 200, max 1000) |
+| GET | `/spaces/:spaceId/tasks?ids=<id>,<id>` | Issues by id, in any column: `{ tasks, total }` (max 100) |
+| POST | `/spaces/:spaceId/tasks` | Create issue `{ title, type, statusId?, priority?, labels?, parentId?, dueDate?, estimate?, description?, assigned?, attachments?, dependsOn? }`. `type` may be `epic`. `assigned` is a person on the team or a harness by id or name (`codex`, «Claude Code»), kept as the board names it («Codex»): only an agent of that harness can claim it. «Other» is not assignable. Starts in the first to-do status |
 | DELETE | `/spaces/:spaceId/tasks` | Clear all tasks in space |
-| GET | `/spaces/:spaceId/tasks/:id` | Get single task |
-| PATCH | `/spaces/:spaceId/tasks/:id` | Update task fields |
-| PUT | `/spaces/:spaceId/tasks/:id/move` | Move task `{ to: "todo|in-progress|done" }` |
+| GET | `/spaces/:spaceId/tasks/:id` | Get an issue, with its `children` and its `results [{ id, name }]`, the documents it produced, when it has any. Every route here takes the key (`WEB-142`) in place of the id |
+| GET | `/spaces/:spaceId/tasks/:id?view=panel` | The whole issue with its `isBlocked`, `blockedByCount` and `parent`, no attachment content and no `children`. `ETag` and 304 as the board |
+| GET | `/spaces/:spaceId/tasks/:id/history` | What changed, newest first: `{ history: [{ id, actor, field, oldValue, newValue, createdAt, actorMeta, actorKind, memberId, harness, model, requestId, trusted, correctsId }] }`. `actorMeta` is `{ harness, harnessLabel, member: { id, name }, model, label }` when an agent did it, else null. `actorKind` is `member`, `agent`, `command_bar` or `system` (Prism on its own), from the session or token, never from the request: `X-Prism-Actor` does not change it. `model` is the one the agent claimed with. `requestId` is what the client sent in `X-Prism-Request-Id` (letters, digits, `-`, `_`, up to 64), to group the acts of one order. `trusted` is false on a server without accounts, where `memberId` is null. `correctsId` is the id of the change of an agent or the command bar that this one, by a person, corrects (fields of content only, not the status). Agent events: `claimed`, `progress`, `blocked`, `released`, `expired`, `submitted`. Of whom it waits for: `review-asked` (`newValue`, the reviewer), `approved`, `returned` and `answered` (`oldValue`, whose work or question it was; `newValue`, the text), `review-dropped` (`oldValue`, the reviewer: it was moved elsewhere). `blocked` has in `oldValue` whom it waits for |
+| GET | `/history/corrections` | Admins only. Each correction by a person of what an agent or the command bar set, across spaces, as JSON Lines (`application/x-ndjson`): `{ taskId, spaceId, field, proposal: { value, actorKind, harness, model, requestId, at }, correction: { value, memberId, at } }`. Only rows that are `trusted` |
+| GET | `/issues/:key` | Find an issue by key in any space. Old keys keep working |
+| GET | `/tasks/search?q=&limit=` | Issues of every space with all the words of `q`, best match first, or the one with that key or id: `{ query, count, results: [{ task, spaceId, spaceName, column }] }`. `limit` 1–50, default 20. An agent token for some spaces gets only what is in them |
+| GET | `/worker-harnesses` | The harnesses an agent token can be made for: `{ harnesses: [{ id, label }], executor }` (`claude-code`, `codex`, `opencode`, `pi`, `hermes`, `codync`, `cursor`, `gemini`, those added with `PRISM_HARNESSES="aider:Aider,goose:Goose"`, and `other` last); `executor` is whether this server runs agents itself (`PRISM_EXECUTOR=1`). Not `/harnesses`, which is about the CLIs Prism runs |
+| GET | `/agent-instructions` | The rules every agent follows when it works with Prism (card first, more work on a delivered card, links between cards, claim, progress, block with a reason, deliver with a PR or without, who approves, one summary, feedback; and the three of artifacts): `{ text }`, Markdown. The same text the MCP server gives in the `instructions` of `initialize`. The source is `src/agent-instructions.md`; what `<DATA_DIR>/agent-instructions.md` holds goes after it, under «On this Prism», read on every call. Anyone signed in, any agent token whatever its spaces, and the token of a run. When that file cannot be read, the rules go out without it and the server logs why. Claude Code cuts a server's instructions at 4,096 characters: keep what the installation adds short |
+| GET | `/command-bar/tools` | What the ⌘K bar's model may call: `{ version, tools }`, `tools` in OpenAI's `tools` format, cut to the fields of [the contract](command-bar-contract.md). `version` is the short sha256 of `tools`. Whether or not a model is set |
+| GET | `/command-bar` | Whether the ⌘K bar has a model on this server: `{ model }`. Anyone signed in |
+| POST | `/command-bar/interpret` | `{ spaceId, text, taskId? }` → what the ⌘K bar's model (`prism-2b`) suggests for the phrase, **without running it**: `{ id, result, action, issue, confidence, question?, reason?, problem?, latencyMs }`. `result` is `ok` (then `action` is `{ tool, args }`, a tool of the contract with `spaceId` set), `invalid`, `unresolved` (a task, person or status the space does not have, in `problem`; when several tasks match, the one chosen goes back in `taskId`), `clarify` (with `question`) or `none`. Every call is logged. 404 `COMMAND_BAR_MODEL_OFF` unless `PRISM_COMMAND_BAR_MODEL_URL` is set; 504 `COMMAND_BAR_MODEL_TIMEOUT`, 502 `COMMAND_BAR_MODEL_ERROR`. Members and admins; no agent tokens. See [the contract](command-bar-contract.md#interpretar) |
+| POST | `/command-bar/interpret/:id/verdict` | `{ verdict }`: `rejected`; for a search, also `accepted` or `edited`. 409 `NO_SUGGESTION` unless `result` was `ok`, `PROPOSAL_USED` if it has a verdict, `PROPOSAL_NOT_RUN` for accepting a change, which is done with the header below. Its author or an admin |
+| — | `X-Prism-Proposal: <id>` | Header that accepts a suggestion of the ⌘K bar, on the route that carries it out. Runs once, only if the request is what was suggested to that person (a new issue may be corrected first), and is recorded as `actorKind: command_bar`. 404 `PROPOSAL_NOT_FOUND`; 409 `PROPOSAL_MISMATCH`, `PROPOSAL_USED`, or `PROPOSAL_STALE` if the issue has changed since |
+| PUT | `/spaces/:spaceId/statuses` | Replace the statuses `{ statuses: [{ id?, name, category }], moves?: { removedId: targetId } }`. No id means new. 409 `STATUS_IN_USE` if a removed status has issues and no destination |
+| PUT | `/spaces/:spaceId/tasks/:id` | Update fields. `parentId`, `dueDate` and `estimate` take null to clear; `labels` takes [] |
+| PATCH | `/spaces/:spaceId/tasks/rank` | Re-rank at once: `{ updates: [{ id, rank }] }`, or `{ rebalance: { id, overId, insertBefore } }` to place a card next to another and spread out its whole column |
+| PUT | `/spaces/:spaceId/tasks/:id/move` | Move to a status of the space `{ to: "<status id>" }`. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | DELETE | `/spaces/:spaceId/tasks/:id` | Delete task |
+| POST | `/spaces/:spaceId/tasks/:id/claim` | An agent takes the issue `{ model?, branch? }`: moves it to In progress, assigns it to the member if nobody has it, and holds it for 30 minutes. Any call of that token renews it, and every other claim the token holds, whatever the call is about: an agent busy on one issue keeps the rest. Without one for 30 minutes the claim expires, unless it is blocked: the issue goes back to the first to-do status, unassigned if the claim had assigned it, and the history says `expired` once. An issue already done or in review stays where it is, with its assignee. Answers the issue. 409 `CLAIMED` with `error.worker` if another has it (the same agent claiming again renews; see below what makes it the same); 409 `NOT_CLAIMABLE` if it is done or in review, an epic, waits for issues that are not done, or has `agentsAllowed: false`, is assigned to another harness («This issue is for Codex.»), or was sent back to another agent. An issue assigned to a harness stays so while claimed. 403 `AGENT_TOKEN_REQUIRED` without an agent token. These claim routes answer 404 `TASK_NOT_FOUND`, and change nothing, when the issue is not in `:spaceId` |
+| POST | `/spaces/:spaceId/tasks/:id/progress` | `{ text }`: a `note` comment from the member, with the worker, and state `working`: after a block, the agent works again and `blockReason` is null. The worker's `lastProgress` becomes `{ text, at }` (text cut to 500 characters) |
+| POST | `/spaces/:spaceId/tasks/:id/block` | `{ reason, waitsFor? }`: `reason` (required text) is the question, and `waitsFor` the name of the member who has to answer; without it, any person. Calling it again asks another question: each stays until it has its answer, and the same words again are the same question, for whom it names now. With `waitsFor: "process"` it waits for something to finish and asks nobody: `reason` says what. A question is kept as a `question` comment, a process is not. State `blocked`, and the issue has `waitingFor` (below). Nobody is notified. A blocked claim does not expire; a member or an admin can still release it |
+| POST | `/spaces/:spaceId/tasks/:id/submit` | `{ prUrl?, summary?, reviewer? }`, `prUrl` or `summary` at least. With `prUrl` (http or https): saves it and moves to In review if the space has it. Without it, `summary` is required (400 `VALIDATION_ERROR`) and the issue moves to the first done status. Either way `summary` is kept as a note, the claim ends and the issue keeps `lastWorker` `{ …worker, branch?, claimedAt, submittedAt, pr?: { url, number? } }`. With `reviewer` (the name of a member) it goes to In review, and waits there for them; a space without a review status leaves it in progress. Once someone was asked and has not approved it, an agent cannot finish the issue without them, whether it moved it out of review or it was sent back: without `reviewer`, with a PR or not, it goes to the same one, and with another it is 409 `REVIEWER_KEPT` and nothing is done. An agent that may give that review itself can. A person may call this too, also to give the review to someone else, with `reviewer`, for an issue no agent holds. A name nobody has, or of someone who cannot write in the space, is 400 `UNKNOWN_TEAMMATE` with the ones there are, and nothing is done; the same for `waitsFor` |
+| POST | `/spaces/:spaceId/tasks/:id/answer` | `{ approved?, text?, questionId? }`: answer what the issue waits for. A review needs `approved`: true moves it to done; false needs `text`, what has to change, and moves it to do. A question needs `text`, and `questionId` when several are for whoever answers (409 `WHICH_QUESTION` says which); its agent goes on once all have their answer. The text is kept as a note, or as the `answer` comment of the question (`parentId`). Whoever it waits for may answer, and an admin for anyone; an agent never for its own member (403 `OWN_WORK`), others 403 `NOT_YOURS_TO_ANSWER`. 409 `NOT_WAITING` if it waits for no answer |
+| GET | `/waiting` | All that waits for whoever calls, in every space they (or their token) reach, the longest wait first; not what is for another agent of the same member, and, for a person, what is for an agent of theirs only when it did not pick it up in 30 minutes: `{ total, waiting: [{ id, key, title, spaceId, spaceName, kind, member, from, text, since, questionId?, question? }] }`. `?limit=` |
+| DELETE | `/spaces/:spaceId/tasks/:id/claim` | Let go `{ reason? }`: the agent that holds it, or a member or an admin. The issue goes to the first to-do status, unless it is done. A person also frees with it an issue sent back to an agent, for any other to take |
+| POST | `/spaces/:spaceId/tasks/:id/comments` | Add a comment `{ text, type: 'note', parentId? }`. `text` (required, at most 5000 characters) and `type` (required, and only `note`: 400 `VALIDATION_ERROR` without it, or for `question` or `answer`, which are made with `/block` and `/answer`); `parentId` answers another comment of the issue (400 `PARENT_COMMENT_NOT_FOUND`). With accounts, signed by the session or the token, never the body. 201 with the comment `{ id, author, authorId, text, type, worker?, parentId?, resolved, createdAt }` (`worker` when an agent token wrote it); 400 `COMMENT_LIMIT_EXCEEDED` past 200. Comments are read with the issue (`GET …/tasks/:id`, `comments`) |
+| PATCH | `/spaces/:spaceId/tasks/:id/comments/:commentId` | Change a comment: at least one of `text`, `type` (`note`), `resolved` (boolean). The words (`text`, `type`) only its author or an admin: 403 otherwise. Anyone who can write may resolve it, except an agent (403). 404 `COMMENT_NOT_FOUND`. 200 with the comment |
+
+An issue carries `agentsAllowed` (default true, settable on create and update by people), `prUrl`, `lastWorker` and `worker`: `{ harness, harnessLabel, member: { id, name }, model, label, state: working|blocked, blockReason, branch, claimedAt, lastSeenAt, expiresAt, lastProgress: { text, at } | null }`, null when nobody is on it or the claim expired. Moving the issue to a done status, one by one or in bulk, ends the claim, and nothing brings the issue back: if the agent that holds it moved it, it handed it in (`lastWorker` is kept and the history says `submitted`, with no address). If someone else moves it to a done or to-do status, the history says `released`, by whoever moved it (with their `actorMeta`), with `newValue` `moved`. 
+
+An issue that waits for someone has `waitingFor`: `{ kind, member: { id, name, agent } | null, from: { id, name, agent }, text, since, questionId?, question?, questions? }`. `questions` is all the agent asked since it last went on, `[{ id, member, text, since, answer: { text, by } | null }]`: `kind` is `question` while any has no answer, and `member`, `text` and `since` are of the one that has waited longest. `GET /waiting` gives each question apart. `questionId` is the comment that asks, of a question and of its answer; `question`, what was asked, comes with the answer. `member` has the turn and `from` passed it on. `agent` is which agent of that member, `{ harness, harnessLabel, label, name }`, or null for a person: `name` is the harness, or the label when the member has several agents from it. `kind` is `review`, `question` (`member` null: any person), `process` (`member` null: something has to finish; it is in nobody's `/waiting`, though a person may answer it), `answered` (the agent can go on) or `returned` (the work was sent back). An answer turns it round, to whoever asked. To an agent, it is for that agent alone: the others of its member are not told, and an issue sent back is not `claimable` for any other nor may they claim, move or assign it (409 `SENT_BACK`). `member.agent.turn` then says `expected`, `late` (30 minutes without picking it up: its member is told) or `gone` (it has no valid token for the space: its member and all their agents are told, and any agent may take it). A person frees it before with `DELETE …/claim`, or by assigning it to someone else. A review ends when the issue is moved: to done, one by one or in bulk, it is an approval, so only whoever may answer can (409 `REVIEW_PENDING`); elsewhere the history says `review-dropped`. If a person moved it, nobody has to review it any more; if an agent did, the review is still due, and no agent but the reviewer's moves it to done (409 `REVIEW_PENDING`). A question or a process ends with the claim or when the agent goes on, and the comment that asked stays, `resolved` like one with its answer; `returned`, when someone takes the issue. An issue in review or blocked does not expire.
+
+An agent is its member, its harness and its label, not its token: another token like it is the same agent, and goes on with its questions, their answers and what was sent back to it. Deleting the old token passes its blocked claims to the new one; without a new one yet, they end. Two agents of a member from the same harness are told apart by their labels.
+
+A server without accounts (tests) takes `harness` and `label` from the body of these calls, `other` if none.
 | PUT | `/spaces/:spaceId/tasks/:id/attachments` | Replace attachments array entirely (empty array clears all) |
 | PATCH | `/spaces/:spaceId/tasks/:id/attachments` | Merge attachments by name (upsert in place, keep unlisted) |
 | GET | `/spaces/:spaceId/tasks/:id/attachments/:index` | Get attachment content |
@@ -83,8 +125,7 @@ create and update, and validated at the boundary:
 - `blockedByCount` — how many are still unfinished
 
 Deleting a task scrubs its id out of every other task's `dependsOn` in the same transaction, so
-no dangling reference survives. **`POST /runs` refuses a blocked task with 409 `TASK_BLOCKED`**;
-that check sits at the single entry point shared by the UI, MCP and REST.
+no dangling reference survives. An agent cannot claim a blocked issue: 409 `NOT_CLAIMABLE`.
 
 ### GET /tasks response shape
 
@@ -98,43 +139,41 @@ that check sits at the single entry point shared by the UI, MCP and REST.
 }
 ```
 
-## Activity
+## Artifacts
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/spaces/:spaceId/activity` | Space activity feed |
-| GET | `/activity` | Global activity feed |
+Documents of a space. They never change; the bytes live in the database (5 MB each, or 200 MB for a video; 2000 MB per space by default, `PRISM_ARTIFACTS_SPACE_MB` changes it, and 2000 documents per space, `PRISM_ARTIFACTS_SPACE_COUNT` changes that). The kind comes from the name: .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp, .pdf, .mp4, .mov, .webm. A video also has to be one: with a picture, in the container its name says (.mp4 and .mov are the same for this) and, as MP4 or MOV, not cut short. Prism does not convert it: one that a browser cannot play, such as the HEVC of an iPhone in some, is offered there as a download. To upload one without holding it in memory: `curl -T launch.mp4 -X POST -H "Authorization: Bearer …" "…/artifacts?name=launch.mp4&taskId=WEB-142&as=result"`.
 
-Params: `?type=`, `?limit=` (default 20, max 200), `?from=`, `?to=`, `?cursor=`
+| Method | Path | Who | Notes |
+|--------|------|-----|-------|
+| GET | `/spaces/:spaceId/artifacts[?taskId=]` | viewer | The last version of each document, the newest 1000, without bytes, with `used`, `quota` and `truncated` (there are older ones the list left out). Each says how it is linked: `cards { done, total, statuses: [{ statusId, category, n }] }` for the tasks that came from it, `producer { id, key, title, category, statusId }` or null for the task that made it, and `canDelete`: whether who asks may delete its document. With `taskId`, the results of that task: of each document, the last version it made. `ETag` and 304 as the board |
+| POST | `/spaces/:spaceId/artifacts?name=&taskId=&as=source\|result&replaces=` | member, agent token | The body is the file. `201` new, `200` the same bytes were already there. `replaces` is the id of the artifact this is the next version of, which must be the last of its document: `409 VERSION_CONFLICT` says which one is. Bytes uploaded before on their own become the next version when sent again with it. `sameName` lists other documents with that name; `alreadyResultOf` says whose result those bytes already are, when another task produced them. `413`, `415`, `507 QUOTA_EXCEEDED`. The size, and the room in the space and on the disk (64 MB stay free), are checked as soon as `Content-Length` says it |
+| GET | `/spaces/:spaceId/artifacts/:id` | viewer | Its metadata; `versions [{ id, name, version, createdBy, createdAt, producer }]`, the last one first, each with the task that made it or null; `cards { tasks, done, total }`, the tasks that came from any of them by number, each with `assigned` and the `results` it produced; and `producer`, the task that made it (with whom it waits for in `waitingFor`, or null, its `results` and its `source { id, name, mime, size, done, total }`), or null; and `canDelete`, as in the list. `ETag` and 304 as the board |
+| GET | `/spaces/:spaceId/artifacts/:id/content` | viewer | The bytes, or the part a `Range` header asks for (`206`; one range, `416` past the end), always as an attachment, whatever the browser says it asks for: over plain http it says nothing (no `Sec-Fetch-Dest`). An `<img>` or a `<video>` shows them all the same; an HTML document is shown only by Prism's viewer, which reads it from here and puts it in a frame without Prism's origin and with no fetching (it can still navigate itself). With `Content-Security-Policy: sandbox; default-src 'none'…`, `frame-ancestors 'none'`, `nosniff`, `no-referrer`, `no-store` |
+| GET | `/spaces/:spaceId/artifacts/:id/text?offset=&limit=&raw=1` | viewer | Text by pages for agents, with `version` and `replacedBy`; HTML as its words unless `raw=1`. `415 NOT_TEXT` for images, videos and PDFs, with where their bytes are |
+| GET | `/spaces/:spaceId/artifacts/:id/picture` | viewer | The frame a video is known by, a JPEG, when its `picture` is not null; `404` if it has none. With `ETag`. |
+| PUT | `/spaces/:spaceId/artifacts/:id/picture?seconds=` | member, signed in | Gives a video that frame: a JPEG of up to 200 KB and 1280 pixels a side, as the browser that uploads it or has it open does. `seconds` is how long the video lasts. `201` given; `200` it had one, which stays. Never with a token. Prism cannot open the video, so it cannot tell whether that is a frame of it: it keeps who gave it. Pictures are apart from the room of the space. |
+| DELETE | `/spaces/:spaceId/artifacts/:id[?versions=all]` | member | What one uploaded; an admin, anything. `403 FORBIDDEN` if someone else uploaded some of what would go. That version, or with `versions=all` the whole document, given the id of its last version: `409 VERSION_CONFLICT` if there is a newer one. All or nothing: `{ deleted, versions }`, with how many went. `409 ARTIFACT_IN_USE` while a task comes from what would go, with the keys of those tasks. Only signed in: no token may, of an agent or personal, not even an admin's. What an agent uploads is of its member, who can delete it |
 
-## Pipeline runs
+A task has `sourceArtifactId` (settable on create and update; `null` unlinks) and, when set, `source { id, name, mime, size, version, replacedBy }`; `resultCount`, how many documents it produced, when any. A task keeps the version it came from. With a video among what it produced, `cover { artifactId, width, height, seconds }` is the picture of one, in its last version.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/runs` | Start pipeline `{ spaceId, taskId, stages? }`. **409 `TASK_BLOCKED`** when the task has unfinished dependencies |
-| GET | `/runs/:runId` | Get run status |
-| GET | `/runs/:runId/stages/:n/log` | Stream stage log |
-| DELETE | `/runs/:runId` | Abort/delete run |
+Every artifact has `picture { width, height, seconds }`, null unless it is a video that was given one (`seconds` is null for a recording that does not say it), and `documentId`, the same for all the versions of a document, `version` (from 1) and `replacedBy`: the last version of its document, or null when it is that one. Deleting the last version leaves the one before as the last. Linking, unlinking and results, also when they are deleted, go to the history of the task (`sourceArtifactId`, `artifact`).
 
-## Config
+## Agent executor (off by default in 2.0)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/config/files[?spaceId=]` | List editable config files. If `spaceId` is provided, also includes `<workingDirectory>/CLAUDE.md` and `<workingDirectory>/.claude/agents/*.md` from the space's project dir. |
-| GET | `/config/files/:fileId[?spaceId=]` | Read file content |
-| PUT | `/config/files/:fileId[?spaceId=]` | Write file content |
+Prism running agent CLIs itself. Off unless the server starts with `PRISM_EXECUTOR=1`. When it is off, these routes answer 404 `EXECUTOR_DISABLED`. It goes in 2.1: agents take issues themselves (`/claim`, above).
 
-### Config file scopes
-
-| Scope | Source |
-|-------|--------|
-| `global` | `~/.claude/*.md` |
-| `agent` | `~/.claude/agents/*.md` |
-| `project` | `./CLAUDE.md` (Prism's own project dir) |
-| `space-project` | `<space.workingDirectory>/CLAUDE.md` |
-| `space-agent` | `<space.workingDirectory>/.claude/agents/*.md` |
+| Method | Path |
+|--------|------|
+| POST | `/spaces/:spaceId/tasks/:id/run`, `/request-changes`, `/close`, `/pr` |
+| GET | `/spaces/:spaceId/task-runs` |
+| GET | `/runs/:runId/diff`, `/runs/:runId/log` |
+| POST | `/runs/:runId/stop`, `/runs/:runId/resume` |
+| PUT | `/spaces/:spaceId/agents`, `/spaces/:spaceId/hooks` |
+| GET | `/harnesses` |
 
 ## Harnesses
+
+Part of the executor: 404 `EXECUTOR_DISABLED` unless `PRISM_EXECUTOR=1`.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -151,12 +190,18 @@ Response shape:
 }
 ```
 
+## Agent tokens
+
+`POST /api/v1/tokens` with `{ kind: 'agent', harness, label?, spaceIds?, days? }` (a session, for oneself; `days` 30, 90 or 365, default 90; `spaceIds` omitted means every space) makes a token that acts as its member, never above `member`: it reads, creates, updates, moves, comments, attaches and takes issues in its spaces, and cannot delete issues or spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and tokens. `GET /api/v1/tokens` lists them with `kind`, `harness`, `harnessLabel`, `label`, `spaceIds`. Use it as `Authorization: Bearer <secret>`.
+
 ## Legacy routes
 
-`/api/v1/tasks/*` → redirected to default space (backward compat shim).
+`/api/v1/tasks/*` → the only space, or the default one when there are several (backward compat shim). With several, `POST /tasks` and `DELETE /tasks` do nothing and answer 400 `SPACE_REQUIRED`, with the id of each space: use `/spaces/:spaceId/tasks`.
 
 ## Error format
 
 ```json
 { "error": { "code": "SCREAMING_SNAKE_CASE", "message": "Human-readable." } }
 ```
+
+A `403 FORBIDDEN` for a `POST`, `PUT` or `PATCH` that the caller may not send, on a route where they may send another of the three (a `POST` to `…/move`, which is `PUT`), carries `allowed` with those methods and says them in `message`: `{ "code": "FORBIDDEN", "message": "This token does not allow this. Not POST. What it may send here: PUT.", "allowed": ["PUT"] }`. Never for `DELETE`, either way.

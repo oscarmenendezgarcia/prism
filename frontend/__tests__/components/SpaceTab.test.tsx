@@ -76,20 +76,12 @@ describe('SpaceTab — active state', () => {
     expect(tab).toHaveAttribute('title', 'related-tags-motive');
   });
 
-  it('active tab applies bg-primary-container class', () => {
-    render(
-      <SpaceTab
-        space={makeSpace()}
-        active={true}
-        onSelect={vi.fn()}
-        onKebab={vi.fn()}
-      />,
-    );
-    const tab = screen.getByRole('tab');
-    expect(tab.className).toContain('bg-primary-container');
+  it('the options of the active tab, the way to its settings, take a finger', () => {
+    render(<SpaceTab space={makeSpace()} active onSelect={vi.fn()} onKebab={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Options for / }).className).toContain('pointer-coarse:touch-hit');
   });
 
-  it('active tab applies font-medium class', () => {
+  it('active tab is the title of the page: large, bold and first', () => {
     render(
       <SpaceTab
         space={makeSpace()}
@@ -99,7 +91,23 @@ describe('SpaceTab — active state', () => {
       />,
     );
     const tab = screen.getByRole('tab');
-    expect(tab.className).toContain('font-medium');
+    expect(tab.className).toContain('font-extrabold');
+    expect(tab.className).toContain('sm:text-[28px]');
+    // First by its place in the DOM (SpaceTabs), not by CSS order, which the keyboard does not follow.
+    expect(tab.className).not.toContain('-order-1');
+  });
+
+  it('active tab has no chip around it', () => {
+    render(
+      <SpaceTab
+        space={makeSpace()}
+        active={true}
+        onSelect={vi.fn()}
+        onKebab={vi.fn()}
+      />,
+    );
+    const tab = screen.getByRole('tab');
+    expect(tab.className).not.toContain('bg-primary-container');
   });
 });
 
@@ -130,7 +138,7 @@ describe('SpaceTab — inactive state', () => {
     expect(tab.className).not.toContain('bg-primary-container');
   });
 
-  it('inactive tab applies text-text-secondary', () => {
+  it('inactive tab is grey type beside the title', () => {
     render(
       <SpaceTab
         space={makeSpace()}
@@ -140,7 +148,8 @@ describe('SpaceTab — inactive state', () => {
       />,
     );
     const tab = screen.getByRole('tab');
-    expect(tab.className).toContain('text-text-secondary');
+    expect(tab.className).toContain('text-text-tertiary');
+    expect(tab.className).toContain('text-[15px]');
   });
 });
 

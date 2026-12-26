@@ -1,7 +1,7 @@
 /**
  * CardActionMenu — hover overlay toolbar for TaskCard.
  *
- * Renders move-left, move-right, run agent, and delete buttons in a compact
+ * Renders move-left, move-right, and delete buttons in a compact
  * horizontal strip. Composed into TaskCard as the absolutely-positioned hover
  * overlay. Also used to populate the more_vert ContextMenu item list.
  *
@@ -9,16 +9,14 @@
  */
 
 import React from 'react';
-import type { Column, AgentRun } from '@/types';
-import { AgentLauncherMenu } from '@/components/agent-launcher/AgentLauncherMenu';
-import { adjacentColumnLabel } from '@/constants/columns';
+import { Tooltip } from '@/components/shared/Tooltip';
 
 export interface CardActionMenuProps {
-  taskId: string;
-  column: Column;
-  spaceId: string;
+  /** Name of the status to the left, if there is one. */
+  leftLabel?: string;
+  /** Name of the status to the right, if there is one. */
+  rightLabel?: string;
   isMutating: boolean;
-  activeRun: AgentRun | null;
   onMoveLeft?: () => void;
   onMoveRight?: () => void;
   /**
@@ -36,22 +34,24 @@ export interface CardActionMenuProps {
    */
   canMoveUp?: boolean;
   canMoveDown?: boolean;
-  onDelete: () => void;
+  /** Left out for someone who may not delete this card. */
+  onDelete?: () => void;
 }
+
+// A round icon button: 28px with a mouse; 38×36 and grey under a finger, with no box around.
+const ACTION = 'w-7 h-7 [@media(pointer:coarse)]:w-[38px] [@media(pointer:coarse)]:h-9 max-sm:touch-hit-y flex items-center justify-center rounded-full text-text-secondary [@media(pointer:coarse)]:text-text-tertiary hover:text-text-primary hover:bg-surface-variant disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 
 /**
  * Inline action toolbar for a Kanban card.
  *
  * Renders a row of icon buttons: move-left (when applicable), move-right
- * (when applicable), run-agent (todo only), and delete (always).
+ * (when applicable), and delete (if allowed).
  * Each button is 28×28 px per the design spec.
  */
 export function CardActionMenu({
-  taskId,
-  column,
-  spaceId,
+  leftLabel,
+  rightLabel,
   isMutating,
-  activeRun,
   onMoveLeft,
   onMoveRight,
   onMoveUp,
@@ -60,10 +60,8 @@ export function CardActionMenu({
   canMoveDown = false,
   onDelete,
 }: CardActionMenuProps) {
-  const showLeft = column !== 'todo';
-  const showRight = column !== 'done';
-  const showRunAgent = column === 'todo';
-  const deleteDisabled = isMutating || activeRun !== null;
+  const showLeft = leftLabel !== undefined;
+  const showRight = rightLabel !== undefined;
   // Vertical reorder buttons rendered when the parent wired the callback OR
   // it's a boundary (disabled). Absent only if the whole feature is off.
   const showVertical = onMoveUp !== undefined || onMoveDown !== undefined || canMoveUp || canMoveDown;
@@ -73,91 +71,96 @@ export function CardActionMenu({
     <div
       role="toolbar"
       aria-label="Card actions"
-      className="flex items-center gap-0.5 px-1 py-0.5"
+      className="flex items-center gap-0.5 p-0.5 [@media(pointer:coarse)]:p-0 [@media(pointer:coarse)]:gap-0"
     >
       {showVertical && (
         <>
-          <button
-            type="button"
-            onClick={onMoveUp}
-            disabled={isMutating || !canMoveUp}
-            aria-label="Move up"
-            title="Move up (Alt+↑)"
-            data-testid="move-up-button"
-            className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-          >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
-              arrow_upward
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onMoveDown}
-            disabled={isMutating || !canMoveDown}
-            aria-label="Move down"
-            title="Move down (Alt+↓)"
-            data-testid="move-down-button"
-            className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-          >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
-              arrow_downward
-            </span>
-          </button>
+          <Tooltip label="Move up (Alt+↑)">
+            <button
+              type="button"
+              onClick={onMoveUp}
+              disabled={isMutating || !canMoveUp}
+              aria-label="Move up"
+              aria-keyshortcuts="Alt+ArrowUp"
+              data-testid="move-up-button"
+              className={ACTION}
+            >
+              <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+                arrow_upward
+              </span>
+            </button>
+          </Tooltip>
+          <Tooltip label="Move down (Alt+↓)">
+            <button
+              type="button"
+              onClick={onMoveDown}
+              disabled={isMutating || !canMoveDown}
+              aria-label="Move down"
+              aria-keyshortcuts="Alt+ArrowDown"
+              data-testid="move-down-button"
+              className={ACTION}
+            >
+              <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+                arrow_downward
+              </span>
+            </button>
+          </Tooltip>
           {/* Thin divider — separates the vertical reorder pair from the
               horizontal column-move pair. Only rendered when a horizontal
-              group actually follows (Todo has no ← button, Done has no →). */}
+              group actually follows (the first status has no ←, the last no →). */}
           {showColumnMoveGroup && (
-            <div aria-hidden="true" className="w-px h-4 bg-border mx-0.5" />
+            <div aria-hidden="true" className="w-px h-4 bg-border mx-0.5 [@media(pointer:coarse)]:hidden" />
           )}
         </>
       )}
 
       {showLeft && (
-        <button
-          type="button"
-          onClick={onMoveLeft}
-          disabled={isMutating}
-          aria-label={`Move to ${adjacentColumnLabel(column, 'left')}`}
-          title={`Move to ${adjacentColumnLabel(column, 'left')}`}
-          className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-        >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
-            arrow_back
-          </span>
-        </button>
+        <Tooltip label={`Move to ${leftLabel}`}>
+          <button
+            type="button"
+            onClick={onMoveLeft}
+            disabled={isMutating}
+            aria-label={`Move to ${leftLabel}`}
+            className={ACTION}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              arrow_back
+            </span>
+          </button>
+        </Tooltip>
       )}
 
       {showRight && (
-        <button
-          type="button"
-          onClick={onMoveRight}
-          disabled={isMutating}
-          aria-label={`Move to ${adjacentColumnLabel(column, 'right')}`}
-          title={`Move to ${adjacentColumnLabel(column, 'right')}`}
-          className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-        >
-          <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
-            arrow_forward
-          </span>
-        </button>
+        <Tooltip label={`Move to ${rightLabel}`}>
+          <button
+            type="button"
+            onClick={onMoveRight}
+            disabled={isMutating}
+            aria-label={`Move to ${rightLabel}`}
+            className={ACTION}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              arrow_forward
+            </span>
+          </button>
+        </Tooltip>
       )}
 
-      {showRunAgent && (
-        <AgentLauncherMenu taskId={taskId} spaceId={spaceId} />
+      {onDelete && (
+        <Tooltip label="Delete issue">
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={isMutating}
+            aria-label="Delete issue"
+            className={`${ACTION} hover:text-error! hover:bg-error-container!`}
+          >
+            <span className="material-symbols-outlined text-base [@media(pointer:coarse)]:text-lg leading-none" aria-hidden="true">
+              delete
+            </span>
+          </button>
+        </Tooltip>
       )}
-
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={deleteDisabled}
-        aria-label="Delete task"
-        title="Delete task"
-        className="w-7 h-7 flex items-center justify-center rounded-sm text-text-secondary hover:text-error hover:bg-error/[0.08] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-      >
-        <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">
-          delete
-        </span>
-      </button>
     </div>
   );
 }

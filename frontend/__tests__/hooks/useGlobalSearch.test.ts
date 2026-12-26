@@ -205,3 +205,23 @@ describe('useGlobalSearch — AbortController cancellation', () => {
     expect(result.current.status).toBe('idle');
   });
 });
+
+describe('useGlobalSearch — settled', () => {
+  it('is false from the first key until what is shown is of the current query', async () => {
+    mockSearchTasks.mockResolvedValue(makeSearchResponse(['Deploy app']));
+    const { result } = renderHook(() => useGlobalSearch());
+    expect(result.current.settled).toBe(true);
+    act(() => { result.current.setQuery('deploy'); });
+    expect(result.current.settled).toBe(false);
+    await flushAll();
+    expect(result.current.settled).toBe(true);
+
+    mockSearchTasks.mockRejectedValue(new Error('down'));
+    act(() => { result.current.setQuery('deploy docs'); });
+    expect(result.current.settled).toBe(false);
+    await flushAll();
+    expect(result.current.settled).toBe(true);
+    // Those on screen were of the other query.
+    expect(result.current.results).toEqual([]);
+  });
+});

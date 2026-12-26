@@ -1,5 +1,196 @@
 # Changelog
 
+## [2.0.0-beta.2] — 2026-12-26
+
+Headline: **one board for people and agents, from the plan to the result.** Work starts in a document and
+ends in another, both on the board. Questions and reviews have a name on them, and reach that person or
+agent. And the beta is now the version of Prism: `npx prism-kanban start` brings it.
+
+What each route and tool takes and answers, new ones included, is in [the REST API](docs/endpoints.md) and [the
+MCP tools](docs/mcp-server.md).
+
+If you come from 1.7, read the notes of [2.0.0-beta.1](#200-beta1--2026-12-10) too: they say what 2.0 is, and
+what it no longer has.
+
+### Before you update
+- **2.0 does not open the data of 1.x.** It starts from scratch: nothing is converted, and there is no way to
+  bring the board of a 1.x over. Started where there was one, it says so, makes its own `prism-2.db` and
+  leaves `prism.db` as it was, whether the 1.x is running or not. (#294)
+- **2.0.0-beta.1 did convert that file.** Its databases, also called `prism.db`, go on opening with everything
+  in them. (#294)
+- **It needs Node.js 22 or later.** The SQLite library no longer brings a binary for Node.js 20, so there the
+  installation ends in an error, unless the computer can compile it. (#309)
+- **1.x gets no more fixes.** `npm install -g prism-kanban`, `install.sh` and the Docker image with no tag bring
+  2.0. With a 1.x installed, `npx prism-kanban` goes on starting that one. (#292)
+- **If an agent of yours reached Prism at an `https://` address, revoke its token and make another.** The MCP
+  server of 2.0.0-beta.1 spoke plain `http` to port 80, with the token in the request. Now it goes over TLS,
+  checks the certificate and never falls back to `http`. (#290)
+- **`prism init --token` is gone.** It wrote the token where every Claude Code session of the user reads it.
+  Connect each agent with `prism init --harness … --token-file …`. An entry made before goes on working, but
+  revoke its token if several agents shared it. (#259)
+- **With several spaces, say which one.** `kanban_create_task`, `kanban_clear_board` and `POST`/`DELETE
+  /api/v1/tasks` without a space used General. Now they do nothing and answer `SPACE_REQUIRED`, with the ids to
+  choose from. The MCP tools also refuse a parameter they do not have, and name the right one. (#273)
+
+### Added
+
+**Artifacts: the documents of the work**
+- **Documents live on the board.** A web page, Markdown, a CSV, an image, a PDF: people and agents upload them,
+  and read them in Prism, on a phone too. An issue says which document it came from and what it produced, and
+  the page of a document shows its issues and how they are going. *Artifacts*, beside *Board* and *List*, is
+  the library of the space. Web pages run isolated, with no access to Prism or the network. Agents use
+  `kanban_add_artifact` and `kanban_read_artifact`. Up to 5 MB each. (#245, #246, #270, #282)
+- **Videos too**: MP4, MOV and WebM, up to 200 MB. A video fills its page, and is reviewed while it plays.
+  The library and the cards show a frame of it and how long it lasts. Prism does not convert videos: one your
+  browser cannot play is offered as a download. (#297, #304, #306)
+- **A document has versions.** A new one takes the place of the last and keeps its issues; the earlier ones
+  stay, and say that they were replaced. (#280)
+- **The page of a document keeps up to date while it is open**: its issues, who has them and what they made.
+  A new version is announced, and does not change what you are reading. (#296)
+- **Whoever uploaded a document can delete it**, with all its versions. If several people uploaded them, only an
+  admin. Never with a token, of an agent or personal. One that issues come from has to be unlinked first. (#298,
+  #300)
+- A space holds 2000 MB of documents and videos; `PRISM_ARTIFACTS_SPACE_MB` changes it. They are kept in the
+  database, so a copy of that file has them all. (#297)
+
+**Questions and reviews**
+- **An issue says whom it waits for.** An agent asks someone by name, and can ask several things at once, each
+  of someone else. Work can be handed in for a review: it is done when that person approves it, or goes back
+  with the reason. Only the reviewer or an admin approves, an agent never its own work, and only a person changes
+  the reviewer. (#281, #302, #305)
+- **A card says for how long it has waited**, and stands out once it has waited a day for you. (#311)
+- **The bell in the header has what waits for you**, in every space, with which agent asks: «Hermes · Nina asks».
+  *Answer* or *Open* takes you to the issue. A review can be approved there, and a question you already answered in
+  the chat of the agent closed. A bot has the same in `kanban_waiting_for_me`, and answers with
+  `kanban_answer_task`. (#281, #283, #293, #303, #314)
+- **The answer is only for the agent that asked**, and so is the work sent back. If it does not pick it up in 30
+  minutes, the person whose agent it is finds it in the bell and can *Release* it for others. The question and
+  its answer stay on the issue. (#293, #299, #301)
+- **An agent can wait for something to finish**, such as tests or a build, with `waitsFor: "process"`. Nobody is
+  notified, and it keeps the issue. (#289)
+
+**Agents**
+- **`prism init --harness` connects one agent**, of Claude Code, Codex, Hermes or pi. It writes the path of a file
+  with the token, never the token, and only where that agent reads it. The MCP server takes that path in
+  `PRISM_TOKEN_FILE`. *Settings* shows the commands, with the address of your Prism. (#258, #259, #307)
+- **`prism doctor --url … --token-file …` checks the connection of an agent**: whether that Prism answers, whose
+  the token is, when it expires and which spaces it reaches. (#291)
+- **Prism serves the rules its agents follow**, the same for all, over MCP and in
+  `GET /api/v1/agent-instructions`. Add yours in `<DATA_DIR>/agent-instructions.md`. (#255, #258, #302)
+
+**The board**
+- **Find forgotten issues**: *Idle for* 1, 3, 7 or 30 days, in the filters, in `kanban_find_issues` and in the
+  API (`idleDays`). A card says how long nothing has happened on it. (#276)
+- **⌘K does what you say, once you accept it** (experimental, off by default). With a model of yours in
+  `PRISM_COMMAND_BAR_MODEL_URL`, it creates, finds, moves, assigns, labels or comments from a phrase. It says what
+  it would do first, and nothing changes until you accept. Without a model, ⌘K only searches. (#274)
+
+### Changed
+- **A new look, light by default.** The dark theme stays: choose light, dark or system in *Settings*. (#249, #250,
+  #283)
+- **The board scrolls whole**, with the names of its columns in sight, and not each column on its own. (#252)
+- **On a phone**, everything you touch has room for a finger, writing in a field no longer zooms the page, and an
+  open issue fits between the bars of the browser. (#260, #262, #263, #265, #277)
+- **Tokens are in *Settings***, in the account menu, and the settings of a space in its ⋮ menu. (#284)
+- **An agent keeps its issues while it goes on calling Prism**, whichever issue the call is about. Working on one
+  no longer loses the others after 30 minutes. (#243)
+- **A quiet agent says when it was last seen**, where it said *No signal*. (#289)
+- **Work without a pull request can be handed in too**: `prUrl` is optional in `kanban_submit_task`, and without it
+  the issue goes to *Done*, unless someone has to review it. (#268)
+- **A beta looks for updates in `latest` and in `next`**, and takes the newest. A release still never takes a
+  beta. (#292)
+- **`prism doctor` checks the connection, and not the machine, where `KANBAN_API_URL`, `PRISM_TOKEN` or
+  `PRISM_TOKEN_FILE` is set.** `--data-dir` keeps it on the machine. (#291)
+- **A search takes words, and an issue has to have them all.** `*` and `OR` no longer mean anything. (#275)
+
+### Fixed
+- **A port in use stops the start before anything else**, and no file is made or touched. (#294)
+- **An issue its agent moved to *Done* stays there.** It went back to *To do* when the claim expired. (#268)
+- **An agent token for some spaces can search**, in those spaces. It got a 403. (#279)
+- **A search finds file names and words with a hyphen**, such as `notes.md`. (#275)
+- **Copy works over plain `http`**, as at home or in an office. Browsers give the page no clipboard there. (#288)
+- **Signing in works while an old session is open.** It answered 403, also after accepting an invitation. (#266)
+- **Comments show their format**: bold, lists, links, code and tables. (#285)
+- **Changing space** no longer shows an empty board while the new one loads, and the tabs do not overlap. (#295)
+- **An empty board says how to start with 2.0**: connect an agent from *Settings*. It still told you to press the
+  *Run* of 1.x, which is gone. (#309)
+- **`install.sh` works where Node.js is missing.** (#292)
+- **The MCP server says its real version.** (#244)
+- **The npm package carries the documents its README links to.** (#308)
+- **An agent refused a file outside its folder is told what to do**: copy it there, or pass its text. (#313)
+- **Someone who joins starts in a space with issues**, not in an empty *General* beside a full board. (#312)
+- **A board with a filter that nothing matches says so.** It said that there was nothing in it. (#312)
+- **The browser's Back closes what is open**, an issue, a document or a dialog, where it left Prism. Forward opens an
+  issue or a document again, and a reload keeps it. (#316)
+- **What you wrote and did not send is not lost by closing**: Prism asks first, as in a new issue, a comment, an
+  answer or the settings of a space. (#316)
+- **A card shows its label whole** where there is room for it, and it is the name of the document that is cut. (#317)
+- **An error says what happened**: that Prism could not be reached, where it said «Failed to fetch», or which files
+  it takes, when it cannot keep yours. (#312)
+- **Enter in a new issue without a type no longer loses what you wrote.** It closed the form. (#310)
+- **Deleting an issue from its card asks first**, and says if it has sub-tasks or issues, which stay. (#310)
+
+### Removed
+- **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`. (#294)
+
+## [2.0.0-beta.1] — 2026-12-10
+
+Headline: **the board where your team and its agents, from any harness, take work — and you
+always see who is behind it.** Prism stops running agents itself. Agents from Claude Code,
+Codex, OpenCode, pi, Hermes, Codync or any other harness claim issues through the MCP server
+or the API, with a token per member, and every card says «Codex · Pam» while they work.
+
+**A new install.** 2.0 starts on a clean database: there is no migration from 1.x and no
+upgrade guide. 1.7 stays on npm as `prism-kanban@1`.
+
+### Added
+- **Agents from any harness take issues.** A member makes an agent token (*user menu → API tokens*)
+  for a harness and the spaces it may work in. The agent claims an issue, reports progress,
+  blocks with a reason when it waits for a person, and submits a PR. A claim is exclusive and
+  lapses after 30 minutes without a sign, unless it is blocked. Questions and answers stay in
+  the harness, not in Prism. Contract: `docs/agent-contract.md`. MCP: `kanban_claim_task`,
+  `kanban_report_progress`, `kanban_block_task`, `kanban_submit_task`, `kanban_release_task`,
+  `kanban_find_issues` with `claimable`. (#231)
+- **You see who works.** A worker chip — harness monogram, «Harness · Member» and its state in
+  words (Working, Waiting for you, No signal) — on cards, in the list (an Agent column, sortable)
+  and in the detail («Working now», with model, branch and Release). Filters by harness and by
+  member, and a *Waiting for you* shortcut, all savable. (#232)
+- **Assign an issue to a harness.** Assigning «Codex» means any agent working from Codex may take
+  it, and no other. The list of harnesses grows per installation with `PRISM_HARNESSES`. (#234, #236)
+- **A typed actor in the history.** Each change says whether a person, an agent or Prism made
+  it, with member, harness and model, from the session or token — never from the request. When
+  a person corrects what an agent set, the pair is kept; admins export them as JSON Lines. (#237)
+- **Issues.** Tasks became issues with keys (`WEB-142`), statuses as columns, epics, sub-tasks,
+  dependencies, labels, priorities, due dates, estimates and a history of every change. The
+  description renders as Markdown, safely. (#230)
+- **A team.** Accounts, sessions, invitations and reset links; roles (viewer, member, admin) on
+  every route; personal API tokens; assignees are people. Two people editing the same field are
+  told before one overwrites the other.
+- **A list of issues** with the board's filters, changes to many at once, and **saved filters**,
+  for yourself or for the team.
+- **A board that loads what is on screen** and asks for the rest; one motion system for cards.
+
+- **A Docker image** on GHCR, `ghcr.io/oscarmenendezgarcia/prism`: `:next` for the beta, for
+  amd64 and arm64, with the data in a `/data` volume. (#235)
+
+### Changed
+- **Prism listens on localhost by default**, and asks for an account beyond it.
+- **`prism init` registers the MCP server where Claude Code reads it** (`~/.claude.json`), with
+  the agent token (`--token`, or `PRISM_TOKEN`) and the address of the server (`--url`, or the
+  port it started on) in the entry's env. Writing a token into that file brings it to `0600`. (#229, #238)
+- **`prism update` follows the channel you installed from** — `next` for a beta, `latest` for a
+  release — and never crosses it: a release install is not carried onto a prerelease, and 2.0
+  starts on a clean database. It installs the version it compared, and when your channel has
+  nothing newer it tells you what the other one has. (#238)
+- **`prism doctor` treats a missing `claude` CLI as a warning**, since only the executor needs it. (#238)
+- **The agent executor leaves the UI and is off by default.** Its routes answer 404
+  `EXECUTOR_DISABLED` unless the server starts with `PRISM_EXECUTOR=1`; its code goes in 2.1.
+  (#233)
+
+### Removed
+- **Pipelines** (multi-stage runs, gates, the manager), **Folio**, the **terminal**, and the
+  question-and-answer loop of runs. Harnesses bring their own sub-agents; Prism keeps the board.
+
 ## [1.7.1] — 2026-08-28
 
 ### Fixed

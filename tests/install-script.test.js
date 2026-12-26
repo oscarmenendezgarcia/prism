@@ -31,10 +31,16 @@ function sh(script) {
   return spawnSync('sh', ['-c', script], { encoding: 'utf8' });
 }
 
+// `prism init` writes under $HOME and starts a detached server unless told not to.
+const INIT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-qa-home-'));
+process.on('exit', () => fs.rmSync(INIT_HOME, { recursive: true, force: true }));
+
 function prism(...args) {
-  return spawnSync(process.execPath, [CLI, ...args], {
+  const isInit = args[0] === 'init';
+  return spawnSync(process.execPath, [CLI, ...args, ...(isInit ? ['--no-start', '--no-update-check'] : [])], {
     encoding: 'utf8',
     cwd: REPO_ROOT,
+    ...(isInit ? { env: { ...process.env, HOME: INIT_HOME } } : {}),
   });
 }
 
@@ -49,7 +55,7 @@ function mktmp() {
 describe('install.sh — Node detection logic', () => {
   // Extracted _need_node shell function
   const NEED_NODE_FUNC = `
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 _node_major() { node --version 2>/dev/null | sed 's/v//' | cut -d. -f1; }
 _need_node() {
   if ! command -v node > /dev/null 2>&1; then return 0; fi
@@ -60,26 +66,26 @@ _need_node() {
 }
 `;
 
-  test('TC-001: Node >=20 present → _need_node returns 1 (no install needed)', () => {
+  test('TC-001: Node >=22 present → _need_node returns 1 (no install needed)', () => {
     const r = sh(`${NEED_NODE_FUNC} _need_node && echo NEEDS || echo SKIP`);
     assert.equal(r.status, 0);
     assert.match(r.stdout, /SKIP/, 'Expected _need_node to return 1 (node is OK)');
   });
 
-  test('TC-002: Simulated Node v18 → _need_node returns 0 (install needed)', () => {
+  test('TC-002: Simulated Node v20 → _need_node returns 0 (install needed)', () => {
     const r = sh(`
-NODE_MIN_MAJOR=20
-major=18
+NODE_MIN_MAJOR=22
+major=20
 if [ "$major" -lt "$NODE_MIN_MAJOR" ] 2>/dev/null; then echo NEEDS; else echo SKIP; fi
 `);
     assert.equal(r.status, 0);
-    assert.match(r.stdout, /NEEDS/, 'Expected v18 < 20 to trigger install');
+    assert.match(r.stdout, /NEEDS/, 'Expected v20 < 22 to trigger install');
   });
 
   test('TC-004: Empty major → should return 0 (need install)', () => {
     // Without the [ -z "$major" ] guard this test FAILS — confirms BUG-002
     const r = sh(`
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 major=""
 _need_node_fixed() {
   [ -z "$major" ] && return 0
@@ -95,7 +101,7 @@ _need_node_fixed && echo NEEDS || echo SKIP
   test('TC-004b: Current code — empty major incorrectly treated as ok (BUG-002 regression guard)', () => {
     // This test documents the CURRENT broken behavior to catch regressions after fix
     const r = sh(`
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 major=""
 if [ "$major" -lt "$NODE_MIN_MAJOR" ] 2>/dev/null; then echo NEEDS; else echo SKIP; fi
 `);
@@ -285,7 +291,6 @@ describe('prism init — correctness', () => {
       const r = prism('init', '--data-dir', dir, '--force', '--silent');
       assert.equal(r.status, 0);
       const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-      assert.ok(settings.pipeline, 'pipeline key must be present after --force overwrite');
       assert.ok(settings.ui, 'ui key must be present after --force overwrite');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -311,29 +316,12 @@ describe('prism init — correctness', () => {
       prism('init', '--data-dir', dir, '--silent');
       const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
 
-      // pipeline
-      assert.equal(typeof settings.pipeline, 'object', 'pipeline must be object');
-      assert.equal(typeof settings.pipeline.agentsDir, 'string', 'agentsDir must be string');
-      assert.equal(typeof settings.pipeline.timeout, 'number', 'timeout must be number');
-      assert.equal(typeof settings.pipeline.maxConcurrent, 'number', 'maxConcurrent must be number');
-      assert.ok(settings.pipeline.timeout > 0, 'timeout must be positive');
-      assert.ok(settings.pipeline.maxConcurrent > 0, 'maxConcurrent must be positive');
-
       // ui
       assert.equal(typeof settings.ui, 'object', 'ui must be object');
       assert.ok(['dark', 'light'].includes(settings.ui.theme), 'ui.theme must be dark|light');
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
 
-  test('TC-021b: agentsDir defaults to ~/.claude/agents', () => {
-    const dir = mktmp();
-    try {
-      prism('init', '--data-dir', dir, '--silent');
-      const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-      const expected = path.join(os.homedir(), '.claude', 'agents');
-      assert.equal(settings.pipeline.agentsDir, expected);
+      // Nothing in 2.0 reads the pipeline settings of 1.x.
+      assert.equal(settings.pipeline, undefined, 'pipeline must not be written');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

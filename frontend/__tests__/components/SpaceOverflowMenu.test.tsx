@@ -7,6 +7,7 @@
  * close on outside click.
  */
 
+import { createRef } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,6 +47,7 @@ describe('SpaceOverflowMenu — trigger button', () => {
   it('renders the overflow count next to the chevron', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -57,6 +59,7 @@ describe('SpaceOverflowMenu — trigger button', () => {
   it('has data-testid="space-overflow-btn"', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -68,6 +71,7 @@ describe('SpaceOverflowMenu — trigger button', () => {
   it('has data-overflow-count matching spaces length', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -79,6 +83,7 @@ describe('SpaceOverflowMenu — trigger button', () => {
   it('has aria-expanded="false" when closed', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -90,6 +95,7 @@ describe('SpaceOverflowMenu — trigger button', () => {
   it('has aria-expanded="true" when open', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -107,6 +113,7 @@ describe('SpaceOverflowMenu — dropdown open/close', () => {
   it('dropdown is not visible initially', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -119,6 +126,7 @@ describe('SpaceOverflowMenu — dropdown open/close', () => {
   it('opens dropdown when trigger is clicked', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -132,6 +140,7 @@ describe('SpaceOverflowMenu — dropdown open/close', () => {
   it('lists all overflow spaces in the dropdown', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -146,6 +155,7 @@ describe('SpaceOverflowMenu — dropdown open/close', () => {
   it('toggles closed when the trigger is clicked again', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -161,6 +171,7 @@ describe('SpaceOverflowMenu — dropdown open/close', () => {
   it('closes dropdown on Escape key', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -181,6 +192,7 @@ describe('SpaceOverflowMenu — filter input', () => {
   it('does NOT show filter input when spaces count is at or below threshold (6)', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -194,6 +206,7 @@ describe('SpaceOverflowMenu — filter input', () => {
   it('shows filter input when spaces count exceeds threshold', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -208,6 +221,7 @@ describe('SpaceOverflowMenu — filter input', () => {
     const twoSpaces = THREE_SPACES.slice(0, 2);
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={twoSpaces}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -226,6 +240,7 @@ describe('SpaceOverflowMenu — filtering', () => {
   it('filters spaces by name as user types', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -245,6 +260,7 @@ describe('SpaceOverflowMenu — filtering', () => {
   it('filter is case-insensitive', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -262,6 +278,7 @@ describe('SpaceOverflowMenu — filtering', () => {
   it('shows "No spaces found" when filter matches nothing', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -279,6 +296,7 @@ describe('SpaceOverflowMenu — filtering', () => {
   it('shows clear button when filter text is entered', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -295,6 +313,7 @@ describe('SpaceOverflowMenu — filtering', () => {
   it('clicking clear button resets the filter', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -323,6 +342,7 @@ describe('SpaceOverflowMenu — selection', () => {
     const onSelect = vi.fn();
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={onSelect}
@@ -336,6 +356,7 @@ describe('SpaceOverflowMenu — selection', () => {
   it('closes the dropdown after selection', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -349,6 +370,7 @@ describe('SpaceOverflowMenu — selection', () => {
   it('active space item has aria-checked="true"', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s2"
         onSelect={vi.fn()}
@@ -366,6 +388,7 @@ describe('SpaceOverflowMenu — selection', () => {
   it('non-active space items have aria-checked="false"', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -387,6 +410,7 @@ describe('SpaceOverflowMenu — keyboard navigation', () => {
   it('ArrowDown on filter input moves focus to first item', async () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={SEVEN_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -409,6 +433,7 @@ describe('SpaceOverflowMenu — keyboard navigation', () => {
   it('Escape within the dropdown closes it', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={THREE_SPACES}
         activeSpaceId="s1"
         onSelect={vi.fn()}
@@ -435,6 +460,7 @@ describe('SpaceOverflowMenu — unpin from dropdown', () => {
   it('renders an Unpin button only for pinned spaces', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={MIXED_SPACES}
         activeSpaceId="s2"
         onSelect={vi.fn()}
@@ -451,6 +477,7 @@ describe('SpaceOverflowMenu — unpin from dropdown', () => {
     const onSelect = vi.fn();
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={MIXED_SPACES}
         activeSpaceId="s2"
         onSelect={onSelect}
@@ -466,6 +493,7 @@ describe('SpaceOverflowMenu — unpin from dropdown', () => {
   it('does not render Unpin buttons when onUnpin is not provided', () => {
     render(
       <SpaceOverflowMenu
+        triggerRef={createRef()}
         spaces={MIXED_SPACES}
         activeSpaceId="s2"
         onSelect={vi.fn()}

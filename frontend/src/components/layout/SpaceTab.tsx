@@ -2,8 +2,8 @@
  * SpaceTab — renders a single space tab with:
  *   - Truncated label (max-w-[160px] + CSS truncate)
  *   - Hover tooltip with full name (only rendered when text is actually truncated)
- *   - Active state: filled chip (bg-primary-container) + font-medium
- *   - Inactive state: text-text-secondary, hover reveal of bg-surface-variant + kebab
+ *   - Active state («B · Papel»): the page's title — 28px/800, first in the row
+ *   - Inactive state: 15px grey type, hover darkens it and reveals the kebab
  *   - Kebab affordance: persistent at opacity-70 on active, hover-reveal on inactive
  *   - Accessibility: role="tab", aria-selected, data-space-id, title, focus-visible ring
  *
@@ -18,8 +18,8 @@ export interface SpaceTabProps {
   space: Space;
   active: boolean;
   onSelect: (space: Space) => void;
-  onKebab: (e: React.MouseEvent, spaceId: string) => void;
-  /** ref callback forwarded from useOverflowItems for width measurement */
+  onKebab?: (e: React.MouseEvent, spaceId: string) => void;
+  /** ref callback forwarded from useOverflowItems, which measures it */
   refCb?: (el: HTMLElement | null) => void;
   /** pinned tabs are draggable to reorder within the pinned block. */
   draggable?: boolean;
@@ -58,7 +58,7 @@ export function SpaceTab({
 
   function handleKebabClick(e: React.MouseEvent) {
     e.stopPropagation();
-    onKebab(e, space.id);
+    onKebab?.(e, space.id);
   }
 
   // The tab is a <div role="tab"> (not a <button>) because it nests an
@@ -91,16 +91,16 @@ export function SpaceTab({
       onDrop={draggable ? (e) => onDrop?.(e, space.id) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
       className={[
-        // Base layout
-        'group relative flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md',
-        'transition-[color,background-color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
+        // Base layout: the spaces are type, with no chip around them
+        'group relative inline-flex items-center gap-1 leading-[1.2] min-h-control rounded-sm',
+        'transition-[color,opacity] duration-fast select-none whitespace-nowrap flex-shrink-0',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
         // Focus ring
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-        // Active vs inactive styling
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        // Active: the title of the page (SpaceTabs puts it first). Inactive: grey type beside it.
         active
-          ? 'bg-primary-container text-primary font-medium'
-          : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant',
+          ? 'text-[24px] sm:text-[28px] font-extrabold tracking-[-0.035em] text-text-primary'
+          : 'text-[15px] font-semibold text-text-tertiary hover:text-text-primary',
         // Drag states
         isDragging ? 'opacity-40' : '',
       ].join(' ')}
@@ -126,7 +126,9 @@ export function SpaceTab({
       {/* Truncated label — aria-label is on the outer button; no duplicate needed here */}
       <span
         ref={labelRef}
-        className="max-w-[160px] truncate"
+        // The active one may take the row, less the page's margins and 8.5rem: its kebab, and the two
+        // buttons at the end with their gaps.
+        className={active ? 'max-w-[min(26rem,calc(100vw-2*var(--spacing-page)-8.5rem))] truncate' : 'max-w-[160px] truncate'}
       >
         {space.name}
       </span>
@@ -142,11 +144,10 @@ export function SpaceTab({
             // Visual
             'px-2.5 py-1 text-xs font-semibold text-text-primary',
             'bg-surface-elevated border border-border rounded-md shadow-md',
-            // Animate in on hover — uses the button's group hover
-            'opacity-0 translate-y-1',
-            'group-hover:opacity-100 group-hover:translate-y-0',
-            'transition-all duration-fast',
-            '[transition-delay:400ms]',
+            // Waits before it shows (a pass of the pointer is not a question), leaves at once.
+            'opacity-0 group-hover:opacity-100',
+            'transition-opacity duration-fast ease-out',
+            'group-hover:delay-[500ms]',
           ].join(' ')}
         >
           {space.name}
@@ -154,19 +155,21 @@ export function SpaceTab({
       )}
 
       {/* Kebab affordance — real button for native keyboard focus (WCAG 2.1 SC 2.1.1) */}
-      <button
+      {onKebab && <button
         type="button"
-        aria-label="Space options"
+        aria-label={`Options for ${space.name}`}
         title="Space options"
         onClick={handleKebabClick}
         className={[
-          'material-symbols-outlined text-base leading-none text-text-secondary',
-          'hover:text-text-primary transition-opacity duration-fast rounded',
-          active ? 'opacity-70' : 'opacity-0 group-hover:opacity-100',
+          'material-symbols-outlined text-lg leading-none text-text-tertiary self-center',
+          'hover:text-text-primary transition-opacity duration-fast rounded-full',
+          // An inactive tab keeps the kebab in the gap after it, so the names stay 22px apart. The active
+          // one's is the only way to the space's settings: on any touch screen it takes a finger.
+          active ? 'pointer-coarse:touch-hit' : 'absolute -right-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
         ].join(' ')}
       >
         more_vert
-      </button>
+      </button>}
     </div>
   );
 }

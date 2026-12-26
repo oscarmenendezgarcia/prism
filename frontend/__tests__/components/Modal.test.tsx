@@ -32,7 +32,7 @@ describe('Modal', () => {
     // Modal renders via createPortal to document.body
     const overlay = document.body.querySelector('[role="dialog"]');
     fireEvent.click(overlay!);
-    // M-1: onClose fires after 180ms exit animation
+    // M-1: onClose fires after 120ms exit animation
     act(() => { vi.advanceTimersByTime(200); });
     expect(onClose).toHaveBeenCalled();
     vi.useRealTimers();
@@ -92,7 +92,7 @@ describe('Modal', () => {
     // Before animation completes, modal is still in DOM (isClosing=true)
     expect(document.body.querySelector('[role="dialog"]')).toBeInTheDocument();
 
-    // After 180ms exit animation the modal unmounts
+    // After 120ms exit animation the modal unmounts
     act(() => { vi.advanceTimersByTime(200); });
     expect(document.body.querySelector('[role="dialog"]')).not.toBeInTheDocument();
     vi.useRealTimers();
@@ -165,21 +165,28 @@ describe('Modal — maxWidth prop (BUG-001 regression)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// BUG-002 regression: ModalBody maxHeight prop overrides default max-h
-// ---------------------------------------------------------------------------
+describe('Modal — who has the keyboard once it closes', () => {
+  const behind = (open: boolean, control: boolean) => (
+    <>
+      <div tabIndex={-1} data-testid="page">{control && <button>Open</button>}</div>
+      <Modal open={open} onClose={vi.fn()}><button>Inside</button></Modal>
+    </>
+  );
 
-describe('ModalBody — maxHeight prop (BUG-002 regression)', () => {
-  it('applies default max-h-[calc(90vh-9rem)] when no prop given', () => {
-    render(<ModalBody><p>body</p></ModalBody>);
-    const el = screen.getByText('body').parentElement;
-    expect(el?.className).toContain('max-h-[calc(90vh-9rem)]');
+  it.each([['what opened it', true], ['the page that was in, when it is no longer there', false]])('%s', (_who, still) => {
+    const { rerender } = render(behind(false, true));
+    screen.getByText('Open').focus();
+    rerender(behind(true, true));
+    expect(screen.getByText('Inside')).toHaveFocus();
+    rerender(behind(true, still));
+    rerender(behind(false, still));
+    expect(still ? screen.getByText('Open') : screen.getByTestId('page')).toHaveFocus();
   });
+});
 
-  it('applies custom maxHeight class and removes default', () => {
-    render(<ModalBody maxHeight="max-h-[88vh]"><p>body</p></ModalBody>);
-    const el = screen.getByText('body').parentElement;
-    expect(el?.className).toContain('max-h-[88vh]');
-    expect(el?.className).not.toContain('max-h-[calc(90vh-9rem)]');
+describe('ModalBody', () => {
+  it('scrolls within what the header and the footer leave of the visible window', () => {
+    render(<ModalBody><p>body</p></ModalBody>);
+    expect(screen.getByText('body').parentElement).toHaveClass('overflow-y-auto', 'max-h-[calc(90dvh-9rem)]');
   });
 });

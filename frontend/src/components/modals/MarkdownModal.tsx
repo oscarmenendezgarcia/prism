@@ -17,6 +17,7 @@ import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/compon
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useAppStore } from '@/stores/useAppStore';
+import { copyText } from '@/utils/clipboard';
 
 const TITLE_ID = 'markdown-modal-title';
 
@@ -29,14 +30,9 @@ export function MarkdownModal() {
   const isOpen = modal?.open ?? false;
 
   const handleCopy = useCallback(async () => {
-    if (!modal) return;
-    try {
-      await navigator.clipboard.writeText(modal.content);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API unavailable — silently ignore
-    }
+    if (!modal || !(await copyText(modal.content))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }, [modal]);
 
   const handleClose = useCallback(() => {
@@ -52,8 +48,7 @@ export function MarkdownModal() {
       onClose={handleClose}
       labelId={TITLE_ID}
       maxWidth=""
-      enterAnimation="animate-modal-dialog-in"
-      className="w-[92vw] max-w-[860px] mx-auto max-h-[90vh]"
+      className="w-[92vw] max-w-[860px] mx-auto max-h-[90dvh]"
     >
       <ModalHeader onClose={handleClose}>
         <div className="flex items-center gap-2">

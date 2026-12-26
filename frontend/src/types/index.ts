@@ -3,63 +3,54 @@
  * ADR-002: migrate frontend to React + TypeScript.
  */
 
-/** The three canonical Kanban columns. */
-export type Column = 'todo' | 'in-progress' | 'done';
+/** The id of a status, which is a column of the board. Each space has its own. */
+export type Column = string;
 
-// ---------------------------------------------------------------------------
-// MODEL-1: per-stage model routing types
-// ---------------------------------------------------------------------------
+/** What a status means, whatever it is called. */
+export type StatusCategory = 'todo' | 'in-progress' | 'done';
 
-// 'claude' is the managed provider (whitelisted backend-side). For opencode/pi/hermes/custom
-// CLI tools the provider is open-ended (e.g. 'vllm-local'), so any string is allowed.
-export type ModelProvider = 'claude' | (string & {});
-export type ModelCliTool  = 'claude' | 'opencode' | 'pi' | 'hermes' | 'custom';
-
-/** A harness discovered on this machine via GET /api/v1/harnesses. */
-export interface HarnessInfo {
-  cliTool:     Exclude<ModelCliTool, 'custom'>;
-  available:   boolean;
-  path:        string | null;
-  modelFormat: 'preset' | 'provider/model';
-  installUrl:  string;
+export interface Status {
+  id: string;
+  name: string;
+  category: StatusCategory;
 }
 
-export interface HarnessesResponse {
-  harnesses: HarnessInfo[];
-}
+export type Priority = 'urgent' | 'high' | 'medium' | 'low';
 
-/** Per-stage model routing config stored in stageModels maps. */
-export interface StageModelConfig {
-  provider: ModelProvider;
-  model:    string;
-  cliTool:  ModelCliTool;
-  /** Arbitrary command template for cliTool: 'custom' (placeholders {binary} {model} {prompt} {log} {done}). */
-  command?: string | null;
-  /** Fallback harness to use if the primary's binary is missing (MODEL-3). */
-  fallback?: { cliTool: ModelCliTool; model?: string; provider?: string; command?: string } | null;
-}
-
-/** Map of agentId → StageModelConfig (null = clear override for that agent). */
-export type StageModelsMap = Record<string, StageModelConfig | null>;
+export type ModelCliTool = 'claude' | 'opencode' | 'pi' | 'hermes';
 
 /** A space (project board). */
 export interface Space {
   id: string;
   name: string;
+  /** Prefix of its issues' keys, such as WEB in WEB-142. */
+  key?: string;
+  /** Its statuses, in the order of the board. */
+  statuses?: Status[];
+  /** Where an agent's finished work lands. */
+  finishStatusId?: string;
   workingDirectory?: string;
-  pipeline?: string[]; // ordered agent IDs for this space's default pipeline
-  agentNicknames?: Record<string, string>; // custom display names per agent, keyed by agent ID
-  /** Folio storage backend. Omitted by the API for the default ('sqlite'); 'file' means a repo-backed .folio/. */
-  folioBackend?: 'sqlite' | 'file';
   /** true when the space is pinned in SpaceTabs (always visible, never in overflow). */
   pinned?: boolean;
   /** zero-based position within the pinned zone. Absent for non-pinned spaces. */
   pinnedRank?: number;
-  /** MODEL-1: per-stage model routing overrides for this space. */
-  stageModels?: StageModelsMap | null;
+  /** What follows the agent when it finishes a task. */
+  hooks?: SpaceHooks;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface SpaceHooks {
+  /** Must pass in the worktree before the task is done. */
+  checkCommand: string | null;
+  autoPr: boolean;
+  /** The status an agent's finished work moves to, when the space chose one. */
+  finishStatus?: string;
+  /** Which agents are on in this space. They start off. */
+  agents?: SpaceAgents;
+}
+
+export type SpaceAgents = Partial<Record<ModelCliTool, { enabled: boolean; model?: string }>>;
 
 /** Attachment metadata (content stripped in list responses, except for type='link'). */
 export interface Attachment {
@@ -79,13 +70,12 @@ export interface AttachmentContent {
 }
 
 /**
- * Semantic task type — v1.2.0.
- * Replaces the legacy 'task' | 'research' enum (see scripts/migrate-card-types.js).
+ * Semantic task type.
  */
-export type TaskType = 'feature' | 'bug' | 'tech-debt' | 'chore';
+export type TaskType = 'feature' | 'bug' | 'tech-debt' | 'chore' | 'epic';
 
 /**
- * A comment on a task (note, question, or answer).
+ * A comment on a task: a note, what an agent asks when it blocks the issue, or its answer.
  * ADR-1 (task-comments): embedded in task.comments[].
  */
 export interface Comment {
@@ -93,35 +83,141 @@ export interface Comment {
   author: string;
   text: string;
   type: 'note' | 'question' | 'answer';
-  /** UUID of the parent comment (for threading answers under questions). */
+  /** Of an answer, the question. */
   parentId?: string;
+  /** Of a question, that nobody waits for its answer any more. */
   resolved: boolean;
   createdAt: string;
   updatedAt?: string;
-  /** Target agent for cross-agent routing (questions only). */
-  targetAgent?: string;
-  /** When true, the question requires human intervention. */
-  needsHuman?: boolean;
+  /** Set on what an agent wrote. */
+  worker?: WorkerIdentity;
+}
+
+/** The harnesses an agent can work from: ids of GET /worker-harnesses. */
+export type WorkerHarnessId = 'claude-code' | 'codex' | 'opencode' | 'pi' | 'hermes' | 'codync' | 'cursor' | 'gemini' | 'other';
+
+/** Who works, or worked, on an issue: an agent of a harness, in the name of a member. */
+export interface WorkerIdentity {
+  harness: WorkerHarnessId;
+  /** What the board calls it: «Codex», «Otro». */
+  harnessLabel: string;
+  member: { id: string; name: string };
+  model: string | null;
+  /** What the member called that agent, such as «Codex del portátil». */
+  label: string | null;
+}
+
+/** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
+export interface Worker extends WorkerIdentity {
+  /** blocked: it waits, for an answer or for a process (IssueWait). It does not expire then. */
+  state: 'working' | 'blocked';
+  blockReason: string | null;
+  branch: string | null;
+  claimedAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  /** The latest progress note of this claim, cut to 500 characters. Null until it reports one. */
+  lastProgress: { text: string; at: string } | null;
+}
+
+/** The agent on one side of a wait. */
+export interface WaitAgent {
+  harness: WorkerHarnessId;
+  harnessLabel: string;
+  label: string | null;
+  /** What to call it: its harness, or its own name when its member has several from there. */
+  name: string;
+  /** Of the one that has the turn: whether it is still to take it, did not in time, or has no key left to do it. */
+  turn?: 'expected' | 'late' | 'gone';
+}
+
+/** One side of a wait: a member, in person or through an agent. Null agent, too, when it is from before Prism kept it. */
+export interface WaitSide {
+  id: string;
+  name: string;
+  agent: WaitAgent | null;
+}
+
+/** Something an agent asked, besides what else it may have asked before it goes on. */
+export interface AskedQuestion {
+  /** The comment that asks. */
+  id: string;
+  /** Null for any person. */
+  member: WaitSide | null;
+  text: string;
+  since: string;
+  answer: { text: string; by: string } | null;
+}
+
+/**
+ * Whom an issue waits for, and who passed it on: to review it, to answer a question, to go on now
+ * that it has the answer, or to fix what was sent back. A process is for no one: something has to
+ * finish.
+ */
+export interface IssueWait {
+  kind: 'review' | 'question' | 'process' | 'answered' | 'returned';
+  /** Null for a question to any person, and for a process. */
+  member: WaitSide | null;
+  from: WaitSide;
+  /** What came out of the work, the question, what has to finish, the answer or what has to change. */
+  text: string | null;
+  since: string;
+  /** The comment that asks, of a question and of its answer. */
+  questionId?: string;
+  /** What was asked, with its answer. */
+  question?: string;
+  /** All the agent asked since it last went on. The wait is a question while any has no answer, and shows the first. */
+  questions?: AskedQuestion[];
+}
+
+/** An issue that waits for whoever is signed in, in any space. */
+export interface WaitingIssue extends IssueWait {
+  id: string;
+  key: string;
+  title: string;
+  spaceId: string;
+  spaceName: string;
+}
+
+/** Who delivered an issue, kept when the claim ends with a PR. */
+export interface LastWorker extends WorkerIdentity {
+  branch?: string;
+  claimedAt: string;
+  submittedAt: string;
+  /** None when the work had no pull request. */
+  pr?: { url: string; number?: number };
 }
 
 /** A Kanban task. */
 export interface Task {
+  /** Whether agents may take it. Default true. */
+  agentsAllowed?: boolean;
+  worker?: Worker | null;
+  lastWorker?: LastWorker | null;
+  waitingFor?: IssueWait;
+  /** The pull request an agent handed in. */
+  prUrl?: string | null;
+  /** Id of the account that created it. */
+  createdBy?: string;
   id: string;
+  /** Such as WEB-142. */
+  key?: string;
+  number?: number;
+  statusId?: string;
+  category?: StatusCategory;
   title: string;
   type: TaskType;
+  priority?: Priority;
+  labels?: string[];
+  /** The epic it belongs to, or the issue it is a sub-task of. */
+  parentId?: string | null;
+  /** As YYYY-MM-DD. */
+  dueDate?: string | null;
+  /** In points. */
+  estimate?: number | null;
   rank?: number;           // positional order within column (QOL-1)
   description?: string;
   assigned?: string;
-  /**
-   * Optional per-card pipeline override. When non-empty, takes precedence over
-   * the space-level pipeline default when "Run Pipeline" is invoked.
-   * ADR-1 (pipeline-field-per-card): resolution chain is task > space > DEFAULT_STAGES.
-   */
-  pipeline?: string[];
-  /** Optional narrative grouping label (e.g. "QOL", "AUTH", "LOOP"). */
-  arc?: string;
-  /** MODEL-1: per-stage model routing overrides for this task. */
-  stageModels?: StageModelsMap | null;
   attachments?: Attachment[];
   /** Thread of comments (notes, questions, answers). Aditively returned by GET task. */
   comments?: Comment[];
@@ -131,12 +227,312 @@ export interface Task {
   isBlocked?: boolean;
   /** Derived: count of non-done deps. Only present when dependsOn is non-empty. */
   blockedByCount?: number;
+  // ── What the board's cards carry, since the rest of the space is not in the browser. ──
+  /** Its epic, directly or through its parent. */
+  epic?: { id: string; title: string } | null;
+  /** The key of the issue it is a sub-task of. */
+  parentKey?: string | null;
+  /** How many issues directly under it are done. */
+  progress?: { done: number; total: number };
+  /** The description is only its beginning. Never to be saved back: see openDetailPanel. */
+  descriptionTruncated?: boolean;
+  /** In the detail panel: the issue it hangs from. */
+  parent?: { id: string; key?: string; title: string; type: TaskType };
+  /** The artifact of the space it came from, if any. */
+  sourceArtifactId?: string | null;
+  /** That artifact, and the last version of its document when that is another one. */
+  source?: ArtifactRef & { replacedBy?: { id: string; name: string; version: number } | null };
+  /** How many artifacts it produced, when any. */
+  resultCount?: number;
+  /** The picture of a video among them, as it is now. */
+  cover?: VideoPicture & { artifactId: string };
   createdAt: string;
   updatedAt: string;
+  /** When a person or an agent last did something to it, or commented. */
+  lastActivityAt?: string;
 }
 
-/** Board response — tasks grouped by column. */
+/** The frame a video is known by, and how long it lasts when it says so. */
+export interface VideoPicture {
+  width: number;
+  height: number;
+  seconds: number | null;
+}
+
+/** What a task says about the artifact it came from. */
+export interface ArtifactRef {
+  id: string;
+  name: string;
+  mime: string;
+  /** Its weight, when the board was told: it says how much there is to read. */
+  size?: number;
+  /** Which version of its document it is, from 1. */
+  version?: number;
+  /** Of a video, once a browser has taken it. */
+  picture?: VideoPicture | null;
+}
+
+/** One version of a document. */
+export interface ArtifactVersion {
+  id: string;
+  name: string;
+  version: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** What an upload is: what a task comes from or made, or the next version of another artifact. */
+export type ArtifactLink = { taskId: string; as: 'source' | 'result' } | { replaces: string };
+
+/** How the viewer shows an artifact, from the end of its name. */
+export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'video' | 'download';
+
+/** A document of a space. It never changes. */
+export interface Artifact extends ArtifactRef {
+  spaceId: string;
+  size: number;
+  sha256: string;
+  view: ArtifactView;
+  createdBy: string;
+  createdAt: string;
+  /** The task that produced it, if one did. */
+  resultOf: string | null;
+  /** The same for every version of a document. */
+  documentId: string;
+  version: number;
+  /** The last version of its document, when that is another one. */
+  replacedBy: (ArtifactVersion & { mime: string; size: number; picture?: VideoPicture | null }) | null;
+}
+
+/** An issue as an artifact tells of it. */
+export interface ArtifactIssue {
+  id: string;
+  /** Such as WEB-142. */
+  key: string | null;
+  title: string;
+  category: StatusCategory;
+  statusId: string;
+}
+
+/** An issue that came from an artifact, on the artifact's page. */
+export interface ArtifactCard extends ArtifactIssue {
+  assigned: string | null;
+  /** What it produced. */
+  results: Array<{ id: string; name: string }>;
+}
+
+/** How many of the issues that came from an artifact are in each status. */
+export interface ArtifactStatusCount {
+  statusId: string;
+  category: StatusCategory;
+  n: number;
+}
+
+/** An artifact of the library: what it is, and how it is linked. */
+export interface ArtifactListItem extends Artifact {
+  /** The issues that came from it. */
+  cards: { done: number; total: number; statuses: ArtifactStatusCount[] };
+  /** The issue that produced it. */
+  producer: ArtifactIssue | null;
+  canDelete: boolean;
+}
+
+/** An artifact on its own page. */
+export interface ArtifactDetail extends Artifact {
+  /** Every version of its document, the last one first, with the issue that produced each. */
+  versions: Array<ArtifactVersion & { producer: ArtifactIssue | null }>;
+  /** The issues that came from any of them, by number. */
+  cards: { tasks: ArtifactCard[]; done: number; total: number };
+  /** The issue that produced it, and the artifact that issue came from. */
+  producer: (ArtifactCard & { waitingFor: IssueWait | null; source: (ArtifactRef & { size: number; done: number; total: number }) | null }) | null;
+  /** Whether who is signed in may delete its document. Issues that come from it may still stop it. */
+  canDelete: boolean;
+}
+
+/**
+ * Where the page of an artifact was opened from, which is where its back button goes: the
+ * library, a card of the board (marked on the page), or the detail of an issue (opened again).
+ */
+export type ArtifactOrigin =
+  | { kind: 'artifacts' }
+  | { kind: 'board'; taskId: string }
+  | { kind: 'issue'; task: Task };
+
+/** The page of an artifact on screen. */
+export interface ArtifactPageState {
+  id: string;
+  origin: ArtifactOrigin;
+}
+
+export interface ArtifactUpload {
+  artifact: Artifact;
+  /** False when the same bytes were already there. */
+  created: boolean;
+  /** Other artifacts with the same name. */
+  sameName: Array<{ id: string; createdAt: string }>;
+  /** Asked as the result of a task, and another task's result it already is. */
+  alreadyResultOf?: { id: string };
+}
+
+/** Board response — tasks grouped by status. */
 export type BoardTasks = Record<Column, Task[]>;
+
+/** An epic of the space, whether or not its card is loaded. */
+export interface BoardEpic {
+  id: string;
+  key: string | null;
+  title: string;
+  statusId: string;
+  category: StatusCategory;
+  done: number;
+  total: number;
+}
+
+/** A column of GET /spaces/:id/board: the cards loaded, and how many there really are. */
+export interface BoardColumn {
+  tasks: Task[];
+  total: number;
+  /** The rank of the card just before the first loaded, if there is one. */
+  rankBefore?: number;
+  /** The rank of the card just after the last loaded, if there is one. */
+  rankAfter?: number;
+}
+
+export interface BoardResponse {
+  columns: Record<Column, BoardColumn>;
+  epics: BoardEpic[];
+}
+
+/** Board or list. */
+export type ViewName = 'board' | 'list' | 'artifacts';
+
+/** What a list or a board shows. Values of a field are any of them, and fields apply together. */
+export interface IssueFilters {
+  status?: string[];
+  /** Names of people or agents. An empty one means unassigned. */
+  assignee?: string[];
+  type?: TaskType[];
+  priority?: Priority[];
+  /** Ids of epics. An empty one means in none. */
+  epic?: string[];
+  label?: string[];
+  due?: 'overdue' | 'week' | 'none';
+  /** Open, and nothing has happened to it for this many days. */
+  idleDays?: number;
+  q?: string;
+  /** Working on it now, or delivered it. */
+  harness?: WorkerHarnessId[];
+  /** Ids of members whose agents work on it now. */
+  workingFor?: string[];
+  /** An agent could take it now. */
+  claimable?: boolean;
+  /** An agent is blocked and waits for an answer. */
+  waiting?: boolean;
+}
+
+/** What the ⌘K bar's model may suggest, as the tools of the MCP server: docs/command-bar-contract.md. */
+export type BarAction =
+  | { tool: 'kanban_create_task'; args: { spaceId: string } & NewIssueFields }
+  | { tool: 'kanban_update_task'; args: { spaceId: string; id: string; assigned?: string; labels?: string[] } }
+  | { tool: 'kanban_move_task'; args: { spaceId: string; id: string; to: string } }
+  | { tool: 'kanban_add_comment'; args: { spaceId: string; taskId: string; text: string; type: 'note' } }
+  | { tool: 'kanban_find_issues'; args: { spaceId: string; sort?: ListSortField; dir?: ListSort['dir'] } & Pick<IssueFilters, 'status' | 'assignee' | 'type' | 'priority' | 'label' | 'due' | 'q' | 'harness'> };
+
+export type FindAction = Extract<BarAction, { tool: 'kanban_find_issues' }>;
+/** The ones that change something, so a person accepts them first. */
+export type ChangeAction = Exclude<BarAction, FindAction>;
+
+/** The fields of a new issue that the ⌘K bar fills. */
+export type NewIssueFields = Pick<CreateTaskPayload, 'title' | 'type' | 'description' | 'assigned' | 'priority' | 'labels'>;
+
+/** The issue a suggestion is about, as it was when suggested. */
+export interface BarIssue {
+  id: string;
+  key: string | null;
+  title: string;
+  statusId: string;
+  assigned: string | null;
+  labels: string[];
+}
+
+/** What the phrase names and the space does not have, or has more than once. */
+export interface BarProblem {
+  kind: 'no_issue' | 'many_issues' | 'no_person' | 'no_status';
+  /** As the phrase says it. Null when only the model said it. */
+  said: string | null;
+  /** To choose from, the first ones, and how many there are. */
+  issues?: Pick<BarIssue, 'id' | 'key' | 'title'>[];
+  total?: number;
+}
+
+/** What the ⌘K bar's model made of a phrase. Nothing has been done yet. */
+export interface BarAnswer {
+  id: string;
+  result: 'ok' | 'invalid' | 'unresolved' | 'clarify' | 'none';
+  /** With result ok. */
+  action: BarAction | null;
+  /** The one it changes: none for a new issue or a search. */
+  issue: BarIssue | null;
+  /** With result clarify: what is missing. */
+  question?: string;
+  /** With result unresolved. */
+  problem?: BarProblem;
+}
+
+export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'agent' | 'signal' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
+
+export interface ListSort {
+  field: ListSortField;
+  dir: 'asc' | 'desc';
+}
+
+export interface IssuesPage {
+  tasks: Task[];
+  total: number;
+}
+
+/** A filter someone kept, for themselves or for the team. */
+export interface SavedFilter {
+  id: string;
+  name: string;
+  shared: boolean;
+  filters: IssueFilters;
+  mine: boolean;
+  /** Whether this person may rename or delete it. */
+  canChange: boolean;
+}
+
+/** Changes to several issues at once. An empty assigned unassigns. */
+export interface BulkChanges {
+  statusId?: string;
+  assigned?: string;
+  priority?: Priority;
+  addLabels?: string[];
+  removeLabels?: string[];
+}
+
+/** One change in an issue's history. */
+export interface HistoryEntry {
+  id: number;
+  actor: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  createdAt: string;
+  /** Who it was, when an agent did it. */
+  actorMeta?: WorkerIdentity | null;
+  /** Who acted, typed from the session or token: never from the request. */
+  actorKind?: 'member' | 'agent' | 'command_bar' | 'system';
+  memberId?: string | null;
+  harness?: string | null;
+  model?: string | null;
+  /** Groups the acts of one order. */
+  requestId?: string | null;
+  /** False on a server without accounts: nobody is known for sure. */
+  trusted?: boolean;
+  /** The change of an agent or the command bar that this one, by a person, corrects. */
+  correctsId?: number | null;
+}
 
 /** Payload for POST /spaces/:spaceId/tasks */
 export interface CreateTaskPayload {
@@ -145,12 +541,15 @@ export interface CreateTaskPayload {
   /** Omit from body when empty — never send null. */
   assigned?: string;
   description?: string;
-  /** Optional ordered list of agent IDs. Omit to inherit the space default. */
-  pipeline?: string[];
-  /** Optional narrative grouping label (e.g. "QOL", "AUTH"). */
-  arc?: string;
+  priority?: Priority;
+  labels?: string[];
+  parentId?: string;
+  dueDate?: string;
+  estimate?: number;
   /** Optional dependency task IDs. Server validates existence + no cycles. */
   dependsOn?: string[];
+  /** The artifact of the space it comes from. */
+  sourceArtifactId?: string;
 }
 
 /**
@@ -160,21 +559,25 @@ export interface CreateTaskPayload {
  * supports partial updates by checking `'key' in body`.
  */
 export interface UpdateTaskPayload {
+  /** What these fields said when the edit began, to find out if someone changed them since. */
+  base?: Partial<Record<'title' | 'description', string>>;
   title?: string;
   type?: TaskType;
   /** Empty string deletes the field on the server. */
   description?: string;
   /** Empty string deletes the field on the server. */
   assigned?: string;
-  /**
-   * Per-card pipeline override. Non-empty array = set; empty array = clear
-   * (reverts to space default). Omit to leave the field unchanged.
-   */
-  pipeline?: string[];
-  /** Empty string deletes the arc field on the server. */
-  arc?: string;
-  /** MODEL-1: per-stage model routing overrides. null = clear all. */
-  stageModels?: StageModelsMap | null;
+  /** Whether agents may take it. */
+  agentsAllowed?: boolean;
+  priority?: Priority;
+  /** [] clears them. */
+  labels?: string[];
+  /** null removes it from its epic or parent. */
+  parentId?: string | null;
+  dueDate?: string | null;
+  estimate?: number | null;
+  /** The artifact it came from; null unlinks it. */
+  sourceArtifactId?: string | null;
   /**
    * Dependency task IDs. [] clears all deps; omit to leave unchanged.
    * Server validates existence (422) and no cycles (409).
@@ -187,12 +590,6 @@ export interface MoveTaskResponse {
   task: Task;
   from: Column;
   to: Column;
-}
-
-/** Generic API error shape returned by the server. */
-export interface ApiError {
-  code: string;
-  message: string;
 }
 
 /** Attachment modal state. */
@@ -219,6 +616,12 @@ export interface DeleteSpaceDialogState {
   spaceId: string;
 }
 
+/** Delete issue dialog state. Closed, it keeps the issue: its name stays while the dialog goes away. */
+export interface DeleteTaskDialogState {
+  open: boolean;
+  task: Task;
+}
+
 /** Toast notification state. */
 export interface ToastState {
   message: string;
@@ -236,390 +639,6 @@ export interface MarkdownModalState {
   content: string;
   /** Optional source file path (shown in a footer banner). */
   source?: string;
-}
-
-/** Terminal connection status. */
-export type TerminalStatus = 'connecting' | 'connected' | 'disconnected';
-
-// ---------------------------------------------------------------------------
-// Agent launcher types (ADR-1: Agent Launcher)
-// ---------------------------------------------------------------------------
-
-/** Metadata for an agent definition file discovered in ~/.claude/agents/. */
-export interface AgentInfo {
-  id: string;          // kebab-case stem, e.g. "senior-architect"
-  name: string;        // full filename, e.g. "senior-architect.md"
-  displayName: string; // human-readable, e.g. "Senior Architect"
-  path: string;        // absolute path on disk
-  sizeBytes: number;
-}
-
-/** AgentInfo extended with full file content (returned by GET /agents/:agentId). */
-export interface AgentDetail extends AgentInfo {
-  content: string;
-}
-
-/** An active agent run — set in store when a run is dispatched (backend spawn or PTY). */
-export interface AgentRun {
-  taskId: string;
-  agentId: string;
-  spaceId: string;
-  startedAt: string; // ISO timestamp
-  cliCommand: string;
-  promptPath: string;
-  backendRunId?: string; // set when launched via POST /api/v1/runs (backend spawn)
-}
-
-/** Per-stage status returned by GET /api/v1/runs/:runId. */
-export interface BackendStageStatus {
-  index: number;
-  agentId: string;
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'timeout' | 'stall' | 'interrupted';
-  startedAt: string | null;
-  finishedAt: string | null;
-  exitCode: number | null;
-  /** MODEL-1: model used to run this stage (set at spawn time). */
-  model?: string | null;
-  provider?: string | null;
-  cliTool?: string | null;
-  resolvedFrom?: string | null;
-}
-
-/** Reason a pipeline run is blocked (waiting for a question to be resolved). */
-export interface BlockedReason {
-  commentId: string;
-  taskId: string;
-  author: string;
-  text: string;
-  blockedAt: string; // ISO8601
-}
-
-/** Run object returned by the backend pipeline API. */
-export interface BackendRun {
-  runId: string;
-  status: 'pending' | 'running' | 'paused' | 'blocked' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
-  stages: string[];
-  stageStatuses?: BackendStageStatus[];
-  spaceId: string;
-  taskId: string;
-  createdAt: string;
-  updatedAt?: string;
-  currentStage?: number;
-  /** Zero-based stage indices where the pipeline pauses before executing. */
-  checkpoints?: number[];
-  /** Set when status === 'paused' to indicate which stage is waiting. */
-  pausedBeforeStage?: number;
-  /** Set when status === 'blocked' — which comment is blocking the run. */
-  blockedReason?: BlockedReason;
-}
-
-/** The four canonical pipeline stage agent IDs. */
-export type PipelineStage =
-  | 'senior-architect'
-  | 'ux-api-designer'
-  | 'developer-agent'
-  | 'qa-engineer-e2e';
-
-/** State of an in-progress pipeline run. */
-export interface PipelineState {
-  spaceId: string;
-  /** Main task anchor — never moved by the pipeline. */
-  taskId: string;
-  /**
-   * Agent IDs for each stage. Widened from PipelineStage[] to string[]: a
-   * loop injection (e.g. code-reviewer sending work back to developer-agent)
-   * can append stages the backend supports but that aren't in the fixed
-   * 4-value picker union (code-reviewer, folio-consolidator, etc.), and the
-   * same agentId can repeat. Must stay in sync with the live BackendRun.stages
-   * (see startPollLoop in useAppStore.ts) so StageTabBar shows every stage.
-   */
-  stages: string[];
-  currentStageIndex: number;
-  startedAt: string;  // ISO timestamp
-  /** ISO timestamp when the run finished (completed, aborted, or interrupted). */
-  finishedAt?: string;
-  status: 'running' | 'paused' | 'blocked' | 'completed' | 'aborted' | 'interrupted' | 'failed';
-  /** Set when status === 'blocked'. Which comment is preventing the pipeline from advancing. */
-  blockedReason?: BlockedReason;
-  /**
-   * Human-readable title of the main task driving this pipeline run.
-   * Resolved at pipeline start from Zustand tasks store.
-   * Used by RunSelector to display a meaningful label instead of a UUID.
-   */
-  taskTitle?: string;
-  /**
-   * Backend run ID returned by POST /api/v1/runs when the pipeline is launched
-   * via backend spawn. Tracks the most-recent run (last stage started).
-   * ADR-1 (log-viewer): optional — only set when startRun() is called.
-   */
-  runId?: string;
-  /**
-   * Per-stage backend run IDs. Each stage of a frontend-driven pipeline creates
-   * its own backend run (with 1 stage at index 0). stageRunIds[i] is the runId
-   * for pipeline stage i. Used by PipelineLogPanel to fetch the correct run's
-   * stage-0 log instead of requesting a stage index that doesn't exist.
-   */
-  stageRunIds?: Record<number, string>;
-  /**
-   * Parallel index with stages[]. subTaskIds[i] is the Kanban ID of the
-   * dedicated sub-task created for stages[i]. Grows incrementally as stages run.
-   * ADR-1 (pipeline-subtasks): each agent works on its own sub-task, not the
-   * main task, so completion detection is unambiguous.
-   */
-  subTaskIds: string[];
-  /**
-   * T-3 (manual checkpoints): zero-based stage indices where the pipeline
-   * pauses and waits for human confirmation before executing that stage.
-   * An empty array means no checkpoints (default behaviour — auto-advance).
-   */
-  checkpoints: number[];
-  /**
-   * Set when status === 'paused' to record which stage index we are waiting
-   * on.  Cleared when resumePipeline() is called.
-   */
-  pausedBeforeStage?: number;
-  dangerouslySkipPermissions?: boolean;
-}
-
-/** A prepared (but not yet executed) agent run — shown in the preview modal. */
-export interface PreparedRun {
-  taskId: string;
-  agentId: string;
-  spaceId: string;
-  promptPath: string;
-  cliCommand: string;
-  promptPreview: string;
-  promptFull: string;      // complete prompt text (T-006)
-  estimatedTokens: number;
-  dangerouslySkipPermissions?: boolean;
-}
-
-/** One prompt entry in a pipeline prompt preview response. */
-export interface PipelinePromptPreviewEntry {
-  stageIndex: number;
-  agentId: string;
-  promptFull: string;
-  estimatedTokens: number;
-}
-
-/** Response from POST /api/v1/runs/preview-prompts. */
-export interface PipelinePromptPreview {
-  prompts: PipelinePromptPreviewEntry[];
-}
-
-// ---------------------------------------------------------------------------
-// Stage Metrics (ADR-1: log-metrics-parser §2.2)
-// ---------------------------------------------------------------------------
-
-export interface StageMetricsDuration {
-  wallMs: number | null;
-  apiMs: number | null;
-  startedAt: string | null;
-  endedAt: string | null;
-}
-
-export interface StageMetricsCostEntry {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadInputTokens: number;
-  cacheCreationInputTokens: number;
-  costUsd: number;
-}
-
-export interface StageMetricsCost {
-  totalUsd: number | null;
-  perModel: StageMetricsCostEntry[];
-}
-
-export interface StageMetricsToolEntry {
-  name: string;
-  calls: number;
-  errors: number;
-}
-
-export interface StageMetricsTools {
-  totalCalls: number;
-  errors: number;
-  byName: StageMetricsToolEntry[];
-}
-
-export interface StageMetricsFiles {
-  modified: string[];
-  read: string[];
-}
-
-export interface StageMetricsErrorSample {
-  tool: string;
-  message: string;
-  preview: string;
-}
-
-export interface StageMetricsErrors {
-  rateLimitEvents: number;
-  permissionDenials: number;
-  toolErrors: number;
-  samples: StageMetricsErrorSample[];
-}
-
-export interface StageMetricsParser {
-  parsedAt: string;
-  parserVersion: string;
-  lineCount: number;
-  unknownEvents: number;
-  warnings: string[];
-}
-
-/** StageMetrics response from GET /api/v1/runs/:runId/stages/:stageIndex/metrics. */
-export interface StageMetrics {
-  schemaVersion: number;
-  runId: string;
-  stageIndex: number;
-  source: string;
-  agentId: string | null;
-  model: string | null;
-  duration: StageMetricsDuration;
-  turns: number | null;
-  stopReason: string | null;
-  terminalReason: string | null;
-  /** null when the stage has not yet emitted a final_result event (still running). */
-  cost: StageMetricsCost | null;
-  tools: StageMetricsTools;
-  files: StageMetricsFiles;
-  errors: StageMetricsErrors;
-  summary: string | null;
-  parser: StageMetricsParser;
-}
-
-/**
- * CLI/prompt-delivery settings. Which CLI/model runs a given agent is
- * resolved per-agent via Agents & Routing (resolveStageModelConfig) — this
- * only carries the shell mechanics for the ad-hoc Launcher's prompt file.
- */
-export interface CliSettings {
-  fileInputMethod: 'cat-subshell' | 'stdin-redirect' | 'flag-file';
-}
-
-/** Pipeline orchestration configuration. */
-export interface PipelineSettings {
-  autoAdvance: boolean;
-  confirmBetweenStages: boolean;
-  stages: PipelineStage[];
-  /** MODEL-1: per-stage model routing overrides (global, lowest priority). */
-  stageModels?: Record<string, StageModelConfig>;
-}
-
-/** Prompt content configuration. */
-export interface PromptsSettings {
-  includeKanbanBlock: boolean;
-  includeGitBlock: boolean;
-  workingDirectory: string;
-  customInstructions: string;
-}
-
-/** Full launcher settings object — persisted in data/settings.json. */
-export interface AgentSettings {
-  cli: CliSettings;
-  pipeline: PipelineSettings;
-  prompts: PromptsSettings;
-}
-
-// ---------------------------------------------------------------------------
-// Tagger agent types (ADR-1: Tagger Agent)
-// ---------------------------------------------------------------------------
-
-/** Options for POST /api/v1/spaces/:spaceId/tagger/run */
-export interface TaggerOptions {
-  /** If true, Claude also returns rewritten card descriptions. Default false. */
-  improveDescriptions?: boolean;
-  /** Restrict tagging to a single column. Omit to process all columns. */
-  column?: 'todo' | 'in-progress' | 'done';
-  /** Classification instructions from the user. If omitted, the server uses a built-in default. */
-  prompt?: string;
-}
-
-/** One classification suggestion returned by the tagger endpoint. */
-export interface TaggerSuggestion {
-  id: string;
-  title: string;
-  currentType: string;
-  inferredType: 'feature' | 'bug' | 'tech-debt' | 'chore';
-  confidence: 'high' | 'medium' | 'low';
-  /** Only present when improveDescriptions=true was requested. */
-  description?: string;
-  /** Optional arc label suggested by the tagger. */
-  arc?: string;
-}
-
-/** Response from POST /api/v1/spaces/:spaceId/tagger/run */
-export interface TaggerResult {
-  suggestions: TaggerSuggestion[];
-  /** Card IDs Claude could not classify. */
-  skipped: string[];
-  /** Model used for the inference (for observability). */
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-}
-
-/** Tagger UI state stored in useAppStore. */
-export interface TaggerState {
-  taggerLoading: boolean;
-  taggerSuggestions: TaggerSuggestion[];
-  taggerModalOpen: boolean;
-  taggerError: string | null;
-}
-
-/** Request body for POST /api/v1/agent/prompt. */
-export interface PromptGenerationRequest {
-  agentId: string;
-  taskId: string;
-  spaceId: string;
-  customInstructions?: string;
-  workingDirectory?: string;
-  dangerouslySkipPermissions?: boolean;
-}
-
-/** Response from POST /api/v1/agent/prompt. */
-export interface PromptGenerationResponse {
-  promptPath: string;
-  promptPreview: string;
-  promptFull: string;      // complete prompt text (T-005)
-  cliCommand: string;
-  estimatedTokens: number;
-}
-
-// ---------------------------------------------------------------------------
-// Config editor types (ADR-1: Config Editor Panel)
-// ---------------------------------------------------------------------------
-
-/** A config file descriptor returned by the list endpoint (no content). */
-export interface ConfigFile {
-  id: string;
-  name: string;
-  scope: 'global' | 'agent' | 'project' | 'space-project' | 'space-agent';
-  directory: string;
-  sizeBytes: number;
-  modifiedAt: string;
-}
-
-/** A config file with its full text content, returned by the read endpoint. */
-export interface ConfigFileContent {
-  id: string;
-  name: string;
-  scope: 'global' | 'agent' | 'project' | 'space-project' | 'space-agent';
-  content: string;
-  sizeBytes: number;
-  modifiedAt: string;
-}
-
-/** Result returned after a successful save — metadata only, no content echo. */
-export interface ConfigFileSaveResult {
-  id: string;
-  name: string;
-  scope: 'global' | 'agent' | 'project' | 'space-project' | 'space-agent';
-  sizeBytes: number;
-  modifiedAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -641,173 +660,85 @@ export interface SearchResponse {
   results: SearchResult[];
 }
 
-// ---------------------------------------------------------------------------
-// Agent run history types (ADR-1: Agent Run History)
-// ---------------------------------------------------------------------------
-
-/** Lifecycle status of an agent run. Terminal states: completed, cancelled, failed. */
-export type RunStatus = 'running' | 'completed' | 'cancelled' | 'failed';
-
-/**
- * A persisted record of one agent run lifecycle.
- * Fields are denormalized at write time so historical records remain accurate
- * even if the task or space is later renamed or deleted.
- */
-export interface AgentRunRecord {
-  id: string;
-  taskId: string;
-  taskTitle: string;
-  agentId: string;
-  agentDisplayName: string;
-  spaceId: string;
-  spaceName: string;
-  status: RunStatus;
-  startedAt: string;           // ISO timestamp
-  completedAt: string | null;  // ISO timestamp or null while running
-  durationMs: number | null;   // milliseconds, null while running
-  cliCommand: string;
-  promptPath: string;
-  reason?: 'stale';            // only on status=failed stale runs (not persisted)
-  /**
-   * Set when this run was created by the pipeline engine.
-   * Groups sibling stage entries under the same pipeline run.
-   * Absent for legacy entries created by MCP tools or manual API calls.
-   */
-  pipelineRunId?: string;
-  /**
-   * Zero-based stage index within the pipeline.
-   * Used to order sibling entries inside a PipelineRunGroup.
-   * Absent for legacy entries.
-   */
-  stageIndex?: number;
-}
-
-/** Payload for PATCH /api/v1/agent-runs/:runId — transitions run to a terminal status. */
-export interface AgentRunPatchPayload {
-  status: 'completed' | 'cancelled' | 'failed';
-  completedAt: string;
-  durationMs: number;
-}
-
-/** Response from GET /api/v1/agent-runs. */
-export interface AgentRunsResponse {
-  runs: AgentRunRecord[];
-  total: number;
-}
-
-// ---------------------------------------------------------------------------
-// Stage Events (structured log view)
-// ---------------------------------------------------------------------------
-
-/** Base fields shared by every PublicEvent. */
-interface BaseEvent {
-  /** Monotonic event index — used as React key and ?since= cursor. */
-  idx: number;
-  /** Relative time offset (seconds/line index since stage start). */
-  t: number;
-}
-
-export interface SessionStartEvent extends BaseEvent {
-  kind: 'session_start';
-  model?: string;
-}
-
-export interface ToolCallEvent extends BaseEvent {
-  kind: 'tool_call';
-  id: string;
-  name: string;
-  /** First ≤200 bytes of tool input (JSON-stringified). */
-  inputPreview: string;
-}
-
-export interface ToolResultEvent extends BaseEvent {
-  kind: 'tool_result';
-  /** Matches corresponding ToolCallEvent.id */
-  id: string;
-  isError: boolean;
-  bytes: number;
-  /** Computed client-side from paired tool_call timestamp. */
-  durationMs?: number;
-}
-
-export interface AssistantTextEvent extends BaseEvent {
-  kind: 'assistant_text';
-  bytes: number;
-  /** First ≤1000 bytes of assistant text. */
-  preview: string;
-}
-
-export interface ErrorEvent extends BaseEvent {
-  kind: 'error';
-  tool?: string;
-  message: string;
-  preview?: string;
-}
-
-export interface RateLimitEvent extends BaseEvent {
-  kind: 'rate_limit';
-  status: string;
-}
-
-export interface FinalResultEvent extends BaseEvent {
-  kind: 'final_result';
-  durationMs: number;
-  numTurns: number;
-  costUsd: number;
-  stopReason: string;
-  /** Raw log summary — only present for non-Claude ("plain") stages. */
-  summary?: string;
-}
-
-/** Discriminated union of all event kinds returned by GET /events. */
-export type PublicEvent =
-  | SessionStartEvent
-  | ToolCallEvent
-  | ToolResultEvent
-  | AssistantTextEvent
-  | ErrorEvent
-  | RateLimitEvent
-  | FinalResultEvent;
-
-// ---------------------------------------------------------------------------
-// Filesystem browser types (space-settings-file-browser)
-// ---------------------------------------------------------------------------
-
-/** A single directory entry returned by POST /api/v1/fs/browse. */
-export interface DirectoryItem {
-  name: string;
-  type: 'dir' | 'file' | 'symlink';
-  isReadable: boolean;
-  isAccessible: boolean;
-}
-
-/** Response from POST /api/v1/fs/browse. */
-export interface DirectoryListing {
-  path: string;
-  items: DirectoryItem[];
-  hasMore: boolean;
-}
+// -------------------------------------------------------------------------
+// Working directory check
+// -------------------------------------------------------------------------
 
 /** Response from POST /api/v1/fs/validate. */
 export interface ValidationResult {
   path: string;
   isValid: boolean;
+  isGitRepo?: boolean;
   message?: string;
 }
 
-/** Response from GET /api/v1/fs/home. */
-export interface HomeDirectoryResponse {
-  homePath: string;
+// ---------------------------------------------------------------------------
+// Accounts
+// ---------------------------------------------------------------------------
+
+export type Role = 'admin' | 'member' | 'viewer';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  createdAt?: string;
+  lastSeenAt?: string | null;
 }
 
-/** Response from GET /api/v1/runs/:runId/stages/:stageIndex/events */
-export interface EventsResponse {
-  schemaVersion: number;
-  events: PublicEvent[];
-  /** Next value to pass as ?since= for incremental polling. */
-  nextSince: number;
-  /** true if all events up to the log tail were returned. */
-  complete: boolean;
-  /** Current status of the stage — controls polling cadence. */
-  stageStatus: 'pending' | 'running' | 'completed' | 'failed' | 'stalled';
+export interface AuthStatus {
+  needsSetup: boolean;
+  user: User | null;
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: Role;
+  createdBy?: string;
+  expiresAt: string;
+}
+
+export interface EditConflict {
+  taskId: string;
+  key?: string;
+  field: 'title' | 'description';
+  mine: string;
+  theirs: string;
+  /** What the field said when the edit began. */
+  base: string;
+  by: string | null;
+  at: string | null;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  access: 'full' | 'read';
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  kind?: 'personal' | 'agent';
+  /** Of an agent token. */
+  harness?: WorkerHarnessId;
+  harnessLabel?: string;
+  label?: string | null;
+  /** Null: every space. */
+  spaceIds?: string[] | null;
+}
+
+export interface AgentTokenPayload {
+  harness: WorkerHarnessId;
+  label?: string;
+  spaceIds?: string[];
+  days?: 30 | 90 | 365;
+}
+
+export interface AccountLink {
+  kind: 'invite' | 'reset';
+  email: string;
+  role: Role | null;
+  createdBy: string;
 }

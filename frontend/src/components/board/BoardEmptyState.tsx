@@ -1,5 +1,8 @@
 import React from 'react';
+import { TEXT_ACTION } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
+import { useAppStore } from '@/stores/useAppStore';
+import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
 
 export interface BoardEmptyStateProps {
   onCreateTask: () => void;
@@ -9,7 +12,7 @@ interface StepProps {
   n: number;
   icon: string;
   title: string;
-  body: string;
+  body: React.ReactNode;
   className?: string;
 }
 
@@ -35,28 +38,49 @@ function Step({ n, icon, title, body, className = '' }: StepProps) {
   );
 }
 
-const STEPS: StepProps[] = [
-  {
-    n: 1,
-    icon: 'dashboard',
-    title: 'Create a space',
-    body: 'Spaces group related tasks. Pick one from the sidebar, or create a new one with the + button.',
-  },
-  {
-    n: 2,
-    icon: 'add_task',
-    title: 'Add a task',
-    body: 'Describe what you want the agent pipeline to build, fix, or research.',
-  },
-  {
-    n: 3,
-    icon: 'play_arrow',
-    title: 'Run the pipeline',
-    body: 'Open the task and hit Run Pipeline — architect → UX → developer → reviewer → QA.',
-  },
-];
-
 export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
+  const canEdit = useCanEdit();
+  const isAdmin = useIsAdmin();
+  const openSpaceModal = useAppStore((s) => s.openSpaceModal);
+
+  if (!canEdit) {
+    return (
+      <section aria-labelledby="onboarding-title" className="flex flex-1 flex-col items-center justify-center gap-2 px-8 py-12 text-center">
+        <h2 id="onboarding-title" className="text-2xl font-semibold text-text-primary tracking-tight leading-tight">No issues here yet</h2>
+        <p className="text-sm text-text-secondary leading-relaxed">What your team adds to this space shows up here.</p>
+      </section>
+    );
+  }
+
+  const steps: StepProps[] = [
+    {
+      n: 1,
+      icon: 'dashboard',
+      title: 'Choose a space',
+      body: isAdmin ? (
+        <>
+          A board for each project or team. Use this one, or{' '}
+          <button type="button" className={`${TEXT_ACTION} text-primary underline underline-offset-2`} onClick={() => openSpaceModal('create')}>make another</button>.
+        </>
+      ) : 'A board for each project or team. Use this one, or open another from its name above.',
+      className: '[animation-delay:120ms]',
+    },
+    {
+      n: 2,
+      icon: 'add_task',
+      title: 'Add an issue',
+      body: 'Say what you want built, fixed or found out.',
+      className: '[animation-delay:190ms]',
+    },
+    {
+      n: 3,
+      icon: 'smart_toy',
+      title: 'Connect an agent',
+      body: 'Settings, in the account menu, has the steps. Then ask your agent to take the issue.',
+      className: '[animation-delay:260ms]',
+    },
+  ];
+
   return (
     <section
       aria-labelledby="onboarding-title"
@@ -67,10 +91,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
 
         {/* Left — headline + CTA */}
         <div className="flex flex-col gap-6 md:pt-1">
-          <div className="animate-fade-in-up [animation-delay:0ms]">
-            <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-widest mb-3">
-              Getting started
-            </p>
+          <div className="animate-fade-in-up">
             <h2
               id="onboarding-title"
               className="text-2xl sm:text-3xl font-semibold text-text-primary tracking-tight leading-tight"
@@ -78,28 +99,26 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
               Your board is empty
             </h2>
             <p className="mt-2 text-sm text-text-secondary leading-relaxed">
-              Three steps to launch your first agent pipeline.
+              Three steps to start.
             </p>
           </div>
 
-          <div className="animate-fade-in-up [animation-delay:60ms]">
+          <div className="animate-fade-in-up">
             <Button
               variant="primary"
               onClick={onCreateTask}
-              aria-label="Add your first task to start using Prism"
-              className="min-h-[44px] active:scale-[0.97] transition-transform duration-100"
+              aria-label="Add your first issue to start using Prism"
+              className="min-h-[44px]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
-              Add first task
+              Add first issue
             </Button>
           </div>
         </div>
 
         {/* Right — steps */}
         <ol className="flex flex-col gap-0">
-          <Step {...STEPS[0]} className="[animation-delay:120ms]" />
-          <Step {...STEPS[1]} className="[animation-delay:190ms]" />
-          <Step {...STEPS[2]} className="[animation-delay:260ms]" />
+          {steps.map((step) => <Step key={step.n} {...step} />)}
         </ol>
 
       </div>

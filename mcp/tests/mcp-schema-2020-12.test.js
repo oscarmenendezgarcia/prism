@@ -42,7 +42,7 @@ let pendingResolvers = [];
 function startKanbanServer(port) {
   return new Promise((resolve, reject) => {
     mkdirSync(TEST_DATA_DIR, { recursive: true });
-    const proc = spawn('node', [SERVER_JS_PATH], {
+    const proc = spawn('node', ['-e', `require(${JSON.stringify(SERVER_JS_PATH)}).runServer({ auth: false })`], {
       env: { ...process.env, PORT: String(port), DATA_DIR: TEST_DATA_DIR, PIPELINE_NO_SPAWN: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -146,6 +146,16 @@ after(() => {
 // TC-001..004: Schema structure — $ref reuse
 // ---------------------------------------------------------------------------
 
+describe('kanban_find_issues', () => {
+  it('takes the filters of a list, and requires none', async () => {
+    const tool = findTool(await getTools(), 'kanban_find_issues');
+    for (const field of ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'due', 'q', 'sort', 'dir', 'offset', 'limit', 'spaceId']) {
+      assert.ok(tool.inputSchema.properties[field], field);
+    }
+    assert.ok(!tool.inputSchema.required?.length);
+  });
+});
+
 describe('TC-001: kanban_list_tasks — spaceId uses $ref reuse', () => {
   it('spaceId field is a $ref pointing to definitions.SpaceId', async () => {
     const tools = await getTools();
@@ -245,7 +255,7 @@ describe('TC-003: kanban_update_task — attachments items use oneOf (discrimina
   });
 });
 
-describe('TC-004: pipeline/comment tools — spaceId/taskId use $ref reuse', () => {
+describe('TC-004: comment tools — spaceId/taskId use $ref reuse', () => {
   /**
    * Helper: extract the $ref string from a property that uses either
    *   direct: { "$ref": "..." }
@@ -262,19 +272,19 @@ describe('TC-004: pipeline/comment tools — spaceId/taskId use $ref reuse', () 
     return undefined;
   }
 
-  it('kanban_start_pipeline spaceId → RequiredSpaceId, taskId → TaskId', async () => {
+  it('kanban_add_comment spaceId → RequiredSpaceId, taskId → TaskId', async () => {
     const tools = await getTools();
-    const tool = findTool(tools, 'kanban_start_pipeline');
+    const tool = findTool(tools, 'kanban_add_comment');
     const schema = tool.inputSchema;
     const defs = schema.definitions ?? schema.$defs ?? {};
 
     const spaceIdRef = extractRef(schema.properties.spaceId);
     const taskIdRef  = extractRef(schema.properties.taskId);
 
-    assert.ok(spaceIdRef, `kanban_start_pipeline.spaceId must use $ref, got: ${JSON.stringify(schema.properties.spaceId)}`);
+    assert.ok(spaceIdRef, `kanban_add_comment.spaceId must use $ref, got: ${JSON.stringify(schema.properties.spaceId)}`);
     assert.ok(spaceIdRef.includes('RequiredSpaceId'), `spaceId must ref RequiredSpaceId, got: ${spaceIdRef}`);
 
-    assert.ok(taskIdRef, `kanban_start_pipeline.taskId must use $ref, got: ${JSON.stringify(schema.properties.taskId)}`);
+    assert.ok(taskIdRef, `kanban_add_comment.taskId must use $ref, got: ${JSON.stringify(schema.properties.taskId)}`);
     assert.ok(taskIdRef.includes('TaskId'), `taskId must ref TaskId, got: ${taskIdRef}`);
 
     // Both defs must be present
@@ -295,20 +305,6 @@ describe('TC-004: pipeline/comment tools — spaceId/taskId use $ref reuse', () 
 
     assert.ok(spaceIdRef?.includes('RequiredSpaceId'), `kanban_add_comment.spaceId must use RequiredSpaceId $ref, got: ${spaceIdRef}`);
     assert.ok(taskIdRef?.includes('TaskId'), `kanban_add_comment.taskId must use TaskId $ref, got: ${taskIdRef}`);
-    assert.ok(defs.RequiredSpaceId && defs.TaskId, 'both definitions must be present');
-  });
-
-  it('kanban_answer_comment spaceId → RequiredSpaceId, taskId → TaskId', async () => {
-    const tools = await getTools();
-    const tool = findTool(tools, 'kanban_answer_comment');
-    const schema = tool.inputSchema;
-    const defs = schema.definitions ?? schema.$defs ?? {};
-
-    const spaceIdRef = extractRef(schema.properties.spaceId);
-    const taskIdRef  = extractRef(schema.properties.taskId);
-
-    assert.ok(spaceIdRef?.includes('RequiredSpaceId'), `kanban_answer_comment.spaceId must use RequiredSpaceId $ref, got: ${spaceIdRef}`);
-    assert.ok(taskIdRef?.includes('TaskId'), `kanban_answer_comment.taskId must use TaskId $ref, got: ${taskIdRef}`);
     assert.ok(defs.RequiredSpaceId && defs.TaskId, 'both definitions must be present');
   });
 });

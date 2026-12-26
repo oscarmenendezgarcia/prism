@@ -3,11 +3,11 @@
  * ADR-003: theme infrastructure for the Apple-inspired dual dark/light redesign.
  *
  * Behavior:
- *  - Reads 'prism-theme' from localStorage on mount. Defaults to 'system'.
+ *  - Reads 'prism-theme' from localStorage on mount. Defaults to 'light' («B · Papel» is drawn light).
  *  - 'system' follows prefers-color-scheme and responds to OS changes in real time.
  *  - 'dark' | 'light' are manual overrides that persist across reloads.
  *  - Applies/removes the 'dark' class on document.documentElement synchronously.
- *  - Cleans up matchMedia listener on unmount.
+ *  - Cleans up matchMedia listener on unmount: App keeps one mounted, so that 'system' always follows.
  *
  * Returns: { theme, resolvedTheme, setTheme }
  */
@@ -16,6 +16,13 @@ import { useState, useEffect, useCallback } from 'react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
+
+/** The themes to choose from, with how each is shown. */
+export const THEMES: { id: ThemePreference; label: string; icon: string }[] = [
+  { id: 'light',  label: 'Light',  icon: 'light_mode' },
+  { id: 'dark',   label: 'Dark',   icon: 'dark_mode' },
+  { id: 'system', label: 'System', icon: 'brightness_auto' },
+];
 
 const STORAGE_KEY = 'prism-theme';
 
@@ -46,7 +53,7 @@ function readStoredTheme(): ThemePreference {
   } catch {
     // localStorage may be unavailable in restricted environments
   }
-  return 'system';
+  return 'light';
 }
 
 export interface UseThemeResult {
@@ -94,8 +101,8 @@ export function useTheme(): UseThemeResult {
     return () => mq.removeEventListener('change', handleChange);
   }, [theme]);
 
-  // Sync with other hook instances in the same document (e.g. TerminalTab) when
-  // the user changes the theme via ThemeToggle while they are already mounted.
+  // Sync with other hook instances in the same document when
+  // the user changes the theme in one of them while they are already mounted.
   useEffect(() => {
     function handleThemeChange(e: Event) {
       const { theme: t, resolved } = (e as CustomEvent<ThemeChangeDetail>).detail;
@@ -108,11 +115,8 @@ export function useTheme(): UseThemeResult {
 
   const setTheme = useCallback((t: ThemePreference) => {
     try {
-      if (t === 'system') {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        localStorage.setItem(STORAGE_KEY, t);
-      }
+      // 'system' is stored too: with no key the theme is light.
+      localStorage.setItem(STORAGE_KEY, t);
     } catch {
       // Ignore write failures (private browsing, quota exceeded, etc.)
     }

@@ -1,7 +1,7 @@
 {
   "name": "prism-kanban",
-  "version": "1.7.1",
-  "description": "Local-first kanban + agent pipeline runner with terminal and MCP integration.",
+  "version": "2.0.0-beta.2",
+  "description": "One board for people and agents, from the plan to the result.",
   "bin": {
     "prism": "bin/cli.js"
   },
@@ -13,38 +13,39 @@
     "mcp/",
     "!mcp/node_modules",
     "!mcp/node_modules/**",
+    "!mcp/tests",
     "agents/",
-    "terminal.js",
+    "docs/",
+    "!docs/images",
     "server.js",
     "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "keywords": [
     "kanban",
     "agents",
     "claude-code",
-    "pipeline",
     "local-first"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/oscarmenendezgarcia/prism"
+    "url": "git+https://github.com/oscarmenendezgarcia/prism.git"
   },
   "scripts": {
     "test": "node --test --test-concurrency=2 tests/*.test.js",
     "test:report": "node --test --test-concurrency=2 --test-reporter=tap tests/*.test.js 2>&1 | node bin/test-report.js",
     "prepare": "node bin/prepare.js",
-    "postinstall": "node bin/postinstall.js",
     "start": "node server.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "better-sqlite3": "^12.9.0",
-    "node-pty": "^1.1.0",
-    "ws": "^8.21.3"
+    "better-sqlite3": "^12.9.0"
   }
 }

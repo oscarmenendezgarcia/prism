@@ -1,31 +1,21 @@
 /**
- * Reactive media query hook.
- * Returns true when the given CSS media query matches the current viewport.
- * Falls back to false in SSR or environments without window.matchMedia.
+ * Whether a media query matches, following it as the window changes. For layouts that differ in
+ * structure, not only in style: rendering one tree instead of hiding the other keeps ids unique.
  */
-import { useEffect, useState } from 'react';
+
+import { useSyncExternalStore } from 'react';
+
+/** From here up, there is room for a column beside the main one. */
+export const WIDE_LAYOUT = '(min-width: 1024px)';
 
 export function useMediaQuery(query: string): boolean {
-  const getMatches = (): boolean => {
-    if (typeof window === 'undefined') return false;
-    if (typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia(query).matches;
-  };
-
-  const [matches, setMatches] = useState<boolean>(getMatches);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-
-    const mql = window.matchMedia(query);
-    const handleChange = (e: MediaQueryListEvent) => setMatches(e.matches);
-
-    mql.addEventListener('change', handleChange);
-    // Re-sync after mount in case the viewport changed between render and effect.
-    setMatches(mql.matches);
-
-    return () => mql.removeEventListener('change', handleChange);
-  }, [query]);
-
-  return matches;
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia?.(query);
+      list?.addEventListener?.('change', onChange);
+      return () => list?.removeEventListener?.('change', onChange);
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+    () => false,
+  );
 }

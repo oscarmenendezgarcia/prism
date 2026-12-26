@@ -43,11 +43,13 @@ const {
   deleteTask,
   clearBoard,
   addComment,
-  answerComment,
-  blockRun,
-  unblockRun,
-  findActiveRunForTask,
-  getRunLogs,
+  claimTask,
+  reportProgress,
+  blockTask,
+  submitTask,
+  releaseTask,
+  findIssues,
+  setClientName,
 } = await import('../kanban-client.js');
 
 // ---------------------------------------------------------------------------
@@ -179,25 +181,40 @@ const MOCK_TASKS_SPACE2 = {
   done:          [],
 };
 
+/** One issue of a space as its own route answers: with its status, or TASK_NOT_FOUND. */
+function respondIssue(res, tasksByStatus, taskId) {
+  for (const [statusId, tasks] of Object.entries(tasksByStatus)) {
+    const task = tasks.find((t) => t.id === taskId);
+    if (task) return respond(res, 200, { ...task, statusId });
+  }
+  return respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: `Task with id '${taskId}' not found` } });
+}
+
 /**
  * Wire up the mock server to serve the space-based endpoints used by
- * getTask's all-spaces iteration path.
+ * getTask: the list of spaces, each space's tasks, and each issue on its own.
  *
  * @param {object} [space1Tasks]  - Tasks for space-1 (defaults to MOCK_TASKS).
  * @param {object} [space2Tasks]  - Tasks for space-2 (defaults to MOCK_TASKS_SPACE2).
+ * @param {string[]} [reads] - Collects the issues read on their own route.
  */
-function setupGetTaskMock(space1Tasks = MOCK_TASKS, space2Tasks = MOCK_TASKS_SPACE2) {
+function setupGetTaskMock(space1Tasks = MOCK_TASKS, space2Tasks = MOCK_TASKS_SPACE2, reads = []) {
+  const bySpace = { 'space-1': space1Tasks, 'space-2': space2Tasks };
   mockHandler = (req, res) => {
     if (req.method !== 'GET') return;
 
     if (req.url === '/api/v1/spaces') {
       return respond(res, 200, MOCK_SPACES);
     }
-    if (req.url === '/api/v1/spaces/space-1/tasks') {
-      return respond(res, 200, space1Tasks);
+    const list = /^\/api\/v1\/spaces\/([^/]+)\/tasks$/.exec(req.url);
+    if (list && bySpace[list[1]]) return respond(res, 200, bySpace[list[1]]);
+    const one = /^\/api\/v1\/spaces\/([^/]+)\/tasks\/([^/]+)$/.exec(req.url);
+    if (one && bySpace[one[1]]) {
+      reads.push(req.url);
+      return respondIssue(res, bySpace[one[1]], one[2]);
     }
-    if (req.url === '/api/v1/spaces/space-2/tasks') {
-      return respond(res, 200, space2Tasks);
+    if (req.url.startsWith('/api/v1/issues/')) {
+      return respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: 'not found' } });
     }
   };
 }
@@ -258,24 +275,25 @@ describe('getTask', () => {
 
   // --- explicit spaceId path ---
 
-  it('returns task with spaceId when spaceId is explicitly provided', async () => {
-    mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/space-1/tasks') {
-        return respond(res, 200, MOCK_TASKS);
-      }
-    };
+  it('reads the issue on its own route once it finds its space, which keeps a claim alive', async () => {
+    const reads = [];
+    setupGetTaskMock(MOCK_TASKS, MOCK_TASKS_SPACE2, reads);
+    const result = await getTask('task-x');
+    assert.equal(result.spaceId, 'space-2');
+    assert.deepEqual(reads, ['/api/v1/spaces/space-2/tasks/task-x']);
+  });
+
+  it('returns task with spaceId when spaceId is explicitly provided, read on its own route', async () => {
+    const reads = [];
+    setupGetTaskMock(MOCK_TASKS, MOCK_TASKS_SPACE2, reads);
     const result = await getTask('task-2', 'space-1');
     assert.equal(result.id, 'task-2');
     assert.equal(result.column, 'todo');
     assert.equal(result.spaceId, 'space-1');
+    assert.deepEqual(reads, ['/api/v1/spaces/space-1/tasks/task-2']);
   });
 
   it('returns TASK_NOT_FOUND when explicit spaceId provided but task absent', async () => {
-    mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/space-1/tasks') {
-        return respond(res, 200, MOCK_TASKS);
-      }
-    };
     const result = await getTask('nonexistent-id', 'space-1');
     assert.equal(result.error, true);
     assert.equal(result.code, 'TASK_NOT_FOUND');
@@ -283,7 +301,7 @@ describe('getTask', () => {
 
   it('propagates error when explicit spaceId request fails', async () => {
     mockHandler = (req, res) => {
-      if (req.method === 'GET' && req.url === '/api/v1/spaces/bad-space/tasks') {
+      if (req.method === 'GET' && req.url === '/api/v1/spaces/bad-space/tasks/task-1') {
         return respond(res, 404, { error: { code: 'SPACE_NOT_FOUND', message: 'space not found' } });
       }
     };
@@ -595,10 +613,10 @@ describe('addComment', () => {
     let capturedBody;
     mockHandler = async (req, res) => {
       capturedBody = await readBody(req);
-      respond(res, 201, { id: 'c-2', type: 'answer', text: 'answer text', author: 'user', resolved: false, createdAt: '2026-01-01T00:00:00.000Z', parentId: 'q-1' });
+      respond(res, 201, { id: 'c-2', type: 'note', text: 'reply text', author: 'user', resolved: false, createdAt: '2026-01-01T00:00:00.000Z', parentId: 'q-1' });
     };
 
-    await addComment({ spaceId: 'sp1', taskId: 'tk1', text: 'answer text', type: 'answer', author: 'user', parentId: 'q-1' });
+    await addComment({ spaceId: 'sp1', taskId: 'tk1', text: 'reply text', type: 'note', author: 'user', parentId: 'q-1' });
     assert.equal(capturedBody.parentId, 'q-1');
   });
 
@@ -625,210 +643,52 @@ describe('addComment', () => {
 });
 
 // ---------------------------------------------------------------------------
-// answerComment
+// Working an issue
 // ---------------------------------------------------------------------------
 
-describe('answerComment', () => {
-  before(async () => { if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r)); });
-
-  it('makes POST (create answer) then PATCH (resolve question)', async () => {
-    const calls = [];
+describe('working an issue', () => {
+  let calls;
+  beforeEach(() => {
+    calls = [];
     mockHandler = async (req, res) => {
-      const body = await readBody(req);
-      calls.push({ method: req.method, url: req.url, body });
-      if (req.method === 'POST') {
-        respond(res, 201, { id: 'answer-1', type: 'answer', text: 'because X', author: 'dev', parentId: 'q-1', resolved: false, createdAt: '2026-01-01T00:00:00.000Z' });
-      } else {
-        respond(res, 200, { id: 'q-1', type: 'question', text: '?', author: 'agent', resolved: true, updatedAt: '2026-01-01T00:00:00.000Z' });
-      }
+      calls.push({ method: req.method, url: req.url, body: await readBody(req), client: req.headers['x-prism-client'] });
+      respond(res, 200, { id: 'tk1' });
     };
-
-    const result = await answerComment({ spaceId: 'sp1', taskId: 'tk1', commentId: 'q-1', answer: 'because X', author: 'dev' });
-    assert.equal(calls.length, 2, 'expected 2 HTTP calls');
-    assert.equal(calls[0].method, 'POST');
-    assert.equal(calls[0].url, '/api/v1/spaces/sp1/tasks/tk1/comments');
-    assert.equal(calls[0].body.type, 'answer');
-    assert.equal(calls[0].body.parentId, 'q-1');
-    assert.equal(calls[1].method, 'PATCH');
-    assert.equal(calls[1].url, '/api/v1/spaces/sp1/tasks/tk1/comments/q-1');
-    assert.equal(calls[1].body.resolved, true);
-    assert.ok(result.answerComment, 'answerComment should be in result');
-    assert.ok(result.resolvedQuestion, 'resolvedQuestion should be in result');
-    assert.equal(result.resolvedQuestion.resolved, true);
   });
 
-  it('returns error if POST fails', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 404, { error: { code: 'TASK_NOT_FOUND', message: 'not found' } });
-    };
-
-    const result = await answerComment({ spaceId: 'sp1', taskId: 'missing', commentId: 'q-1', answer: 'x' });
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'TASK_NOT_FOUND');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// blockRun / unblockRun
-// ---------------------------------------------------------------------------
-
-describe('blockRun', () => {
-  before(async () => { if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r)); });
-
-  it('POST /runs/:runId/block with empty body', async () => {
-    let captured = {};
-    mockHandler = async (req, res) => {
-      captured.method = req.method;
-      captured.url    = req.url;
-      captured.body   = await readBody(req);
-      respond(res, 200, { runId: 'r-1', status: 'blocked' });
-    };
-
-    const result = await blockRun('r-1');
-    assert.equal(captured.method, 'POST');
-    assert.equal(captured.url, '/api/v1/runs/r-1/block');
-    assert.equal(result.status, 'blocked');
-  });
-
-  it('returns error when run is in terminal state', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 422, { error: { code: 'RUN_IN_TERMINAL_STATE', message: 'completed' } });
-    };
-
-    const result = await blockRun('r-completed');
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'RUN_IN_TERMINAL_STATE');
-  });
-});
-
-describe('unblockRun', () => {
-  before(async () => { if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r)); });
-
-  it('POST /runs/:runId/unblock with empty body', async () => {
-    let captured = {};
-    mockHandler = async (req, res) => {
-      captured.method = req.method;
-      captured.url    = req.url;
-      respond(res, 200, { runId: 'r-1', status: 'running' });
-    };
-
-    const result = await unblockRun('r-1');
-    assert.equal(captured.method, 'POST');
-    assert.equal(captured.url, '/api/v1/runs/r-1/unblock');
-    assert.equal(result.status, 'running');
-  });
-
-  it('returns error when run is not blocked', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 422, { error: { code: 'RUN_NOT_BLOCKED', message: 'not blocked' } });
-    };
-
-    const result = await unblockRun('r-running');
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'RUN_NOT_BLOCKED');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// findActiveRunForTask
-// ---------------------------------------------------------------------------
-
-describe('findActiveRunForTask', () => {
-  before(async () => { if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r)); });
-
-  const MOCK_REGISTRY = [
-    { runId: 'r-done',    spaceId: 's1', taskId: 't1', status: 'completed', createdAt: '2026-01-01T00:00:00.000Z' },
-    { runId: 'r-blocked', spaceId: 's1', taskId: 't1', status: 'blocked',   createdAt: '2026-01-02T00:00:00.000Z' },
-    { runId: 'r-other',   spaceId: 's1', taskId: 't2', status: 'running',   createdAt: '2026-01-01T00:00:00.000Z' },
-  ];
-
-  it('returns the most-recent active run for (spaceId, taskId)', async () => {
-    mockHandler = (req, res) => respond(res, 200, MOCK_REGISTRY);
-
-    const result = await findActiveRunForTask({ spaceId: 's1', taskId: 't1' });
-    assert.ok(result, 'expected a result');
-    assert.equal(result.runId, 'r-blocked', 'should return most-recent active run');
-  });
-
-  it('returns null when no active run for task', async () => {
-    mockHandler = (req, res) => respond(res, 200, MOCK_REGISTRY);
-
-    const result = await findActiveRunForTask({ spaceId: 's1', taskId: 't-none' });
-    assert.equal(result, null, 'should return null when no match');
-  });
-
-  it('returns null when only completed runs exist for task', async () => {
-    mockHandler = (req, res) => respond(res, 200, [
-      { runId: 'r-c', spaceId: 's1', taskId: 't1', status: 'completed', createdAt: '2026-01-01T00:00:00.000Z' },
+  it('sends each call to its route, in the space or the legacy one', async () => {
+    await claimTask({ id: 'tk1', spaceId: 'sp1', model: 'm', branch: 'b' });
+    await reportProgress({ id: 'tk1', spaceId: 'sp1', text: 'hi' });
+    await blockTask({ id: 'tk1', spaceId: 'sp1', reason: 'why' });
+    await submitTask({ id: 'tk1', spaceId: 'sp1', prUrl: 'https://x.test/pull/1', summary: 's' });
+    await releaseTask({ id: 'tk1', spaceId: 'sp1', reason: 'r' });
+    await claimTask({ id: 'tk1' });
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [
+      'POST /api/v1/spaces/sp1/tasks/tk1/claim',
+      'POST /api/v1/spaces/sp1/tasks/tk1/progress',
+      'POST /api/v1/spaces/sp1/tasks/tk1/block',
+      'POST /api/v1/spaces/sp1/tasks/tk1/submit',
+      'DELETE /api/v1/spaces/sp1/tasks/tk1/claim',
+      'POST /api/v1/tasks/tk1/claim',
     ]);
-
-    const result = await findActiveRunForTask({ spaceId: 's1', taskId: 't1' });
-    assert.equal(result, null, 'should return null for completed-only');
+    assert.deepEqual(calls[0].body, { model: 'm', branch: 'b' });
+    assert.deepEqual(calls[3].body, { prUrl: 'https://x.test/pull/1', summary: 's' });
+    assert.deepEqual(calls[4].body, { reason: 'r' });
   });
 
-  it('returns error object on API error', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 503, { error: { code: 'SERVER_ERROR', message: 'down' } });
-    };
-
-    const result = await findActiveRunForTask({ spaceId: 's1', taskId: 't1' });
+  it('keeps who has the issue when it is taken', async () => {
+    mockHandler = (req, res) => respond(res, 409, { error: { code: 'CLAIMED', message: 'Codex has it', worker: { harness: 'codex' } } });
+    const result = await claimTask({ id: 'tk1', spaceId: 'sp1' });
     assert.equal(result.error, true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getRunLogs (mcp-get-run-logs feature)
-// ---------------------------------------------------------------------------
-
-describe('getRunLogs', () => {
-  before(async () => {
-    if (!mockServer.listening) await new Promise((r) => mockServer.listen(TEST_PORT, r));
+    assert.equal(result.code, 'CLAIMED');
+    assert.deepEqual(result.worker, { harness: 'codex' });
   });
 
-  it('serializes only provided params into the query string', async () => {
-    let observedUrl;
-    mockHandler = (req, res) => {
-      observedUrl = req.url;
-      respond(res, 200, { runId: 'abcdef12', stages: [] });
-    };
-
-    await getRunLogs({ runId: 'abcdef12' });
-    assert.equal(observedUrl, '/api/v1/runs/abcdef12/logs');
-
-    await getRunLogs({ runId: 'abcdef12', stage: 1, tail: 50, raw: true });
-    assert.equal(observedUrl, '/api/v1/runs/abcdef12/logs?stage=1&tail=50&raw=true');
-
-    await getRunLogs({ runId: 'abcdef12', raw: false });
-    assert.equal(observedUrl, '/api/v1/runs/abcdef12/logs');
-  });
-
-  it('happy path returns the parsed JSON payload', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 200, {
-        runId: 'abcdef1234567890', status: 'running',
-        stages: [{ index: 0, agentId: 'a', content: 'hi' }],
-      });
-    };
-    const result = await getRunLogs({ runId: 'abcdef12' });
-    assert.equal(result.runId, 'abcdef1234567890');
-    assert.equal(result.stages.length, 1);
-  });
-
-  it('404 → typed error with RUN_NOT_FOUND', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 404, { error: { code: 'RUN_NOT_FOUND', message: "run 'abcdef12' not found" } });
-    };
-    const result = await getRunLogs({ runId: 'abcdef12' });
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'RUN_NOT_FOUND');
-  });
-
-  it('409 → typed error with AMBIGUOUS_RUN', async () => {
-    mockHandler = (req, res) => {
-      respond(res, 409, { error: { code: 'AMBIGUOUS_RUN', message: 'ambiguous', candidates: ['a', 'b'] } });
-    };
-    const result = await getRunLogs({ runId: 'abcdef12' });
-    assert.equal(result.error, true);
-    assert.equal(result.code, 'AMBIGUOUS_RUN');
+  it('asks for claimable and the harness in a search, and says which client it is', async () => {
+    setClientName('claude-code');
+    await findIssues({ spaceId: 'sp1', claimable: true, harness: ['codex', 'pi'] });
+    assert.equal(calls[0].url, '/api/v1/spaces/sp1/issues?claimable=true&harness=codex&harness=pi');
+    assert.equal(calls[0].client, 'claude-code');
+    setClientName(undefined);
   });
 });

@@ -7,7 +7,7 @@
  * this machine and where, so the UI can mark the ones that aren't available as
  * disabled (with a link to install them).
  *
- * `custom` is intentionally excluded: it is a pipeline-stage-only shell-command
+ * `custom` is intentionally excluded: it is a shell-command
  * template (no single binary), not a direct-spawn harness.
  *
  * Routes:
@@ -61,7 +61,9 @@ function handleGetHarnesses(req, res) {
     }
     return { ...h, available, path };
   });
-  return sendJSON(res, 200, { harnesses });
+  // Where they live on the server is only for who sets them up.
+  const hidePaths = req.user && req.user.role !== 'admin';
+  return sendJSON(res, 200, { harnesses: hidePaths ? harnesses.map((h) => ({ ...h, path: null })) : harnesses });
 }
 
 module.exports = { handleGetHarnesses };

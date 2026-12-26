@@ -2,7 +2,7 @@
  * Prism HTTP Client
  *
  * Thin HTTP client that wraps the Prism REST API.
- * Uses the Node.js native `http` module — no fetch, no axios.
+ * Uses the Node.js native `http` and `https` modules — no fetch, no axios.
  *
  * ADR-001 §3.4: HTTP client coupling.
  * ADR-1 (Spaces): All task functions now accept an optional spaceId.
@@ -10,13 +10,16 @@
  *   - When omitted, requests use the legacy /tasks/* shim (default space).
  *
  * Base URL: process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1'
- * Timeout: 5000 ms per request.
+ * Timeout: 5000 ms without a sign of life, and a minute for an upload.
  *
  * All functions return parsed JSON on success.
  * On error they return: { error: true, code: string, message: string }
  */
 
 import http from 'node:http';
+import https from 'node:https';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -24,23 +27,48 @@ import http from 'node:http';
 
 const BASE_URL   = process.env.KANBAN_API_URL ?? 'http://localhost:3000/api/v1';
 const TIMEOUT_MS = 5000;
+/** The same in an upload, which may take much longer in all: a slow line, or the server checking what it got. */
+const UPLOAD_SILENCE_MS = 60000;
+
+/** The harness that runs this server, as it said in `initialize`: a hint of who is working. */
+let clientName = null;
+
+/** @param {string|undefined} name */
+export function setClientName(name) {
+  clientName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : null;
+}
+
+/** The agent token, once the server has read it (PRISM_TOKEN or PRISM_TOKEN_FILE). Unset: PRISM_TOKEN. */
+let agentToken;
+
+/** @param {string|null} token */
+export function setAgentToken(token) {
+  agentToken = token || null;
+}
+
+function bearer() {
+  return agentToken === undefined ? process.env.PRISM_TOKEN : agentToken;
+}
 
 // ---------------------------------------------------------------------------
 // Internal HTTP helper
 // ---------------------------------------------------------------------------
 
+/** What speaks each protocol a Prism can be at. */
+const TRANSPORTS = { 'http:': http, 'https:': https };
+
 /**
- * Parse a URL string into { hostname, port, basePath } for `http.request`.
- * @param {string} url
- * @returns {{ hostname: string, port: number, basePath: string }}
+ * The address of a path of the API, and what speaks its protocol; null when the base is not an
+ * http(s) URL. An https address never goes over http: the request carries the agent's token.
+ * @param {string} base
+ * @param {string} path
+ * @returns {{ url: string, transport: typeof http | typeof https } | null}
  */
-function parseBaseUrl(url) {
-  const parsed = new URL(url);
-  return {
-    hostname: parsed.hostname,
-    port:     parseInt(parsed.port || '80', 10),
-    basePath: parsed.pathname.replace(/\/$/, ''),
-  };
+function resolveUrl(base, path) {
+  if (!URL.canParse(base)) return null;
+  const { protocol, origin, pathname } = new URL(base);
+  const transport = TRANSPORTS[protocol];
+  return transport ? { url: origin + pathname.replace(/\/$/, '') + path, transport } : null;
 }
 
 /**
@@ -49,29 +77,37 @@ function parseBaseUrl(url) {
  * @param {'GET'|'POST'|'PUT'|'DELETE'} method
  * @param {string} path - Path relative to base (e.g. '/tasks')
  * @param {object|null} body - Request body (serialized as JSON) or null.
+ * @param {{ file?: { size: number, chunks: Iterable<Buffer> } }} [options] - file: bytes sent as they are.
  * @returns {Promise<object>} Parsed response body on success; error object on failure.
  */
-function request(method, path, body = null) {
+function request(method, path, body = null, { file } = {}) {
   return new Promise((resolve) => {
-    const { hostname, port, basePath } = parseBaseUrl(BASE_URL);
-    const fullPath = basePath + path;
-    const payload  = body !== null ? JSON.stringify(body) : null;
+    const target = resolveUrl(BASE_URL, path);
+    if (!target) {
+      resolve({ error: true, code: 'INVALID_URL', message: 'KANBAN_API_URL must be an http(s) URL, e.g. http://localhost:3000/api/v1' });
+      return;
+    }
+    const payload = body !== null ? JSON.stringify(body) : null;
+    const length = file?.size ?? (payload !== null ? Buffer.byteLength(payload) : null);
+    const timeoutMs = file ? UPLOAD_SILENCE_MS : TIMEOUT_MS;
 
     const options = {
-      hostname,
-      port,
-      path:    fullPath,
       method,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        ...(payload !== null && { 'Content-Length': Buffer.byteLength(payload) }),
+        'Content-Type': file ? 'application/octet-stream' : 'application/json; charset=utf-8',
+        ...(length !== null && { 'Content-Length': length }),
+        'X-Prism-Actor': process.env.PRISM_ACTOR ?? 'agent',
+        ...(clientName && { 'X-Prism-Client': clientName }),
+        ...(bearer() && { Authorization: `Bearer ${bearer()}` }),
       },
     };
 
-    const req = http.request(options, (res) => {
+    const req = target.transport.request(target.url, options, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
+        // Answered before it had all of the file: the rest is not wanted.
+        if (!req.writableFinished) req.destroy();
         let parsed;
         try {
           parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -90,6 +126,8 @@ function request(method, path, body = null) {
             error:   true,
             code:    apiError.code    ?? 'API_ERROR',
             message: apiError.message ?? `Request failed with status ${res.statusCode}`,
+            // Who has an issue that is taken.
+            ...(apiError.worker && { worker: apiError.worker }),
           });
           return;
         }
@@ -98,10 +136,10 @@ function request(method, path, body = null) {
       });
     });
 
-    // 5-second timeout per request (ADR-001 §3.4).
-    req.setTimeout(TIMEOUT_MS, () => {
+    // A request with no news for a while is given up (ADR-001 §3.4).
+    req.setTimeout(timeoutMs, () => {
       req.destroy();
-      resolve({ error: true, code: 'TIMEOUT', message: 'Request timed out after 5s' });
+      resolve({ error: true, code: 'TIMEOUT', message: `Request timed out after ${timeoutMs / 1000}s` });
     });
 
     req.on('error', (err) => {
@@ -122,6 +160,11 @@ function request(method, path, body = null) {
       }
     });
 
+    if (file) {
+      pipeline(Readable.from(file.chunks), req)
+        .catch((err) => resolve({ error: true, code: 'UPLOAD_FAILED', message: err.message }));
+      return;
+    }
     if (payload !== null) {
       req.write(payload);
     }
@@ -169,11 +212,28 @@ export async function listTasks(filters = {}) {
 }
 
 /**
- * Get a single task by ID, searching all columns.
+ * Find issues of a space by what they are, in any order, a page at a time.
  *
- * When spaceId is provided the search is limited to that space.
+ * @param {object} query - spaceId, then status, assignee, type, priority, epic and label as
+ *   lists (any of them; an empty assignee or epic means none), due, q, sort, dir, offset, limit.
+ * @returns {Promise<{ tasks: object[], total: number }>}
+ */
+export async function findIssues({ spaceId, ...query } = {}) {
+  const qs = new URLSearchParams();
+  for (const [field, value] of Object.entries(query)) {
+    if (value === undefined) continue;
+    for (const one of Array.isArray(value) ? value : [value]) qs.append(field, String(one));
+  }
+  const queryString = qs.size > 0 ? `?${qs}` : '';
+  return request('GET', `/spaces/${spaceId ?? 'default'}/issues${queryString}`);
+}
+
+/**
+ * Get a single task by ID or key, such as WEB-142, searching all statuses.
+ *
+ * When spaceId is provided the issue is read from that space.
  * When omitted, all spaces are iterated in order and the first match is
- * returned. The response always includes a `spaceId` field so callers know
+ * read. The response always includes a `spaceId` field so callers know
  * which space the task belongs to.
  *
  * @param {string} id      - Task UUID.
@@ -181,26 +241,37 @@ export async function listTasks(filters = {}) {
  * @returns {Promise<object>}
  */
 export async function getTask(id, spaceId) {
-  const COLUMNS = ['todo', 'in-progress', 'done'];
+  const wantedKey = String(id).toUpperCase();
 
-  /** Search a single space's task-list response for `id`. */
+  /** A key its space used to have is not on the board any more, but still finds the issue. */
+  async function findByOldKey() {
+    const notFound = { error: true, code: 'TASK_NOT_FOUND', message: `Task with id '${id}' not found` };
+    if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(wantedKey)) return notFound;
+    const issue = await request('GET', `/issues/${wantedKey}`);
+    if (issue.error || (spaceId && issue.spaceId !== spaceId)) return notFound;
+    return { ...issue, column: issue.statusId };
+  }
+
+  /** Search a single space's task-list response, keyed by status, for `id` or a key. */
   function findInResult(result, sid) {
-    for (const column of COLUMNS) {
-      const task = (result[column] ?? []).find((t) => t.id === id);
+    for (const [column, tasks] of Object.entries(result)) {
+      if (!Array.isArray(tasks)) continue;
+      const task = tasks.find((t) => t.id === id || t.key === wantedKey);
       if (task) return { ...task, column, spaceId: sid };
     }
     return null;
   }
 
+  /** The issue as its own route gives it, or what to answer if it cannot. */
+  async function readIssue(sid, taskId) {
+    const issue = await request('GET', `${tasksBasePath(sid)}/${encodeURIComponent(taskId)}`);
+    return issue.error ? issue : { ...issue, column: issue.statusId, spaceId: sid };
+  }
+
   if (spaceId) {
-    // Explicit space — search only there.
-    const result = await request('GET', tasksBasePath(spaceId));
-    if (result.error) return result;
-    return findInResult(result, spaceId) ?? {
-      error:   true,
-      code:    'TASK_NOT_FOUND',
-      message: `Task with id '${id}' not found`,
-    };
+    // Explicit space — read only there.
+    const issue = await readIssue(spaceId, id);
+    return issue.code === 'TASK_NOT_FOUND' ? findByOldKey() : issue;
   }
 
   // No spaceId — iterate every space until the task is found.
@@ -211,18 +282,16 @@ export async function getTask(id, spaceId) {
     const result = await request('GET', tasksBasePath(space.id));
     if (result.error) continue; // Skip unreachable spaces.
     const found = findInResult(result, space.id);
-    if (found) return found;
+    if (!found) continue;
+    const issue = await readIssue(space.id, found.id);
+    return issue.error ? found : issue;
   }
 
-  return {
-    error:   true,
-    code:    'TASK_NOT_FOUND',
-    message: `Task with id '${id}' not found`,
-  };
+  return findByOldKey();
 }
 
 /**
- * Create a new task in the 'todo' column.
+ * Create a new issue in the first to-do status of its space.
  *
  * @param {{ title: string, type: string, description?: string, assigned?: string }} data
  * @param {string} [spaceId]
@@ -245,10 +314,10 @@ export async function updateTask(id, data, spaceId) {
 }
 
 /**
- * Move a task to a different column.
+ * Move a task to another status of its space.
  *
  * @param {string} id
- * @param {'todo'|'in-progress'|'done'} to
+ * @param {string} to - Status id, such as 'in-review'.
  * @param {string} [spaceId]
  * @returns {Promise<object>}
  */
@@ -308,14 +377,21 @@ export async function listSpaces() {
 }
 
 /**
+ * The rules every agent follows with Prism, as this server serves them, with what its
+ * installation adds.
+ * @returns {Promise<{ text: string }|{ error: true, code: string, message: string }>}
+ */
+export function getAgentInstructions() {
+  return request('GET', '/agent-instructions');
+}
+
+/**
  * Create a new space.
  * @param {string} name
- * @param {{ folioBackend?: 'sqlite'|'file' }} [opts]
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function createSpace(name, opts = {}) {
+export async function createSpace(name) {
   const body = { name };
-  if (opts.folioBackend !== undefined) body.folioBackend = opts.folioBackend;
   return request('POST', '/spaces', body);
 }
 
@@ -323,12 +399,10 @@ export async function createSpace(name, opts = {}) {
  * Rename a space.
  * @param {string} id
  * @param {string} name
- * @param {{ folioBackend?: 'sqlite'|'file' }} [opts]
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function renameSpace(id, name, opts = {}) {
+export async function renameSpace(id, name) {
   const body = { name };
-  if (opts.folioBackend !== undefined) body.folioBackend = opts.folioBackend;
   return request('PUT', `/spaces/${id}`, body);
 }
 
@@ -342,167 +416,55 @@ export async function deleteSpace(id) {
 }
 
 // ---------------------------------------------------------------------------
-// Pipeline runs — ADR-1 (mcp-start-pipeline)
-// ---------------------------------------------------------------------------
-
-/**
- * Start a new pipeline run for the given kanban task (fire-and-forget).
- * Returns the initial Run object including the runId immediately.
- *
- * @param {{ spaceId: string, taskId: string, stages?: string[] }} params
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function startPipeline({ spaceId, taskId, stages }) {
-  return request('POST', '/runs', { spaceId, taskId, stages });
-}
-
-/**
- * Get the current status of a pipeline run by runId.
- *
- * @param {string} runId - The runId returned by startPipeline.
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function getRunStatus(runId) {
-  return request('GET', `/runs/${runId}`);
-}
-
-/**
- * Resume an interrupted or failed pipeline run.
- *
- * @param {string} runId - The runId of the interrupted/failed run.
- * @param {number} [fromStage] - Zero-based stage index to resume from.
- *   Omit to resume from the first non-completed stage.
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function resumePipeline({ runId, fromStage }) {
-  const body = fromStage !== undefined ? { fromStage } : {};
-  return request('POST', `/runs/${runId}/resume`, body);
-}
-
-/**
- * Read the logs of a pipeline run, normalized to human-readable text.
- *
- * The `runId` may be a prefix ≥ 8 characters — the server resolves it to
- * the full runId. Omit `stage` to receive all stages. Set `raw:true` to
- * bypass the stream-json normalizer and receive the file bytes untouched.
- *
- * @param {{ runId: string, stage?: number, tail?: number, raw?: boolean }} params
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function getRunLogs({ runId, stage, tail, raw } = {}) {
-  const qs = new URLSearchParams();
-  if (stage !== undefined && stage !== null) qs.set('stage', String(stage));
-  if (tail  !== undefined && tail  !== null) qs.set('tail',  String(tail));
-  if (raw === true)                          qs.set('raw',   'true');
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return request('GET', `/runs/${encodeURIComponent(runId)}/logs${suffix}`);
-}
-
-/**
- * Stop a running pipeline run by sending SIGTERM to the active stage process.
- * The run is marked as `interrupted` and its directory is preserved so it can
- * be resumed later with resumePipeline.
- *
- * @param {string} runId - The runId to stop.
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function stopPipeline(runId) {
-  return request('POST', `/runs/${runId}/stop`, {});
-}
-
-// ---------------------------------------------------------------------------
 // Comments — T-001 / T-002 (task-comments feature)
 // ---------------------------------------------------------------------------
 
 /**
  * Create a comment on a task.
  *
- * @param {{ spaceId: string, taskId: string, text: string, type: 'note'|'question'|'answer', author?: string, parentId?: string, targetAgent?: string }} params
+ * @param {{ spaceId: string, taskId: string, text: string, type: 'note', author?: string, parentId?: string }} params
  * @returns {Promise<object|{ error: true, code: string, message: string }>}
  */
-export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId, targetAgent }) {
+export async function addComment({ spaceId, taskId, text, type, author = 'user', parentId }) {
   const body = { text, type, author };
   if (parentId    !== undefined) body.parentId    = parentId;
-  if (targetAgent !== undefined) body.targetAgent = targetAgent;
   return request('POST', `/spaces/${spaceId}/tasks/${taskId}/comments`, body);
 }
 
-/**
- * Answer an existing question comment.
- *
- * Steps:
- *   1. Creates a new 'answer' comment with parentId = commentId.
- *   2. Marks the original question as resolved=true via PATCH.
- *
- * @param {{ spaceId: string, taskId: string, commentId: string, answer: string, author?: string }} params
- * @returns {Promise<{ answerComment: object, resolvedQuestion: object }|{ error: true, code: string, message: string }>}
- */
-export async function answerComment({ spaceId, taskId, commentId, answer, author = 'user' }) {
-  // 1. Create the answer comment.
-  const answerComment = await request(
-    'POST',
-    `/spaces/${spaceId}/tasks/${taskId}/comments`,
-    { text: answer, type: 'answer', author, parentId: commentId },
-  );
-  if (answerComment.error) return answerComment;
-
-  // 2. Mark the original question as resolved.
-  const resolvedQuestion = await request(
-    'PATCH',
-    `/spaces/${spaceId}/tasks/${taskId}/comments/${commentId}`,
-    { resolved: true },
-  );
-  if (resolvedQuestion.error) return resolvedQuestion;
-
-  return { answerComment, resolvedQuestion };
-}
-
 // ---------------------------------------------------------------------------
-// Pipeline block/unblock — pipeline-blocked feature
+// Working an issue: claim, report, block, hand in, let go
 // ---------------------------------------------------------------------------
 
-/**
- * Block a pipeline run (set status = 'blocked'). Called automatically
- * when an agent adds a question comment.
- *
- * @param {string} runId
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function blockRun(runId) {
-  return request('POST', `/runs/${runId}/block`, {});
+const taskPath = (spaceId, id) => `${tasksBasePath(spaceId)}/${encodeURIComponent(id)}`;
+
+/** Take an issue. @returns {Promise<object>} The issue, or CLAIMED with who has it. */
+export function claimTask({ id, spaceId, model, branch }) {
+  return request('POST', `${taskPath(spaceId, id)}/claim`, { ...(model && { model }), ...(branch && { branch }) });
 }
 
-/**
- * Unblock a pipeline run (set status = 'running'). Called automatically
- * when all question comments on a task are resolved.
- *
- * @param {string} runId
- * @returns {Promise<object|{ error: true, code: string, message: string }>}
- */
-export async function unblockRun(runId) {
-  return request('POST', `/runs/${runId}/unblock`, {});
+export function reportProgress({ id, spaceId, text }) {
+  return request('POST', `${taskPath(spaceId, id)}/progress`, { text });
 }
 
-/**
- * Find the most-recent active pipeline run for a (spaceId, taskId) pair.
- * Returns the registry summary object, or null when no active run is found.
- *
- * "Active" = status is one of: pending, running, blocked, paused.
- *
- * @param {{ spaceId: string, taskId: string }} params
- * @returns {Promise<object|null|{ error: true, code: string, message: string }>}
- */
-export async function findActiveRunForTask({ spaceId, taskId }) {
-  const result = await request('GET', '/runs');
-  if (result && result.error) return result;
+export function blockTask({ id, spaceId, reason, waitsFor }) {
+  return request('POST', `${taskPath(spaceId, id)}/block`, { reason, ...(waitsFor && { waitsFor }) });
+}
 
-  const ACTIVE_STATUSES = new Set(['pending', 'running', 'blocked', 'paused']);
-  const runs = Array.isArray(result) ? result : [];
-  const match = runs
-    .filter((r) => r.spaceId === spaceId && r.taskId === taskId && ACTIVE_STATUSES.has(r.status))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+export function submitTask({ id, spaceId, prUrl, summary, reviewer }) {
+  return request('POST', `${taskPath(spaceId, id)}/submit`, { prUrl, ...(summary && { summary }), ...(reviewer && { reviewer }) });
+}
 
-  return match ?? null;
+export function answerTask({ id, spaceId, approved, text, questionId }) {
+  return request('POST', `${taskPath(spaceId, id)}/answer`, { approved, text, questionId });
+}
+
+/** All that waits for whoever the token is of, in every space it reaches: up to the most Prism gives at once. */
+export function listWaiting() {
+  return request('GET', '/waiting?limit=100');
+}
+
+export function releaseTask({ id, spaceId, reason }) {
+  return request('DELETE', `${taskPath(spaceId, id)}/claim`, reason ? { reason } : {});
 }
 
 // ---------------------------------------------------------------------------
@@ -510,7 +472,7 @@ export async function findActiveRunForTask({ spaceId, taskId }) {
 // ---------------------------------------------------------------------------
 
 /**
- * Search tasks by text across all spaces using FTS5 BM25 ranking.
+ * Search tasks across all spaces: those with every word of the query, best match first.
  * Calls GET /tasks/search?q=<query>[&limit=<n>].
  *
  * @param {{ q: string, limit?: number }} params
@@ -526,26 +488,48 @@ export async function searchTasks({ q, limit }) {
 // Activity feed — ADR-1 (Activity Feed) §T-008
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// Artifacts: documents of a space, such as a design that tasks come from
+// ---------------------------------------------------------------------------
+
+const artifactsPath = (spaceId) => `/spaces/${encodeURIComponent(spaceId ?? 'default')}/artifacts`;
+
 /**
- * List activity events, optionally scoped to a space.
+ * Upload a document as an artifact of a space, optionally as the source or the result of a task,
+ * or as the next version of another one.
  *
- * @param {{ spaceId?: string, type?: string, limit?: number, from?: string, to?: string, cursor?: string }} [params]
- * @returns {Promise<{ events: object[], nextCursor: string|null }|{ error: true, code: string, message: string }>}
+ * @param {{ spaceId?: string, name: string, file: { size: number, chunks: Iterable<Buffer> }, taskId?: string, as?: 'source'|'result', replaces?: string }} input
+ * @returns {Promise<object>} { artifact, created, sameName } or an error.
  */
-export async function listActivity(params = {}) {
-  const { spaceId, type, limit, from, to, cursor } = params;
+export function addArtifact({ spaceId, name, file, taskId, as, replaces }) {
+  const query = new URLSearchParams({ name });
+  if (taskId) query.set('taskId', taskId);
+  if (as) query.set('as', as);
+  if (replaces) query.set('replaces', replaces);
+  return request('POST', `${artifactsPath(spaceId)}?${query}`, null, { file });
+}
 
-  const qs = new URLSearchParams();
-  if (type)   qs.set('type',   type);
-  if (limit)  qs.set('limit',  String(limit));
-  if (from)   qs.set('from',   from);
-  if (to)     qs.set('to',     to);
-  if (cursor) qs.set('cursor', cursor);
+/** Where the bytes of an artifact are, for whoever has a token. */
+export function artifactContentUrl({ spaceId, id }) {
+  return resolveUrl(BASE_URL, `${artifactsPath(spaceId)}/${encodeURIComponent(id)}/content`).url;
+}
 
-  const queryString = qs.toString() ? `?${qs.toString()}` : '';
-  const path        = spaceId
-    ? `/spaces/${spaceId}/activity${queryString}`
-    : `/activity${queryString}`;
+/** What an artifact is, and the tasks that came from it. */
+export function getArtifact({ spaceId, id }) {
+  return request('GET', `${artifactsPath(spaceId)}/${encodeURIComponent(id)}`);
+}
 
-  return request('GET', path);
+/** A page of the words of an artifact: { name, mime, version, replacedBy, text, offset, nextOffset, total }. */
+export function readArtifactText({ spaceId, id, offset, limit, raw }) {
+  const query = new URLSearchParams();
+  if (offset !== undefined) query.set('offset', String(offset));
+  if (limit !== undefined) query.set('limit', String(limit));
+  if (raw) query.set('raw', '1');
+  return request('GET', `${artifactsPath(spaceId)}/${encodeURIComponent(id)}/text${query.size ? `?${query}` : ''}`);
+}
+
+/** The artifacts of a space, newest first; with taskId, the results of that task. */
+export function listArtifacts({ spaceId, taskId }) {
+  return request('GET', `${artifactsPath(spaceId)}${taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''}`);
 }

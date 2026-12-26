@@ -5,11 +5,14 @@
  * bin/cli.js — prism CLI entry point
  *
  * Subcommands:
- *   prism start   [--port <n>] [--data-dir <path>] [--silent]
+ *   prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
  *   prism stop    [--data-dir <path>] [--force]
- *   prism init    [--data-dir <path>] [--force]
+ *   prism init    [--data-dir <path>] [--force] [--no-start]
+ *   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>] [...]
  *   prism update  [--no-update-check]
  *   prism doctor  [--data-dir <path>] [--json]
+ *   prism doctor  --url <server url> --token-file <path> [--json]
+ *   prism reset-password <email> [--data-dir <path>]
  *   prism --version
  *   prism --help
  *
@@ -20,21 +23,24 @@
  */
 
 const path    = require('path');
-const { version } = require(path.join(__dirname, '..', 'package.json'));
+const { version, description } = require(path.join(__dirname, '..', 'package.json'));
 
 // ---------------------------------------------------------------------------
 // Usage text
 // ---------------------------------------------------------------------------
 
 const USAGE = `
-prism — local-first kanban + agent pipeline runner
+prism — ${description}
 
 Usage:
-  prism start   [--port <n>] [--data-dir <path>] [--silent]
+  prism start   [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
   prism stop    [--data-dir <path>] [--force]
-  prism init    [--data-dir <path>] [--force]
+  prism init    [--data-dir <path>] [--force] [--no-start]
+  prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>]
   prism update
   prism doctor  [--data-dir <path>] [--json]
+  prism doctor  --url <server url> --token-file <path> [--json]
+  prism reset-password <email> [--data-dir <path>]
   prism --version
   prism --help
 
@@ -44,8 +50,31 @@ Options shared across subcommands:
   --force               (stop) Send SIGKILL immediately; (init) overwrite existing settings.json
   --no-update-check     Skip the startup version check (env: PRISM_NO_UPDATE_CHECK)
 
+prism init:
+  Creates the data directory and starts the server.
+  --no-start            Set everything up without starting the server
+
+prism init --harness <h> --token-file <path>:
+  Connects ONE agent: writes the Prism MCP server where its harness reads it for
+  that agent alone, with the path of its token file (never the token). Make the
+  agent token in Prism (user menu → Settings → Agent tokens) and save it to a
+  file only you can read: (umask 077; cat > ~/.config/prism/<agent>.token)
+  --harness claude      --scope local (default: this project, in ~/.claude.json),
+                        project (./.mcp.json) or user (every session of this user)
+  --harness hermes      --profile <p> (~/.hermes/profiles/<p>/config.yaml) or
+                        HERMES_HOME; never the shared ~/.hermes/config.yaml
+  --harness pi          ./.pi/mcp.json, or --global: $PI_CODING_AGENT_DIR/mcp.json
+  --harness codex       --codex-home <dir> or CODEX_HOME (its config.toml), or
+                        --scope project (./.codex/config.toml)
+  --url <server url>    Prism server the MCP server calls (default http://localhost:3000)
+  --name <name>         Server name (default prism)
+  --no-verify           Do not ask the harness to list the server afterwards
+
 prism start options:
   --port <n>            Port to listen on (default 3000, env: PORT)
+  --host <addr>         Address to listen on (default 127.0.0.1, env: PRISM_HOST).
+                        Anywhere else, making the first account asks for a code
+                        printed when the server starts.
 
 prism stop:
   Reads <dataDir>/prism.pid, sends SIGTERM, and waits up to 35s for the
@@ -53,12 +82,25 @@ prism stop:
   shutdown — use when the server is hung).
 
 prism doctor:
-  Checks Node.js version, node-pty spawn-helper, better-sqlite3, Claude CLI,
-  data-dir writability, and server status. Exit 0 if all pass, 1 if any fail.
+  Checks Node.js version, git, better-sqlite3, Claude CLI,
+  data-dir writability, and server status. Exit 0 unless a check fails, 1 if
+  any does. A missing Claude CLI is only a warning unless PRISM_EXECUTOR=1.
   --json                Print machine-readable JSON instead of text
 
+prism doctor --url <server url> --token-file <path>:
+  Checks the connection of an agent instead, from the machine it runs on: whether
+  that Prism answers, whether the token is valid and whose it is, when it expires
+  and which spaces it reaches. Never prints the token. Without the flags it takes
+  what the MCP server does: KANBAN_API_URL, and PRISM_TOKEN or PRISM_TOKEN_FILE
+  (unless --data-dir asks for this machine).
+
+prism reset-password:
+  Prints a link to set a new password, valid for a day. For when the only admin
+  has forgotten theirs. Run it on the server, as the user that runs Prism.
+
 prism update:
-  Fetches the latest version from npm and installs it globally.
+  Installs the newest version globally. A beta takes the next beta or the release,
+  whichever is newer; a release never takes a beta. Never downgrades.
   Prompts for confirmation (auto-confirms in non-TTY/CI environments).
 `.trim();
 
@@ -92,10 +134,52 @@ function parseArgv(argv) {
       flags.noUpdateCheck = true;
     } else if (arg === '--force') {
       flags.force = true;
+    } else if (arg === '--no-start') {
+      flags.noStart = true;
     } else if (arg.startsWith('--port=')) {
       flags.port = arg.slice('--port='.length);
     } else if (arg === '--port') {
       flags.port = args[++i];
+    } else if (arg.startsWith('--host=')) {
+      flags.host = arg.slice('--host='.length);
+    } else if (arg === '--host') {
+      flags.host = args[++i];
+    } else if (arg.startsWith('--token=')) {
+      flags.token = arg.slice('--token='.length);
+    } else if (arg === '--token') {
+      flags.token = args[++i];
+    } else if (arg.startsWith('--harness=')) {
+      flags.harness = arg.slice('--harness='.length);
+    } else if (arg === '--harness') {
+      flags.harness = args[++i];
+    } else if (arg.startsWith('--token-file=')) {
+      flags.tokenFile = arg.slice('--token-file='.length);
+    } else if (arg === '--token-file') {
+      flags.tokenFile = args[++i];
+    } else if (arg.startsWith('--scope=')) {
+      flags.scope = arg.slice('--scope='.length);
+    } else if (arg === '--scope') {
+      flags.scope = args[++i];
+    } else if (arg.startsWith('--profile=')) {
+      flags.profile = arg.slice('--profile='.length);
+    } else if (arg === '--profile') {
+      flags.profile = args[++i];
+    } else if (arg.startsWith('--codex-home=')) {
+      flags.codexHome = arg.slice('--codex-home='.length);
+    } else if (arg === '--codex-home') {
+      flags.codexHome = args[++i];
+    } else if (arg.startsWith('--name=')) {
+      flags.name = arg.slice('--name='.length);
+    } else if (arg === '--name') {
+      flags.name = args[++i];
+    } else if (arg === '--global') {
+      flags.global = true;
+    } else if (arg === '--no-verify') {
+      flags.noVerify = true;
+    } else if (arg.startsWith('--url=')) {
+      flags.url = arg.slice('--url='.length);
+    } else if (arg === '--url') {
+      flags.url = args[++i];
     } else if (arg.startsWith('--data-dir=')) {
       flags.dataDir = arg.slice('--data-dir='.length);
     } else if (arg === '--data-dir') {
@@ -104,6 +188,8 @@ function parseArgv(argv) {
       flags.json = true;
     } else if (!arg.startsWith('-') && subcommand === null) {
       subcommand = arg;
+    } else if (!arg.startsWith('-') && flags.positional === undefined) {
+      flags.positional = arg;
     } else if (arg.startsWith('-')) {
       // Unknown flag — warn but do not hard-fail here; subcommand handler decides
       process.stderr.write(`Warning: unknown flag '${arg}'\n`);
@@ -133,15 +219,13 @@ function runStart(flags) {
   }
 
   const { startServer }              = require(path.join(__dirname, '..', 'server.js'));
-  const { setupTerminalWebSocket }   = require(path.join(__dirname, '..', 'terminal.js'));
-  const { getActiveProcessCount }    = require(path.join(__dirname, '..', 'src', 'services', 'pipelineManager.js'));
+  const { getActiveProcessCount }    = require(path.join(__dirname, '..', 'src', 'services', 'taskRunner.js'));
 
   const server = startServer({
     port:    port,
+    host:    flags.host,
     silent:  flags.silent || false,
   });
-
-  setupTerminalWebSocket(server);
 
   // Graceful shutdown
   function gracefulShutdown(signal) {
@@ -203,6 +287,10 @@ function runDoctor(flags) {
   require(path.join(__dirname, 'doctor.js')).run(flags);
 }
 
+function runResetPassword(flags) {
+  require(path.join(__dirname, 'reset-password.js')).run(flags);
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -244,6 +332,10 @@ function runDoctor(flags) {
 
     case 'update':
       runUpdate(flags);
+      break;
+
+    case 'reset-password':
+      runResetPassword(flags);
       break;
 
     case 'doctor':

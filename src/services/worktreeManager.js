@@ -11,7 +11,7 @@
  * Environment variables:
  *   PIPELINE_WORKTREE_ENABLED          - '0' disables all worktree provisioning (default: '1')
  *   PIPELINE_WORKTREE_DIR              - Subdirectory under workingDirectory (default: '.worktrees')
- *   PIPELINE_DELETE_BRANCH_ON_FAILURE  - '1' deletes the branch on non-completed teardown (default: '0')
+ *   PIPELINE_DELETE_BRANCH_ON_FAILURE  - '1' deletes the branch on non-completed teardown if it has no commits (default: '0')
  */
 
 'use strict';
@@ -29,7 +29,7 @@ const execFileAsync = promisify(execFile);
 
 /**
  * Structured error thrown by worktreeManager operations.
- * `.code` is one of: NOT_A_GIT_REPO | DETACHED_HEAD | WORKTREE_EXISTS | GIT_ERROR
+ * `.code` is one of: NOT_A_GIT_REPO | WORKTREE_EXISTS | GIT_ERROR
  */
 class WorktreeError extends Error {
   /**
@@ -71,14 +71,19 @@ async function runGit(cwd, args, opts = {}) {
   }
 }
 
+// `add`, `status` and `commit` scale with the number of files an agent left behind.
+const SAVE_GIT_OPTS = { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 };
+
+// Beyond this a patch is unreadable in the card's detail panel.
+const MAX_PATCH_BYTES = 1024 * 1024;
+
 /**
- * Emit a structured pipeline log event to stderr.
- * Avoids importing pipelineManager (circular dependency risk).
+ * Emit a structured worktree log event to stderr.
  *
  * @param {string} event
  * @param {object} payload
  */
-function pipelineLog(event, payload = {}) {
+function worktreeLog(event, payload = {}) {
   process.stderr.write(
     `[PIPELINE] ${JSON.stringify({ event, ...payload, ts: new Date().toISOString() })}\n`
   );
@@ -112,11 +117,12 @@ function shortRunId(runId) {
  *
  * Creates:
  *   path:   <workingDirectory>/<PIPELINE_WORKTREE_DIR>/run-<short>
- *   branch: pipeline/run-<short>   (branched off current HEAD of workingDirectory)
+ *   branch: prism/run-<short>   (branched off current HEAD of workingDirectory)
+ *
+ * baseBranch is null when the parent HEAD is detached.
  *
  * Throws WorktreeError with code:
  *   NOT_A_GIT_REPO   — workingDirectory is not a git repo
- *   DETACHED_HEAD    — parent HEAD is detached (no branch to reference)
  *   WORKTREE_EXISTS  — target path already exists
  *   GIT_ERROR        — any other git failure
  *
@@ -124,7 +130,7 @@ function shortRunId(runId) {
  *
  * @param {string} workingDirectory - Absolute path to the git repository root.
  * @param {string} runId            - Pipeline run UUID.
- * @returns {Promise<{ path: string, branch: string, baseBranch: string, baseRef: string }>}
+ * @returns {Promise<{ path: string, branch: string, baseBranch: string|null, baseRef: string }>}
  */
 async function provision(workingDirectory, runId) {
   const t0    = Date.now();
@@ -158,8 +164,8 @@ async function provision(workingDirectory, runId) {
     );
   }
 
-  // --- Resolve current branch (detect detached HEAD) ---
-  let baseBranch;
+  // --- Resolve current branch (null when HEAD is detached) ---
+  let baseBranch = null;
   try {
     const { stdout } = await execFileAsync(
       'git', ['-C', workingDirectory, 'symbolic-ref', '--short', 'HEAD'],
@@ -167,16 +173,13 @@ async function provision(workingDirectory, runId) {
     );
     baseBranch = stdout.trim();
   } catch {
-    // symbolic-ref exits non-zero when HEAD is detached.
-    throw new WorktreeError(
-      `HEAD in '${workingDirectory}' is detached. Worktree provisioning requires a named branch.`,
-      'DETACHED_HEAD'
-    );
+    // symbolic-ref exits non-zero when HEAD is detached. The run branch can still
+    // start from that commit, and the run must not fall back to the user's checkout.
   }
 
   // --- Determine worktree path ---
   const worktreePath = path.join(workingDirectory, worktreeSubdir(), `run-${short}`);
-  const branch       = `pipeline/run-${short}`;
+  const branch       = `prism/run-${short}`;
 
   // --- Guard: target path must not already exist ---
   if (fs.existsSync(worktreePath)) {
@@ -186,21 +189,150 @@ async function provision(workingDirectory, runId) {
     );
   }
 
+  await excludeWorktreeDir(workingDirectory);
+
   // --- Create the worktree ---
   // git worktree add <path> -b <branch> <baseRef>
   // argv-based — no shell interpolation.
   await runGit(workingDirectory, ['worktree', 'add', worktreePath, '-b', branch, baseRef]);
 
   const durationMs = Date.now() - t0;
-  pipelineLog('worktree.created', { runId, path: worktreePath, branch, baseRef, baseBranch, durationMs });
+  worktreeLog('worktree.created', { runId, path: worktreePath, branch, baseRef, baseBranch, durationMs });
 
   return { path: worktreePath, branch, baseBranch, baseRef };
 }
 
 /**
- * Remove a previously provisioned worktree. Idempotent.
+ * Keep the worktrees directory out of the user's `git status` through the repo's
+ * local exclude file, so nothing in their history changes. Best-effort.
  *
- * Never throws — errors are logged via pipelineLog('worktree.error', …).
+ * @param {string} workingDirectory
+ */
+async function excludeWorktreeDir(workingDirectory) {
+  const pattern = `${worktreeSubdir().replace(/\/+$/, '')}/`;
+  try {
+    const { stdout } = await runGit(workingDirectory, ['rev-parse', '--git-common-dir']);
+    const excludeFile = path.join(path.resolve(workingDirectory, stdout.trim()), 'info', 'exclude');
+    const current = fs.existsSync(excludeFile) ? fs.readFileSync(excludeFile, 'utf8') : '';
+    if (current.split('\n').includes(pattern)) return;
+    fs.mkdirSync(path.dirname(excludeFile), { recursive: true });
+    const separator = current === '' || current.endsWith('\n') ? '' : '\n';
+    fs.appendFileSync(excludeFile, `${separator}${pattern}\n`);
+  } catch (err) {
+    worktreeLog('worktree.error', { op: 'exclude', message: err.message });
+  }
+}
+
+/**
+ * Throw unless the directory is the root of a worktree. A leftover directory
+ * without its own .git file would make git walk up to the user's checkout.
+ *
+ * @param {string} worktreePath
+ */
+async function assertWorktreeRoot(worktreePath) {
+  const { stdout: toplevel } = await runGit(worktreePath, ['rev-parse', '--show-toplevel']);
+  if (fs.realpathSync(toplevel.trim()) !== fs.realpathSync(worktreePath)) {
+    throw new WorktreeError(`'${worktreePath}' is not a worktree root.`, 'GIT_ERROR');
+  }
+}
+
+/**
+ * Commit whatever the agent left uncommitted in a worktree, so removing the
+ * worktree cannot lose it. Gitignored files are not saved.
+ *
+ * The user's hooks, signing config and identity must not be able to block the
+ * commit, so they are overridden. If the agent ended anywhere but the run branch,
+ * resuming from that branch would not see the work (and on a detached HEAD it becomes
+ * unreachable), so a `<branch>-saved` branch is pointed at it.
+ *
+ * Throws WorktreeError(GIT_ERROR) when the work could not be saved or the worktree
+ * still holds something a commit cannot capture (a nested repo, a dirty submodule).
+ *
+ * @param {{ path: string, branch: string }} worktreeMeta
+ * @param {object} [opts]
+ * @param {string} [opts.reason='unknown'] - Reason for saving (commit message).
+ * @param {string} [opts.runId]            - Run ID (for observability).
+ * @returns {Promise<{ saved: boolean, ref: string|null }>} Whether a new commit was
+ *   created, and the branch holding the work when it is not the run branch.
+ */
+async function saveWork(worktreeMeta, opts = {}) {
+  const { path: worktreePath, branch } = worktreeMeta;
+  const reason = opts.reason || 'unknown';
+  const git    = (args) => runGit(worktreePath, args, SAVE_GIT_OPTS);
+
+  await assertWorktreeRoot(worktreePath);
+
+  const status = () => git(['status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']);
+
+  let saved = false;
+  if ((await status()).stdout.trim() !== '') {
+    await git(['add', '-A']);
+
+    // A gitlink records only a commit id, and that commit dies with the worktree.
+    const { stdout: raw } = await git(['diff', '--cached', '--raw', '--no-abbrev']);
+    const gitlink = raw.split('\n').find((line) => /^:\d+ 160000 /.test(line));
+    if (gitlink) {
+      throw new WorktreeError(`Nested repository cannot be saved: ${gitlink.split('\t')[1]}`, 'GIT_ERROR');
+    }
+
+    const { stdout: names } = await git(['diff', '--cached', '--name-only']);
+    if (names.trim() !== '') {
+      await git([
+        '-c', 'user.name=Prism',
+        '-c', 'user.email=prism@localhost',
+        '-c', 'commit.gpgsign=false',
+        '-c', 'core.hooksPath=/dev/null',
+        'commit', '-q', '--no-verify', '-m', `prism: save uncommitted work (${reason})`,
+      ]);
+      saved = true;
+      const files = names.trim().split('\n');
+      worktreeLog('worktree.work_saved', {
+        runId: opts.runId, path: worktreePath, reason, fileCount: files.length, files: files.slice(0, 50),
+      });
+    }
+
+    const { stdout: left } = await status();
+    if (left.trim() !== '') {
+      throw new WorktreeError(`Could not save everything: ${left.trim().split('\n')[0]}`, 'GIT_ERROR');
+    }
+  }
+
+  let ref = null;
+  const { stdout: head } = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
+  if (head.trim() !== branch && branch) {
+    ref = `${branch}-saved`;
+    await git(['branch', '-f', ref, 'HEAD']);
+    worktreeLog('worktree.off_branch_work_saved', { runId: opts.runId, path: worktreePath, ref, head: head.trim() });
+  }
+
+  return { saved, ref };
+}
+
+/**
+ * Whether the run branch has commits beyond the point it was created from.
+ * Assumes it does when that cannot be established.
+ *
+ * @param {string} workingDirectory
+ * @param {{ branch: string, baseRef?: string|null }} worktreeMeta
+ * @returns {Promise<boolean>}
+ */
+async function branchHasWork(workingDirectory, { branch, baseRef }) {
+  if (!baseRef) return true;
+  try {
+    const { stdout } = await runGit(workingDirectory, ['rev-list', '--count', `${baseRef}..${branch}`]);
+    return stdout.trim() !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Save any uncommitted work, then remove a previously provisioned worktree. Idempotent.
+ *
+ * If the work cannot be saved the worktree stays on disk. Nothing removes it until
+ * someone deals with what is logged under worktree.error.
+ *
+ * Never throws — errors are logged via worktreeLog('worktree.error', …).
  * If opts.deleteBranch is true, also deletes the branch after removing the worktree.
  *
  * @param {object|null|undefined} worktreeMeta - run.worktree object ({ path, branch, baseBranch, baseRef })
@@ -208,17 +340,18 @@ async function provision(workingDirectory, runId) {
  * @param {boolean} [opts.deleteBranch=false]  - Delete the branch after removing the worktree.
  * @param {string}  [opts.reason='unknown']    - Reason for removal (for observability).
  * @param {string}  [opts.runId]               - Run ID (for observability).
+ * @returns {Promise<{ keptError?: string }>} keptError says why the worktree stayed on disk.
  */
 async function teardown(worktreeMeta, opts = {}) {
   // Null/undefined guard — callers may pass run.worktree which is absent for solo runs.
-  if (!worktreeMeta) return;
+  if (!worktreeMeta) return {};
 
   const { path: worktreePath, branch } = worktreeMeta;
   const reason   = opts.reason   || 'unknown';
   const runId    = opts.runId    || undefined;
   const deleteBranch = opts.deleteBranch || false;
 
-  if (!worktreePath) return; // Malformed meta — no-op.
+  if (!worktreePath) return {}; // Malformed meta — no-op.
 
   // Derive the workingDirectory from the worktreePath.
   // Structure: <workingDirectory>/<PIPELINE_WORKTREE_DIR>/run-<short>
@@ -229,10 +362,17 @@ async function teardown(worktreeMeta, opts = {}) {
   // --- Remove the worktree ---
   if (fs.existsSync(worktreePath)) {
     try {
-      await runGit(workingDirectory, ['worktree', 'remove', '--force', worktreePath]);
-      pipelineLog('worktree.removed', { runId, path: worktreePath, reason });
+      await saveWork(worktreeMeta, { reason, runId });
     } catch (err) {
-      pipelineLog('worktree.error', { runId, op: 'remove', code: err.code, message: err.message });
+      worktreeLog('worktree.error', { runId, op: 'save_work', code: err.code, message: err.message, kept: worktreePath });
+      return { keptError: err.message };
+    }
+
+    try {
+      await runGit(workingDirectory, ['worktree', 'remove', '--force', worktreePath]);
+      worktreeLog('worktree.removed', { runId, path: worktreePath, reason });
+    } catch (err) {
+      worktreeLog('worktree.error', { runId, op: 'remove', code: err.code, message: err.message });
       // Continue — try to prune stale entries at minimum.
       try {
         await runGit(workingDirectory, ['worktree', 'prune']);
@@ -247,15 +387,102 @@ async function teardown(worktreeMeta, opts = {}) {
   }
 
   // --- Optionally delete the branch ---
-  if (deleteBranch && branch) {
+  if (deleteBranch && branch && (await branchHasWork(workingDirectory, worktreeMeta))) {
+    worktreeLog('worktree.branch_kept', { runId, branch, reason: 'holds_work' });
+  } else if (deleteBranch && branch) {
     try {
       await runGit(workingDirectory, ['branch', '-D', branch]);
-      pipelineLog('worktree.branch_deleted', { runId, branch, reason });
+      worktreeLog('worktree.branch_deleted', { runId, branch, reason });
     } catch (err) {
       // Branch may already be deleted or not yet created — log and move on.
-      pipelineLog('worktree.error', { runId, op: 'branch_delete', code: err.code, message: err.message });
+      worktreeLog('worktree.error', { runId, op: 'branch_delete', code: err.code, message: err.message });
     }
   }
+  return {};
+}
+
+/**
+ * Move work the agent left off the run branch back onto it. Throws if the two
+ * diverged, because resuming from the branch alone would silently drop that work.
+ *
+ * @param {string} workingDirectory
+ * @param {string} branch
+ */
+async function recoverOffBranchWork(workingDirectory, branch) {
+  const saved = `${branch}-saved`;
+  const refExists = async (name) => {
+    try {
+      await runGit(workingDirectory, ['rev-parse', '--verify', '-q', `refs/heads/${name}`]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (!(await refExists(saved))) return;
+
+  const isAncestor = async (a, b) => {
+    try {
+      await runGit(workingDirectory, ['merge-base', '--is-ancestor', a, b]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (await refExists(branch)) {
+    if (await isAncestor(saved, branch)) {
+      await runGit(workingDirectory, ['branch', '-D', saved]); // Nothing unique in it.
+      return;
+    }
+    if (!(await isAncestor(branch, saved))) {
+      throw new WorktreeError(`Branch '${saved}' holds saved work that diverged from '${branch}'.`, 'GIT_ERROR');
+    }
+  }
+
+  await runGit(workingDirectory, ['branch', '-f', branch, saved]);
+  await runGit(workingDirectory, ['branch', '-D', saved]);
+}
+
+/**
+ * Make sure a run's worktree exists, recreating it from the run branch if it was
+ * removed when the run stopped. Work saved from a detached HEAD is brought back
+ * when the run branch can fast-forward to it.
+ *
+ * Throws WorktreeError(GIT_ERROR) when it cannot, for example if the branch is
+ * checked out elsewhere. Callers must not fall back to the user's checkout.
+ *
+ * @param {string} workingDirectory - The repository the worktree belongs to.
+ * @param {{ path: string, branch: string, baseRef?: string|null }} worktreeMeta
+ * @param {object} [opts]
+ * @param {string} [opts.runId] - Run ID (for observability).
+ * @returns {Promise<{ restored: boolean }>}
+ */
+async function restore(workingDirectory, worktreeMeta, opts = {}) {
+  const { path: worktreePath, branch, baseRef } = worktreeMeta;
+
+  if (fs.existsSync(worktreePath)) {
+    await assertWorktreeRoot(worktreePath);
+    return { restored: false };
+  }
+
+  await runGit(workingDirectory, ['worktree', 'prune']);
+
+  await recoverOffBranchWork(workingDirectory, branch);
+
+  // PIPELINE_DELETE_BRANCH_ON_FAILURE deletes a branch with no commits, so it can be
+  // recreated from where it started without losing anything.
+  let branchExists = true;
+  try {
+    await runGit(workingDirectory, ['rev-parse', '--verify', '-q', `refs/heads/${branch}`]);
+  } catch {
+    branchExists = false;
+  }
+  await runGit(workingDirectory, branchExists || !baseRef
+    ? ['worktree', 'add', worktreePath, branch]
+    : ['worktree', 'add', worktreePath, '-b', branch, baseRef]);
+  worktreeLog('worktree.restored', { runId: opts.runId, path: worktreePath, branch });
+  return { restored: true };
 }
 
 /**
@@ -279,6 +506,9 @@ async function reapOrphans(dataDir, workingDirectories, store) {
 
   const TERMINAL_STATUSES = new Set(['completed', 'failed', 'interrupted', 'aborted']);
 
+  // A direct run keeps its worktree after it ends, until its task is closed.
+  const statusForReap = (run) => (run.direct && !run.closedAt ? 'open' : run.status);
+
   /**
    * Build a map of runId → status.
    * Uses SQLite when a store is provided; falls back to reading run.json files.
@@ -291,7 +521,7 @@ async function reapOrphans(dataDir, workingDirectories, store) {
       try {
         const allRuns = store.listRuns();
         for (const run of allRuns) {
-          if (run && run.runId) map.set(run.runId, run.status);
+          if (run && run.runId) map.set(run.runId, statusForReap(run));
         }
       } catch { /* ignore — best-effort */ }
       return map;
@@ -306,7 +536,7 @@ async function reapOrphans(dataDir, workingDirectories, store) {
       if (!fs.existsSync(runJsonFile)) continue;
       try {
         const run = JSON.parse(fs.readFileSync(runJsonFile, 'utf8'));
-        if (run && run.runId) map.set(run.runId, run.status);
+        if (run && run.runId) map.set(run.runId, statusForReap(run));
       } catch { /* skip corrupt files */ }
     }
     return map;
@@ -359,9 +589,9 @@ async function reapOrphans(dataDir, workingDirectories, store) {
       // git worktrees have a .git file (not dir) with "gitdir: ..." pointing to the admin dir.
       // The branch is stored in <repo>/.git/worktrees/<name>/HEAD.
       // For simplicity, pass null branch — teardown will skip branch deletion.
-      // The branch name follows our convention: pipeline/run-<short>.
+      // The branch name follows our convention: prism/run-<short>.
       if (!branch) {
-        branch = `pipeline/run-${short}`;
+        branch = `prism/run-${short}`;
       }
 
       const meta = {
@@ -371,7 +601,7 @@ async function reapOrphans(dataDir, workingDirectories, store) {
         baseRef:    null,
       };
 
-      pipelineLog('worktree.orphan_reaped', { path: wtPath, reason, matchedRunId });
+      worktreeLog('worktree.orphan_reaped', { path: wtPath, reason, matchedRunId });
 
       await teardown(meta, {
         reason,
@@ -382,6 +612,83 @@ async function reapOrphans(dataDir, workingDirectories, store) {
   }
 }
 
+/**
+ * Parse `git diff --numstat -z`. A rename is `<add>\t<del>\t\0<old>\0<new>\0`; anything
+ * else is `<add>\t<del>\t<path>\0`. Binary files report `-` for both counts.
+ *
+ * @param {string} raw
+ * @returns {Array<{ path: string, oldPath?: string, additions: number, deletions: number, binary: boolean }>}
+ */
+function parseNumstat(raw) {
+  const parts = raw.split('\0');
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    const match = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(parts[i]);
+    if (!match) continue;
+    const [, add, del, name] = match;
+    const binary = add === '-';
+    const file = { path: name, additions: binary ? 0 : Number(add), deletions: binary ? 0 : Number(del), binary };
+    if (name === '') {
+      file.oldPath = parts[++i];
+      file.path    = parts[++i];
+    }
+    files.push(file);
+  }
+  return files;
+}
+
+/**
+ * The commit a branch points at.
+ *
+ * @param {string} workingDirectory
+ * @param {string} ref
+ * @returns {Promise<string>}
+ */
+async function readBranchHead(workingDirectory, ref) {
+  const { stdout } = await execFileAsync('git', ['rev-parse', '--verify', `refs/heads/${ref}^{commit}`], { cwd: workingDirectory });
+  return stdout.trim();
+}
+
+/**
+ * List what a branch changed since it was created. Reads refs only, so it works
+ * after the worktree is gone.
+ *
+ * @param {string} workingDirectory
+ * @param {{ baseRef: string, ref: string }} range
+ * @returns {Promise<Array<{ path: string, oldPath?: string, additions: number, deletions: number, binary: boolean }>>}
+ */
+async function listChangedFiles(workingDirectory, { baseRef, ref }) {
+  const { stdout } = await runGit(
+    workingDirectory,
+    ['diff', '--numstat', '-z', '-M', baseRef, ref, '--'],
+    SAVE_GIT_OPTS,
+  );
+  return parseNumstat(stdout);
+}
+
+/**
+ * The patch of one changed file. Returns null when the branch did not change it,
+ * so the path cannot be used to read anything else from the repository.
+ *
+ * @param {string} workingDirectory
+ * @param {{ baseRef: string, ref: string }} range
+ * @param {string} filePath
+ * @returns {Promise<{ patch: string, truncated: boolean }|null>}
+ */
+async function readFileDiff(workingDirectory, { baseRef, ref }, filePath) {
+  const files = await listChangedFiles(workingDirectory, { baseRef, ref });
+  const file  = files.find((f) => f.path === filePath);
+  if (!file) return null;
+
+  const { stdout } = await runGit(
+    workingDirectory,
+    ['--literal-pathspecs', 'diff', '-M', baseRef, ref, '--', ...(file.oldPath ? [file.oldPath] : []), file.path],
+    SAVE_GIT_OPTS,
+  );
+  const truncated = Buffer.byteLength(stdout) > MAX_PATCH_BYTES;
+  return { patch: truncated ? Buffer.from(stdout).subarray(0, MAX_PATCH_BYTES).toString('utf8') : stdout, truncated };
+}
+
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
@@ -389,6 +696,12 @@ async function reapOrphans(dataDir, workingDirectories, store) {
 module.exports = {
   WorktreeError,
   provision,
+  saveWork,
+  assertWorktreeRoot,
   teardown,
+  restore,
   reapOrphans,
+  listChangedFiles,
+  readBranchHead,
+  readFileDiff,
 };

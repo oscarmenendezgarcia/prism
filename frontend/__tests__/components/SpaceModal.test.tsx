@@ -3,39 +3,39 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SpaceModal } from '../../src/components/modals/SpaceModal';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { getColumnTotals, getTasks, updateSpaceStatuses, validateDirectory } from '../../src/api/client';
+import type { Space } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
-  getSpaces: vi.fn(), getTasks: vi.fn(), createTask: vi.fn(), moveTask: vi.fn(),
+  getSpaces: vi.fn(), getTasks: vi.fn().mockResolvedValue({}), getColumnTotals: vi.fn().mockResolvedValue({}), createTask: vi.fn(), moveTask: vi.fn(),
   deleteTask: vi.fn(), createSpace: vi.fn(), renameSpace: vi.fn(), deleteSpace: vi.fn(),
   getAttachmentContent: vi.fn(),
-  // DirectoryPicker API calls
-  getFsHome: vi.fn().mockResolvedValue({ homePath: '/Users/test' }),
-  browseDirectory: vi.fn().mockResolvedValue({ path: '/Users/test', items: [], hasMore: false }),
-  validateDirectory: vi.fn(),
+  validateDirectory: vi.fn().mockImplementation(async (p: string) => ({ path: p, isValid: true, isGitRepo: true })),
+  updateSpaceStatuses: vi.fn().mockResolvedValue({}),
 }));
 
 beforeEach(() => {
-  useAppStore.setState({ spaceModal: null });
+  useAppStore.setState({ ...useAppStore.getInitialState(), spaceModal: null, spaces: [] });
   vi.clearAllMocks();
 });
 
 describe('SpaceModal', () => {
   it('does not render when closed', () => {
     render(<SpaceModal />);
-    expect(screen.queryByText('New Space')).not.toBeInTheDocument();
+    expect(screen.queryByText('New space')).not.toBeInTheDocument();
   });
 
   it('renders create mode title', () => {
     useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
     render(<SpaceModal />);
-    expect(screen.getByText('New Space')).toBeInTheDocument();
+    expect(screen.getByText('New space')).toBeInTheDocument();
   });
 
   it('renders rename mode title', () => {
     const space = { id: 's1', name: 'Old Name', createdAt: '', updatedAt: '' };
     useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
     render(<SpaceModal />);
-    expect(screen.getByText('Rename Space')).toBeInTheDocument();
+    expect(screen.getByText('Old Name settings')).toBeInTheDocument();
   });
 
   it('pre-fills name input in rename mode', () => {
@@ -43,13 +43,6 @@ describe('SpaceModal', () => {
     useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
     render(<SpaceModal />);
     expect(screen.getByDisplayValue('Existing Space')).toBeInTheDocument();
-  });
-
-  it('renders the browse folder button next to the working directory input', () => {
-    useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
-    render(<SpaceModal />);
-    const btn = document.body.querySelector('[aria-label="Browse for working directory"]');
-    expect(btn).not.toBeNull();
   });
 
   it('pre-fills workingDirectory input in rename mode', () => {
@@ -95,9 +88,69 @@ describe('SpaceModal', () => {
     await user.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => {
-      // workingDirectory is empty → sent as ''; pipeline empty → []; nicknames empty → {}; stageModels empty → {}
-      expect(mockRename).toHaveBeenCalledWith('s1', 'New Name', '', [], {}, {});
+      // workingDirectory is empty → sent as ''
+      expect(mockRename).toHaveBeenCalledWith('s1', 'New Name', '', undefined);
     });
+  });
+
+  it('has no settings of the agent executor', () => {
+    const space = { id: 's1', name: 'Old', hooks: { checkCommand: 'x', autoPr: true, agents: { claude: { enabled: true } } }, createdAt: '', updatedAt: '' };
+    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, spaces: [space] } as any);
+    render(<SpaceModal />);
+    expect(screen.queryByLabelText(/Check command/)).toBeNull();
+    expect(screen.queryByLabelText('Open a pull request automatically')).toBeNull();
+    expect(screen.queryByTestId('finish-status')).toBeNull();
+    expect(screen.queryByTestId('agents-section')).toBeNull();
+  });
+
+  it('checks the working directory on save, and stays open if it is not valid', async () => {
+    vi.mocked(validateDirectory).mockRejectedValueOnce(new Error('Path does not exist: /nope'));
+    const mockCreate = vi.fn();
+    useAppStore.setState({ spaceModal: { open: true, mode: 'create' }, createSpace: mockCreate } as any);
+    const user = userEvent.setup();
+    render(<SpaceModal />);
+    fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/nope' } });
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Path does not exist'));
+    expect(validateDirectory).toHaveBeenCalledWith('/nope');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a folder that is not a git repository', async () => {
+    vi.mocked(validateDirectory).mockResolvedValueOnce({ path: '/plain', isValid: true, isGitRepo: false });
+    const mockCreate = vi.fn();
+    useAppStore.setState({ spaceModal: { open: true, mode: 'create' }, createSpace: mockCreate } as any);
+    const user = userEvent.setup();
+    render(<SpaceModal />);
+    fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/plain' } });
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('not a git repository'));
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('saves the path the server resolved, not what was typed', async () => {
+    vi.mocked(validateDirectory).mockResolvedValueOnce({ path: '/home/me/repo', isValid: true, isGitRepo: true });
+    const mockCreate = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ spaceModal: { open: true, mode: 'create' }, createSpace: mockCreate } as any);
+    const user = userEvent.setup();
+    render(<SpaceModal />);
+    fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '~/repo' } });
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('S', '/home/me/repo', undefined));
+  });
+
+  it('creates the space once the working directory checks out', async () => {
+    const mockCreate = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ spaceModal: { open: true, mode: 'create' }, createSpace: mockCreate } as any);
+    const user = userEvent.setup();
+    render(<SpaceModal />);
+    fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/repo' } });
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('S', '/repo', undefined));
   });
 
   it('submits on Enter key press', async () => {
@@ -114,179 +167,223 @@ describe('SpaceModal', () => {
       expect(mockCreate).toHaveBeenCalledWith('Test Space', undefined, undefined);
     });
   });
-});
 
-// ---------------------------------------------------------------------------
-// Agent Nicknames section tests
-// ---------------------------------------------------------------------------
+  // ── Key ───────────────────────────────────────────────────────────────────
 
-describe('SpaceModal — Agent Nicknames section', () => {
-  it('does NOT show nicknames section in create mode', () => {
-    useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
-    render(<SpaceModal />);
-    expect(screen.queryByText(/agent nicknames/i)).not.toBeInTheDocument();
-  });
+  describe('key', () => {
+    const SPACE: Space = { id: 's1', name: 'Web', key: 'WEB', createdAt: '', updatedAt: '' };
 
-  it('shows nicknames section header in rename mode', () => {
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    render(<SpaceModal />);
-    expect(screen.getByText(/agent nicknames/i)).toBeInTheDocument();
-  });
+    function openRename(mockRename = vi.fn().mockResolvedValue(undefined), space: Space = SPACE) {
+      useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename, spaces: [space], closeSpaceModal: vi.fn() } as any);
+      render(<SpaceModal />);
+      return mockRename;
+    }
 
-  it('nicknames section is collapsed by default', () => {
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    render(<SpaceModal />);
-    // Inputs are only visible when expanded — none visible when collapsed
-    expect(screen.queryByPlaceholderText(/e\.g\. The/i)).not.toBeInTheDocument();
-  });
+    it('shows the key of the space, and uses it in the hint', () => {
+      openRename();
+      expect(screen.getByLabelText(/^key/i)).toHaveValue('WEB');
+      expect(screen.getByText(/Issues are numbered WEB-1, WEB-2/)).toBeInTheDocument();
+    });
 
-  it('clicking the header toggles the section open', async () => {
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    const user = userEvent.setup();
-    render(<SpaceModal />);
+    it('turns what is typed into capitals', () => {
+      useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
+      render(<SpaceModal />);
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'ab1' } });
+      expect(screen.getByLabelText(/^key/i)).toHaveValue('AB1');
+    });
 
-    await user.click(screen.getByRole('button', { name: /agent nicknames/i }));
-    expect(screen.getAllByPlaceholderText(/e\.g\. The/i).length).toBeGreaterThan(0);
-  });
+    it('creates the space with the key', async () => {
+      const mockCreate = vi.fn().mockResolvedValue(undefined);
+      useAppStore.setState({ spaceModal: { open: true, mode: 'create' }, createSpace: mockCreate } as any);
+      render(<SpaceModal />);
+      fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'ops' } });
+      fireEvent.click(screen.getByRole('button', { name: /create/i }));
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('S', undefined, 'OPS'));
+    });
 
-  it('clicking the header again collapses the section', async () => {
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    const user = userEvent.setup();
-    render(<SpaceModal />);
+    it('saves a changed key', async () => {
+      const mockRename = openRename();
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'SHOP' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(mockRename).toHaveBeenCalledWith('s1', 'Web', '', 'SHOP'));
+    });
 
-    const header = screen.getByRole('button', { name: /agent nicknames/i });
-    await user.click(header); // open
-    await user.click(header); // close
-    expect(screen.queryByPlaceholderText(/e\.g\. The/i)).not.toBeInTheDocument();
-  });
+    it.each(['A', '1AB', 'A-B'])('refuses the key %s without saving anything, and stays open', async (bad) => {
+      const mockRename = openRename();
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: bad } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('A key has 2 to 10 capital letters');
+      expect(mockRename).not.toHaveBeenCalled();
+      expect(updateSpaceStatuses).not.toHaveBeenCalled();
+      expect(useAppStore.getState().closeSpaceModal).not.toHaveBeenCalled();
+    });
 
-  it('pre-fills nickname inputs from space.agentNicknames', async () => {
-    const space = {
-      id: 's1',
-      name: 'My Space',
-      createdAt: '',
-      updatedAt: '',
-      agentNicknames: { 'senior-architect': 'El Jefe' },
-    };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    const user = userEvent.setup();
-    render(<SpaceModal />);
+    it('clears the error when the key is edited', async () => {
+      openRename();
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'A' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('alert');
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'AB' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
 
-    await user.click(screen.getByRole('button', { name: /agent nicknames/i }));
-    expect(screen.getByDisplayValue('El Jefe')).toBeInTheDocument();
-  });
+    it('shows a key already taken under the key, and stays open', async () => {
+      const taken = Object.assign(new Error('The key "SHOP" is or was used by another space.'), { code: 'DUPLICATE_KEY' });
+      openRename(vi.fn().mockRejectedValue(taken));
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'SHOP' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('is or was used by another space');
+      expect(screen.getByLabelText(/^key/i).parentElement).toContainElement(alert);
+      expect(useAppStore.getState().closeSpaceModal).not.toHaveBeenCalled();
+    });
 
-  it('submitting with a nickname calls renameSpace with the correct agentNicknames map', async () => {
-    const mockRename = vi.fn().mockResolvedValue(undefined);
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-
-    // Open nicknames section
-    await user.click(screen.getByRole('button', { name: /agent nicknames/i }));
-
-    // Use fireEvent.change to avoid focus-leak from userEvent.type
-    const inputs = screen.getAllByPlaceholderText(/e\.g\. The/i) as HTMLInputElement[];
-    fireEvent.change(inputs[0], { target: { value: 'El Jefe' } });
-
-    // Submit
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => {
-      expect(mockRename).toHaveBeenCalled();
-      const callArgs = mockRename.mock.calls[0];
-      // 5th argument is the agentNicknames map
-      const nicknames = callArgs[4];
-      expect(typeof nicknames).toBe('object');
-      // At least one entry should contain 'El Jefe'
-      expect(Object.values(nicknames)).toContain('El Jefe');
+    it('shows any other failure under the name, and stays open', async () => {
+      openRename(vi.fn().mockRejectedValue(new Error('Server on fire')));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Server on fire');
+      expect(screen.getByLabelText(/space name/i).parentElement).toContainElement(alert);
+      expect(useAppStore.getState().closeSpaceModal).not.toHaveBeenCalled();
     });
   });
 
-  it('"Clear all nicknames" resets all inputs to empty without closing the modal', async () => {
-    const space = {
-      id: 's1',
-      name: 'My Space',
-      createdAt: '',
-      updatedAt: '',
-      agentNicknames: { 'senior-architect': 'El Jefe', 'developer-agent': 'Rafa' },
-    };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    const user = userEvent.setup();
-    render(<SpaceModal />);
+  // ── Statuses ──────────────────────────────────────────────────────────────
 
-    await user.click(screen.getByRole('button', { name: /agent nicknames/i }));
+  describe('statuses', () => {
+    const STATUSES = [
+      { id: 'todo', name: 'Todo', category: 'todo' as const },
+      { id: 'doing', name: 'Doing', category: 'in-progress' as const },
+      { id: 'review', name: 'In review', category: 'in-progress' as const },
+      { id: 'done', name: 'Done', category: 'done' as const },
+    ];
+    const SPACE: Space = { id: 's1', name: 'Web', key: 'WEB', statuses: STATUSES, finishStatusId: 'review', createdAt: '', updatedAt: '' };
 
-    // Verify pre-filled values are present
-    expect(screen.getByDisplayValue('El Jefe')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Rafa')).toBeInTheDocument();
-
-    // Click clear all
-    await user.click(screen.getByRole('button', { name: /clear all nicknames/i }));
-
-    // All inputs should now be empty
-    const inputs = screen.getAllByPlaceholderText(/e\.g\. The/i);
-    for (const input of inputs) {
-      expect((input as HTMLInputElement).value).toBe('');
+    function openRename() {
+      const mocks = {
+        renameSpace: vi.fn().mockResolvedValue(undefined),
+        loadSpaces: vi.fn().mockResolvedValue(undefined),
+        closeSpaceModal: vi.fn(),
+      };
+      useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space: SPACE }, spaces: [SPACE], ...mocks } as any);
+      render(<SpaceModal />);
+      return mocks;
     }
 
-    // Modal should still be open
-    expect(screen.getByText('Rename Space')).toBeInTheDocument();
-  });
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-  it('shows inline validation error for nickname > 50 chars and blocks submit', async () => {
-    const mockRename = vi.fn().mockResolvedValue(undefined);
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, renameSpace: mockRename } as any);
-    const user = userEvent.setup();
-    render(<SpaceModal />);
-
-    // Open the nicknames section via its accessible button
-    const toggleBtn = screen.getByRole('button', { name: /agent nicknames/i });
-    await user.click(toggleBtn);
-
-    // Click the first nickname input to ensure focus, then clear it and type 51 chars
-    // (maxLength is 51 so jsdom accepts it; validation checks > 50 and fails)
-    const inputs = screen.getAllByPlaceholderText(/e\.g\. The/i) as HTMLInputElement[];
-    await user.click(inputs[0]);
-    fireEvent.change(inputs[0], { target: { value: 'a'.repeat(51) } });
-
-    // Trigger validation by clicking Save
-    const saveBtn = screen.getByRole('button', { name: /^save$/i });
-    await user.click(saveBtn);
-
-    // The modal should remain open (renameSpace not called)
-    expect(mockRename).not.toHaveBeenCalled();
-
-    // The error should be visible somewhere in the document (portal renders to body)
-    await waitFor(() => {
-      const alerts = document.body.querySelectorAll('[role="alert"]');
-      const hasNicknameError = Array.from(alerts).some((el) =>
-        /max 50/i.test(el.textContent ?? '')
-      );
-      expect(hasNicknameError).toBe(true);
+    it('has no statuses editor when creating a space', () => {
+      useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
+      render(<SpaceModal />);
+      expect(screen.queryByTestId('statuses-editor')).not.toBeInTheDocument();
     });
-  });
 
-  it('each input has an accessible label with htmlFor', async () => {
-    const space = { id: 's1', name: 'My Space', createdAt: '', updatedAt: '' };
-    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
-    const user = userEvent.setup();
-    render(<SpaceModal />);
+    it('does not send the statuses when they did not change', async () => {
+      const { renameSpace, closeSpaceModal } = openRename();
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      expect(updateSpaceStatuses).not.toHaveBeenCalled();
+      await waitFor(() => expect(closeSpaceModal).toHaveBeenCalled());
+    });
 
-    await user.click(screen.getByRole('button', { name: /agent nicknames/i }));
+    it('sends a rename, trimmed, keeping the ids', async () => {
+      const { loadSpaces, renameSpace } = openRename();
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: '  Building  ' } });
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      expect(updateSpaceStatuses).toHaveBeenCalledWith('s1', [
+        STATUSES[0], { id: 'doing', name: 'Building', category: 'in-progress' }, STATUSES[2], STATUSES[3],
+      ], {});
+      expect(loadSpaces).toHaveBeenCalled();
+    });
 
-    // All inputs rendered should have an id that matches a label's htmlFor
-    const inputs = screen.getAllByPlaceholderText(/e\.g\. The/i) as HTMLInputElement[];
-    for (const input of inputs) {
-      const id = input.id;
-      expect(id).not.toBe('');
-      expect(document.querySelector(`label[for="${id}"]`)).not.toBeNull();
-    }
+    it('sends the new order', async () => {
+      const { renameSpace } = openRename();
+      fireEvent.click(screen.getByRole('button', { name: 'Move Doing down' }));
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      expect(vi.mocked(updateSpaceStatuses).mock.calls[0][1].map((s) => s.id)).toEqual(['todo', 'review', 'doing', 'done']);
+    });
+
+    it('sends a new status without an id', async () => {
+      const { renameSpace } = openRename();
+      fireEvent.click(screen.getByTestId('add-status'));
+      fireEvent.change(screen.getByLabelText('Status name 5'), { target: { value: 'QA' } });
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      expect(vi.mocked(updateSpaceStatuses).mock.calls[0][1][4]).toEqual({ name: 'QA', category: 'in-progress' });
+    });
+
+    it('asks where the issues go only for a removed status that has some, and sends the answer', async () => {
+      vi.mocked(getColumnTotals).mockResolvedValueOnce({ todo: 0, doing: 1 });
+      const { renameSpace } = openRename();
+      await waitFor(() => expect(getColumnTotals).toHaveBeenCalledWith('s1'));
+      expect(getTasks).not.toHaveBeenCalled();
+      await screen.findByLabelText('Status name 1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Todo' }));
+      expect(screen.queryByTestId('status-move')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Doing' }));
+      await waitFor(() => expect(screen.getByTestId('status-move')).toHaveTextContent('«Doing» is being removed. Move its 1 issue to'));
+
+      fireEvent.change(screen.getByLabelText('Where the issues of Doing go'), { target: { value: 'done' } });
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      expect(updateSpaceStatuses).toHaveBeenCalledWith('s1', [STATUSES[2], STATUSES[3]], { doing: 'done' });
+    });
+
+    it('stays open with the reason when the server refuses the statuses, and changes nothing else', async () => {
+      vi.mocked(updateSpaceStatuses).mockRejectedValueOnce(new Error('Wait for the running tasks to finish before changing this.'));
+      const { renameSpace, loadSpaces, closeSpaceModal } = openRename();
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: 'Building' } });
+      fireEvent.change(screen.getByLabelText(/^key/i), { target: { value: 'SHOP' } });
+      save();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Wait for the running tasks');
+      expect(renameSpace).not.toHaveBeenCalled();
+      expect(loadSpaces).not.toHaveBeenCalled();
+      expect(closeSpaceModal).not.toHaveBeenCalled();
+      // What was typed is still there to fix and save again.
+      expect(screen.getByLabelText('Status name 2')).toHaveValue('Building');
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('clears the reason when the statuses are edited', async () => {
+      vi.mocked(updateSpaceStatuses).mockRejectedValueOnce(new Error('Each status needs a name'));
+      openRename();
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: '' } });
+      save();
+      await screen.findByRole('alert');
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: 'Doing again' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('saves after fixing what the server refused', async () => {
+      vi.mocked(updateSpaceStatuses).mockRejectedValueOnce(new Error('Each status needs a name'));
+      const { renameSpace, closeSpaceModal } = openRename();
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: '' } });
+      save();
+      await screen.findByRole('alert');
+      fireEvent.change(screen.getByLabelText('Status name 2'), { target: { value: 'Building' } });
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalled());
+      await waitFor(() => expect(closeSpaceModal).toHaveBeenCalled());
+    });
+
+    // spaceModal.space stays the copy from when the form opened: a second Save must not send
+    // QA as new again, or the server would remove the first QA and create another.
+    it('does not create a new status twice when saving again after a refusal', async () => {
+      const { renameSpace } = openRename();
+      renameSpace.mockRejectedValueOnce(new Error('Server on fire'));
+      fireEvent.click(screen.getByTestId('add-status'));
+      fireEvent.change(screen.getByLabelText('Status name 5'), { target: { value: 'QA' } });
+      save();
+      await screen.findByRole('alert');
+      save();
+      await waitFor(() => expect(renameSpace).toHaveBeenCalledTimes(2));
+      const sentAgain = vi.mocked(updateSpaceStatuses).mock.calls.slice(1).flatMap(([, statuses]) => statuses);
+      expect(sentAgain.filter((s) => s.name === 'QA' && !s.id)).toEqual([]);
+    });
   });
 });

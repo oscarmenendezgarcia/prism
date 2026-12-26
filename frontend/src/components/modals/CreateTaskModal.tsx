@@ -3,89 +3,59 @@
  * ADR-002: replaces the #modal-overlay static HTML + form logic in legacy app.js.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
-import { ReferenceAutocomplete } from '@/components/folio/ReferenceAutocomplete';
-import { ArcAutocomplete } from '@/components/shared/ArcAutocomplete';
-import { useAppStore, useTasks } from '@/stores/useAppStore';
-import { distinctArcs } from '@/utils/arcs';
-import type { CreateTaskPayload } from '@/types';
-
-const TITLE_MAX = 200;
+import { Select } from '@/components/shared/Select';
+import { LabelsInput } from '@/components/shared/LabelsInput';
+import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
+import { FIELD, FIELD_LABEL } from '@/components/shared/fieldClasses';
+import { useAppStore } from '@/stores/useAppStore';
+import { PRIORITIES, TITLE_MAX, TYPES } from '@/utils/issues';
+import { artifactIcon } from '@/utils/artifacts';
+import type { CreateTaskPayload, Priority, TaskType } from '@/types';
+import { unsent } from '@/utils/unsent';
 
 const TITLE_ID = 'create-task-modal-title';
 
-const ASSIGNED_OPTIONS = [
-  { value: '', label: '-- Unassigned --' },
-  { value: 'arquitecto-senior', label: 'arquitecto-senior' },
-  { value: 'ux-api-designer', label: 'ux-api-designer' },
-  { value: 'programador-agent', label: 'programador-agent' },
-  { value: 'qa-engineer-e2e', label: 'qa-engineer-e2e' },
-];
-
-const inputClass =
-  'w-full px-3 py-2 border border-border rounded-md text-sm text-text-primary bg-surface-variant placeholder:text-text-disabled focus:outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/40 transition-colors duration-150 h-12';
 const errorClass = 'text-xs text-error mt-1';
 const hintClass = 'text-xs text-text-secondary mt-1';
-const labelClass = 'block text-sm font-medium text-text-primary mb-1.5';
 
 export function CreateTaskModal() {
   const open = useAppStore((s) => s.createModalOpen);
   const closeModal = useAppStore((s) => s.closeCreateModal);
   const createTask = useAppStore((s) => s.createTask);
-  const availableAgents = useAppStore((s) => s.availableAgents);
-  const loadAgents = useAppStore((s) => s.loadAgents);
-  const activeSpaceId = useAppStore((s) => s.activeSpaceId);
-  const arcs = distinctArcs(useTasks());
+  const epics = useAppStore((s) => s.epics);
+  const source = useAppStore((s) => s.createSource);
 
   const [title, setTitle] = useState('');
-  const [type, setType] = useState<'feature' | 'bug' | 'tech-debt' | 'chore' | ''>('');
+  const [type, setType] = useState<TaskType | ''>('');
   const [assigned, setAssigned] = useState('');
-  const [arc, setArc] = useState('');
+  const [priority, setPriority] = useState<Priority>('medium');
+  const [epicId, setEpicId] = useState('');
+  const [labels, setLabels] = useState<string[]>([]);
+  const [dueDate, setDueDate] = useState('');
   const [description, setDescription] = useState('');
-  const [pipeline, setPipeline] = useState<string[]>([]);
-  const [pipelineOpen, setPipelineOpen] = useState(false);
   const [titleError, setTitleError] = useState('');
   const [typeError, setTypeError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const agentIds = availableAgents.map((a) => a.id);
-
-  const addStage = useCallback((id: string) => {
-    if (id && !pipeline.includes(id)) setPipeline((prev) => [...prev, id]);
-  }, [pipeline]);
-
-  const removeStage = useCallback((idx: number) => {
-    setPipeline((prev) => prev.filter((_, i) => i !== idx));
-  }, []);
-
-  const moveStage = useCallback((idx: number, dir: -1 | 1) => {
-    const next = idx + dir;
-    if (next < 0 || next >= pipeline.length) return;
-    setPipeline((prev) => {
-      const arr = [...prev];
-      [arr[idx], arr[next]] = [arr[next], arr[idx]];
-      return arr;
-    });
-  }, [pipeline]);
-
   const titleRef = useRef<HTMLInputElement>(null);
 
-  // Reset form when modal reopens; load agents for pipeline dropdown
+  // Reset form when modal reopens
   useEffect(() => {
     if (open) {
       setTitle('');
       setType('');
       setAssigned('');
-      setArc('');
+      setPriority('medium');
+      setEpicId('');
+      setLabels([]);
+      setDueDate('');
       setDescription('');
-      setPipeline([]);
-      setPipelineOpen(false);
       setTitleError('');
       setTypeError('');
       setSubmitting(false);
-      if (availableAgents.length === 0) loadAgents();
       setTimeout(() => titleRef.current?.focus(), 50);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,14 +90,17 @@ export function CreateTaskModal() {
 
     const payload: CreateTaskPayload = {
       title: title.trim(),
-      type: type as 'feature' | 'bug' | 'tech-debt' | 'chore',
+      type: type as TaskType,
+      priority,
     };
     // Only include optional fields when non-empty (never send null)
-    if (assigned) payload.assigned = assigned;
+    if (assigned.trim()) payload.assigned = assigned.trim();
     const desc = description.trim();
     if (desc) payload.description = desc;
-    if (pipeline.length > 0) payload.pipeline = pipeline;
-    if (arc.trim()) payload.arc = arc.trim();
+    if (epicId && type !== 'epic') payload.parentId = epicId;
+    if (labels.length > 0) payload.labels = labels;
+    if (dueDate) payload.dueDate = dueDate;
+    if (source) payload.sourceArtifactId = source.id;
 
     setSubmitting(true);
     try {
@@ -139,26 +112,33 @@ export function CreateTaskModal() {
     }
   }
 
-  const baseInputClass =
-    'w-full bg-surface border border-border rounded-lg px-4 py-3 text-text-primary placeholder:text-text-disabled focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-fast text-sm';
+  const isWritten = [title, description, assigned, dueDate].some((text) => text.trim() !== '') || labels.length > 0;
 
   return (
     <Modal open={open} onClose={closeModal} labelId={TITLE_ID}>
-      <form onSubmit={handleSubmit} noValidate>
+      <form {...unsent(isWritten && !submitting)} onSubmit={handleSubmit} noValidate>
         <ModalHeader onClose={closeModal}>
-          <ModalTitle id={TITLE_ID}>New Task</ModalTitle>
+          <ModalTitle id={TITLE_ID}>New issue</ModalTitle>
         </ModalHeader>
 
-        <ModalBody className="flex flex-col gap-5">
+        <ModalBody className="flex flex-col gap-4">
+          {source && (
+            <p className="flex items-center gap-1.5 min-w-0 text-xs text-text-secondary" data-testid="create-source">
+              <span className="flex-shrink-0">From</span>
+              <span className="material-symbols-outlined text-[14px] leading-none flex-shrink-0" aria-hidden="true">{artifactIcon(source.name)}</span>
+              <span className="truncate text-text-primary">{source.name}</span>
+            </p>
+          )}
+
           {/* Title */}
           <div>
-            <label htmlFor="input-title" className={labelClass}>
+            <label htmlFor="input-title" className={FIELD_LABEL}>
               Title <span className="text-error">*</span>
             </label>
             <input
               id="input-title"
               ref={titleRef}
-              className={`${baseInputClass} ${titleError ? 'border-error ring-1 ring-error focus:ring-error/50' : ''}`}
+              className={`${FIELD} ${titleError ? 'border-error ring-1 ring-error focus:ring-error/50' : ''}`}
               type="text"
               maxLength={TITLE_MAX}
               placeholder="What needs to be done?"
@@ -167,38 +147,55 @@ export function CreateTaskModal() {
               autoComplete="off"
               required
             />
-            <div className="flex justify-between mt-1">
-              <span className={titleError ? errorClass : hintClass} role="alert">
-                {titleError || '\u00a0'}
-              </span>
-              <span className={hintClass}>{title.length} / {TITLE_MAX}</span>
-            </div>
+            {(titleError || title.length > TITLE_MAX - 50) && (
+              <div className="flex justify-between mt-1">
+                <span className={titleError ? errorClass : hintClass} role="alert">
+                  {titleError || '\u00a0'}
+                </span>
+                <span className={hintClass}>{title.length} / {TITLE_MAX}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Description */}
+          <div>
+            <label htmlFor="input-description" className={FIELD_LABEL}>
+              Description
+            </label>
+            <textarea
+              id="input-description"
+              className={`${FIELD} min-h-[72px] resize-none`}
+              rows={3}
+              placeholder="Add a description…"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
 
           {/* Type — chip group per wireframe S-05 */}
           <div>
-            <span className={labelClass}>
+            <span className={FIELD_LABEL}>
               Type <span className="text-error">*</span>
             </span>
             <div
               role="group"
-              aria-label="Task type"
+              aria-label="Issue type"
               className="flex gap-2 flex-wrap mt-1.5"
             >
-              {(['feature', 'bug', 'tech-debt', 'chore'] as const).map((t) => (
+              {TYPES.map(({ id: t, label }) => (
                 <button
                   key={t}
                   type="button"
                   role="radio"
                   aria-checked={type === t}
                   onClick={() => setType(t)}
-                  className={`px-3 py-1.5 rounded-full border text-sm font-medium cursor-pointer transition-all duration-fast focus:outline-none focus:ring-2 focus:ring-primary/50 capitalize ${
+                  className={`px-3 py-1.5 rounded-full border text-sm font-medium cursor-pointer transition-ui duration-fast focus:outline-none focus:ring-2 focus:ring-primary/50 capitalize ${
                     type === t
                       ? 'border-primary bg-primary/10 text-primary'
                       : 'border-border text-text-secondary hover:border-primary/40 hover:text-text-primary'
                   }`}
                 >
-                  {t}
+                  {label}
                 </button>
               ))}
             </div>
@@ -207,127 +204,60 @@ export function CreateTaskModal() {
             )}
           </div>
 
-          {/* Assigned */}
-          <div>
-            <label htmlFor="input-assigned" className={labelClass}>
-              Assigned to
-            </label>
-            <select
-              id="input-assigned"
-              className={baseInputClass}
-              value={assigned}
-              onChange={(e) => setAssigned(e.target.value)}
-            >
-              {ASSIGNED_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label htmlFor="input-description" className={labelClass}>
-              Description
-            </label>
-            <ReferenceAutocomplete
-              value={description}
-              onChange={setDescription}
-              textareaProps={{
-                id: 'input-description',
-                className: `${baseInputClass} min-h-[100px] resize-none`,
-                rows: 3,
-                placeholder: 'Add a description… type [[ to insert a folio reference',
-              }}
-            />
-            <p className="mt-1 text-xs text-text-secondary">
-              Type <code className="text-primary">[[</code> to autocomplete a folio reference.
-            </p>
-          </div>
-
-          {/* Arc (optional) */}
-          <div>
-            <label htmlFor="input-arc" className={labelClass}>
-              Arc
-            </label>
-            <ArcAutocomplete value={arc} onChange={setArc} arcs={arcs} />
-            <p className="mt-1 text-xs text-text-secondary">
-              Optional narrative grouping label. Free-text or pick an existing arc.
-            </p>
-          </div>
-
-          {/* Pipeline (optional) */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-sm font-medium text-text-primary">Pipeline</span>
-              {!pipelineOpen && (
-                <button
-                  type="button"
-                  onClick={() => setPipelineOpen(true)}
-                  className="text-xs text-primary hover:text-primary/80 focus:outline-hidden focus:ring-2 focus:ring-primary rounded px-1.5 py-0.5 transition-colors duration-fast"
-                >
-                  {pipeline.length > 0 ? 'Edit' : 'Configure'}
-                </button>
-              )}
+          {/* Priority, epic and due date */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="input-priority" className={FIELD_LABEL}>Priority</label>
+              <Select
+                inset={3}
+                wrapperClassName="w-full"
+                id="input-priority"
+                className={FIELD}
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as Priority)}
+              >
+                {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </Select>
             </div>
+            <div>
+              <label htmlFor="input-epic" className={FIELD_LABEL}>Epic</label>
+              <Select
+                inset={3}
+                wrapperClassName="w-full"
+                id="input-epic"
+                className={FIELD}
+                value={type === 'epic' ? '' : epicId}
+                disabled={type === 'epic'}
+                onChange={(e) => setEpicId(e.target.value)}
+              >
+                <option value="">None</option>
+                {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="input-due" className={FIELD_LABEL}>Due date</label>
+              <input
+                id="input-due"
+                className={FIELD}
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
+            </div>
+          </div>
 
-            {!pipelineOpen ? (
-              <p className="text-sm text-text-secondary italic">
-                {pipeline.length > 0
-                  ? pipeline.join(' → ')
-                  : '(space default)'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2 border border-border rounded-lg p-3 bg-surface-elevated">
-                {pipeline.length === 0 ? (
-                  <p className="text-xs text-text-secondary italic">No stages — will use space default.</p>
-                ) : (
-                  <ol className="flex flex-col gap-1">
-                    {pipeline.map((id, idx) => (
-                      <li key={id} className="flex items-center gap-1.5">
-                        <span className="flex-1 text-xs font-medium text-text-primary bg-surface px-2 py-1 rounded border border-border">
-                          {id}
-                        </span>
-                        <button type="button" onClick={() => moveStage(idx, -1)} disabled={idx === 0}
-                          className="w-6 h-6 flex items-center justify-center text-text-secondary hover:text-primary disabled:opacity-30 transition-colors">
-                          <span className="material-symbols-outlined text-sm leading-none">arrow_upward</span>
-                        </button>
-                        <button type="button" onClick={() => moveStage(idx, 1)} disabled={idx === pipeline.length - 1}
-                          className="w-6 h-6 flex items-center justify-center text-text-secondary hover:text-primary disabled:opacity-30 transition-colors">
-                          <span className="material-symbols-outlined text-sm leading-none">arrow_downward</span>
-                        </button>
-                        <button type="button" onClick={() => removeStage(idx)}
-                          className="w-6 h-6 flex items-center justify-center text-text-secondary hover:text-error hover:bg-error/10 rounded transition-colors">
-                          <span className="material-symbols-outlined text-sm leading-none">close</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                <select
-                  className={`${baseInputClass} py-1.5`}
-                  value=""
-                  onChange={(e) => { addStage(e.target.value); e.target.value = ''; }}
-                  aria-label="Add a stage to the pipeline"
-                >
-                  <option value="">+ Add stage…</option>
-                  {agentIds.filter((id) => !pipeline.includes(id)).map((id) => (
-                    <option key={id} value={id}>{id}</option>
-                  ))}
-                </select>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button type="button" onClick={() => { setPipeline([]); setPipelineOpen(false); }}
-                    className="text-xs text-text-secondary hover:text-text-primary transition-colors px-2 py-1">
-                    Clear
-                  </button>
-                  <button type="button" onClick={() => setPipelineOpen(false)}
-                    className="text-xs text-primary hover:text-primary/80 transition-colors px-2 py-1">
-                    Done
-                  </button>
-                </div>
-              </div>
-            )}
+          {/* Assignee and labels */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div>
+              <label htmlFor="input-assigned" className={FIELD_LABEL}>
+                Assignee
+              </label>
+              <AssigneeSelect id="input-assigned" inset={3} wrapperClassName="w-full" className={FIELD} value={assigned} onChange={setAssigned} />
+            </div>
+            <div>
+              <label htmlFor="input-labels" className={FIELD_LABEL}>Labels</label>
+              <LabelsInput id="input-labels" labels={labels} onChange={setLabels} inputClassName={FIELD} />
+            </div>
           </div>
         </ModalBody>
 
@@ -345,7 +275,7 @@ export function CreateTaskModal() {
                 Creating...
               </span>
             ) : (
-              'Create Task'
+              'Create issue'
             )}
           </Button>
         </ModalFooter>
