@@ -13,6 +13,7 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { REPORT_DETAIL, SPACE, fresh } from '../helpers/artifacts';
+import { widthOf } from '../helpers/letter';
 import type { ArtifactDetail, IssueWait } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -84,6 +85,17 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe('its frames', () => {
+  it.each([['a computer', COMPUTER], ['a phone held up', PHONE], ['a phone that lies', LYING]])('stay as wide as they are while it plays, on %s: what is beside them does too', async (_, screenIs) => {
+    await open(inReview(), screenIs);
+    const widths = Array.from({ length: 90 }, (_, second) => {
+      goTo(second);
+      return widthOf(screen.getByTestId('video-room'));
+    });
+    expect(new Set(widths).size).toBe(1);
+  });
+});
 
 describe('a note', () => {
   it('stops the video, and is at the second it was at', async () => {

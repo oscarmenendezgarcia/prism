@@ -14,6 +14,7 @@ import * as api from '../../src/api/client';
 import { clock } from '../../src/utils/clock';
 import { usePolling } from '../../src/hooks/usePolling';
 import { ISSUE, REPORT, REPORT_DETAIL, SPACE, WIREFRAME_DETAIL, fresh } from '../helpers/artifacts';
+import { widthOf } from '../helpers/letter';
 import type { ArtifactDetail, IssueWait } from '../../src/types';
 // @ts-expect-error -- the server's own list, which has no types
 import { TYPES, maxBytesOf } from '../../../src/services/artifacts.js';
@@ -104,6 +105,16 @@ describe('a video in its page', () => {
     expect(screen.getByRole('heading', { name: 'launch' })).toBeInTheDocument();
     for (const name of ['Play', 'Mute', 'Full screen']) expect(screen.getByRole('button', { name })).toBeEnabled();
     expect(screen.getByRole('slider', { name: 'Position' })).toHaveAttribute('aria-valuetext', '0:00 of 1:30');
+  });
+
+  it.each([['a computer', WIDE], ['a phone', PHONE]])('says its time with what is beside it still, on %s', async (_, screenIs) => {
+    const video = await start(LOOSE, { screenIs });
+    const widths = Array.from({ length: 90 }, (_, second) => {
+      video.currentTime = second;
+      fireEvent.timeUpdate(video);
+      return widthOf(room());
+    });
+    expect(new Set(widths).size).toBe(1);
   });
 
   it('puts the lights out while it plays, and back when it stops', async () => {

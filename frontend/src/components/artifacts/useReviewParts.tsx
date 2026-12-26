@@ -10,6 +10,7 @@ import { ReviewNotes } from '@/components/artifacts/ReviewNotes';
 import type { RoomShape } from '@/components/artifacts/VideoStage';
 import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
 import { Button } from '@/components/shared/Button';
+import { SteadyDigits } from '@/components/shared/SteadyDigits';
 import { useEarlierNotes } from '@/hooks/useEarlierNotes';
 import { useFilmStrip } from '@/hooks/useFilmStrip';
 import type { VideoPlayer } from '@/hooks/useVideo';
@@ -110,7 +111,7 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
       <Button
         ref={noteButton}
         variant="tonal"
-        className="pointer-coarse:touch-hit flex-shrink-0 tabular-nums"
+        className="pointer-coarse:touch-hit flex-shrink-0"
         disabled={!width}
         onClick={() => {
           review.start();
@@ -119,7 +120,7 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
         data-testid="add-note"
       >
         <span className="material-symbols-outlined text-[18px] leading-none -ml-1" aria-hidden="true">add_comment</span>
-        Note<span className={shape === 'beside' ? '' : 'sr-only'}> at {clock(second)}</span>
+        Note<span className={shape === 'beside' ? '' : 'sr-only'}> at <SteadyDigits>{clock(second)}</SteadyDigits></span>
       </Button>
     ),
   } : null;

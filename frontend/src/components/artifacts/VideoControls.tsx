@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { SeekBar } from '@/components/artifacts/SeekBar';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
+import { SteadyDigits } from '@/components/shared/SteadyDigits';
 import type { Fullscreen } from '@/hooks/useFullscreen';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { clock } from '@/utils/clock';
@@ -21,7 +22,7 @@ interface ReviewControlsProps extends Omit<VideoControlsProps, 'idle'> {
   note: ReactNode;
 }
 
-const TIME = 'text-[13px] font-semibold tabular-nums';
+const TIME = 'text-[13px] font-semibold';
 
 function Control({ icon, label, onClick, disabled }: { icon: string; label: string; onClick: () => void; disabled?: boolean }) {
   return (
@@ -46,9 +47,9 @@ const Bar = ({ player, idle }: Omit<VideoControlsProps, 'screen'>) => <SeekBar p
 
 const Time = ({ player: { second, duration } }: { player: VideoPlayer }) => (
   <span className={`whitespace-nowrap ${TIME}`}>
-    {clock(second)}
+    <SteadyDigits>{clock(second)}</SteadyDigits>
     {/* Beside the button to write a note, the narrowest phone has no room for it. */}
-    {duration !== null && <span className="max-[359px]:hidden"> / {clock(duration)}</span>}
+    {duration !== null && <span className="max-[359px]:hidden"> / <SteadyDigits>{clock(duration)}</SteadyDigits></span>}
   </span>
 );
 
@@ -105,7 +106,7 @@ export function ControlsBelow({ player, screen, idle }: VideoControlsProps) {
     <>
       <div>
         <Bar player={player} idle={idle} />
-        <div className={`flex justify-between ${TIME}`}><span>{clock(player.second)}</span><span>{player.duration !== null && clock(player.duration)}</span></div>
+        <div className={`flex justify-between ${TIME}`}><span><SteadyDigits>{clock(player.second)}</SteadyDigits></span><span>{player.duration !== null && <SteadyDigits>{clock(player.duration)}</SteadyDigits>}</span></div>
       </div>
       <div className="flex items-center justify-between">
         <Sound player={player} />

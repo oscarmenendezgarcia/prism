@@ -5,6 +5,7 @@
 
 import React, { useRef } from 'react';
 import { Button } from '@/components/shared/Button';
+import { SteadyDigits } from '@/components/shared/SteadyDigits';
 import { ARTIFACT_ACCEPT } from '@/utils/artifacts';
 
 interface UploadButtonProps {
@@ -41,7 +42,7 @@ export function UploadButton({ label, icon = 'upload', variant, inputLabel, inpu
           className={`max-sm:touch-hit aria-disabled:cursor-wait ${waits ? 'opacity-50' : ''} ${className}`}
         >
           <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : icon}</span>
-          {uploading ? <span className="tabular-nums">Uploading… {progress}%</span> : label}
+          {uploading ? <span><SteadyDigits>{`Uploading… ${progress}%`}</SteadyDigits></span> : label}
         </Button>
       )}
       <input
