@@ -9,7 +9,7 @@ on:
   push:
     tags: ['v2.*']
   pull_request:
-    branches: [v2, main]
+    branches: [main]
     paths: [Dockerfile, .dockerignore, docker-compose.yml, .github/workflows/docker.yml, package-lock.json]
 
 permissions:
