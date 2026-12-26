@@ -42,7 +42,7 @@ export function UploadButton({ label, icon = 'upload', variant, inputLabel, inpu
           className={`max-sm:touch-hit aria-disabled:cursor-wait ${waits ? 'opacity-50' : ''} ${className}`}
         >
           <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : icon}</span>
-          {uploading ? <span><SteadyDigits>{`Uploading… ${progress}%`}</SteadyDigits></span> : label}
+          {uploading ? <SteadyDigits>{`Uploading… ${progress}%`}</SteadyDigits> : label}
         </Button>
       )}
       <input
