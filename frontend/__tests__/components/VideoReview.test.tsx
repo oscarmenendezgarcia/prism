@@ -208,6 +208,16 @@ describe('the answer', () => {
     expect(localStorage.getItem('prism-review-notes')).toBe('{}');
   });
 
+  it('leaves no way back to a note that was deleted before it', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Delete the note at 0:07');
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await act(async () => press('Approve'));
+    await waitFor(() => expect(screen.queryByTestId('add-note')).toBeNull());
+    expect(screen.queryByTestId('review-notes')).toBeNull();
+  });
+
   it('that did not get there leaves the notes', async () => {
     vi.mocked(api.answerWait).mockRejectedValue(new Error('offline'));
     await open();

@@ -43,6 +43,8 @@ export interface VideoReview {
   edit: (note: VideoNote) => void;
   remove: (notes: VideoNote[]) => void;
   undo: () => void;
+  /** Once it is answered: there is no way back to a note that was not in the answer. */
+  settle: () => void;
 }
 
 /** Over http a browser has no crypto.randomUUID. */
@@ -105,5 +107,6 @@ export function useVideoReview({ id: artifactId, name, version, producer: issue 
       removed.forEach((note) => keepNote(issue.id, note));
       setRemoved([]);
     },
+    settle: () => setRemoved([]),
   };
 }

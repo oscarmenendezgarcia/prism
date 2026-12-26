@@ -95,6 +95,7 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
       results={review.issue.results.length}
       wide={shape !== 'beside'}
       onChanged={() => {
+        review.settle();
         onAnswered();
         // What was pressed goes with it. The sheet gives the focus back on closing.
         if (inSheet) onDetails(false);

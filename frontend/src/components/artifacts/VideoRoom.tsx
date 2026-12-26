@@ -178,12 +178,13 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
       {...(notesAreKept ? unsentButKept : unsent)(noteCount > 0)}
-      className={`relative flex-1 min-h-0 flex flex-col overflow-clip bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
+      className={`relative flex-1 min-h-0 flex flex-col overflow-clip @container-size/room bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <p role="status" className="sr-only">{review?.news}</p>
       <canvas ref={glow} width={32} height={18} aria-hidden="true" className={`${GLOW} ${glows ? 'opacity-40' : 'opacity-0'}`} />
 
-      <div {...firstTouch} className={fullscreen ? 'hidden' : 'contents'}>
+      {/* With the keyboard of the smallest phone open, its room is for the video. */}
+      <div {...firstTouch} className={fullscreen ? 'hidden' : 'contents [@container_room_(max-height:18rem)]:hidden'}>
         <Hides as="header" idle={idle} className={`flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 z-10 ${HEADER[shape]}`}>
           {back}
           <div className="min-w-0 flex-1">{beside && title('text-base tracking-[-0.015em] truncate')}</div>
