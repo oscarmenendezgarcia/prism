@@ -287,7 +287,7 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
       ) : results === null ? (
         <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
       ) : results.length === 0 ? (
-        <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot or a video this issue delivers shows here.</p>
+        <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot, a video or an audio this issue delivers shows here.</p>
       ) : (
         <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
           {stills.map(({ artifact, picture }) => (

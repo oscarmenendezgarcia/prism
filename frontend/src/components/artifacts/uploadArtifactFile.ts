@@ -6,12 +6,21 @@
 import * as api from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
 import { tooLarge, viewOf } from '@/utils/artifacts';
+import { readerOfFile } from '@/utils/readBytes';
 import { frameOfFile, type Frame } from '@/utils/videoFrame';
+import { takeWave } from '@/utils/wave';
 import type { Artifact, ArtifactLink, ArtifactUpload } from '@/types';
 
 /** The picture of a video just uploaded. Without one, it is known by its icon. */
 async function givePicture(spaceId: string, { id, picture }: Artifact, frame: Frame | null) {
   if (frame && !picture) await api.keepArtifactPicture(spaceId, id, frame).catch(() => {});
+}
+
+/** The wave of a sound, or of a video that has it. Nobody waits for it: without one, whoever opens it takes it. */
+async function giveWave(spaceId: string, { id, mime, wave }: Artifact, file: File) {
+  if (wave) return;
+  const taken = await takeWave(readerOfFile(file), file.size, mime);
+  if (taken) await api.keepArtifactWave(spaceId, id, taken).catch(() => {});
 }
 
 /** @returns What the server answered, or null when nothing was uploaded. */
@@ -22,7 +31,7 @@ export async function uploadArtifactFile(
   onProgress?: (percent: number) => void,
 ): Promise<ArtifactUpload | null> {
   const { showToast } = useAppStore.getState();
-  const problem = viewOf(file.name) ? tooLarge(file) : `Prism cannot keep ${file.name}. It takes documents (.md, .html, .pdf, .txt, .csv, .json), images, and .mp4, .mov or .webm videos.`;
+  const problem = viewOf(file.name) ? tooLarge(file) : `Prism cannot keep ${file.name}. It takes documents (.md, .html, .pdf, .txt, .csv, .json), images, videos (.mp4, .mov, .webm) and audio (.mp3, .m4a, .wav).`;
   if (problem) {
     showToast(problem, 'error');
     return null;
@@ -33,6 +42,7 @@ export async function uploadArtifactFile(
     const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
     await givePicture(spaceId, artifact, await taken);
+    void giveWave(spaceId, artifact, file);
     const note = !created
       ? ' The space already had it.'
       : sameName.length > 0 ? ' Another document has that name; its page can add a version.' : '';

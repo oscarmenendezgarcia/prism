@@ -1,3 +1,5 @@
+import { clock } from '@/utils/clock';
+
 /**
  * Text whose digits change in sight, such as the time of a video: every digit takes the room of the
  * widest, the 0, so that what is beside it stays where it is. DM Sans has no digits of one width, and
@@ -12,5 +14,15 @@ export function SteadyDigits({ children }: { children: string }) {
         {[...children].map((character, i) => (/\d/.test(character) ? <span key={i} className="inline-block w-[1ch] text-center">{character}</span> : character))}
       </span>
     </>
+  );
+}
+
+/** The second something is at, in the room of the last one: from 9:59 to 10:00 there is a digit more. */
+export function SteadyTime({ second, duration }: { second: number; duration: number | null }) {
+  return (
+    <span className="inline-grid">
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 h-0">{clock(duration ?? 0).replace(/\d/g, '0')}</span>
+      <span className="col-start-1 row-start-1"><SteadyDigits>{clock(second)}</SteadyDigits></span>
+    </span>
   );
 }

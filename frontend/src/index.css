@@ -143,6 +143,7 @@
   --color-selection:  rgba(87, 70, 224, 0.22);
   --color-scrollbar:  rgba(27, 26, 38, 0.18);
   --color-scrim:      rgba(27, 26, 38, 0.28);
+  --color-wave-rest:  #918F99;  /* what is left to hear of a wave: 3:1 on the background */
 
   /* ── Shadows: soft, warm, never violet ───────────────────────────────── */
   --shadow-card:         0 0 0 1px rgba(27, 26, 38, 0.06), 0 1px 2px rgba(27, 26, 38, 0.05), 0 6px 16px -10px rgba(27, 26, 38, 0.18);
@@ -360,6 +361,7 @@
   --color-selection:  rgba(142, 128, 255, 0.35);
   --color-scrollbar:  rgba(255, 255, 255, 0.18);
   --color-scrim:      rgba(0, 0, 0, 0.55);
+  --color-wave-rest:  #666476;
 
   /* Shadows: in the dark a card is its edge; the drop shadow would not show */
   --shadow-card:         0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.40);
@@ -628,6 +630,11 @@
   position: absolute;
   left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
   translate: -50% 0;
+}
+
+/* What was heard of a wave: up to --played. The tallest bars and the first go past their box. */
+@utility wave-played {
+  clip-path: inset(-20% calc(100% - var(--played, 0) * 100%) -20% -4px);
 }
 
 /* 44px for the thumb is a zone to hit, not a size to see (Oscar, 22/12/2026): growing the box

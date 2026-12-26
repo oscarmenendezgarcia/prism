@@ -12,13 +12,14 @@
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
+import { NextResult } from '@/components/artifacts/NextResult';
+import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
 import { ControlsBelow, ControlsOnVideo, Hides, ReviewControlsNarrow, ReviewControlsWide } from '@/components/artifacts/VideoControls';
 import { useReviewParts } from '@/components/artifacts/useReviewParts';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
 import { VideoStage, type RoomShape, type VideoProblem } from '@/components/artifacts/VideoStage';
 import { BottomSheet } from '@/components/shared/BottomSheet';
-import { Button } from '@/components/shared/Button';
-import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
+import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useGlow } from '@/hooks/useGlow';
 import { useIdle } from '@/hooks/useIdle';
@@ -27,10 +28,8 @@ import { useVideo } from '@/hooks/useVideo';
 import { useVideoKeys } from '@/hooks/useVideoKeys';
 import { useVideoPicture } from '@/hooks/useVideoPicture';
 import { useVideoReview } from '@/hooks/useVideoReview';
-import { useNotesAreKept } from '@/stores/useReviewNotes';
-import { artifactDisplayName, statusOf, viewOf } from '@/utils/artifacts';
+import { artifactDisplayName, statusOf } from '@/utils/artifacts';
 import { countNotes } from '@/utils/reviewNotes';
-import { unsent, unsentButKept } from '@/utils/unsent';
 import type { ArtifactDetail } from '@/types';
 
 interface VideoRoomProps {
@@ -78,22 +77,8 @@ function LinkedTo({ artifact: { producer, cards } }: { artifact: ArtifactDetail 
   );
 }
 
-/** The other videos of the issue, reviewed with this one: each press goes to the next. */
-function NextVideo({ artifact: { id, producer }, onOpen }: { artifact: ArtifactDetail; onOpen: (id: string) => void }) {
-  const videos = (producer?.results ?? []).filter(({ name }) => viewOf(name) === 'video');
-  const at = videos.findIndex((video) => video.id === id);
-  if (at < 0 || videos.length < 2) return null;
-  const next = videos[(at + 1) % videos.length];
-  return (
-    <button type="button" onClick={() => onOpen(next.id)} aria-label={`Video ${at + 1} of ${videos.length}. Next: ${artifactDisplayName(next.name)}`} title={`Next: ${artifactDisplayName(next.name)}`} data-testid="next-video" className={`${BAR_BUTTON} ${BAR_BUTTON_IDLE} gap-1 pl-3 pr-1.5`}>
-      {at + 1} of {videos.length}
-      <span className={BAR_ICON} aria-hidden="true">chevron_right</span>
-    </button>
-  );
-}
-
 export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actions, links, detailsOpen, onDetails, onOpenVersion, onAnswered }: VideoRoomProps) {
-  const { name, replacedBy, version } = artifact;
+  const { name, replacedBy } = artifact;
   const player = useVideo();
   const { video, width, height, playing } = player;
   const [problem, setProblem] = useState<VideoProblem | null>(null);
@@ -108,7 +93,6 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   /** Of what is not sent. */
   const noteCount = reviewing?.all.length ?? 0;
   const tall = height > width;
-  const notesAreKept = useNotesAreKept();
   // On a computer it is all in sight from the start, and gone with the review.
   const reviewsBeside = beside && reviewing !== null;
   useLayoutEffect(() => {
@@ -150,20 +134,13 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   );
 
   const news = (place: string, look: string) => (
-    <Hides idle={idle} role="status" className={place}>
-      {replacedBy && (
-        <div data-testid="artifact-replaced" className={`flex items-center gap-3 text-[13px] font-medium text-text-primary whitespace-nowrap ${look}`}>
-          {wasOld ? `This is version ${version}` : `Version ${replacedBy.version} is here`}
-          <Button variant="secondary" size="sm" className="pointer-coarse:touch-hit" onClick={() => onOpenVersion(replacedBy.id)}>Open<span className="sr-only"> version {replacedBy.version}</span></Button>
-        </div>
-      )}
-    </Hides>
+    <Hides idle={idle} role="status" className={place}><VersionNews artifact={artifact} wasOld={wasOld} onOpen={onOpenVersion} className={look} /></Hides>
   );
 
   const controls = { player, screen, idle };
 
   const parts = useReviewParts({ spaceId, artifact, player, review, shape, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
-  const { notes, field, answer, hidesDraft } = parts;
+  const { notes, field, answer, unsentMark } = parts;
   const tools = parts.tools && { player, screen, ...parts.tools };
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={reviewing !== null} onAnswered={onAnswered} />;
   // Under a video that is wide there is room for them; under one that is tall, for what the agent said.
@@ -177,7 +154,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       onFocus={wake}
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
-      {...(hidesDraft || !notesAreKept ? unsent(hidesDraft || noteCount > 0) : unsentButKept(noteCount > 0))}
+      {...unsentMark}
       className={`relative flex-1 min-h-0 flex flex-col overflow-clip @container-size/room bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <p role="status" className="sr-only">{review?.news}</p>
@@ -188,7 +165,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
         <Hides as="header" idle={idle} className={`flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 z-10 ${HEADER[shape]}`}>
           {back}
           <div className="min-w-0 flex-1">{beside && title('text-base tracking-[-0.015em] truncate')}</div>
-          {reviewing && <NextVideo artifact={artifact} onOpen={onOpenVersion} />}
+          {reviewing && <NextResult artifact={artifact} onOpen={onOpenVersion} />}
           {beside && (
             <button type="button" onClick={() => onDetails(!detailsOpen)} aria-expanded={detailsOpen} aria-controls={detailsId} data-testid="video-details" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}>
               <span className={BAR_ICON} aria-hidden="true">side_navigation</span>
@@ -201,7 +178,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
       <div className="relative flex-1 min-h-0 flex">
         <div {...firstTouch} className="relative flex-1 min-w-0 min-h-0 flex flex-col">
-          {!whole && news('absolute left-1/2 top-2 -translate-x-1/2 z-10', 'rounded-full bg-surface-elevated shadow-lg p-1.5 pl-4 animate-fade-in-up')}
+          {!whole && news(NEWS_PLACE, NEWS_LOOK)}
 
           <div className={`min-h-0 @container-size grid justify-items-center ${detailsUnder && !problem ? 'w-full aspect-video' : 'flex-1'} ${beside && !reviewing ? 'items-start' : 'items-center'}`}>
             <VideoStage

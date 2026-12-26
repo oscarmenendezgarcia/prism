@@ -3,7 +3,7 @@
  * The server decides the same from the same list (src/services/artifacts.js).
  */
 
-import type { ArtifactCard, ArtifactStatusCount, ArtifactView, Status, StatusCategory, Task, VideoPicture } from '@/types';
+import type { ArtifactCard, ArtifactStatusCount, ArtifactView, ArtifactWave, Status, StatusCategory, Task, VideoPicture } from '@/types';
 import { clock } from '@/utils/clock';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
@@ -14,6 +14,7 @@ const VIEWS: Record<string, ArtifactView> = {
   svg: 'image', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image',
   pdf: 'download',
   mp4: 'video', mov: 'video', webm: 'video',
+  mp3: 'audio', m4a: 'audio', wav: 'audio',
 };
 
 /** For the file picker. */
@@ -28,7 +29,8 @@ const MB = 1024 * 1024;
 
 /** Why a file is too large for its kind, or null when it is not. */
 export function tooLarge(file: { name: string; size: number }): string | null {
-  const [what, most] = viewOf(file.name) === 'video' ? ['A video', 200] : ['An artifact', 5];
+  const view = viewOf(file.name);
+  const [what, most] = view === 'video' ? ['A video', 200] : view === 'audio' ? ['An audio', 200] : ['An artifact', 5];
   return file.size > most * MB ? `${file.name} is ${formatBytes(file.size)}. ${what} can be ${most} MB at most.` : null;
 }
 
@@ -47,6 +49,7 @@ export function artifactIcon(name: string): string {
     case 'markdown': return 'article';
     case 'image': return 'image';
     case 'video': return 'movie';
+    case 'audio': return 'graphic_eq';
     case 'download': return 'picture_as_pdf';
     default: return 'description';
   }
@@ -62,6 +65,7 @@ const TYPE_LABELS: Record<string, string> = {
   html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Text', json: 'JSON', csv: 'CSV',
   svg: 'SVG', png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', gif: 'GIF', webp: 'WebP', pdf: 'PDF',
   mp4: 'MP4 video', mov: 'MOV video', webm: 'WebM video',
+  mp3: 'MP3 audio', m4a: 'M4A audio', wav: 'WAV audio',
 };
 
 /** What kind of document it is, as a person says it: HTML, Markdown, PDF. */
@@ -71,17 +75,18 @@ export function artifactTypeLabel(name: string): string {
 }
 
 /** «v3 · HTML · 77 KB», «MP4 video · 0:16 · 4 MB»: the version when there are several, and how long and how large when it is known. */
-export function artifactKind(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null }): string {
+export function artifactKind(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null; wave?: ArtifactWave | null }): string {
+  const seconds = artifact.picture?.seconds ?? artifact.wave?.seconds;
   return [
     ((artifact.version ?? 1) > 1 || artifact.replacedBy != null) && `v${artifact.version ?? 1}`,
     artifactTypeLabel(artifact.name),
-    artifact.picture?.seconds != null && clock(artifact.picture.seconds),
+    seconds != null && clock(seconds),
     artifact.size != null && formatBytes(artifact.size),
   ].filter(Boolean).join(' · ');
 }
 
 /** «HTML · 77 KB · published by Iris, 3d ago», as much of it as is known. */
-export function publishedLine(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null; createdBy?: string; createdAt?: string }): string {
+export function publishedLine(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null; wave?: ArtifactWave | null; createdBy?: string; createdAt?: string }): string {
   const by = artifact.createdBy ? ` · published by ${artifact.createdBy}${artifact.createdAt ? `, ${formatRelativeTime(artifact.createdAt)}` : ''}` : '';
   return `${artifactKind(artifact)}${by}`;
 }

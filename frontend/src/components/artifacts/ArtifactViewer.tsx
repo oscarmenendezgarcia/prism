@@ -5,7 +5,7 @@
  * network too: its scripts run, but reach nothing. Prism reads it and hands it to the frame: the
  * server cannot serve it to be shown, because over plain http a browser does not say whether it
  * asks for a frame or for a page of its own. Markdown and text go through Prism's own renderer,
- * images in an <img>, and the rest (PDF) as a download. A video has a room of its own (VideoRoom).
+ * images in an <img>, and the rest (PDF) as a download. A video and an audio have a room of their own (VideoRoom, AudioRoom).
  */
 
 import React, { memo, useCallback, useEffect, useState } from 'react';

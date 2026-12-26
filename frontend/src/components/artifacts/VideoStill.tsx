@@ -1,12 +1,15 @@
 /**
- * A video as it is known in a list or on a card: a frame of it, with how long it lasts. The box is
+ * A video as it is known in a list or on a card: a frame of it, with how long it lasts. An audio, by its wave. The box is
  * there before the picture, and stays with an icon if it does not come: nothing moves around it.
  */
 
 import { useState } from 'react';
 import { artifactPictureUrl } from '@/api/client';
 import { ArtifactIconTile } from '@/components/artifacts/ArtifactProgress';
+import { WaveStill } from '@/components/artifacts/Wave';
+import { viewOf } from '@/utils/artifacts';
 import { clock } from '@/utils/clock';
+import { levelsOf } from '@/utils/wave';
 import type { ArtifactRef, VideoPicture } from '@/types';
 
 interface VideoStillProps {
@@ -42,8 +45,9 @@ export function VideoStill({ spaceId, artifactId, picture, className, fit = 'cov
 /** The size of a still in a row. */
 export const ROW_STILL = 'w-[72px] h-[45px]';
 
-/** What goes before the name of a document in a row: a frame of a video, or its icon. */
-export function ArtifactTile({ spaceId, artifact, className }: { spaceId: string; artifact: Pick<ArtifactRef, 'id' | 'name' | 'picture'>; className?: string }) {
+/** What goes before the name of a document in a row: a frame of a video, the wave of an audio, or its icon. */
+export function ArtifactTile({ spaceId, artifact, className }: { spaceId: string; artifact: Pick<ArtifactRef, 'id' | 'name' | 'picture' | 'wave'>; className?: string }) {
+  if (artifact.wave && viewOf(artifact.name) === 'audio') return <WaveStill levels={levelsOf(artifact.wave.levels)} className={`${ROW_STILL} p-2 rounded-[10px] flex-shrink-0`} />;
   if (!artifact.picture) return <ArtifactIconTile name={artifact.name} className={className} />;
   return <VideoStill spaceId={spaceId} artifactId={artifact.id} picture={artifact.picture} fit="whole" timed={false} className={`${ROW_STILL} rounded-[10px] flex-shrink-0`} />;
 }

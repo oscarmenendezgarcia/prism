@@ -3,12 +3,13 @@
  * in full light and a mark at each note. A video whose frames cannot be read has the line instead.
  */
 
-import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+import { NoteMarks } from '@/components/artifacts/NoteMarks';
 import { SeekBar } from '@/components/artifacts/SeekBar';
+import { PlayedWave } from '@/components/artifacts/Wave';
 import type { VideoPlayer } from '@/hooks/useVideo';
-import { clock } from '@/utils/clock';
 import type { StripFrame } from '@/utils/filmStrip';
-import { isAt, type VideoNote } from '@/utils/reviewNotes';
+import type { VideoNote } from '@/utils/reviewNotes';
 
 /** Fills a canvas, as wide as it is on screen, with as many frames as fit, each the last one before its moment. */
 function drawStrip(canvas: HTMLCanvasElement, frames: StripFrame[], duration: number) {
@@ -48,31 +49,21 @@ interface FilmStripProps {
   player: VideoPlayer;
   notes: VideoNote[];
   onNote: (note: VideoNote) => void;
+  /** Of its sound, as useWave gives them: a thin wave under the frames. */
+  levels?: number[] | null;
+  /** Whether there is, or may be, such a wave: its room is there before it. */
+  hasWave?: boolean;
   className?: string;
 }
 
-/** For the eye and the finger. The list of the notes has the same, with its words. */
-function Mark({ note, duration, lit, onPress, height }: { note: VideoNote; duration: number; lit: boolean; onPress: () => void; height: string }) {
-  return (
-    <span
-      style={{ '--at': note.second / duration } as CSSProperties} // lint-ok: where it is depends on the note
-      className={`at-moment grid ${height}`}
-    >
-      <button type="button" tabIndex={-1} aria-hidden="true" title={`${clock(note.second)} ${note.text}`} onClick={onPress} data-testid="note-mark" className="pointer-coarse:touch-hit press">
-        <span className={`block size-4 -rotate-45 rounded-full rounded-bl-[3px] bg-primary ring-2 ring-background transition-[scale] duration-base ease-out ${lit ? 'scale-[1.35]' : ''}`} />
-      </button>
-    </span>
-  );
-}
-
-export function FilmStrip({ frames, player, notes, onNote, className = '' }: FilmStripProps) {
-  const { duration, second } = player;
-  const canvas = useDrawn(frames, duration);
+export function FilmStrip({ frames, player, notes, onNote, levels, hasWave = false, className = '' }: FilmStripProps) {
+  const canvas = useDrawn(frames, player.duration);
   const hasPicture = frames !== null;
 
   const picture = hasPicture ? (
     <span aria-hidden="true" className="absolute inset-0">
-      <span className="absolute inset-0 rounded-[10px] overflow-hidden bg-surface-variant">
+      {hasWave && <span data-testid="film-wave" className="absolute inset-x-0 bottom-0 h-6"><PlayedWave levels={levels ?? undefined} gap={1.5} /></span>}
+      <span className={`absolute inset-x-0 top-0 ${hasWave ? 'bottom-[30px]' : 'bottom-0'} rounded-[10px] overflow-hidden bg-surface-variant`}>
         <canvas ref={canvas} data-testid="film-strip" className={`absolute inset-0 w-full h-full transition-opacity duration-slow ease-default ${frames ? '' : 'opacity-0'}`} />
         <span className="absolute inset-y-0 right-0 left-[calc(var(--played)*100%)] bg-background/50" />
       </span>
@@ -81,10 +72,8 @@ export function FilmStrip({ frames, player, notes, onNote, className = '' }: Fil
   ) : undefined;
 
   return (
-    <SeekBar player={player} picture={picture} className={`${hasPicture ? 'h-11 lg:h-14 rounded-[10px]' : ''} ${className}`}>
-      {duration !== null && notes.map((note) => (
-        <Mark key={note.id} note={note} duration={duration} lit={isAt(note, second)} onPress={() => onNote(note)} height={hasPicture ? '-top-[11px]' : '-top-2'} />
-      ))}
+    <SeekBar player={player} picture={picture} className={`${hasPicture ? `${hasWave ? 'h-[74px] lg:h-[86px]' : 'h-11 lg:h-14'} rounded-[10px]` : ''} ${className}`}>
+      <NoteMarks notes={notes} player={player} onNote={onNote} height={hasPicture ? '-top-[11px]' : '-top-2'} />
     </SeekBar>
   );
 }

@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { SeekBar } from '@/components/artifacts/SeekBar';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
-import { SteadyDigits } from '@/components/shared/SteadyDigits';
+import { SteadyDigits, SteadyTime } from '@/components/shared/SteadyDigits';
 import type { Fullscreen } from '@/hooks/useFullscreen';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { clock } from '@/utils/clock';
@@ -24,7 +24,7 @@ interface ReviewControlsProps extends Omit<VideoControlsProps, 'idle'> {
 
 const TIME = 'text-[13px] font-semibold';
 
-function Control({ icon, label, onClick, disabled }: { icon: string; label: string; onClick: () => void; disabled?: boolean }) {
+export function Control({ icon, label, onClick, disabled }: { icon: string; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_IDLE} disabled:opacity-40`}>
       <span className={BAR_ICON} aria-hidden="true">{icon}</span>
@@ -34,7 +34,7 @@ function Control({ icon, label, onClick, disabled }: { icon: string; label: stri
 
 const playControl = ({ playing }: VideoPlayer) => (playing ? { icon: 'pause', label: 'Pause' } : { icon: 'play_arrow', label: 'Play' });
 
-function Sound({ player: { video, muted } }: { player: VideoPlayer }) {
+export function Sound({ player: { video, muted } }: { player: VideoPlayer }) {
   const toggle = () => { if (video.current) video.current.muted = !muted; };
   return <Control icon={muted ? 'volume_off' : 'volume_up'} label={muted ? 'Unmute' : 'Mute'} onClick={toggle} />;
 }
@@ -43,11 +43,21 @@ function Screen({ player: { width }, screen: { fullscreen, toggleFullscreen } }:
   return <Control icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'} label={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen} disabled={!width} />;
 }
 
+/** The large one, where there is no picture to press. */
+export function PlayButton({ player, size, icon: iconSize }: { player: VideoPlayer; size: string; icon: string }) {
+  const { icon, label } = playControl(player);
+  return (
+    <button type="button" onClick={player.toggle} aria-label={label} title={label} className={`grid place-items-center ${size} flex-shrink-0 rounded-full bg-text-primary text-background press focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background`}>
+      <span className={`material-symbols-outlined icon-filled ${iconSize} leading-none`} aria-hidden="true">{icon}</span>
+    </button>
+  );
+}
+
 const Bar = ({ player, idle }: Omit<VideoControlsProps, 'screen'>) => <SeekBar player={player} className={idle ? 'pointer-events-none' : ''} />;
 
 const Time = ({ player: { second, duration } }: { player: VideoPlayer }) => (
   <span className={`whitespace-nowrap ${TIME}`}>
-    <SteadyDigits>{clock(second)}</SteadyDigits>
+    <SteadyTime second={second} duration={duration} />
     {/* Beside the button to write a note, the narrowest phone has no room for it. */}
     {duration !== null && <span className="max-[359px]:hidden"> / <SteadyDigits>{clock(duration)}</SteadyDigits></span>}
   </span>
@@ -101,7 +111,6 @@ export function ReviewControlsNarrow({ player, screen, strip, note, writing }: R
 }
 
 export function ControlsBelow({ player, screen, idle }: VideoControlsProps) {
-  const { icon, label } = playControl(player);
   return (
     <>
       <div>
@@ -110,9 +119,7 @@ export function ControlsBelow({ player, screen, idle }: VideoControlsProps) {
       </div>
       <div className="flex items-center justify-between">
         <Sound player={player} />
-        <button type="button" onClick={player.toggle} aria-label={label} className="grid place-items-center size-16 rounded-full bg-text-primary text-background press focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-          <span className="material-symbols-outlined icon-filled text-[34px] leading-none" aria-hidden="true">{icon}</span>
-        </button>
+        <PlayButton player={player} size="size-16" icon="text-[34px]" />
         <Screen player={player} screen={screen} />
       </div>
     </>
