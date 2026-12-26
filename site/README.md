@@ -22,6 +22,8 @@ To see it on your computer: `npx serve site/public`.
   The picture before it plays is `poster.webp`, its first frame.
 - **What it says** has to be true in the version that is out: check it against the [README](../README.md) and
   [what Prism does](../docs/features.md).
+- **Each colour means one thing**, always the same: the list is at the top of `public/style.css`. A new block
+  takes the colour of what it talks about, and its text says it too.
 - **The addresses** inside the page are relative, because it lives under `/prism/`. Only the ones in the
   `og:` tags are whole.
 - **The fonts** are DM Sans and JetBrains Mono, cut to the Latin characters of the page, under the licence in

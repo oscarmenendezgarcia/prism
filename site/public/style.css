@@ -4,14 +4,15 @@
 @font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 500; font-display: swap }
 
 :root { --paper: #FAF9F6; --ink: #1B1A26; --violet: #5746E0; --side: 72px; --foot: 112px; --bar: 84px }
-.violet { --c: var(--violet) }
-.blue { --c: #2F62C0 }
-.teal { --c: #1F6F7A }
-.amber { --c: #B87A00 }
-.magenta { --c: #A23B72 }
-.green { --c: #2F8A4C }
-.copper { --c: #BC4F25 }
-.ink { --c: var(--ink) }
+/* Each colour always means the same, here and wherever Prism is shown. The words say it too. */
+.violet { --c: var(--violet) }  /* Prism itself: the opening and the end */
+.blue { --c: #2F62C0 }          /* the plan, and documents */
+.teal { --c: #1F6F7A }          /* agents at work */
+.amber { --c: #B87A00 }         /* questions */
+.magenta { --c: #A23B72 }       /* the review */
+.green { --c: #2F8A4C }         /* the result */
+.copper { --c: #BC4F25 }        /* the team */
+.ink { --c: var(--ink) }        /* installing, and commands */
 
 * { box-sizing: border-box; margin: 0 }
 html { background: var(--violet); scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
