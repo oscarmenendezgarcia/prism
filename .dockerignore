@@ -29,6 +29,7 @@ frontend/coverage
 .claude
 agent-docs
 docs
+site
 tests
 frontend/__tests__
 

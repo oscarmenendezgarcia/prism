@@ -1,0 +1,64 @@
+name: Website
+
+# Publishes site/public on GitHub Pages. Until the settings of the repository say that Pages
+# comes from GitHub Actions, it says so and publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths: ['site/public/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is Pages on?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      on: ${{ steps.pages.outputs.on }}
+    steps:
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! answer=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>&1) && [[ $answer != *"HTTP 404"* ]]; then
+            echo "$answer" >&2
+            exit 1
+          fi
+          if [[ $answer == workflow ]]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing published: Settings > Pages does not say GitHub Actions."
+          fi
+
+  publish:
+    name: Publish
+    needs: check
+    if: needs.check.outputs.on
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/public
+
+      - id: publish
+        uses: actions/deploy-pages@v5

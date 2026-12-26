@@ -1,0 +1,158 @@
+/* One block of colour per idea. The text on them is paper: on amber and green it only reads
+   when it is large (24px, or 19px in bold), so nothing smaller goes there. */
+@font-face { font-family: 'DM Sans'; src: url(fonts/dm-sans.woff2) format('woff2'); font-weight: 500 700; font-display: swap }
+@font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 500; font-display: swap }
+
+:root { --paper: #FAF9F6; --ink: #1B1A26; --violet: #5746E0; --side: 72px; --foot: 112px; --bar: 84px }
+/* Each colour always means the same, here and wherever Prism is shown. The words say it too. */
+.violet { --c: var(--violet) }  /* Prism itself: the opening and the end */
+.blue { --c: #2F62C0 }          /* the plan, and documents */
+.teal { --c: #1F6F7A }          /* agents at work */
+.amber { --c: #B87A00 }         /* questions */
+.magenta { --c: #A23B72 }       /* the review */
+.green { --c: #2F8A4C }         /* the result */
+.copper { --c: #BC4F25 }        /* the team */
+.ink { --c: var(--ink) }        /* installing, and commands */
+
+* { box-sizing: border-box; margin: 0 }
+html { background: var(--violet); scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+body { font: 500 24px/1.38 'DM Sans', sans-serif; letter-spacing: -.012em; color: var(--paper); -webkit-font-smoothing: antialiased }
+::selection { background: var(--paper); color: var(--ink) }
+:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; border-radius: 6px }
+h1, h2 { font-weight: 700; letter-spacing: -.036em; line-height: 1.02; text-wrap: balance; margin-left: -.04em }
+h1 { font-size: clamp(44px, 5.75vw, 96px); margin-top: 40px }
+h2 { font-size: clamp(46px, 5.9vw, 92px); margin-top: 56px }
+h3 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2 }
+p { max-width: 27em; text-wrap: pretty }
+small { display: block; font-size: 17px; font-weight: 600; line-height: 1.5; letter-spacing: 0 }
+img, video, svg { display: block; max-width: 100%; height: auto }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .07em }
+code { font-family: 'JetBrains Mono', monospace; font-weight: 500; letter-spacing: -.02em }
+ul { list-style: none; padding: 0 }
+.narrow { display: none }
+.defs { position: absolute }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+section { position: relative; scroll-margin-top: calc(-1 * var(--bar)); background: var(--c); padding: 0 var(--side) var(--foot) }
+.bar { position: sticky; top: 0; z-index: 2; background: var(--c); height: var(--bar); margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); display: flex; align-items: center; justify-content: space-between }
+.bar nav { display: flex; gap: 32px }
+.bar a { font-size: 18px; font-weight: 700; line-height: 1.5; letter-spacing: 0; text-decoration: none; padding: 12px 0 }
+.logo { width: 117px; height: 32px; fill: currentColor; flex: none }
+
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--ink); border-radius: 18px; padding: 6px 6px 6px 20px; width: fit-content; max-width: 100% }
+.cmd code { font-size: 17px; line-height: 1.5; padding: 10px 0 }
+.cmd button { font: 700 15px/1 'DM Sans', sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 13px; height: 44px; min-width: 82px; padding: 0 14px; flex: none; cursor: pointer }
+.cmd button:focus-visible { outline-offset: 2px; border-radius: 13px }
+.long { align-items: flex-start }
+.long span { white-space: nowrap }
+
+.intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; align-items: start; margin-top: 56px }
+.intro .cmd { margin-top: 32px }
+.intro small { margin-top: 14px }
+video { width: 100%; aspect-ratio: 16/9; background: var(--ink); border-radius: 28px }
+video:focus-visible { border-radius: 28px }
+
+.head { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 56px; align-items: end }
+.head p { padding-bottom: .4em }
+.cut { background: var(--paper); margin: 72px 0 calc(-1 * var(--foot)); overflow: hidden; border-radius: 20px 20px 0 0; max-height: min(72svh, 720px) }
+.cut img { width: 100% }
+
+.board { max-height: none }
+.board picture { display: block; position: relative }
+.board img { max-width: none }
+/* What board.js adds. The board under it is whole without it. */
+.before, .moves { display: none; position: absolute }
+.moves { inset: 0 }
+.moves div { position: absolute; overflow: hidden; background: var(--paper) }
+.moves img { position: absolute }
+
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: end }
+.ask p { margin-top: 32px }
+.ask p:last-child { padding-bottom: 40px }
+.bell { background: #fff; border-radius: 28px; padding: 14px }
+.bell img { width: 100% }
+
+.roles { margin-top: 72px }
+.roles div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; align-items: baseline; border-top: 2px solid; padding: 26px 0 }
+.roles h3 { font-size: 44px; letter-spacing: -.03em }
+.solo { border-top: 2px solid; padding-top: 26px; max-width: none }
+
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 72px; margin-top: 64px }
+.steps p { font-size: 19px; line-height: 1.45; max-width: 34em; margin-top: 8px }
+.steps .cmd { background: #2C2B39; width: 100%; margin-top: 16px }
+.steps .all { grid-column: 1/-1 }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 72px; font-size: 19px; line-height: 1.45; margin-top: 72px }
+.facts li { border-top: 2px solid; padding-top: 16px }
+
+.end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 72px; padding-top: 72px; padding-bottom: 56px }
+.big { display: block; width: 205px; height: 56px }
+.go { display: inline-flex; align-items: center; height: 60px; padding: 0 28px; margin-top: 32px; border-radius: 19px; background: var(--paper); color: var(--violet); font-size: 20px; font-weight: 700; text-decoration: none }
+.go:focus-visible { border-radius: 19px }
+.contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 72px; font-size: 19px; line-height: 1.3 }
+.contact span { display: block }
+.contact a { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px }
+.end small { margin-top: 36px }
+
+/* A finger leaves the hover on after it is gone: only for a mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .bar a:hover { text-decoration: underline }
+  .cmd button:hover, .go:hover { background: #fff }
+}
+
+/* Two things move, and nothing waits for them: a button answers the press, and a card changes column once. */
+@media (prefers-reduced-motion: no-preference) {
+  .cmd button, .go { transition: transform .16s cubic-bezier(.23, 1, .32, 1) }
+  .cmd button:active, .go:active { transform: scale(.97) }
+}
+@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .before, .moves { display: block }
+}
+
+@media (max-width: 1100px) {
+  .intro, .head, .ask { grid-template-columns: minmax(0, 1fr); gap: 36px }
+  .steps { grid-template-columns: minmax(0, 1fr) }
+}
+
+/* On a tablet the whole board would be too small to read: its first columns, larger. */
+@media (min-width: 760px) and (max-width: 1100px) {
+  .board picture { width: 960px }
+}
+
+@media (max-width: 759px) {
+  :root { --side: 20px; --foot: 72px; --bar: 64px }
+  body { line-height: 1.32 }
+  h1 { font-size: clamp(38px, 12vw, 54px); margin-top: 20px }
+  h2 { font-size: clamp(38px, 12.4vw, 56px); margin-top: 28px }
+  .wide { display: none }
+  .narrow { display: block }
+  br.narrow { display: inline }
+  .bar nav { gap: 20px }
+  .bar a { font-size: 17px }
+  .cmd { width: 100%; padding-left: 16px }
+  .cmd code { font-size: clamp(14px, 3.7vw, 15.5px) }
+  .intro { gap: 28px; margin-top: 24px }
+  .intro p { font-size: 20px }
+  .intro .cmd { margin-top: 22px }
+  small { font-size: 16px }
+  .intro small { margin-top: 10px }
+  video { border-radius: 18px }
+  .head, .ask { display: block }
+  .head p, .ask p { margin-top: 20px; padding: 0 }
+  .ask p:last-child { padding: 0 }
+  .cut { margin-top: 36px; max-height: none; aspect-ratio: 800/1120; border-radius: 26px 26px 0 0 }
+  .cut.short { aspect-ratio: 800/806 }
+  .cut.board { aspect-ratio: auto }
+  .roles { margin-top: 40px }
+  .roles div { display: block; padding: 18px 0 22px }
+  .roles h3 { font-size: 34px }
+  .roles p { font-size: 22px; margin-top: 6px }
+  .steps { gap: 40px; margin-top: 36px }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 48px }
+  .end { grid-template-columns: minmax(0, 1fr); padding-top: 56px; gap: 48px }
+  .big { width: 161px; height: 44px }
+  .contact { grid-template-columns: minmax(0, 1fr); gap: 12px }
+}
+
+@media (max-width: 359px) {
+  .long span { white-space: normal; overflow-wrap: anywhere }
+}
