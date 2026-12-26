@@ -291,6 +291,8 @@ The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 This beta is to find out what works for you and what gets in the way. [Open an issue](https://github.com/oscarmenendezgarcia/prism/issues) and say what you
 tried, with which agents, and what `prism --version` says. That it went well is worth telling too.
 
+Not on GitHub, or something private? Write to [prismkanban@proton.me](mailto:prismkanban@proton.me).
+
 ## Docs
 
 - [Installation](docs/installation.md): Docker, settings, commands, your phone, a reverse proxy, updating, problems
