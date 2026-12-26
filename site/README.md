@@ -16,8 +16,15 @@ To see it on your computer: `npx serve site/public`.
   ffmpeg -y -i /tmp/film.mp4 -c copy -movflags +faststart site/public/media/prism-2-0.mp4
   ```
 
-  The second one writes the average bit rate in the header. The first leaves a 0 there, and with it WebKit on
-  Linux stops after a few frames. GitHub refuses files over 100 MB, and every version stays in the history of
+  For its music alone, the first command keeps the picture as it is:
+
+  ```bash
+  ffmpeg -i site/public/media/prism-2-0.mp4 -i music.wav -map 0:v -map 1:a -c:v copy \
+    -c:a aac -b:a 96k /tmp/film.mp4
+  ```
+
+  The command with `+faststart` writes the average bit rate in the header. Without it there is a 0, and WebKit on Linux
+  stops after a few frames. GitHub refuses files over 100 MB, and every version stays in the history of
   the repository: keep it light.
   The picture before it plays is `poster.webp`, a frame of it.
 - **What it says** has to be true in the version that is out: check it against the [README](../README.md) and
