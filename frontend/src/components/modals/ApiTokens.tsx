@@ -69,7 +69,7 @@ export function ApiTokens() {
       <section aria-labelledby={headingId}>
         <h3 id={headingId} className="text-sm font-semibold text-text-primary">API tokens</h3>
         <p className="mt-1 mb-4 text-sm text-text-secondary">
-          For scripts and MCP: send it as <code className="font-mono text-xs">Authorization: Bearer …</code>, or save it in a file only you can read and give MCP its path, in <code className="font-mono text-xs">PRISM_TOKEN_FILE</code>. It acts as you, so treat it like a password.
+          For scripts and MCP: send it as <code className="font-mono text-xs">Authorization: Bearer …</code>, or save it in a file only you can read and set <code className="font-mono text-xs">PRISM_TOKEN_FILE</code> to its path. It acts as you, so treat it like a password.
         </p>
 
         {secret && <TokenSecret key={secret} secret={secret} onDone={() => { setSecret(null); focusList(); }} />}
