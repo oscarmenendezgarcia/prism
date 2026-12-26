@@ -67,7 +67,7 @@ const HEADER: Record<RoomShape, string> = {
   whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50 [&_:is(button,a)]:text-text-primary',
 };
 const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/85 via-surface-sunken/55 to-transparent';
-/** The light on the walls: past the edges of the room, where the blur would fade it. */
+/** The light on the walls: past the edges of the room, where the blur would fade it. The room clips it: hidden, a field that takes the focus would scroll to it. */
 const GLOW = 'absolute -inset-[12%] w-[124%] h-[124%] blur-[64px] saturate-125 pointer-events-none transition-opacity duration-lights ease-default';
 
 /** The issue it is the result of, or how those that came from it are going. */
@@ -240,7 +240,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
       {...unsentButKept(reviewing !== null && reviewing.all.length > 0)}
-      className={`relative flex-1 min-h-0 flex flex-col overflow-hidden bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
+      className={`relative flex-1 min-h-0 flex flex-col overflow-clip bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <canvas ref={glow} width={32} height={18} aria-hidden="true" className={`${GLOW} ${glows ? 'opacity-40' : 'opacity-0'}`} />
 
