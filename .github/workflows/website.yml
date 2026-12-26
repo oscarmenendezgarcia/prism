@@ -1,7 +1,7 @@
 name: Website
 
-# Publishes site/public on GitHub Pages. While Pages is off in the settings of the repository,
-# it says so and publishes nothing.
+# Publishes site/public on GitHub Pages. Until the settings of the repository say that Pages
+# comes from GitHub Actions, it says so and publishes nothing.
 on:
   push:
     branches: [main]
@@ -10,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: website
@@ -23,6 +21,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      pages: read
     outputs:
       on: ${{ steps.pages.outputs.on }}
     steps:
@@ -30,13 +30,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if error=$(gh api --silent "repos/$GITHUB_REPOSITORY/pages" 2>&1); then
-            echo "on=true" >> "$GITHUB_OUTPUT"
-          elif [[ $error == *"HTTP 404"* ]]; then
-            echo "::notice::GitHub Pages is off (Settings > Pages): nothing published."
-          else
-            echo "$error" >&2
+          if ! answer=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>&1) && [[ $answer != *"HTTP 404"* ]]; then
+            echo "$answer" >&2
             exit 1
+          fi
+          if [[ $answer == workflow ]]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing published: Settings > Pages does not say GitHub Actions."
           fi
 
   publish:
@@ -45,6 +46,10 @@ jobs:
     if: needs.check.outputs.on
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
