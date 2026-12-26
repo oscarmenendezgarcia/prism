@@ -83,11 +83,11 @@ describe('the tabs of spaces', () => {
     signIn('member');
     const { unmount } = render(<SpaceTabs />);
     expect(screen.queryByRole('button', { name: /^Options for / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /create new space/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New space' })).not.toBeInTheDocument();
     unmount();
     signIn('admin');
     render(<SpaceTabs />);
-    expect(screen.queryAllByRole('button', { name: /create new space/i }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: 'New space' }).length).toBeGreaterThan(0);
   });
 });
 

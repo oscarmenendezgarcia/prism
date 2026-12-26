@@ -1,7 +1,8 @@
 /**
  * One of the notifications: what waits, which opens its issue, and under it what can be done without
- * opening it. Approving asks first, and the question comes where the finger is, so that neither a stray
- * tap nor a double one approves anything.
+ * opening it, with a button that opens it too: nothing in the row says that it does. Approving asks
+ * first, and the question comes where the finger is, so that neither a stray tap nor a double one
+ * approves anything.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -50,6 +51,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
 
   const says = waitPreview(issue, me);
   const isReview = issue.kind === 'review';
+  const openWord = isReview ? 'Open' : 'Answer';
 
   const send = async (answer: api.WaitAnswer, done: string) => {
     setBusy(true);
@@ -88,10 +90,13 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
 
       {mayAnswer(issue, me) && (
         <div className="px-2.5 pt-1.5 pb-4">
-          {!isReview ? (
-            <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} aria-describedby={saysId} onClick={() => void send({ text: ANSWERED_IN_CHAT, questionId: issue.questionId }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>
-          ) : !asking ? (
-            <Button ref={approveRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" aria-label={`Approve ${issue.key}`} onClick={() => setAsking(true)}>Approve</Button>
+          {!asking ? (
+            <div className="flex gap-2">
+              {isReview
+                ? <Button ref={approveRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" aria-label={`Approve ${issue.key}`} onClick={() => setAsking(true)}>Approve</Button>
+                : <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} aria-label={`Already answered: ${issue.key}`} aria-describedby={saysId} onClick={() => void send({ text: ANSWERED_IN_CHAT, questionId: issue.questionId }, `${issue.key}: its agent will look for your answer in the chat`)}>Already answered</Button>}
+              <Button variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${openWord} ${issue.key}`} aria-describedby={isReview ? undefined : saysId} onClick={onOpen}>{openWord}</Button>
+            </div>
           ) : (
             <div
               role="group"

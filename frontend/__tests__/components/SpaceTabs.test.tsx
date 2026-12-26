@@ -77,7 +77,7 @@ describe('SpaceTabs — tab rendering', () => {
 
   it('renders add-space button', () => {
     render(<SpaceTabs />);
-    expect(screen.getByLabelText('Create new space')).toBeInTheDocument();
+    expect(screen.getByLabelText('New space')).toBeInTheDocument();
   });
 
   it('renders role="tablist" on the nav', () => {
@@ -153,7 +153,7 @@ describe('SpaceTabs — add space', () => {
     useAppStore.setState({ openSpaceModal: mockOpenModal } as any);
     render(<SpaceTabs />);
 
-    fireEvent.click(screen.getByLabelText('Create new space'));
+    fireEvent.click(screen.getByLabelText('New space'));
 
     expect(mockOpenModal).toHaveBeenCalledWith('create');
   });

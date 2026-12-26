@@ -357,6 +357,19 @@ describe('Notifications', () => {
     await waitFor(() => expect(screen.getByTestId('notification')).toHaveFocus());
   });
 
+  it.each([['review', 'Approve', 'Open'], ['question', 'Already answered', 'Answer']])('a %s has, after «%s», a button that says it can be opened', async (kind, first, word) => {
+    const openDetailPanel = vi.fn();
+    useAppStore.setState({ setActiveSpace: vi.fn(), loadBoard: vi.fn().mockResolvedValue(undefined), openDetailPanel } as never);
+    openWith({ ...issue, kind });
+    const open = screen.getByRole('button', { name: `${word} PB-1` });
+    // Second: a double tap on Approve must not fall on it, nor on what takes its place.
+    expect(open.previousElementSibling).toHaveTextContent(first);
+    fireEvent.click(open);
+    await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' })));
+    expect(api.answerWait).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('says so before you approve your own work', () => {
     openWith({ ...issue, from: OSCAR });
     fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));

@@ -1,5 +1,7 @@
 import React from 'react';
+import { TEXT_ACTION } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
+import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
 
 export interface BoardEmptyStateProps {
@@ -10,7 +12,7 @@ interface StepProps {
   n: number;
   icon: string;
   title: string;
-  body: string;
+  body: React.ReactNode;
   className?: string;
 }
 
@@ -39,6 +41,7 @@ function Step({ n, icon, title, body, className = '' }: StepProps) {
 export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
   const canEdit = useCanEdit();
   const isAdmin = useIsAdmin();
+  const openSpaceModal = useAppStore((s) => s.openSpaceModal);
 
   if (!canEdit) {
     return (
@@ -54,7 +57,12 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
       n: 1,
       icon: 'dashboard',
       title: 'Choose a space',
-      body: `A board for each project or team. Use this one, or ${isAdmin ? 'make another with the + button' : 'open another from its name above'}.`,
+      body: isAdmin ? (
+        <>
+          A board for each project or team. Use this one, or{' '}
+          <button type="button" className={`${TEXT_ACTION} text-primary`} onClick={() => openSpaceModal('create')}>make another</button>.
+        </>
+      ) : 'A board for each project or team. Use this one, or open another from its name above.',
       className: '[animation-delay:120ms]',
     },
     {
