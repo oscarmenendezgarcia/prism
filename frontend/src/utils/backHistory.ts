@@ -129,16 +129,17 @@ function arrive(at: Step): void {
 /** Puts the history in line with the screen. */
 function sync(): void {
   if (!app || held || travel) return;
-  const next = entryNow();
+  let next = entryNow();
   const { at, chain } = step;
   const last = chain.length - 1;
   const replacing = replaces;
   replaces = false;
   if (sameEntry(chain[last], next)) {
-    // The filters, or a title someone changed.
+    // The filters, or a title someone changed. And WebKit goes back out of a page whose frame is gone
+    // without changing its state.
     const now = { at, chain: [...chain.slice(0, last), next] };
     const address = app.address(next.screen);
-    if (JSON.stringify(now) !== JSON.stringify(step) || address !== window.location.pathname + window.location.search || !readStep(window.history.state)) write('replaceState', now);
+    if (JSON.stringify(now) !== JSON.stringify(step) || address !== window.location.pathname + window.location.search || readStep(window.history.state)?.at !== at) write('replaceState', now);
     return;
   }
   const closed = isUnder(next, chain[last]);
@@ -150,6 +151,12 @@ function sync(): void {
   if (position < last) {
     goBy(position - last, () => { replaces = true; sync(); });
     return;
+  }
+  const { place, layer } = next.screen;
+  if (position > 0 && layer && chain[position - 1].screen.place !== place) {
+    // An issue of another space, from the bell or a search: its board is under it.
+    next = { screen: { ...next.screen, layer: null }, overlays: [] };
+    schedule();
   }
   const isBare = !next.screen.layer && next.overlays.length === 0;
   write(position > last ? 'pushState' : 'replaceState', {
