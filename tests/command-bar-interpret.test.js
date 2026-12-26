@@ -14,10 +14,12 @@ const http   = require('http');
 
 const { startTestServer } = require('./helpers/server');
 const { ALLOWED } = require('../src/services/commandBarTools');
-const { SYSTEM_PROMPT_PATH, modelConfig } = require('../src/services/commandBar/model');
+const { GRAMMAR_PATH, SYSTEM_PROMPT_PATH, modelConfig } = require('../src/services/commandBar/model');
 const { checkAllowed, parseModelOutput, resolveRef, translate } = require('../src/services/commandBar/translate');
 
 const SYSTEM_PROMPT_SHA256 = '1fdf6c4747e7e1ce3f5f223da4bf57fd17d2cfbc5e2a85e1360ce729f5872804';
+/** Prometeo's phase1/serve/contract-estructural.gbnf, 22/12/2026. */
+const GRAMMAR_SHA256 = '09d4549f074b653c67c0d0ad33126b6025094f306ecd2182242fa7b39c3cb0ad';
 
 const BOARD = {
   spaceId: 'sp-1',
@@ -44,15 +46,52 @@ describe('the system prompt', () => {
   });
 });
 
+describe('the grammar', () => {
+  const gbnf = fs.readFileSync(GRAMMAR_PATH, 'utf8');
+
+  it('is Prometeo\'s structural GBNF, byte for byte', () => {
+    const sha = crypto.createHash('sha256').update(fs.readFileSync(GRAMMAR_PATH)).digest('hex');
+    assert.equal(sha, GRAMMAR_SHA256);
+  });
+
+  it('closes the enums of the contract but leaves people, statuses, labels and refs free', () => {
+    const rules = Object.fromEntries(gbnf.split('\n').filter((line) => line.includes(' ::= ')).map((line) => line.split(' ::= ')));
+    assert.equal(rules.modev, String.raw`"\"replace\""`);
+    assert.equal(rules.commenttypev, String.raw`"\"note\""`);
+    assert.equal(rules.label, 'string');
+    // What follows "ref", "assignee", "to" and the filters "status" and "label" anywhere:
+    // a free string, or a list of them.
+    const body = Object.values(rules).join('\n');
+    assert.equal(rules.strarray, String.raw`"[" ws string ("," ws string)* "]"`);
+    assert.equal(rules.labelarray, String.raw`"[" ws (label ("," ws label)*)? "]"`);
+    for (const field of ['ref', 'assignee', 'to', 'status', 'label']) {
+      const after = [...body.matchAll(new RegExp(String.raw`"\\"${field}\\"" ws ":" ws (\w+)`, 'g'))].map((m) => m[1]);
+      assert.ok(after.length > 0, field);
+      for (const rule of after) assert.ok(['string', 'strarray', 'labelarray'].includes(rule), `${field} → ${rule}`);
+    }
+    // No roster, statuses or label catalogue of the prompt's board.
+    assert.doesNotMatch(body, /Nerea|Óscar|Lucía|\bpi\b|hermes|\btodo\b|in-progress|in-review|\bdone\b|frontend|spark-dash/);
+  });
+});
+
 describe('the flag', () => {
   it('is off without a URL, and takes the alias, key and timeout from the environment', () => {
     assert.equal(modelConfig({}), null);
     assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: '  ' }), null);
-    assert.deepEqual(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm:4000/v1/' }), { url: 'http://llm:4000/v1', model: 'prism-2b', apiKey: null, timeoutMs: 5000 });
+    assert.deepEqual(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm:4000/v1/' }), { url: 'http://llm:4000/v1', model: 'prism-2b', apiKey: null, timeoutMs: 5000, grammar: false });
     assert.deepEqual(
       modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_MODEL: 'other', PRISM_COMMAND_BAR_API_KEY: 'k', PRISM_COMMAND_BAR_TIMEOUT_MS: '1500' }),
-      { url: 'http://llm', model: 'other', apiKey: 'k', timeoutMs: 1500 },
+      { url: 'http://llm', model: 'other', apiKey: 'k', timeoutMs: 1500, grammar: false },
     );
+  });
+
+  it('sends the grammar only when PRISM_COMMAND_BAR_GRAMMAR says on', () => {
+    for (const value of [undefined, '', 'off', 'false', '0', 'no', 'maybe']) {
+      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, false, value);
+    }
+    for (const value of ['on', ' ON ', 'true', '1', 'yes']) {
+      assert.equal(modelConfig({ PRISM_COMMAND_BAR_MODEL_URL: 'http://llm', PRISM_COMMAND_BAR_GRAMMAR: value }).grammar, true, value);
+    }
   });
 });
 
@@ -322,7 +361,7 @@ function fakeModel() {
 
 describe('POST /api/v1/command-bar/interpret', () => {
   let server, model, space, task, saved;
-  const ENV = ['PRISM_COMMAND_BAR_MODEL_URL', 'PRISM_COMMAND_BAR_MODEL', 'PRISM_COMMAND_BAR_API_KEY', 'PRISM_COMMAND_BAR_TIMEOUT_MS'];
+  const ENV = ['PRISM_COMMAND_BAR_MODEL_URL', 'PRISM_COMMAND_BAR_MODEL', 'PRISM_COMMAND_BAR_API_KEY', 'PRISM_COMMAND_BAR_TIMEOUT_MS', 'PRISM_COMMAND_BAR_GRAMMAR'];
   const interpret = (body, headers) => call(server.port, 'POST', '/api/v1/command-bar/interpret', body, headers);
 
   before(async () => {
@@ -345,6 +384,7 @@ describe('POST /api/v1/command-bar/interpret', () => {
     delete process.env.PRISM_COMMAND_BAR_MODEL;
     delete process.env.PRISM_COMMAND_BAR_API_KEY;
     delete process.env.PRISM_COMMAND_BAR_TIMEOUT_MS;
+    delete process.env.PRISM_COMMAND_BAR_GRAMMAR;
     Object.assign(model, { requests: [], status: 200, delayMs: 0 });
   });
 
@@ -373,6 +413,7 @@ describe('POST /api/v1/command-bar/interpret', () => {
     assert.equal(request.headers.authorization, 'Bearer test-key');
     assert.equal(request.body.model, 'prism-2b');
     assert.deepEqual(request.body.messages, [{ role: 'system', content: fs.readFileSync(SYSTEM_PROMPT_PATH, 'utf8') }, { role: 'user', content: text }]);
+    assert.equal('grammar' in request.body, false, 'no grammar unless PRISM_COMMAND_BAR_GRAMMAR=on');
 
     // Nothing ran: the issue keeps its labels.
     const after = (await call(server.port, 'GET', `/api/v1/spaces/${space.id}/tasks/${task.id}`)).json;
@@ -388,6 +429,15 @@ describe('POST /api/v1/command-bar/interpret', () => {
     assert.equal(entry.verdict, null);
     assert.equal(entry.requestId, 'order-1');
     assert.equal(typeof entry.actor, 'string');
+  });
+
+  it('sends the GBNF as grammar with PRISM_COMMAND_BAR_GRAMMAR=on', async () => {
+    process.env.PRISM_COMMAND_BAR_GRAMMAR = 'on';
+    model.reply = answer({ action: 'none', confidence: 'high' });
+    const res = await interpret({ spaceId: space.id, text: 'hola' });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.result, 'none');
+    assert.equal(model.requests[0].body.grammar, fs.readFileSync(GRAMMAR_PATH, 'utf8'));
   });
 
   it('logs what it cannot resolve, and suggests nothing', async () => {
