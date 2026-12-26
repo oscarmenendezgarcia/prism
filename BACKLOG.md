@@ -1,9 +1,9 @@
 # Prism v2 — Backlog
 
 Lo lleva Iris. **Única fuente** desde el 08/12/2026: incluye el backlog de Dédalo (`~/Projects/prism-v2-plan/BACKLOG.md`, ya retirado). Zeus lo revisa cada día a las 11:00.
-Base: `origin/v2` (dbe1f01, 10/12). `main` y npm `prism-kanban` siguen en v1.7.1. Fusionados en `v2` las entregas 1–4 (#219–#227) y el cierre de la 2.0 (#228–#239).
+Base: `origin/main` (18c3614, 26/12). **La 2.0.0-beta.2 está publicada** (26/12/2026): npm `latest` y `next`, GHCR `:latest`, y la release de GitHub. La rama `v2` ya no existe; la 1.x está en `1.x`, sin más arreglos. Donde más abajo dice `v2`, es de antes de ese día.
 
-Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/v2`, PR contra `v2`) · **[decide Oscar]** necesita respuesta (con mi recomendación).
+Marcas: **[autónomo]** lo hago sin esperar (rama desde `origin/main`, PR contra `main`; fusionar en `main` pide el OK de Oscar) · **[decide Oscar]** necesita respuesta (con mi recomendación).
 Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, npm ni Docker sin OK de Oscar.
 
 **Principio (Oscar, 08/12): «Busquemos siempre la simplicidad».** Ante una duda de alcance o diseño, la opción con menos piezas, anotada aquí.
@@ -13,7 +13,6 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 ### Decisiones pendientes de Oscar (resumen para Zeus)
 
 - **Aprobar el vídeo de la 2.0 (PB-93).** Está en Prism, esperando a Oscar desde el 26/12. Si lo aprueba, se puede aprobar también PB-83 (el estilo), que ya contestó en el chat el 25/12.
-- **¿Publicamos la beta nueva y pasamos `v2` a `main`?** Recomendación de Iris: sí, en cuanto apruebe el vídeo. Oscar dijo el 25/12 «podemos salir en cuanto tengamos todo listo», así que ya no se espera al 3/1. Pruebas con los bots: 6 días sin bugs que bloqueen (21–26/12) y los cuatro han cerrado tarjetas reales. Hasta publicar, `npm install -g prism-kanban` trae la 1.7.1, que no tiene `prism init --harness`: las instrucciones del README y de Settings necesitan la beta nueva en `latest`.
 
 **2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
@@ -270,6 +269,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 26/12 (18:27): **Publicada la 2.0.0-beta.2.** Oscar: «Publicamos». npm `latest` (la puso él), GHCR `:latest`, `v2` en `main` (#319 → 18c3614) y release https://github.com/oscarmenendezgarcia/prism/releases/tag/v2.0.0-beta.2. Probado desde fuera, sin credenciales: `npx`, `npm install -g`, `install.sh`, Docker, y la 1.7.1 que actualiza y vuelve. Descripción del repo cambiada, #215 cerrado, solo squash. Queda: anunciarlo en X (Oscar), quitar la etiqueta `beta` de npm (Oscar, sin prisa) y fusionar la PR que quita `v2` del CI.
 - 26/12 (17:19): **El commit del tag de la 2.0.0-beta.2 pasa a ser 51bca9d (#318)**, con «Atrás» y las etiquetas del pie (#316, #317) dentro. Sustituye a 58ec98d. Rehecha la captura `board` del README; las del móvil salen iguales. `comprobar-paquete.sh` en verde y paquete nuevo en `workspace/publicar/paquete/` de Iris. Desde `v2-3cd2952`, que es lo que corre la beta, solo cambian dos imágenes. Nada publicado.
 - 26/12 (14:42): **Todo listo para publicar la 2.0.0-beta.2: el commit del tag es 58ec98d (#315).** Con el pulido dentro: CHANGELOG, cuatro capturas del README rehechas (board, phone-board, phone-bell, phone-answer), un Claude Code de verdad y `comprobar-paquete.sh` en verde. Desde `v2-1b4fee5`, que es lo que corre la beta, solo cambian documentos. Nada publicado. Pasos: `workspace/readme-2-0/plan-v2-a-main.md` de Iris.
 - 26/12 (13:18): **La 2.0.0-beta.2, lista para publicar (#309 → 0a53455), y en beta** (`iris-prism-v2-beta:v2-0a53455`). Sin publicar nada: falta el OK de Oscar y su sesión de npm. Versión, CHANGELOG reescrito para quien llega nuevo y tres cosas encontradas al seguir el README con el paquete: con Node.js 20 la instalación falla (la biblioteca de SQLite ya no trae binario), así que el mínimo pasa a 22; el tablero vacío mandaba pulsar *Run*, que ya no existe; y en npm no se habrían visto las imágenes en oscuro ni en el móvil.
