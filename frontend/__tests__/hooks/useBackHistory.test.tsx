@@ -2,6 +2,7 @@
  * The browser's Back and Forward: what is open closes, and no step is left that does nothing.
  */
 
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as api from '../../src/api/client';
@@ -180,6 +181,18 @@ describe('a document', () => {
 });
 
 describe('a dialog', () => {
+  it('is gone after a reload, with its step, also where React runs each effect twice', async () => {
+    const before = await start();
+    await does(() => app().openDetailPanel(issue(1)));
+    await does(app().openCreateModal);
+    expect(at()).toBe(2);
+    before.unmount();
+    act(() => useAppStore.setState({ detailTask: null, createModalOpen: false }));
+    render(<StrictMode><Prism /></StrictMode>);
+    await settle();
+    expect([isOpen(), at()]).toEqual(['t1', 1]);
+  });
+
   it('closes with Back, and Forward does not leave a step that does nothing', async () => {
     await start();
     await does(app().openCreateModal);

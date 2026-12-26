@@ -48,8 +48,10 @@ export interface BackApp {
   askDiscard: (discard: () => void) => void;
 }
 
-/** How long to wait to be told of a step back. It takes about 10 ms. */
-const STEP_MS = 300;
+/** How long to wait to be told of a step back, which takes about 10 ms, before giving it up. */
+const STEP_MS = 2000;
+/** And before taking it that it was one of a document. */
+const DOCUMENT_STEP_MS = 300;
 /** The most links to its own sections that are undone in a document that closes. */
 const DOCUMENT_STEPS_MAX = 50;
 
@@ -116,7 +118,7 @@ function hop(delta: number): void {
   travel!.timer = setTimeout(() => {
     if (hasDocument && travel!.tries-- > 0) hop(travel!.goal - step.at);
     else travel = null;
-  }, STEP_MS);
+  }, hasDocument ? DOCUMENT_STEP_MS : STEP_MS);
 }
 
 function arrive(at: Step): void {
@@ -232,14 +234,13 @@ export function startBackHistory(prism: BackApp): Screen | null {
     return null;
   }
   step = kept;
-  // Reloaded with a dialog open, which is gone.
-  const last = kept.chain.length - 1;
-  const whole = lastIndexWhere(kept.chain, (e) => e.overlays.length === 0);
-  goBy(whole - last, schedule);
-  return kept.chain[whole].screen;
+  return kept.chain[kept.chain.length - 1].screen;
 }
 
-/** The first load is over: what is on screen takes the place of the step it started in. */
+/**
+ * The first load is over: what is on screen takes the place of the step it started in. Reloaded with a
+ * dialog open, which is gone, it goes back over it.
+ */
 export function backHistoryReady(): void {
   held = false;
   replaces = true;
