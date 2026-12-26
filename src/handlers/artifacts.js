@@ -6,6 +6,8 @@
  *   GET    /spaces/:s/artifacts/:id          what it is, its versions, the tasks that came from them, and the task that produced it
  *   GET    /spaces/:s/artifacts/:id/content  its bytes, or a Range of them, always as a download: nothing in them can act as Prism
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
+ *   GET    /spaces/:s/artifacts/:id/picture  a frame of a video, to know it by in a list
+ *   PUT    /spaces/:s/artifacts/:id/picture?seconds=   that frame, a JPEG a browser took: only when it has none
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it, and what others uploaded, only an admin
  */
 
@@ -13,6 +15,7 @@
 
 const { pipeline } = require('stream/promises');
 const { DISK_FULL } = require('../services/artifacts');
+const { PICTURE_MAX_BYTES, PICTURE_MIME } = require('../services/artifactPictures');
 const { sendJSON, sendJSONWithETag, sendError, readActor, readMember, readWorker } = require('../utils/http');
 const { mayRequest } = require('../utils/permissions');
 
@@ -101,6 +104,37 @@ async function sendContent(req, res, artifacts, artifact) {
   }
 }
 
+/** The picture of a video. It never changes, but who may see it does: the browser asks each time. */
+function sendPicture(req, res, artifacts, artifact) {
+  if (!artifact.picture) return sendError(res, 404, 'NOT_FOUND', 'This artifact has no picture.');
+  const headers = { ...BYTES_HEADERS, 'Cache-Control': 'private, no-cache', ETag: `"${artifact.id}"` };
+  if (req.headers['if-none-match'] === headers.ETag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const bytes = artifacts.readPicture(artifact);
+  res.writeHead(200, { ...headers, 'Content-Type': PICTURE_MIME, 'Content-Length': bytes.length });
+  return res.end(bytes);
+}
+
+async function keepPicture(req, res, artifacts, artifact, query) {
+  const tooLarge = () => sendError(res, 413, 'PAYLOAD_TOO_LARGE', `The picture of a video can be ${PICTURE_MAX_BYTES / 1024} KB at most.`);
+  if (Number(req.headers['content-length']) > PICTURE_MAX_BYTES) return tooLarge();
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of arriving(req)) {
+    size += chunk.length;
+    if (size > PICTURE_MAX_BYTES) return tooLarge();
+    chunks.push(chunk);
+  }
+  if (req.stillAllowed && !req.stillAllowed()) return sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
+  // It may have been deleted while this arrived.
+  if (!artifacts.get(artifact.spaceId, artifact.id)) return sendError(res, 404, 'ARTIFACT_NOT_FOUND', `Artifact '${artifact.id}' not found`);
+  const result = artifacts.keepPicture(artifact, { bytes: Buffer.concat(chunks), seconds: query.has('seconds') ? Number(query.get('seconds')) : null, createdBy: readActor(req) });
+  if (result.error) return sendFailure(res, result.error);
+  return sendJSON(res, result.created ? 201 : 200, artifacts.get(artifact.spaceId, artifact.id));
+}
+
 const STATUS_OF = {
   VALIDATION_ERROR: 400, UNSUPPORTED_TYPE: 415, PAYLOAD_TOO_LARGE: 413, QUOTA_EXCEEDED: 507,
   FORBIDDEN: 403, TASK_NOT_FOUND: 404, ARTIFACT_NOT_FOUND: 404, ARTIFACT_IN_USE: 409, VERSION_CONFLICT: 409,
@@ -144,7 +178,7 @@ function deletable(req, artifacts, spaceId) {
  * @param {object} store
  * @param {string} spaceId
  * @param {string|undefined} id
- * @param {string|undefined} part - 'content' or 'text'
+ * @param {string|undefined} part - 'content', 'text' or 'picture'
  */
 async function handleArtifacts(req, res, store, spaceId, id, part) {
   const { method } = req;
@@ -163,7 +197,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
         ...artifacts.usage(spaceId),
       });
     }
-    if (method === 'POST') return handleUpload(req, res, store, spaceId, query);
+    if (method === 'POST') return receiving(req, res, () => handleUpload(req, res, store, spaceId, query));
     return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
   }
 
@@ -196,6 +230,12 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
     });
   }
 
+  if (part === 'picture') {
+    if (method === 'GET') return sendPicture(req, res, artifacts, artifact);
+    if (method === 'PUT') return receiving(req, res, () => keepPicture(req, res, artifacts, artifact, query));
+    return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+  }
+
   if (part) return sendError(res, 404, 'NOT_FOUND', `Route '${method} ${req.url.split('?')[0]}' not found`);
 
   if (method === 'GET') {
@@ -217,16 +257,34 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 /** An upload with no news for this long is over: its sender lost the connection, and it holds room. */
 const UPLOAD_SILENCE_MS = 60 * 1000;
 
+/** What a request brings, as it arrives. */
+function arriving(req) {
+  req.setTimeout(UPLOAD_SILENCE_MS);
+  return req.iterator({ destroyOnReturn: false });
+}
+
+/** Answer a request that brings bytes to keep, with what may go wrong on their way. */
+async function receiving(req, res, answer) {
+  try {
+    return await answer();
+  } catch (err) {
+    // Whoever was sending it left.
+    if (err.code === 'ECONNRESET') return undefined;
+    if (err.code === 'SQLITE_FULL') return sendFailure(res, DISK_FULL.error);
+    throw err;
+  } finally {
+    // Refused while it arrives, the rest is read and thrown away: a browser whose upload is cut
+    // tells of a network failure, and not of the answer. Here, because the loop has let go of it.
+    req.resume();
+  }
+}
+
 async function handleUpload(req, res, store, spaceId, query) {
   const { artifacts } = store;
   const upload = artifacts.receive({ spaceId, name: query.get('name') ?? '', announced: Number(req.headers['content-length']) || 0 });
-  if (upload.error) {
-    req.resume();
-    return sendFailure(res, upload.error);
-  }
+  if (upload.error) return sendFailure(res, upload.error);
   try {
-    req.setTimeout(UPLOAD_SILENCE_MS);
-    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    for await (const chunk of arriving(req)) {
       const refused = upload.write(chunk);
       if (refused) return sendFailure(res, refused.error);
     }
@@ -237,15 +295,7 @@ async function handleUpload(req, res, store, spaceId, query) {
     });
     if (result.error) return sendFailure(res, result.error);
     return sendJSON(res, result.created ? 201 : 200, result);
-  } catch (err) {
-    // Whoever was sending it left.
-    if (err.code === 'ECONNRESET') return undefined;
-    if (err.code === 'SQLITE_FULL') return sendFailure(res, DISK_FULL.error);
-    throw err;
   } finally {
-    // Refused while it arrives, the rest is read and thrown away: a browser whose upload is cut
-    // tells of a network failure, and not of the answer. Here, because the loop has let go of it.
-    req.resume();
     upload.discard();
   }
 }

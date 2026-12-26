@@ -21,6 +21,7 @@ import { useIdle } from '@/hooks/useIdle';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useVideo } from '@/hooks/useVideo';
 import { useVideoKeys } from '@/hooks/useVideoKeys';
+import { useVideoPicture } from '@/hooks/useVideoPicture';
 import { artifactDisplayName, statusOf } from '@/utils/artifacts';
 import type { ArtifactDetail } from '@/types';
 
@@ -90,6 +91,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   // Whoever is on a control with the keyboard goes on seeing it.
   const { idle, wake, firstTouch } = useIdle(playing, () => Boolean(room.current?.querySelector('[data-hides] :focus-visible')));
   useVideoKeys(page, player, wake);
+  useVideoPicture(spaceId, artifact, video, !problem);
   // A new version is said among them.
   useEffect(wake, [wake, replacedBy?.id]);
 

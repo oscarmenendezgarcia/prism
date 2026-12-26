@@ -9,7 +9,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
-import { ArtifactIconTile, ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactTile, ROW_STILL } from '@/components/artifacts/VideoStill';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { useKeepPlace } from '@/hooks/useKeepPlace';
@@ -96,6 +97,8 @@ export function ArtifactsView() {
 
   const artifacts = shown?.artifacts ?? [];
   const someToDelete = artifacts.some((a) => a.canDelete);
+  // Where there are videos every icon takes the room of a picture, so that the names stay in line.
+  const tile = artifacts.some((a) => a.view === 'video') ? ROW_STILL : undefined;
   const visible = artifacts.filter(FILTERS.find((f) => f.id === filter)!.matches);
   useKeepPlace(root, visible.map((a) => a.id).join(','));
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
@@ -184,7 +187,7 @@ export function ArtifactsView() {
                     >
                       <td className="px-4 py-3">
                         <span className="flex items-center gap-3 min-w-0">
-                          <ArtifactIconTile name={artifact.name} />
+                          <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
                           <span className="min-w-0">
                             {/* The row opens on a click anywhere; the keyboard opens it from its name. */}
                             <button
@@ -231,7 +234,7 @@ export function ArtifactsView() {
                     className="w-full max-sm:touch-hit flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
-                      <ArtifactIconTile name={artifact.name} />
+                      <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
                       <span className="min-w-0">
                         <span className="block text-[14.5px] font-bold tracking-[-0.01em] text-text-primary truncate">{artifact.name}</span>
                         <span className="block text-[11px] text-text-tertiary truncate">

@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifactBytes');
+const { PICTURES_SQL, createArtifactPictures, pictureColumns, pictureOf } = require('./artifactPictures');
 const { videoType } = require('../utils/videoType');
 const { waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 
@@ -121,6 +122,7 @@ CREATE INDEX IF NOT EXISTS idx_artifacts_task        ON artifacts(task_id);
 function addArtifactSchema(db) {
   db.exec(ARTIFACTS_SQL);
   db.exec(PIECES_SQL);
+  db.exec(PICTURES_SQL);
   const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
   if (!has('tasks', 'source_artifact_id')) db.exec('ALTER TABLE tasks ADD COLUMN source_artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source ON tasks(source_artifact_id) WHERE source_artifact_id IS NOT NULL');
@@ -135,10 +137,12 @@ function addArtifactSchema(db) {
 const joinNewest = (newest, artifact) => `LEFT JOIN artifacts ${newest} ON ${newest}.doc_id = ${artifact}.doc_id AND ${newest}.version > ${artifact}.version
   AND ${newest}.version = (SELECT MAX(version) FROM artifacts WHERE doc_id = ${artifact}.doc_id)`;
 
-/** An artifact without its bytes, and the version that replaced it. */
+/** An artifact without its bytes, and the version that replaced it, each with what is said of its picture. */
 const SELECT_META = `SELECT a.id, a.space_id, a.name, a.mime, a.size, a.sha256, a.created_by, a.created_at, a.task_id, a.doc_id, a.version,
-  n.id AS n_id, n.name AS n_name, n.mime AS n_mime, n.size AS n_size, n.version AS n_version, n.created_by AS n_created_by, n.created_at AS n_created_at
-  FROM artifacts a ${joinNewest('n', 'a')}`;
+  n.id AS n_id, n.name AS n_name, n.mime AS n_mime, n.size AS n_size, n.version AS n_version, n.created_by AS n_created_by, n.created_at AS n_created_at,
+  ${pictureColumns('ap')}, ${pictureColumns('np')}
+  FROM artifacts a ${joinNewest('n', 'a')}
+  LEFT JOIN artifact_pictures ap ON ap.artifact_id = a.id LEFT JOIN artifact_pictures np ON np.artifact_id = n.id`;
 
 /** Of what a task produced, only the last version it made of each document. */
 const LAST_OF_ITS_TASK = 'NOT EXISTS (SELECT 1 FROM artifacts later WHERE later.doc_id = a.doc_id AND later.task_id = a.task_id AND later.version > a.version)';
@@ -148,10 +152,10 @@ function rowToArtifact(row) {
   return {
     id: row.id, spaceId: row.space_id, name: row.name, mime: row.mime, size: row.size, sha256: row.sha256,
     view: typeOfName(row.name)?.view ?? 'download', createdBy: row.created_by, createdAt: row.created_at,
-    resultOf: row.task_id ?? null, documentId: row.doc_id, version: row.version,
+    resultOf: row.task_id ?? null, documentId: row.doc_id, version: row.version, picture: pictureOf(row, 'ap'),
     replacedBy: row.n_id == null ? null : {
       id: row.n_id, name: row.n_name, mime: row.n_mime, size: row.n_size, version: row.n_version,
-      createdBy: row.n_created_by, createdAt: row.n_created_at,
+      createdBy: row.n_created_by, createdAt: row.n_created_at, picture: pictureOf(row, 'np'),
     },
   };
 }
@@ -223,6 +227,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
   };
 
   const bytes = createArtifactBytes(db);
+  const pictures = createArtifactPictures(db);
   /** The uploads on their way: what they weigh is taken already, so that several at once fit too. */
   const arriving = new Set();
 
@@ -520,6 +525,9 @@ function createArtifacts({ db, getTask, recordHistory }) {
     })();
   }
 
+  /** Keep the picture of a video that has none, if the disk has room for it. */
+  const keepPicture = (artifact, input) => (diskTakes(input.bytes.length) ? pictures.keep(artifact, input) : DISK_FULL);
+
   /** The documents of a space that someone else than `name` uploaded, or added a version to. */
   const uploadedByOthers = (spaceId, name) => new Set(stmts.uploadedByOthers.all(spaceId, name));
 
@@ -545,6 +553,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     count: (spaceId, { taskId } = {}) => (taskId ? stmts.countOfTask.get(spaceId, taskId) : stmts.countDocuments.get(spaceId)).n,
     read: (artifact, from, to) => bytes.read(artifact.id, from, to),
     dropUnfinished: bytes.dropUnfinished,
+    keepPicture,
+    readPicture: pictures.read,
     usage: (spaceId) => ({ used: stmts.used.get(spaceId).used, quota: spaceQuotaBytes() }),
   };
 }

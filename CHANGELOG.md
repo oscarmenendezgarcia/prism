@@ -18,6 +18,13 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   full screen on an iPhone is Safari's own, with AirPlay. What it waits for is beside it, to approve it
   or send it back while it plays, with its issues and its versions. Nothing others do stops it.
   `producer` of `GET …/artifacts/:id` says whom its issue waits for, in `waitingFor`. (PB-91)
+- **A video is known by a frame of it, with how long it lasts**, in the library, among the results of
+  an issue and on top of its card. The browser that uploads a video takes the frame; of one an agent
+  uploaded, the first that has it open, without asking for more of it. One that is black or plain is
+  not taken, and a video without a good one keeps its icon. Lists never load the video. A picture is
+  given once, by someone signed in who may edit, never with a token; a new version has its own, and it
+  goes away with its video. `picture` of an artifact and `cover` of an issue say it, and
+  `…/artifacts/:id/picture` has it. (PB-92)
 - **An artifact can be deleted in Prism**, by whoever uploaded it, themselves or their agent, and by an
   admin, from its page and on a computer from the library too. With versions of several people, only by
   an admin. Never with a token, of an agent or personal. Prism asks first, and says how many versions go and which issues it is the result of:

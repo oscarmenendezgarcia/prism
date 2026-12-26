@@ -3,7 +3,8 @@
  * The server decides the same from the same list (src/services/artifacts.js).
  */
 
-import type { ArtifactCard, ArtifactStatusCount, ArtifactView, Status, StatusCategory, Task } from '@/types';
+import type { ArtifactCard, ArtifactStatusCount, ArtifactView, Status, StatusCategory, Task, VideoPicture } from '@/types';
+import { clock } from '@/utils/clock';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 const VIEWS: Record<string, ArtifactView> = {
@@ -69,17 +70,18 @@ export function artifactTypeLabel(name: string): string {
   return (ext && TYPE_LABELS[ext]) || 'File';
 }
 
-/** «v3 · HTML · 77 KB»: the version when there are several, and the size when it is known. */
-export function artifactKind(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown }): string {
+/** «v3 · HTML · 77 KB», «MP4 video · 0:16 · 4 MB»: the version when there are several, and how long and how large when it is known. */
+export function artifactKind(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null }): string {
   return [
     ((artifact.version ?? 1) > 1 || artifact.replacedBy != null) && `v${artifact.version ?? 1}`,
     artifactTypeLabel(artifact.name),
+    artifact.picture?.seconds != null && clock(artifact.picture.seconds),
     artifact.size != null && formatBytes(artifact.size),
   ].filter(Boolean).join(' · ');
 }
 
 /** «HTML · 77 KB · published by Iris, 3d ago», as much of it as is known. */
-export function publishedLine(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; createdBy?: string; createdAt?: string }): string {
+export function publishedLine(artifact: { name: string; size?: number; version?: number; replacedBy?: unknown; picture?: VideoPicture | null; createdBy?: string; createdAt?: string }): string {
   const by = artifact.createdBy ? ` · published by ${artifact.createdBy}${artifact.createdAt ? `, ${formatRelativeTime(artifact.createdAt)}` : ''}` : '';
   return `${artifactKind(artifact)}${by}`;
 }

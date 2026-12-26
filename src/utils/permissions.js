@@ -12,6 +12,7 @@ const RANK = { viewer: 0, member: 1, admin: 2 };
 const TASKS = '/api/v1(?:/spaces/[^/]+)?/tasks';
 const ISSUE = `${TASKS}/[^/]+`;
 const ARTIFACT = /^\/api\/v1\/spaces\/[^/]+\/artifacts\/[^/]+$/;
+const PICTURE = /^\/api\/v1\/spaces\/[^/]+\/artifacts\/[^/]+\/picture$/;
 
 /** [methods, path, the least role that may]. The first that matches decides. */
 const RULES = [
@@ -41,6 +42,8 @@ const RULES = [
   // Uploading a document to a space, and deleting it: whose it is, the handler asks.
   ['POST',           /^\/api\/v1\/spaces\/[^/]+\/artifacts$/, 'member'],
   ['DELETE',         ARTIFACT, 'member'],
+  // The frame a video is known by, which a browser takes. Only for one that has none: the service says so.
+  ['PUT',            PICTURE, 'member'],
   // The ⌘K bar: whoever edits issues asks its model, and says what became of the suggestion.
   // It writes to its log. Not for agent tokens, which never get there (AGENT_WRITES).
   ['POST',           /^\/api\/v1\/command-bar\/interpret(?:\/[^/]+\/verdict)?$/, 'member'],
@@ -147,6 +150,8 @@ function mayRequest(user, method, urlPath) {
   if (user.viaToken && ACCOUNT_ROUTES.test(urlPath)) return false;
   // Nor deletes a document, which does not come back: an agent may be using the token of its person.
   if (user.viaToken && method === 'DELETE' && ARTIFACT.test(urlPath)) return false;
+  // Nor says what a video looks like: a browser that has it open does.
+  if (user.viaToken && method === 'PUT' && PICTURE.test(urlPath)) return false;
   return RANK[user.role] >= RANK[leastRole(method, urlPath)];
 }
 

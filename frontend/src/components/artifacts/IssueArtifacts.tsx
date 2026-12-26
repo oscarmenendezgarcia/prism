@@ -10,11 +10,12 @@ import * as api from '@/api/client';
 import { Select } from '@/components/shared/Select';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
-import { ArtifactIconTile, ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactTile, VideoStill } from '@/components/artifacts/VideoStill';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { countByStatus, publishedLine } from '@/utils/artifacts';
-import type { Artifact, ArtifactListItem, ArtifactRef, Task } from '@/types';
+import { artifactDisplayName, artifactKind, countByStatus, publishedLine } from '@/utils/artifacts';
+import type { Artifact, ArtifactListItem, ArtifactRef, Task, VideoPicture } from '@/types';
 
 // At least 28px tall, and a thumb's zone on the phone: these are the only way to unlink a source and to replace it.
 const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
@@ -23,15 +24,28 @@ const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 max-sm:touch-hit px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
 
 /** A document as a card: what it is, and a chevron that says it opens. */
-function ArtifactCardButton({ artifact, onOpen }: { artifact: Omit<ArtifactRef, 'mime'> & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
+function ArtifactCardButton({ spaceId, artifact, onOpen }: { spaceId: string; artifact: Omit<ArtifactRef, 'mime'> & Partial<Pick<Artifact, 'createdBy' | 'createdAt'>>; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={CARD_ROW} data-testid="artifact-card">
-      <ArtifactIconTile name={artifact.name} />
+      <ArtifactTile spaceId={spaceId} artifact={artifact} />
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-semibold text-text-primary truncate">{artifact.name}</span>
         <span className="block text-xs text-text-tertiary truncate">{publishedLine(artifact)}</span>
       </span>
       <span className="material-symbols-outlined text-[18px] leading-none text-text-tertiary flex-shrink-0" aria-hidden="true">chevron_right</span>
+    </button>
+  );
+}
+
+/** A video an issue made, large enough to know it by. */
+function ResultStill({ spaceId, artifact, picture, onOpen }: { spaceId: string; artifact: ArtifactRef; picture: VideoPicture; onOpen: () => void }) {
+  const shape = picture.width > picture.height ? 'aspect-video' : 'aspect-[9/16]';
+  return (
+    <button type="button" onClick={onOpen} title={artifact.name} data-testid="artifact-still" className="flex flex-col gap-2 w-min max-sm:touch-hit text-left rounded-[12px] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface press">
+      <VideoStill spaceId={spaceId} artifactId={artifact.id} picture={picture} className={`h-[132px] ${shape} rounded-[12px]`} />
+      {/* As wide as its picture, and no wider. */}
+      <span className="w-0 min-w-full text-[13.5px] leading-snug font-semibold text-text-primary line-clamp-2 break-words">{artifactDisplayName(artifact.name)}</span>
+      <span className="sr-only">{artifactKind(artifact)}</span>
     </button>
   );
 }
@@ -179,7 +193,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
 
       {source && last ? (
         <div className={CARD}>
-          <ArtifactCardButton artifact={last} onOpen={() => onOpen(last.id)} />
+          <ArtifactCardButton spaceId={spaceId} artifact={last} onOpen={() => onOpen(last.id)} />
           {last.id !== source.id && <OwnVersion version={source.version ?? 1} verb="came from" onOpen={() => onOpen(source.id)} />}
           {cards && cards.total > 0 && (
             <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap px-3.5 py-2.5 border-t border-border-subtle" data-testid="issue-source-progress">
@@ -247,6 +261,9 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
   const { busy, status, progress, setProgress, begin, end } = useBusy<'upload'>();
   const { data, failed, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { refreshOn: task.updatedAt });
   const results = data?.artifacts ?? null;
+  // One that another version replaced has more to say than a picture.
+  const stills = results?.flatMap((a) => (a.picture && !a.replacedBy ? [{ artifact: a, picture: a.picture }] : [])) ?? [];
+  const cards = results?.filter((a) => !a.picture || a.replacedBy) ?? [];
 
   const upload = async (file: File) => {
     if (!begin('upload', `Uploading ${file.name}…`)) return;
@@ -272,10 +289,13 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
       ) : results.length === 0 ? (
         <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot or a video this issue delivers shows here.</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Results">
-          {results.map((a) => (
-            <li key={a.id} className={CARD}>
-              <ArtifactCardButton artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
+        <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
+          {stills.map(({ artifact, picture }) => (
+            <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
+          ))}
+          {cards.map((a) => (
+            <li key={a.id} className={`${CARD} w-full`}>
+              <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
               {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
             </li>
           ))}
