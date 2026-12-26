@@ -116,7 +116,7 @@ describe('ApiTokens — agents', () => {
     render(<ApiTokens />);
     const connect = (await screen.findByTestId('connect-agent')).textContent;
     expect(connect).toContain('(umask 077; cat > ~/.config/prism/agent.token)');
-    expect(connect).toContain(`prism init --harness claude --token-file ~/.config/prism/agent.token --url ${window.location.origin}`);
+    expect(connect).toContain(`prism init --harness claude \\\n  --token-file ~/.config/prism/agent.token \\\n  --url ${window.location.origin}`);
     expect(screen.getByText('PRISM_TOKEN_FILE')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/PRISM_TOKEN(?!_FILE)/);
   });

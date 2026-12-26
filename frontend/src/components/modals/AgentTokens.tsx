@@ -22,7 +22,7 @@ const TOKEN_FILE = '~/.config/prism/agent.token';
 
 /** How an agent connects to Prism: the token goes in a file, never in a command or a configuration. */
 const saveToken = `mkdir -p ~/.config/prism\n(umask 077; cat > ${TOKEN_FILE})`;
-const connectAgent = (url: string) => `prism init --harness claude --token-file ${TOKEN_FILE} --url ${url}`;
+const connectAgent = (url: string) => `prism init --harness claude \\\n  --token-file ${TOKEN_FILE} \\\n  --url ${url}`;
 
 const COMMAND = 'overflow-x-auto rounded-lg border border-border bg-surface p-2 font-mono text-xs text-text-primary';
 
