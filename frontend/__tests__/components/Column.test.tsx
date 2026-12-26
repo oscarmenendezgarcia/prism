@@ -81,6 +81,12 @@ describe('Column', () => {
     expect(screen.getByText('0')).toBeInTheDocument();
   });
 
+  it('its list takes the focus of a card that is deleted', () => {
+    renderColumn(TODO, tasks);
+    const list = screen.getByRole('list', { name: 'Todo' });
+    expect(screen.getByText('First task').closest('[tabindex="-1"]')).toBe(list);
+  });
+
   it('renders EmptyState when no tasks', () => {
     renderColumn(TODO);
     expect(screen.getByText('No issues here')).toBeInTheDocument();

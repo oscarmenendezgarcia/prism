@@ -23,6 +23,7 @@ import { MarkdownModal } from '@/components/modals/MarkdownModal';
 import { ManualCopyModal } from '@/components/modals/ManualCopyModal';
 import { SpaceModal } from '@/components/modals/SpaceModal';
 import { DeleteSpaceDialog } from '@/components/modals/DeleteSpaceDialog';
+import { DeleteTaskDialog } from '@/components/modals/DeleteTaskDialog';
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { EditConflictDialog } from '@/components/modals/EditConflictDialog';
 import { Toast } from '@/components/shared/Toast';
@@ -172,6 +173,7 @@ function AppContent() {
       <ManualCopyModal />
       <SpaceModal />
       <DeleteSpaceDialog />
+      <DeleteTaskDialog />
       <GlobalSearchModal open={isGlobalSearchOpen} onClose={closeGlobalSearch} />
       <EditConflictDialog />
 

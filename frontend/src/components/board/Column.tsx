@@ -163,13 +163,16 @@ export const Column = memo(function Column({ column, status, statuses = [], task
       <div
         ref={listRef}
         role="list"
+        aria-label={label}
+        // Where the focus goes when the card that had it is deleted.
+        tabIndex={-1}
         // 2px of room so that the line around a card an agent holds is not cut (the opaque header
         // leaves them out of its bottom padding). It scrolls on the phone only, where a column is
         // the whole screen; from sm on the board scrolls instead. The page's own background,
         // opaque: a scroller that overflows gets a layer of its own, and on
         // a transparent one Chrome draws the text grey instead of with subpixel. Not while a card
         // is dragged over, so the column's tint shows.
-        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 ${isDragOver ? '' : 'bg-background'}`}
+        className={`flex-1 flex flex-col gap-card-stack overflow-y-auto sm:overflow-y-visible px-page pt-2 pb-6 sm:p-0.5 sm:pb-6 sm:-mx-0.5 focus:outline-hidden ${isDragOver ? '' : 'bg-background'}`}
       >
         {fromEnd && showMore}
         {isLoading ? (

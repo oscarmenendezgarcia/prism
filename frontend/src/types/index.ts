@@ -616,6 +616,12 @@ export interface DeleteSpaceDialogState {
   spaceId: string;
 }
 
+/** Delete issue dialog state. Closed, it keeps the issue: its name stays while the dialog goes away. */
+export interface DeleteTaskDialogState {
+  open: boolean;
+  task: Task;
+}
+
 /** Toast notification state. */
 export interface ToastState {
   message: string;
