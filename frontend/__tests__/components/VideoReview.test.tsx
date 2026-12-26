@@ -359,13 +359,18 @@ describe('leaving', () => {
   it('says that they would be lost, where the browser has no room for them', async () => {
     await open();
     note(7, 'Too fast');
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
     note(34, 'Longer');
     note(50, 'Louder');
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'prism-review-notes' })); });
     expect(listed()).toEqual(['0:07Too fast', '0:34Longer', '0:50Louder']);
     fireEvent.click(screen.getByTestId('artifact-back'));
     expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+    press('Keep writing');
+    // With room again, all of them are kept.
+    full.mockRestore();
+    note(60, 'Softer');
+    for (const text of ['Too fast', 'Longer', 'Louder', 'Softer']) expect(localStorage.getItem('prism-review-notes')).toContain(text);
   });
 
   it('with none does not', async () => {
