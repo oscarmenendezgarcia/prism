@@ -234,6 +234,39 @@ describe('the answer', () => {
     expect(screen.getByText(/characters too long to send together/)).toBeInTheDocument();
   });
 
+  it('takes a note written while what has to change is being said', async () => {
+    await open();
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox', { name: 'What has to change' }), { target: { value: 'Shorter' } });
+    note(7, 'Too fast');
+    await act(async () => press('Send back with 1 note'));
+    expect(vi.mocked(api.answerWait).mock.calls[0][2].text).toBe('Shorter\n\nNotes on `wide.webm`, version 1:\n- 0:07 Too fast');
+  });
+
+  it('leaves what was changed in a note while it was on its way', async () => {
+    let arrive = () => {};
+    vi.mocked(api.answerWait).mockReturnValue(new Promise((resolve) => { arrive = () => resolve({} as never); }));
+    await open();
+    note(7, 'Too fast');
+    note(34, 'Longer');
+    press('Send back with 2 notes');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: 'Too fast, and too dark' } });
+    await act(async () => arrive());
+    expect(listed().join()).not.toContain('Longer');
+    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast, and too dark');
+  });
+
+  it('stops asking when the last note goes, and does not ask by itself with the next', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Approve');
+    press('Delete the note at 0:07');
+    note(9, 'Another');
+    expect(button('Approve')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve anyway' })).toBeNull();
+  });
+
   it('half written is there when a phone is turned', async () => {
     let lies = false;
     const turned = new Set<() => void>();
@@ -261,6 +294,17 @@ describe('leaving', () => {
     press('Leave');
     expect(useAppStore.getState().artifactPage).toBeNull();
     expect(localStorage.getItem('prism-review-notes')).toContain('Too fast');
+  });
+
+  it('says that they would be lost, where the browser has no room for them', async () => {
+    await open();
+    note(7, 'Too fast');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    note(34, 'Longer');
+    note(50, 'Louder');
+    expect(listed()).toEqual(['0:07Too fast', '0:34Longer', '0:50Louder']);
+    fireEvent.click(screen.getByTestId('artifact-back'));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
   });
 
   it('with none does not', async () => {

@@ -32,6 +32,7 @@ export interface VideoReview {
   remove: (note: VideoNote) => void;
 }
 
+/** Over http a browser has no crypto.randomUUID. */
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
 /** @returns Null when there is nothing to review here, nor notes left from when there was. */

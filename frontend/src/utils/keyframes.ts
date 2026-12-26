@@ -20,6 +20,9 @@ export interface KeyFrames {
   times: number[];
 }
 
+/** What each of them lasts in the clip. */
+export const FRAME_SECONDS = 1;
+
 interface Box { type: string; start: number; body: number; end: number }
 interface KeyFrame { time: number; offset: number; size: number }
 
@@ -84,7 +87,7 @@ function secondsOf(data: DataView, { body }: Box): number {
   return isLong ? Number(data.getBigUint64(body + 24)) / data.getUint32(body + 20) : data.getUint32(body + 16) / data.getUint32(body + 12);
 }
 
-function keyFramesOf(data: DataView, track: Box): KeyFrame[] {
+function keyFramesOf(data: DataView, track: Box, fileSize: number): KeyFrame[] {
   const table = (type: string) => find(data, track, 'mdia', 'minf', 'stbl', type);
   const [clockBox, durations, sizes, perChunk] = [find(data, track, 'mdia', 'mdhd'), table('stts'), table('stsz'), table('stsc')];
   const [chunks, farChunks, keys] = [table('stco'), table('co64'), table('stss')];
@@ -106,7 +109,8 @@ function keyFramesOf(data: DataView, track: Box): KeyFrame[] {
     let offset = start;
     for (let i = 0; i < runs[run][1] && sample <= count; i += 1, sample += 1) {
       const size = sameSize || data.getUint32(sizes.body + 12 + (sample - 1) * 4);
-      if (size > 0 && (!isKey || isKey.has(sample))) found.push({ time: ticks / ticksPerSecond, offset, size });
+      const isThere = size > 0 && size <= FRAMES_MAX_BYTES && offset + size <= fileSize;
+      if (isThere && (!isKey || isKey.has(sample))) found.push({ time: ticks / ticksPerSecond, offset, size });
       offset += size;
       ticks += steps[step]?.[1] ?? 0;
       inStep += 1;
@@ -152,7 +156,8 @@ function clipOf(data: DataView, track: Box, frames: Uint8Array[]): Blob | null {
   if (!header || !handler || !media || !format) return null;
 
   const [second, count] = [1000, frames.length];
-  const length = count * second;
+  const each = FRAME_SECONDS * second;
+  const length = count * each;
   const asIs = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
   const movie = (framesAt: number) => box('moov',
     box('mvhd', numbers(0, 0, 0, second, length, 0x10000, 0x1000000, 0, 0, ...asIs, 0, 0, 0, 0, 0, 0, 2)),
@@ -165,7 +170,7 @@ function clipOf(data: DataView, track: Box, frames: Uint8Array[]): Blob | null {
           ...boxesIn(data, media).filter(({ type }) => type !== 'stbl').map(copy),
           box('stbl',
             copy(format),
-            box('stts', numbers(0, 1, count, second)),
+            box('stts', numbers(0, 1, count, each)),
             box('stsc', numbers(0, 1, 1, count, 1)),
             box('stsz', numbers(0, 0, count, ...frames.map((frame) => frame.length))),
             box('stco', numbers(0, 1, framesAt)))))));
@@ -191,7 +196,7 @@ export async function keyFrames(read: ReadBytes, size: number, most: number): Pr
     const handler = one.type === 'trak' && find(data, one, 'mdia', 'hdlr');
     return handler && nameAt(data, handler.body + 8) === 'vide';
   });
-  const all = track ? keyFramesOf(data, track) : [];
+  const all = track ? keyFramesOf(data, track, size) : [];
   if (!track || all.length === 0) return null;
 
   const movieHeader = find(data, index, 'mvhd');

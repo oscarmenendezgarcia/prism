@@ -4,12 +4,12 @@
  * Approving with notes not sent asks first: they would go nowhere.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import * as api from '@/api/client';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { WaitAnswer } from '@/api/client';
 import { ANSWER_MAX, AnswerForm } from '@/components/board/AnswerForm';
 import { Button } from '@/components/shared/Button';
 import { useSend } from '@/hooks/useSend';
-import { dropNotes, useReviewNotes } from '@/stores/useReviewNotes';
+import { answerReview, useReviewNotes } from '@/stores/useReviewNotes';
 import { countNotes, notesText, notesWouldBeLost } from '@/utils/reviewNotes';
 import { sideName } from '@/utils/waits';
 import type { IssueWait } from '@/types';
@@ -29,15 +29,15 @@ interface ReviewActionsProps {
   taskId: string;
   /** Once it is answered. */
   onChanged: () => void;
-  /** How much is approved, when it is more than what is on screen: «both». */
-  scope?: string;
+  /** How many things the issue made, where only one is on screen: all are approved. */
+  results?: number;
   /** Across the whole of a narrow bar. */
   wide?: boolean;
   /** Beside the buttons. */
   children?: React.ReactNode;
 }
 
-export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait, spaceId, taskId, onChanged, scope = '', wide = false, children }: ReviewActionsProps) {
+export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait, spaceId, taskId, onChanged, results = 1, wide = false, children }: ReviewActionsProps) {
   const { busy, send } = useSend(onChanged);
   const notes = useReviewNotes(taskId);
   const approveRef = useRef<HTMLButtonElement>(null);
@@ -45,10 +45,12 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (step === 'approve') cancelRef.current?.focus(); }, [step]);
 
-  const answer = (given: api.WaitAnswer, done: string) => void send(async () => {
-    await api.answerWait(spaceId, taskId, given);
-    dropNotes(taskId, notes);
-  }, done);
+  const hasNotes = notes.length > 0;
+  // With the last note gone, there is nothing left to ask, nor to ask again with the next.
+  useEffect(() => { if (step === 'approve' && !hasNotes) setStep('choose'); }, [step, hasNotes, setStep]);
+  const tooLongId = useId();
+
+  const answer = (given: WaitAnswer, done: string) => void send(() => answerReview(spaceId, taskId, given, notes), done);
   const approve = () => answer({ approved: true }, 'Approved');
   const sendBack = (text: string) => answer({ approved: false, text }, `Sent back to ${sideName(wait.from)}`);
   const backTo = (button: typeof approveRef) => {
@@ -57,17 +59,20 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   };
 
   const width = wide ? 'flex-auto' : '';
-  const approveWord = `Approve${scope && ` ${scope}`}`;
+  const approveWord = ['Approve', 'Approve', 'Approve both'][results] ?? `Approve all ${results}`;
+
+  const said = notesText(notes);
+  const withNotes = hasNotes ? ` with ${countNotes(notes.length)}` : '';
 
   if (step === 'send-back') {
     return (
-      <AnswerForm label="What has to change" action="Send back" autoFocus draft={draft} onDraft={setDraft} busy={busy} onCancel={() => backTo(sendBackRef)} onSend={sendBack}>
+      // Notes taken with this open go with it.
+      <AnswerForm label="What has to change" action={`Send back${withNotes}`} autoFocus draft={draft} onDraft={setDraft} busy={busy} onCancel={() => backTo(sendBackRef)} onSend={(text) => sendBack(hasNotes ? `${text}\n\n${said}` : text)}>
         {children}
       </AnswerForm>
     );
   }
-  // Without notes left, there is nothing to ask.
-  if (step === 'approve' && notes.length > 0) {
+  if (step === 'approve' && hasNotes) {
     return (
       <div role="group" aria-label={`${approveWord}?`} data-escape-local className="flex flex-col gap-2.5 w-full" onKeyDown={(e) => { if (e.key === 'Escape') backTo(approveRef); }}>
         <p className="text-[13px] leading-[1.4]">{notesWouldBeLost(notes.length)}</p>
@@ -78,15 +83,14 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
       </div>
     );
   }
-  const hasNotes = notes.length > 0;
-  const said = notesText(notes);
   const isTooLong = said.length > ANSWER_MAX;
   return (
     <div className="flex flex-wrap items-center gap-2 w-full">
-      {isTooLong && <p role="status" className="w-full text-[13px] leading-[1.4]">Your notes are {said.length - ANSWER_MAX} characters too long to send together. Shorten one of them.</p>}
+      {/* There before it says anything, or a screen reader would not say it. */}
+      <p id={tooLongId} role="status" className="w-full text-[13px] leading-[1.4] empty:sr-only">{isTooLong && `Your notes are ${said.length - ANSWER_MAX} characters too long to send together. Shorten one of them.`}</p>
       <Button ref={approveRef} type="button" variant={hasNotes ? 'outlined' : 'primary'} className={`max-sm:touch-hit ${width}`} disabled={busy} onClick={() => { if (hasNotes) setStep('approve'); else approve(); }}>{approveWord}</Button>
-      <Button ref={sendBackRef} type="button" variant={hasNotes ? 'primary' : 'outlined'} className={`max-sm:touch-hit ${width}`} disabled={busy || isTooLong} onClick={() => { if (hasNotes) sendBack(said); else setStep('send-back'); }}>
-        {hasNotes ? `Send back with ${countNotes(notes.length)}` : 'Send back…'}
+      <Button ref={sendBackRef} type="button" variant={hasNotes ? 'primary' : 'outlined'} className={`max-sm:touch-hit ${width}`} disabled={busy || isTooLong} aria-describedby={isTooLong ? tooLongId : undefined} onClick={() => { if (hasNotes) sendBack(said); else setStep('send-back'); }}>
+        {hasNotes ? `Send back${withNotes}` : 'Send back…'}
       </Button>
       {children}
     </div>

@@ -12,18 +12,13 @@
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
-import { FilmStrip } from '@/components/artifacts/FilmStrip';
-import { NoteField } from '@/components/artifacts/NoteField';
-import { ReviewNotes } from '@/components/artifacts/ReviewNotes';
 import { ControlsBelow, ControlsOnVideo, Hides, ReviewControlsNarrow, ReviewControlsWide } from '@/components/artifacts/VideoControls';
+import { useReviewParts } from '@/components/artifacts/useReviewParts';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
 import { VideoStage, type RoomShape, type VideoProblem } from '@/components/artifacts/VideoStage';
-import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
-import { useEarlierNotes } from '@/hooks/useEarlierNotes';
-import { useFilmStrip } from '@/hooks/useFilmStrip';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useGlow } from '@/hooks/useGlow';
 import { useIdle } from '@/hooks/useIdle';
@@ -32,10 +27,10 @@ import { useVideo } from '@/hooks/useVideo';
 import { useVideoKeys } from '@/hooks/useVideoKeys';
 import { useVideoPicture } from '@/hooks/useVideoPicture';
 import { useVideoReview } from '@/hooks/useVideoReview';
+import { useNotesAreKept } from '@/stores/useReviewNotes';
 import { artifactDisplayName, statusOf, viewOf } from '@/utils/artifacts';
-import { clock } from '@/utils/clock';
-import { countNotes, type SentNote } from '@/utils/reviewNotes';
-import { unsentButKept } from '@/utils/unsent';
+import { countNotes } from '@/utils/reviewNotes';
+import { unsent, unsentButKept } from '@/utils/unsent';
 import type { ArtifactDetail } from '@/types';
 
 interface VideoRoomProps {
@@ -110,12 +105,10 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
   const review = useVideoReview(artifact, player);
   const reviewing = review?.wait ? review : null;
-  const answerState = useReviewAnswer();
-  const earlier = useEarlierNotes(artifact, reviewing !== null);
+  /** Of what is not sent. */
+  const noteCount = reviewing?.all.length ?? 0;
   const tall = height > width;
-  const frames = useFilmStrip(spaceId, artifact, !reviewing || width === 0 ? null : tall ? 'tall' : 'wide');
-  const noteButton = useRef<HTMLButtonElement>(null);
-  const notesTitle = useRef<HTMLHeadingElement>(null);
+  const notesAreKept = useNotesAreKept();
   // On a computer it is all in sight from the start, and gone with the review.
   const reviewsBeside = beside && reviewing !== null;
   useLayoutEffect(() => {
@@ -154,7 +147,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       data-testid="video-details"
       className={`${BAR_BUTTON} gap-2 pl-3 pr-2 min-w-0 max-w-full flex-shrink ${ground} text-text-primary`}
     >
-      <LinkedTo artifact={artifact} />
+      {reviewing ? <span className="truncate">Review{noteCount > 0 && ` · ${countNotes(noteCount)}`}</span> : <LinkedTo artifact={artifact} />}
       <span className={BAR_ICON} aria-hidden="true">expand_less</span>
     </button>
   );
@@ -172,61 +165,9 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
   const controls = { player, screen, idle };
 
-  // ── The review ──
-  const answered = () => {
-    onAnswered();
-    // What was pressed goes with it. The sheet gives the focus back on closing.
-    if (whole) onDetails(false);
-    else page.current?.focus();
-  };
-  const answer = reviewing && (
-    <ReviewActions
-      key={reviewing.issue.id}
-      state={answerState}
-      wait={reviewing.wait!}
-      spaceId={spaceId}
-      taskId={reviewing.issue.id}
-      scope={{ 0: '', 1: '', 2: 'both' }[reviewing.issue.results.length] ?? `all ${reviewing.issue.results.length}`}
-      onChanged={answered}
-      wide={!beside}
-    />
-  );
-  const writing = reviewing?.writing;
-  const field = writing && (
-    <NoteField key={writing.id} second={writing.second} text={writing.text} onWrite={reviewing.write} onDone={() => { reviewing.finish(); requestAnimationFrame(() => (whole ? notesTitle : noteButton).current?.focus()); }} />
-  );
-  // On a phone, the notes are over the video.
-  const show = ({ second }: SentNote) => {
-    player.seek(second);
-    if (!beside) onDetails(false);
-  };
-  const strip = reviewing && !problem && <FilmStrip frames={frames} player={player} notes={reviewing.notes} onNote={show} className={idle ? 'pointer-events-none' : ''} />;
-  const startNote = () => {
-    reviewing!.start();
-    // Where it is written, unless that is under the video.
-    if (!upright) onDetails(true);
-  };
-  const addNote = reviewing && !problem && (
-    <Button ref={noteButton} variant="tonal" className="pointer-coarse:touch-hit flex-shrink-0 tabular-nums" disabled={!width} onClick={startNote} data-testid="add-note">
-      <span className="material-symbols-outlined text-[18px] leading-none -ml-1" aria-hidden="true">add_comment</span>
-      Note<span className={beside ? '' : 'sr-only'}> at {clock(player.second)}</span>
-    </Button>
-  );
-  const tools = strip && addNote && { player, screen, strip, note: addNote };
-
-  const notes = review && (
-    <ReviewNotes
-      title={notesTitle}
-      review={review}
-      artifactId={artifact.id}
-      second={player.second}
-      earlier={earlier}
-      field={!upright && field}
-      onShow={show}
-      onEdit={(note) => { review.edit(note); if (upright) onDetails(false); }}
-      onOpenVideo={onOpenVersion}
-    />
-  );
+  const parts = useReviewParts({ spaceId, artifact, player, review, shape, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
+  const { notes, field, answer } = parts;
+  const tools = parts.tools && { player, screen, ...parts.tools };
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={reviewing !== null} onAnswered={onAnswered} />;
   // Under a video that is wide there is room for them; under one that is tall, for what the agent said.
   const detailsUnder = upright && !tall;
@@ -239,7 +180,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       onFocus={wake}
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
-      {...unsentButKept(reviewing !== null && reviewing.all.length > 0)}
+      {...(notesAreKept ? unsentButKept : unsent)(noteCount > 0)}
       className={`relative flex-1 min-h-0 flex flex-col overflow-clip bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <canvas ref={glow} width={32} height={18} aria-hidden="true" className={`${GLOW} ${glows ? 'opacity-40' : 'opacity-0'}`} />
@@ -302,7 +243,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
               {detailsUnder ? <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">{details}</div> : !field && (
                 <button type="button" onClick={() => onDetails(true)} aria-haspopup="dialog" aria-expanded={detailsOpen} data-testid="video-details" className="flex items-center gap-2 min-h-touch px-4 text-left text-[13px] flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                   <span className="min-w-0 flex-1 truncate">{reviewing.wait!.text ?? 'Waiting for your review'}</span>
-                  <span className="font-bold whitespace-nowrap">{reviewing.all.length > 0 ? countNotes(reviewing.all.length) : 'Details'}</span>
+                  <span className="font-bold whitespace-nowrap">{noteCount > 0 ? countNotes(noteCount) : 'Details'}</span>
                   <span className={BAR_ICON} aria-hidden="true">expand_less</span>
                 </button>
               )}

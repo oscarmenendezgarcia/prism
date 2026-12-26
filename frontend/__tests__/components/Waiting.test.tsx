@@ -10,6 +10,7 @@ import { ReviewerSelect } from '../../src/components/board/ReviewerSelect';
 import { Notifications } from '../../src/components/layout/Notifications';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
+import { keepNote } from '../../src/stores/useReviewNotes';
 import { useWaitingStore } from '../../src/stores/useWaitingStore';
 import { daysIdle } from '../../src/utils/issues';
 import type { IssueWait, Role, Task, WaitAgent } from '../../src/types';
@@ -368,6 +369,16 @@ describe('Notifications', () => {
     await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' })));
     expect(api.answerWait).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says that approving deletes the notes not sent of its videos, and then they are gone', async () => {
+    const note = { id: 'n', artifactId: 'a', name: 'clip.mp4', version: 1, second: 7, text: 'Too fast' };
+    keepNote(issue.id, note);
+    openWith(issue);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
+    expect(screen.getByText(/Your 1 note is not sent, and approving deletes it\./)).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Approve' })));
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
   });
 
   it('says so before you approve your own work', () => {

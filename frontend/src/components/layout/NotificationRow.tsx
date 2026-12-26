@@ -10,7 +10,7 @@ import type { User, WaitingIssue } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
-import { dropNotes, useReviewNotes } from '@/stores/useReviewNotes';
+import { answerReview, useReviewNotes } from '@/stores/useReviewNotes';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { notesWouldBeLost } from '@/utils/reviewNotes';
 import { isOwnWork, mayAnswer, sideName, waitLead, waitPreview } from '@/utils/waits';
@@ -59,8 +59,8 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
   const send = async (answer: api.WaitAnswer, done: string) => {
     setBusy(true);
     try {
-      await api.answerWait(issue.spaceId, issue.id, answer);
-      if (isReview) dropNotes(issue.id, notes);
+      if (isReview) await answerReview(issue.spaceId, issue.id, answer, notes);
+      else await api.answerWait(issue.spaceId, issue.id, answer);
       showToast(done, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'It could not be done', 'error');

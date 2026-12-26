@@ -12,16 +12,16 @@ const SAMPLE_BYTES = 10;
 /** Each frame is ten times its number. */
 const MEDIA = Array.from({ length: SAMPLES * SAMPLE_BYTES }, (_, i) => Math.floor(i / SAMPLE_BYTES) + 1);
 
-interface Shape { indexFirst?: boolean; far?: boolean; keys?: number[] | null; count?: number }
+interface Shape { indexFirst?: boolean; far?: boolean; keys?: number[] | null; count?: number; sizeOf?: (sample: number) => number }
 
 /** Four frames a second for ten seconds, in chunks of eight: a sound track first, as phones write them. */
-function movie({ indexFirst = false, far = false, keys = [1, 9, 17, 25, 33], count = SAMPLES }: Shape = {}) {
+function movie({ indexFirst = false, far = false, keys = [1, 9, 17, 25, 33], count = SAMPLES, sizeOf = () => SAMPLE_BYTES }: Shape = {}) {
   const kind = box('ftyp', ascii('isom'), u32(0));
   const index = (mediaAt: number) => {
     const chunks = [0, 8, 16, 24, 32].map((first) => mediaAt + first * SAMPLE_BYTES);
     const table = box('stbl',
       box('stsd', u32(0, 0)), box('stts', u32(0, 1, SAMPLES, 250)), ...(keys ? [box('stss', u32(0, keys.length, ...keys))] : []),
-      box('stsc', u32(0, 1, 1, 8, 1)), box('stsz', u32(0, 0, count, ...Array<number>(SAMPLES).fill(SAMPLE_BYTES))),
+      box('stsc', u32(0, 1, 1, 8, 1)), box('stsz', u32(0, 0, count, ...Array.from({ length: SAMPLES }, (_, i) => sizeOf(i + 1)))),
       far ? box('co64', u32(0, chunks.length, ...chunks.flatMap((at) => [0, at]))) : box('stco', u32(0, chunks.length, ...chunks)));
     const track = (handler: string) => box('trak', box('tkhd', u32(...Array<number>(21).fill(0))),
       box('mdia', box('mdhd', u32(0, 0, 0, 1000, 10_000, 0)), box('hdlr', u32(0, 0), ascii(handler), u32(0, 0, 0, 0)), box('minf', box('vmhd', u32(0, 0, 0)), table)));
@@ -70,6 +70,11 @@ describe('the key frames of a video', () => {
   it('are any frame, when it does not say which', async () => {
     const file = movie({ keys: null });
     expect((await keyFrames(reader(file).read, file.length, 5))!.times).toEqual([1, 3, 5, 7, 9]);
+  });
+
+  it('leave out one that would be past the end of the file', async () => {
+    const file = movie({ keys: [1, 40], sizeOf: (sample) => (sample === 40 ? 0xfffffff0 : SAMPLE_BYTES) });
+    expect((await keyFrames(reader(file).read, file.length, 5))!.times).toEqual([0]);
   });
 
   it('are none in what is not an MP4, or says what cannot be', async () => {

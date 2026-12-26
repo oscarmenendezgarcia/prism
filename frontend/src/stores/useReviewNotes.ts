@@ -5,6 +5,7 @@
  */
 
 import { create } from 'zustand';
+import { answerWait, type WaitAnswer } from '@/api/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { VideoNote } from '@/utils/reviewNotes';
 import { safeStorage } from '@/utils/safeStorage';
@@ -15,18 +16,19 @@ const NONE: VideoNote[] = [];
 /** By who wrote them and the issue they are of. */
 type Notes = Record<string, VideoNote[]>;
 
-function kept(): Notes | null {
+function read(): Notes {
   try {
-    return JSON.parse(safeStorage.getItem(KEPT_AS) ?? 'null') as Notes | null;
+    return JSON.parse(safeStorage.getItem(KEPT_AS) ?? '{}') as Notes;
   } catch {
-    return null;
+    return {};
   }
 }
 
-const useNotes = create<Notes>(() => kept() ?? {});
+/** `isKept` is false in a browser that keeps nothing, or has no room left: then they last as long as the page. */
+const useNotes = create<{ all: Notes; isKept: boolean }>(() => ({ all: read(), isKept: true }));
 
 // Written in another tab.
-window.addEventListener('storage', ({ key }) => { if (key === KEPT_AS) useNotes.setState(kept() ?? {}, true); });
+window.addEventListener('storage', ({ key }) => { if (key === KEPT_AS) useNotes.setState({ all: read(), isKept: true }); });
 
 /** Others may use the same browser. */
 const keyOf = (userId: string | undefined, taskId: string) => `${userId ?? ''}/${taskId}`;
@@ -34,21 +36,32 @@ const keyOf = (userId: string | undefined, taskId: string) => `${userId ?? ''}/$
 /** What whoever is signed in wrote of an issue and did not send. */
 export function useReviewNotes(taskId: string | undefined): VideoNote[] {
   const userId = useAuthStore((s) => s.status?.user?.id);
-  return useNotes((s) => (taskId && s[keyOf(userId, taskId)]) || NONE);
+  return useNotes(({ all }) => (taskId && all[keyOf(userId, taskId)]) || NONE);
 }
+
+/** Whether what is written outlives the page. */
+export const useNotesAreKept = (): boolean => useNotes(({ isKept }) => isKept);
 
 function change(taskId: string, to: (notes: VideoNote[]) => VideoNote[]): void {
   const key = keyOf(useAuthStore.getState().status?.user?.id, taskId);
+  const now = useNotes.getState();
   // As they are kept: a tab that was asleep has not been told of what another wrote.
-  const { [key]: notes = NONE, ...others } = kept() ?? useNotes.getState();
+  const { [key]: notes = NONE, ...others } = now.isKept ? read() : now.all;
   const changed = to(notes);
   const all = changed.length > 0 ? { ...others, [key]: changed } : others;
-  safeStorage.setItem(KEPT_AS, JSON.stringify(all));
-  useNotes.setState(all, true);
+  const text = JSON.stringify(all);
+  safeStorage.setItem(KEPT_AS, text);
+  useNotes.setState({ all, isKept: safeStorage.getItem(KEPT_AS) === text });
 }
 
 /** Adds a note, or changes the one that has its id. */
 export const keepNote = (taskId: string, note: VideoNote) => change(taskId, (notes) => [...notes.filter(({ id }) => id !== note.id), note]);
 export const dropNote = (taskId: string, noteId: string) => change(taskId, (notes) => notes.filter(({ id }) => id !== noteId));
-/** They were sent, or are not wanted. Not what was written since. */
-export const dropNotes = (taskId: string, gone: VideoNote[]) => change(taskId, (notes) => notes.filter(({ id }) => !gone.some((one) => one.id === id)));
+/** They are not wanted, or were sent: not what was written since, or changed. */
+export const dropNotes = (taskId: string, gone: VideoNote[]) => change(taskId, (notes) => notes.filter(({ id, text }) => !gone.some((one) => one.id === id && one.text === text)));
+
+/** Answers a review. Its notes went with the answer, or are not wanted: it was approved. */
+export async function answerReview(spaceId: string, taskId: string, answer: WaitAnswer, notes: VideoNote[]): Promise<void> {
+  await answerWait(spaceId, taskId, answer);
+  dropNotes(taskId, notes);
+}

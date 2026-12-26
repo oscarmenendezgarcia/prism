@@ -3,7 +3,7 @@
  */
 
 import { openUnseen, draw, next } from '@/utils/videoFrame';
-import { keyFrames, type ReadBytes } from '@/utils/keyframes';
+import { FRAME_SECONDS, keyFrames, type ReadBytes } from '@/utils/keyframes';
 
 export interface StripFrame {
   /** In seconds, in its video. */
@@ -40,7 +40,7 @@ export async function filmStrip(url: string, size: number, most: number, signal:
       const frames: StripFrame[] = [];
       for (const [i, time] of found.times.entries()) {
         const there = next(video, 'seeked');
-        video.currentTime = i + 0.5;
+        video.currentTime = (i + 0.5) * FRAME_SECONDS;
         await there;
         frames.push({ time, picture: draw(video, width, HEIGHT).canvas });
       }
