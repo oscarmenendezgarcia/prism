@@ -127,7 +127,8 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Ahora
 
-- ~~**PB-91, los vídeos se ven con el diseño Sala**~~ [Oscar el 25/12: «Prefiero el de sala por cierto»] · M — hecho 26/12: PR #304 fusionada en `v2` (82554b7) y en la beta. Falta la segunda parte, en otra PR: una imagen de cada vídeo en la biblioteca y en la tarjeta. La pide Iris.
+- ~~**PB-92, una imagen de cada vídeo en la biblioteca y en la tarjeta**~~ · M — hecho 26/12: PR #306 fusionada en `v2` (decaa31) y en la beta.
+- ~~**PB-91, los vídeos se ven con el diseño Sala**~~ [Oscar el 25/12: «Prefiero el de sala por cierto»] · M — hecho 26/12: PR #304 fusionada en `v2` (82554b7) y en la beta. La segunda parte, las imágenes de los vídeos, es PB-92.
 - ~~**PB-89, avisos y respuestas: que nada se quede sin cerrar**~~ [Oscar el 25/12: «Haz los cinco sí»] · L — hecho 25/12: PR #302, #303 y #305 fusionadas en `v2` (3747a0d, fbba50c, c37d037) y en la beta.
 - **PB-80, subtítulos para los vídeos** [autónomo, sin prisa] · S — viene de PB-79: un `.vtt` ligado al vídeo.
 - ~~**PB-84, cada persona puede borrar lo que subió**~~ [Oscar el 25/12: «Dejamos que cada persona pueda borrar lo que subió»] · S — hecho 25/12: PR #300 fusionada en `v2` (9a17168) y en la beta.
@@ -264,6 +265,10 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 26/12 (01:06): **Una imagen de cada vídeo (PB-92, #306 → decaa31), en beta** (`iris-prism-v2-beta:v2-decaa31`). La biblioteca, los resultados y la tarjeta enseñan un fotograma y la duración. Lo saca el navegador que sube el vídeo o, si lo subió un agente, el primer miembro que lo abre. Se guarda una vez, nunca con un token, en una tabla aparte (`artifact_pictures`) que se va con el vídeo. 1598 pruebas de interfaz, 1324 de servidor y 280 comprobaciones en WebKit y Chromium. Los cuatro vídeos de PB-83 tendrán la suya cuando alguien los abra con su sesión.
+  - Volver atrás: `~/.prism-v2-beta/bin/deploy-beta iris-prism-v2-beta:v2-82554b7` (probado: abre los mismos datos, y las imágenes esperan). Copia: `/home/oscar/prism-backups/pre-v2-decaa31-20261226-010627`. El MCP de los bots no cambia (`mcp-v2-c37d037`).
+  - La biblioteca sigue en filas: el mural del diseño Sala cambiaría también los demás documentos, y no se ha pedido.
+  - Sin probar: un iPhone real. Una imagen guardada no se puede cambiar; si sale una mala, se sube otra versión o se borra el vídeo.
 - 26/12 (00:19): **Los vídeos, con el diseño Sala (PB-91, #304 → 82554b7), en beta** (`iris-prism-v2-beta:v2-82554b7`). El vídeo llena la página y al reproducir se apagan las luces, con controles propios; aprobar y devolver, al lado; en el iPhone, la pantalla completa de Safari. Es siempre el mismo `<video>`: ni la actualización de cada 3 s ni una versión nueva lo cortan. `producer` dice a quién espera su tarjeta (`waitingFor`). Cuatro revisiones, la última apta; 1580 pruebas de interfaz y 1310 de servidor. En la beta, los cuatro vídeos de PB-83 abiertos y reproducidos en WebKit, a tamaño iPhone y Mac, solo leyendo.
   - Volver atrás: `~/.prism-v2-beta/bin/deploy-beta iris-prism-v2-beta:v2-c37d037`. Copia: `/home/oscar/prism-backups/pre-v2-82554b7-20261226-001956`. El MCP de los bots no cambia (`mcp-v2-c37d037`).
   - Sin probar: un iPhone real (AirPlay, VoiceOver, fluidez). Si se corta la red, Chromium avisa y sigue desde el mismo segundo; el WebKit de Linux da el vídeo por terminado y no avisa.
