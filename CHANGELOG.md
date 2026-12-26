@@ -133,6 +133,9 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   `package.json`, so they cannot drift apart. (PB-9)
 
 ### Fixed
+- **Settings no longer tells you to write a token in a command**, where it stays in the history of the
+  terminal and any program of the same user sees it. To connect an agent it shows how to save the token
+  in a file and `prism init --token-file`, with the address of this Prism. `PRISM_TOKEN` still works. (PB-69)
 - **An agent can ask several things at once.** A second question took the place of the first, which was
   closed with no answer, and the agent went on with one. Now each stays at the top of the issue and in the
   bell of whoever has to answer it, with its own place to write, and the agent is told when all have

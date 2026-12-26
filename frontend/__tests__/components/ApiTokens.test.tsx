@@ -112,8 +112,12 @@ describe('ApiTokens — agents', () => {
     expect(await screen.findByRole('button', { name: 'Done' })).toHaveClass('max-sm:touch-hit', 'pointer-coarse:touch-hit', 'touch-hit-up');
   });
 
-  it('should_show_how_to_connect_through_mcp', async () => {
+  it('should_connect_agents_with_the_token_in_a_file_never_in_a_command', async () => {
     render(<ApiTokens />);
-    expect((await screen.findByTestId('mcp-snippet')).textContent).toMatch(/KANBAN_API_URL=.*\/api\/v1 PRISM_TOKEN=<the token> node mcp\/mcp-server\.js/);
+    const connect = (await screen.findByTestId('connect-agent')).textContent;
+    expect(connect).toContain('(umask 077; cat > ~/.config/prism/agent.token)');
+    expect(connect).toContain(`prism init --harness claude --token-file ~/.config/prism/agent.token --url ${window.location.origin}`);
+    expect(screen.getByText('PRISM_TOKEN_FILE')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/PRISM_TOKEN(?!_FILE)/);
   });
 });

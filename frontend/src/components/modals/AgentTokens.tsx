@@ -18,8 +18,13 @@ const DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { 
 
 interface HarnessOption { id: WorkerHarnessId; label: string }
 
-/** How an agent connects to Prism through MCP. */
-export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TOKEN=<the token> node mcp/mcp-server.js`;
+const TOKEN_FILE = '~/.config/prism/agent.token';
+
+/** How an agent connects to Prism: the token goes in a file, never in a command or a configuration. */
+const saveToken = `mkdir -p ~/.config/prism\n(umask 077; cat > ${TOKEN_FILE})`;
+const connectAgent = (url: string) => `prism init --harness claude --token-file ${TOKEN_FILE} --url ${url}`;
+
+const COMMAND = 'overflow-x-auto rounded-lg border border-border bg-surface p-2 font-mono text-xs text-text-primary';
 
 export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
   const headingId = useId();
@@ -132,9 +137,12 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         {tokens?.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
       </ul>
 
-      <div className="mt-4">
-        <p className="mb-1 text-xs font-medium text-text-secondary">To connect an agent through MCP</p>
-        <pre data-testid="mcp-snippet" className="overflow-x-auto rounded-lg border border-border bg-surface p-2 font-mono text-xs text-text-primary">{mcpSnippet(`${window.location.origin}/api/v1`)}</pre>
+      <div className="mt-4 text-xs text-text-secondary" data-testid="connect-agent">
+        <p className="font-medium">To connect an agent</p>
+        <p className="mt-2 mb-1">On its computer, save its token in a file of its own that only you can read: run this, paste the token, press Enter and then Ctrl-D.</p>
+        <pre className={COMMAND}>{saveToken}</pre>
+        <p className="mt-2 mb-1">Then, with <code className="font-mono">prism-kanban</code> installed from npm, run this in the folder where it works. <code className="font-mono">claude</code> is Claude Code; <code className="font-mono">pi</code> goes the same way, and <code className="font-mono">codex</code> and <code className="font-mono">hermes</code> ask for one more option.</p>
+        <pre className={COMMAND}>{connectAgent(window.location.origin)}</pre>
       </div>
     </section>
   );
