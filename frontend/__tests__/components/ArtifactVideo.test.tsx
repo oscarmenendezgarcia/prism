@@ -34,8 +34,9 @@ const MB = 1024 * 1024;
 const CLIP = { id: 'art-clip', name: 'launch.mp4', mime: 'video/mp4', size: 64 * MB };
 const LOOSE: ArtifactDetail = { ...WIREFRAME_DETAIL, ...CLIP, view: 'video' };
 const MADE: ArtifactDetail = { ...REPORT_DETAIL, ...CLIP, view: 'video', cards: { tasks: [], done: 0, total: 0 } };
-const REVIEW = {
-  kind: 'review', member: { id: 'me', name: 'Ana' }, from: { id: 'iris', name: 'Iris', agent: 'codync' }, since: '2026-12-21T10:00:00.000Z', text: 'The clip is ready',
+/** What whoever reviews it has is in VideoReview.test.tsx. */
+const QUESTION = {
+  kind: 'question', questionId: 'q', member: { id: 'me', name: 'Ana' }, from: { id: 'iris', name: 'Iris', agent: 'codync' }, since: '2026-12-21T10:00:00.000Z', text: 'Which colour?',
 } as unknown as IssueWait;
 
 function Polling() {
@@ -299,22 +300,22 @@ describe('full screen', () => {
 });
 
 describe('what there is to say of a video', () => {
-  const inReview: ArtifactDetail = { ...MADE, producer: { ...MADE.producer!, category: 'in-progress', statusId: 'in-review', waitingFor: REVIEW } };
+  const asked: ArtifactDetail = { ...MADE, producer: { ...MADE.producer!, category: 'in-progress', statusId: 'in-progress', waitingFor: QUESTION } };
 
   it.each([['beside it on a computer', WIDE, 'complementary'], ['in a sheet on a phone', PHONE, 'dialog']])('is %s, with what it waits for', async (_, screenIs, role) => {
-    await start(inReview, { screenIs });
+    await start(asked, { screenIs });
     fireEvent.click(screen.getByTestId('video-details'));
     expect(screen.getByRole(role, { name: 'Details' })).toContainElement(screen.getByTestId('wait-panel'));
     vi.mocked(api.getArtifact).mockResolvedValue(fresh(MADE, '"two"'));
-    await act(async () => press('Approve'));
-    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: true });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Blue' } });
+    await act(async () => press('Answer'));
+    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { text: 'Blue', questionId: 'q' });
     await waitFor(() => expect(screen.queryByTestId('wait-panel')).toBeNull());
   });
 
   it('an answer half written is there when the sheet is opened again, and the video hears none of its keys', async () => {
-    const video = await start(inReview, { screenIs: PHONE });
+    const video = await start(asked, { screenIs: PHONE });
     fireEvent.click(screen.getByTestId('video-details'));
-    press('Send back…');
     const field = screen.getByRole('textbox');
     fireEvent.change(field, { target: { value: 'Shorter' } });
     key(' ', field);
@@ -324,8 +325,7 @@ describe('what there is to say of a video', () => {
     fireEvent.click(screen.getByTestId('video-details'));
     expect(screen.getByRole('textbox')).toHaveValue('Shorter');
     key('Escape', screen.getByRole('textbox'));
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Answer' }));
   });
 
   describe('with the sheet on its way down', () => {
@@ -361,7 +361,7 @@ describe('what there is to say of a video', () => {
     const { id, name, version, createdBy, createdAt } = MADE;
     const next = { id: 'art-clip-2', name, version: 2, createdBy, createdAt, producer: null };
     vi.mocked(api.getArtifact).mockResolvedValue(fresh({
-      ...inReview, replacedBy: { ...next, mime: CLIP.mime, size: CLIP.size }, versions: [next, { id, name, version, createdBy, createdAt, producer: null }],
+      ...asked, replacedBy: { ...next, mime: CLIP.mime, size: CLIP.size }, versions: [next, { id, name, version, createdBy, createdAt, producer: null }],
     } as ArtifactDetail, '"two"'));
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByTestId('artifact-replaced')).toHaveTextContent('Version 2 is here');

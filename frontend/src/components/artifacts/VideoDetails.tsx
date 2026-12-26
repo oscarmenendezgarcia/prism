@@ -12,14 +12,19 @@ interface VideoDetailsProps {
   artifact: ArtifactDetail;
   player: VideoPlayer;
   links: ReactNode;
+  /** The notes of its review. */
+  notes?: ReactNode;
+  /** The review is answered beside this. */
+  answeredBeside: boolean;
   /** What it waited for was answered. */
   onAnswered: () => void;
 }
 
-export function VideoDetails({ spaceId, artifact, player: { duration, width, height }, links, onAnswered }: VideoDetailsProps) {
+export function VideoDetails({ spaceId, artifact, player: { duration, width, height }, links, notes, answeredBeside, onAnswered }: VideoDetailsProps) {
   const { producer } = artifact;
   const container = useRef<HTMLDivElement>(null);
-  const facts = [duration !== null && clock(duration), width > 0 && `${width} × ${height}`, publishedLine(artifact)].filter(Boolean).join(' · ');
+  // How long it is goes with its kind, once its picture is kept.
+  const facts = [duration !== null && artifact.picture?.seconds == null && clock(duration), width > 0 && `${width} × ${height}`, publishedLine(artifact)].filter(Boolean).join(' · ');
 
   return (
     <div ref={container} tabIndex={-1} className="flex flex-col gap-5 outline-none">
@@ -29,10 +34,12 @@ export function VideoDetails({ spaceId, artifact, player: { duration, width, hei
           wait={producer.waitingFor}
           spaceId={spaceId}
           taskId={producer.id}
+          answeredBeside={answeredBeside}
           // What had the focus goes with it.
           onChanged={() => { onAnswered(); container.current?.focus(); }}
         />
       )}
+      {notes}
       <p className="text-[13px] text-text-tertiary" data-testid="video-facts">{facts}</p>
       {links}
     </div>

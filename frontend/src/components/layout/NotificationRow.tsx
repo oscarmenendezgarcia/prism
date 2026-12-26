@@ -10,7 +10,9 @@ import type { User, WaitingIssue } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
+import { dropNotes, useReviewNotes } from '@/stores/useReviewNotes';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { notesWouldBeLost } from '@/utils/reviewNotes';
 import { isOwnWork, mayAnswer, sideName, waitLead, waitPreview } from '@/utils/waits';
 
 /** What the agent reads as the answer, when it was given where Prism does not see it. */
@@ -44,6 +46,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
   const showToast = useAppStore((s) => s.showToast);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const notes = useReviewNotes(issue.id);
   const saysId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const approveRef = useRef<HTMLButtonElement>(null);
@@ -57,6 +60,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
     setBusy(true);
     try {
       await api.answerWait(issue.spaceId, issue.id, answer);
+      if (isReview) dropNotes(issue.id, notes);
       showToast(done, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'It could not be done', 'error');
@@ -105,7 +109,7 @@ export function NotificationRow({ issue, me, now, onOpen, onSettled }: Notificat
               // The first Escape is for the question, not for the list.
               onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); stopAsking(); } }}
             >
-              <p className="text-xs leading-[1.4] text-text-primary">{isOwnWork(issue, me) ? 'Approve your own work? It will be done.' : `Approve the work of ${sideName(issue.from)}? It will be done.`}</p>
+              <p className="text-xs leading-[1.4] text-text-primary">{isOwnWork(issue, me) ? 'Approve your own work? It will be done.' : `Approve the work of ${sideName(issue.from)}? It will be done.`}{notes.length > 0 && ` ${notesWouldBeLost(notes.length)}`}</p>
               <div className="flex gap-2">
                 <Button ref={cancelRef} variant="outlined" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={stopAsking}>Cancel</Button>
                 <Button variant="primary" size="sm" className="pointer-coarse:touch-hit" disabled={busy} onClick={() => void send({ approved: true }, `${issue.key} approved`)}>Approve</Button>

@@ -29,7 +29,7 @@ export function isPlain(pixels: Uint8ClampedArray): boolean {
   return Math.sqrt(light.reduce((sum, l) => sum + (l - mean) ** 2, 0) / light.length) < LEAST_VARIATION;
 }
 
-function draw(video: HTMLVideoElement, width: number, height: number) {
+export function draw(video: HTMLVideoElement, width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -51,7 +51,7 @@ export async function frameOf(video: HTMLVideoElement): Promise<Frame | null> {
 }
 
 /** Waits for an event of a video, unless it fails first. */
-const next = (video: HTMLVideoElement, event: string) => new Promise<void>((resolve, reject) => {
+export const next = (video: HTMLVideoElement, event: string) => new Promise<void>((resolve, reject) => {
   video.addEventListener(event, () => resolve(), { once: true });
   video.addEventListener('error', () => reject(new Error('This browser cannot open that video.')), { once: true });
 });
@@ -69,8 +69,8 @@ async function lookThrough(video: HTMLVideoElement): Promise<Frame | null> {
   return null;
 }
 
-/** A frame of a file that is on this device, or null when this browser gets none good from it. */
-export async function frameOfFile(file: File): Promise<Frame | null> {
+/** Opens a video that is on this device, unseen, while `look` looks at it. Null when this browser cannot, or not in `patienceMs`. */
+export async function openUnseen<T>(file: Blob, look: (video: HTMLVideoElement) => Promise<T>, patienceMs: number): Promise<T | null> {
   const video = document.createElement('video');
   let url: string | null = null;
   try {
@@ -83,7 +83,7 @@ export async function frameOfFile(file: File): Promise<Frame | null> {
     video.className = 'fixed top-0 left-0 size-px opacity-0 pointer-events-none';
     video.ariaHidden = 'true';
     document.body.append(video);
-    return await Promise.race([lookThrough(video), new Promise<null>((resolve) => { setTimeout(resolve, PATIENCE_MS, null); })]);
+    return await Promise.race([look(video), new Promise<null>((resolve) => { setTimeout(resolve, patienceMs, null); })]);
   } catch {
     return null;
   } finally {
@@ -96,3 +96,6 @@ export async function frameOfFile(file: File): Promise<Frame | null> {
     }
   }
 }
+
+/** A frame of a file that is on this device, or null when this browser gets none good from it. */
+export const frameOfFile = (file: File): Promise<Frame | null> => openUnseen(file, lookThrough, PATIENCE_MS);

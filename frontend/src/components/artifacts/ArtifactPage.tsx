@@ -23,6 +23,7 @@ import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/comp
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { usePolled } from '@/hooks/usePolled';
+import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
@@ -98,6 +99,8 @@ export function ArtifactPage(): React.ReactElement | null {
   useEffect(() => { setSheetAsked(false); setDeleteOpen(false); }, [id]);
 
   useFocusTrap(container, open && !sheetOpen);
+  // A note is written under its video: both fit in what the keyboard leaves.
+  useVisibleArea(container, open && isVideo);
 
   // Escape goes back, unless something on top of the page — a sheet, a modal — is the one to close.
   useEffect(() => {
@@ -194,7 +197,7 @@ export function ArtifactPage(): React.ReactElement | null {
       tabIndex={-1}
       inert={sheetOpen || undefined}
       data-testid="artifact-page"
-      className="fixed inset-0 z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
+      className="fixed inset-x-0 top-in-sight h-[var(--visible-height,100%)] z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
     >
       {isVideo ? (
         <VideoRoom
