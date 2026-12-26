@@ -10,6 +10,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 
@@ -43,6 +44,7 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
   const mounted = open || shown;
 
   useFocusTrap(sheet, open);
+  useClosesOnBack(open, onClose);
 
   // Leaving: down by its own height (or a fade), from wherever a finger left it.
   useEffect(() => {

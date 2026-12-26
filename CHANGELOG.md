@@ -120,6 +120,10 @@ what it no longer has.
 - **An agent refused a file outside its folder is told what to do**: copy it there, or pass its text. (#313)
 - **Someone who joins starts in a space with issues**, not in an empty *General* beside a full board. (#312)
 - **A board with a filter that nothing matches says so.** It said that there was nothing in it. (#312)
+- **The browser's Back closes what is open**, an issue, a document or a dialog, where it left Prism. Forward opens an
+  issue or a document again, and a reload keeps it. (#316)
+- **What you wrote and did not send is not lost by closing**: Prism asks first, as in a new issue, a comment, an
+  answer or the settings of a space. (#316)
 - **An error says what happened**: that Prism could not be reached, where it said «Failed to fetch», or which files
   it takes, when it cannot keep yours. (#312)
 - **Enter in a new issue without a type no longer loses what you wrote.** It closed the form. (#310)

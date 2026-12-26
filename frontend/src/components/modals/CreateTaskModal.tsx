@@ -14,6 +14,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { PRIORITIES, TITLE_MAX, TYPES } from '@/utils/issues';
 import { artifactIcon } from '@/utils/artifacts';
 import type { CreateTaskPayload, Priority, TaskType } from '@/types';
+import { unsent } from '@/utils/unsent';
 
 const TITLE_ID = 'create-task-modal-title';
 
@@ -111,9 +112,11 @@ export function CreateTaskModal() {
     }
   }
 
+  const isWritten = [title, description, assigned, dueDate].some((text) => text.trim() !== '') || labels.length > 0;
+
   return (
     <Modal open={open} onClose={closeModal} labelId={TITLE_ID}>
-      <form onSubmit={handleSubmit} noValidate>
+      <form {...unsent(isWritten && !submitting)} onSubmit={handleSubmit} noValidate>
         <ModalHeader onClose={closeModal}>
           <ModalTitle id={TITLE_ID}>New issue</ModalTitle>
         </ModalHeader>

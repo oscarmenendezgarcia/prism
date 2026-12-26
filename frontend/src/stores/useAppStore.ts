@@ -175,6 +175,10 @@ interface AppState {
   openDeleteTaskDialog: (task: Task) => void;
   closeDeleteTaskDialog: () => void;
 
+  /** What closes something with text not sent in it, once they say that it can be lost (DiscardDialog). */
+  discard: (() => void) | null;
+  askDiscard: (discard: () => void) => void;
+
   // Toast
   toast: ToastState | null;
   /** T-1: true while the toast leaves (--duration-exit) before it is cleared */
@@ -359,7 +363,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     movesInFlight = new Set();
     // An epic of the old space would hide every card in the new one.
     set({
-      artifactPage: null, detailFromArtifact: null, createSource: null,
+      detailTask: null, artifactPage: null, detailFromArtifact: null, createSource: null,
       activeSpaceId: id, filters: {}, columnLimits: {}, includedIds: [],
       tasks: emptyBoard(), columnTotals: {}, columnBounds: {}, epics: [], boardScope: `${id}|`, boardVersion: null,
     });
@@ -792,6 +796,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { deleteTaskDialog } = get();
     if (deleteTaskDialog) set({ deleteTaskDialog: { ...deleteTaskDialog, open: false } });
   },
+
+  discard: null,
+  askDiscard: (discard) => set({ discard }),
 
   // ── Toast ────────────────────────────────────────────────────────────────
 

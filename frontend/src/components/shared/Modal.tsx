@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { duration } from '@/utils/motion';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 import { useVisibleArea } from '@/hooks/useVisibleArea';
+import { closeAsking } from '@/utils/unsent';
 
 /** The overlays of the open modals, the one on top last: Escape is for it, and the page stays still until none is left. */
 const openModals: HTMLElement[] = [];
@@ -83,6 +85,7 @@ export function Modal({
   }, [open, exitMs]);
 
   useVisibleArea(overlayRef, open && atTop);
+  useClosesOnBack(open, onClose, overlayRef);
 
   // Prevent background scroll while modal is open.
   useEffect(() => {
@@ -141,7 +144,9 @@ export function Modal({
     return () => document.removeEventListener('keydown', handleTab);
   }, [open]);
 
-  function handleClose() {
+  const handleClose = () => closeAsking(overlayRef.current, close);
+
+  function close() {
     if (instant) {
       setIsVisible(false);
       onClose();

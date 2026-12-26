@@ -10,6 +10,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 
 export interface ContextMenuItem {
   id: string;
@@ -36,6 +37,8 @@ const ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)';
 export function ContextMenu({ open, anchorRect, items, onSelect, onClose, alignEnd = false, heading }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const shown = open && anchorRect !== null;
+
+  useClosesOnBack(shown, onClose);
 
   // Close on outside click — with the same condition as the render and Escape, so an "open" menu
   // with no anchor neither listens for clicks nor swallows the key.

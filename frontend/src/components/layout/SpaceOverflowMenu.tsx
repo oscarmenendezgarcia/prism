@@ -13,6 +13,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 import type { Space } from '@/types';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_QUIET, BAR_ICON } from '@/components/shared/barButton';
@@ -68,6 +69,8 @@ export function SpaceOverflowMenu({
     setFocusedIdx(-1);
     triggerRef.current?.focus();
   }
+
+  useClosesOnBack(open, closeDropdown);
 
   function selectSpace(spaceId: string) {
     onSelect(spaceId);

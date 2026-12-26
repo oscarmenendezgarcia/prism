@@ -26,13 +26,13 @@ import { DeleteSpaceDialog } from '@/components/modals/DeleteSpaceDialog';
 import { DeleteTaskDialog } from '@/components/modals/DeleteTaskDialog';
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { EditConflictDialog } from '@/components/modals/EditConflictDialog';
+import { DiscardDialog } from '@/components/modals/DiscardDialog';
 import { Toast } from '@/components/shared/Toast';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { useAppStore } from '@/stores/useAppStore';
+import { useBackHistory } from '@/hooks/useBackHistory';
 import { usePolling } from '@/hooks/usePolling';
 import { useTheme } from '@/hooks/useTheme';
-import { getIssue } from '@/api/client';
-import { readLocation, writeLocation } from '@/utils/issueFilters';
 
 /** React Error Boundary to prevent white-screen crashes. */
 class ErrorBoundary extends React.Component<
@@ -77,46 +77,12 @@ class ErrorBoundary extends React.Component<
 }
 
 function AppContent() {
-  const loadSpaces           = useAppStore((s) => s.loadSpaces);
   const isGlobalSearchOpen     = useAppStore((s) => s.isGlobalSearchOpen);
   const openGlobalSearch       = useAppStore((s) => s.openGlobalSearch);
   const closeGlobalSearch      = useAppStore((s) => s.closeGlobalSearch);
   const view                   = useAppStore((s) => s.view);
 
-  useEffect(() => {
-    // A link keeps the space, the view, the filters and the order.
-    const { space, view: linkedView, filters, sort } = readLocation(window.location.search);
-    // Not kept as the last space used until it is known to exist.
-    useAppStore.setState({ ...(space && { activeSpaceId: space }), view: linkedView, filters, listSort: sort });
-
-    void (async () => {
-      await loadSpaces({ pickStart: window.location.search === '' });
-      const now = useAppStore.getState();
-      if (space && now.spaces.length > 0 && !now.spaces.some((s) => s.id === space)) now.showToast('The space in that link does not exist', 'error');
-      // A link to an issue, such as /?issue=WEB-142. Old keys keep working.
-      const params = new URLSearchParams(window.location.search);
-      const key = params.get('issue');
-      if (!key) return;
-      params.delete('issue');
-      window.history.replaceState(null, '', `${window.location.pathname}${params.size > 0 ? `?${params}` : ''}`);
-      const { setActiveSpace, loadBoard, openDetailPanel, showToast } = useAppStore.getState();
-      try {
-        const { spaceId, ...task } = await getIssue(key);
-        setActiveSpace(spaceId);
-        await loadBoard();
-        openDetailPanel(task);
-      } catch {
-        showToast(`Issue ${key} not found`, 'error');
-      }
-    })();
-  }, [loadSpaces]);
-
-  // The address follows what is on screen, so that it can be shared at any moment.
-  useEffect(() => useAppStore.subscribe((s, before) => {
-    if (s.view === before.view && s.filters === before.filters && s.listSort === before.listSort && s.activeSpaceId === before.activeSpaceId) return;
-    const query = writeLocation(window.location.search, { space: s.activeSpaceId, view: s.view, filters: s.filters, sort: s.listSort });
-    window.history.replaceState(null, '', `${window.location.pathname}${query}`);
-  }), []);
+  useBackHistory();
 
   // Global ⌘K / Ctrl+K keyboard shortcut — opens GlobalSearchModal.
   // Does NOT fire when focus is already inside a text input / textarea /
@@ -176,6 +142,7 @@ function AppContent() {
       <DeleteTaskDialog />
       <GlobalSearchModal open={isGlobalSearchOpen} onClose={closeGlobalSearch} />
       <EditConflictDialog />
+      <DiscardDialog />
 
       <Toast />
     </div>

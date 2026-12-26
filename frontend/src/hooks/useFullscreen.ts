@@ -6,6 +6,7 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 import { isTouch } from '@/utils/platform';
+import { useClosesOnBack } from './useClosesOnBack';
 
 type SafariVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
@@ -23,10 +24,13 @@ export function useFullscreen(video: RefObject<HTMLVideoElement | null>, stage: 
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, [stage]);
 
+  const leave = () => { document.exitFullscreen().catch(() => {}); };
+  useClosesOnBack(fullscreen, leave);
+
   const toggleFullscreen = () => {
     const el = video.current as SafariVideo | null;
     // Refused, it stays as it is.
-    if (fullscreen) document.exitFullscreen().catch(() => {});
+    if (fullscreen) leave();
     else if (el?.webkitEnterFullscreen && (isTouch() || !stage.current?.requestFullscreen)) el.webkitEnterFullscreen();
     else stage.current?.requestFullscreen?.().catch(() => {});
   };

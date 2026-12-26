@@ -7,6 +7,7 @@ import type { IssueFilters, Status } from '@/types';
 import * as api from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useClosesOnBack } from '@/hooks/useClosesOnBack';
 import { useDebounce } from '@/hooks/useDebounce';
 import { AGENT_IDS, AGENT_NAMES } from '@/utils/agents';
 import { PRIORITIES, TYPES } from '@/utils/issues';
@@ -127,6 +128,7 @@ export function FilterPanel({ onClose, anchorRef }: FilterPanelProps) {
     if ((now.q ?? '') !== typed.current.trim()) apply({ ...now, q: typed.current });
   }, []);
 
+  useClosesOnBack(true, () => { onClose(); anchorRef.current?.focus(); });
   useEffect(() => {
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node;
