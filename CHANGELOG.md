@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **Audio, with its wave.** MP3, M4A and WAV, up to 200 MB, as documents of a space and as results of an issue.
+  Its page shows the wave: what you heard and what is left, and you press or drag along it to go to a moment.
+  It is reviewed as a video, with notes at their second. The library and the cards show it in small. A browser
+  works the wave out once, a part at a time, so that an hour of sound does not fill the memory of a phone.
+  On a computer, a video with sound has its wave too, under its frames.
 - **Review a video with notes at their second.** Whoever an issue waits for finds, under its video, the frames
   of it to move along, and a button to write what has to change right where it is. The notes are marked on the
   frames, go to their moment with a press, and are changed or deleted until they are sent. *Send back with 2

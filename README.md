@@ -125,10 +125,10 @@ test mode? Hermes adds it and uploads **version 2**. Leo opens it, and approves 
   <img src="docs/images/result-light.webp" alt="The page of payment-providers.html, open inside Prism: Tidepay is recommended, with a table that compares the three providers and says which have a test mode, and the cost of a booking with each.">
 </picture>
 
-An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a video, a PDF. They
-open right there, on a phone too, except a PDF or a video your browser cannot play, which you download. Web
-pages run isolated: they cannot read Prism or load anything from outside. A new version takes the place of the
-last one, and the earlier ones stay. [Kinds and limits](docs/features.md#documents).
+An artifact is a file that belongs to the board: a web page, Markdown, a CSV, an image, a video, an audio, a
+PDF. They open right there, on a phone too, except a PDF or what your browser cannot play, which you download.
+Web pages run isolated: they cannot read Prism or load anything from outside. A new version takes the place of
+the last one, and the earlier ones stay. [Kinds and limits](docs/features.md#documents).
 
 ### 6. The issue keeps both ends
 
