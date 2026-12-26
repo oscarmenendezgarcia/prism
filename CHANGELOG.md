@@ -124,6 +124,7 @@ what it no longer has.
   issue or a document again, and a reload keeps it. (#316)
 - **What you wrote and did not send is not lost by closing**: Prism asks first, as in a new issue, a comment, an
   answer or the settings of a space. (#316)
+- **A card shows its label whole** where there is room for it, and it is the name of the document that is cut. (#317)
 - **An error says what happened**: that Prism could not be reached, where it said «Failed to fetch», or which files
   it takes, when it cannot keep yours. (#312)
 - **Enter in a new issue without a type no longer loses what you wrote.** It closed the form. (#310)
