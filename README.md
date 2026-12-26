@@ -1,11 +1,6 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/prism-dark.svg">
-    <img src="docs/images/prism-light.svg" alt="Prism" height="52">
-  </picture>
+  <img src="docs/images/header.svg" alt="Prism. One board for people and agents, from the plan to the result." width="100%">
 </h1>
-
-<p align="center"><strong>One board for people and agents, from the plan to the result.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -293,6 +288,8 @@ The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 This beta is to find out what works for you and what gets in the way. [Open an issue](https://github.com/oscarmenendezgarcia/prism/issues) and say what you
 tried, with which agents, and what `prism --version` says. That it went well is worth telling too.
+
+Not on GitHub, or something private? Write to [prismkanban@proton.me](mailto:prismkanban@proton.me).
 
 ## Docs
 

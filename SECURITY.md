@@ -11,9 +11,10 @@
 
 Report it privately through GitHub: on
 [the repository](https://github.com/oscarmenendezgarcia/prism), *Security → Report a
-vulnerability*. Please do not open a public issue.
+vulnerability*. If you cannot use GitHub, write to
+[prismkanban@proton.me](mailto:prismkanban@proton.me). Please do not open a public issue.
 
-Say what is affected, how to reproduce it, and the version. You will get an answer there.
+Say what is affected, how to reproduce it, and the version. You will get an answer where you wrote.
 
 ## Security model
 
