@@ -1,0 +1,59 @@
+name: Website
+
+# Publishes site/public on GitHub Pages. While Pages is off in the settings of the repository,
+# it says so and publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths: ['site/public/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is Pages on?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      on: ${{ steps.pages.outputs.on }}
+    steps:
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if error=$(gh api --silent "repos/$GITHUB_REPOSITORY/pages" 2>&1); then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          elif [[ $error == *"HTTP 404"* ]]; then
+            echo "::notice::GitHub Pages is off (Settings > Pages): nothing published."
+          else
+            echo "$error" >&2
+            exit 1
+          fi
+
+  publish:
+    name: Publish
+    needs: check
+    if: needs.check.outputs.on
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/public
+
+      - id: publish
+        uses: actions/deploy-pages@v5

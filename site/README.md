@@ -1,0 +1,34 @@
+# The website of Prism
+
+One page, by hand: `public/` is what gets published, at `https://oscarmenendezgarcia.github.io/prism/`.
+Nothing to build. It is not in the npm package or in the Docker image.
+
+To see it on your computer: `npx serve site/public`.
+
+## Changing something
+
+- **The film** is `public/media/prism-2-0.mp4`. To change its music, or the whole of it, replace that one
+  file, under the same name. From a finished film, with the picture at 1280 × 720 and ready to play as it downloads:
+
+  ```bash
+  ffmpeg -i film.mp4 -vf scale=1280:-2 -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p \
+    -c:a aac -b:a 96k /tmp/film.mp4
+  ffmpeg -y -i /tmp/film.mp4 -c copy -movflags +faststart site/public/media/prism-2-0.mp4
+  ```
+
+  The second one writes the average bit rate in the header. The first leaves a 0 there, and with it WebKit on
+  Linux stops after a few frames. GitHub refuses files over 100 MB, and every version stays in the history of
+  the repository: keep it light.
+  The picture before it plays is `poster.webp`, its first frame.
+- **What it says** has to be true in the version that is out: check it against the [README](../README.md) and
+  [what Prism does](../docs/features.md).
+- **The addresses** inside the page are relative, because it lives under `/prism/`. Only the ones in the
+  `og:` tags are whole.
+- **The fonts** are DM Sans and JetBrains Mono, cut to the Latin characters of the page, under the licence in
+  `public/fonts/OFL.txt`. A character that is not there shows in another font.
+
+## Publishing
+
+GitHub Pages is off until someone turns it on, in *Settings → Pages → Source: GitHub Actions*. Then the
+*Website* workflow publishes `public/`: by hand the first time, from *Actions → Website → Run workflow*, and
+on its own with every change to it on `main`. While Pages is off, the workflow says so and publishes nothing.
