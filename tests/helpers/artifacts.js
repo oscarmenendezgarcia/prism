@@ -11,18 +11,38 @@ const box = (type, body = Buffer.alloc(0)) => {
  * What Prism takes for a video, laid out as a recorder writes it: what it is, the picture, and
  * then the index. `seed` tells one from another.
  *
- * @param {{ brand?: string, track?: 'vide'|'soun', bytes?: number, seed?: number }} [options]
+ * @param {{ brand?: string, track?: 'vide'|'soun', bytes?: number, seed?: number, title?: string }} [options]
  */
-function movie({ brand = 'isom', track = 'vide', bytes = 1024, seed = 1 } = {}) {
+function movie({ brand = 'isom', track = 'vide', bytes = 1024, seed = 1, title = '' } = {}) {
   const picture = Buffer.alloc(bytes);
   for (let i = 0; i < bytes; i += 1) picture[i] = (i * 31 + (i >> 8) + seed) % 251;
-  return Buffer.concat([box('ftyp', Buffer.from(`${brand}\0\0\0\0${brand}`, 'latin1')), box('mdat', picture), box('moov', box('trak', box('hdlr', Buffer.from(`\0\0\0\0\0\0\0\0${track}`, 'latin1'))))]);
+  return Buffer.concat([box('ftyp', Buffer.from(`${brand}\0\0\0\0${brand}`, 'latin1')), box('mdat', picture), box('moov', Buffer.concat([box('trak', box('hdlr', Buffer.from(`\0\0\0\0\0\0\0\0${track}`, 'latin1'))), box('udta', Buffer.from(title))]))]);
 }
 
 const webm = ({ docType = 'webm', codec = 'V_VP9' } = {}) => Buffer.concat([
   Buffer.from('\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82', 'latin1'), Buffer.from([0x80 + docType.length]), Buffer.from(docType),
   Buffer.alloc(40), Buffer.from(codec), Buffer.alloc(200, 7),
 ]);
+
+/** A WAV of silence, but for `seed`: one channel, 8 kHz, 16 bits. */
+function wav({ bytes = 1024, seed = 1 } = {}) {
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0, 'latin1');
+  head.writeUInt32LE(36 + bytes, 4);
+  head.write('WAVEfmt ', 8, 'latin1');
+  [[16, 4], [1, 2], [1, 2], [8000, 4], [16000, 4], [2, 2], [16, 2]].reduce((at, [value, width]) => head.writeUIntLE(value, at, width), 16);
+  head.write('data', 36, 'latin1');
+  head.writeUInt32LE(bytes, 40);
+  return Buffer.concat([head, Buffer.alloc(bytes, Buffer.from([seed % 251, 0]))]);
+}
+
+/** Some frames of MP3, of 128 kb/s at 44.1 kHz, after a tag of `tag` bytes. */
+function mp3({ frames = 4, seed = 1, tag = 0 } = {}) {
+  const frame = Buffer.alloc(417, seed % 200);
+  Buffer.from([0xff, 0xfb, 0x90, 0x00]).copy(frame);
+  const id3 = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, (tag >> 14) & 0x7f, (tag >> 7) & 0x7f, tag & 0x7f]);
+  return Buffer.concat([...(tag ? [id3, Buffer.alloc(tag)] : []), ...Array.from({ length: frames }, () => frame)]);
+}
 
 /**
  * As much of a JPEG as says how large it is: its segments, and its picture made of `fill`.
@@ -56,4 +76,4 @@ function addArtifact(store, { spaceId, name, bytes, ...input }) {
   }
 }
 
-module.exports = { addArtifact, jpeg, movie, webm };
+module.exports = { addArtifact, jpeg, movie, mp3, wav, webm };

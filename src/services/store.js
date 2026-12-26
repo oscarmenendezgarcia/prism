@@ -23,6 +23,7 @@ const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { COVER_COLUMNS, COVER_JOIN, coverOf } = require('./artifactPictures');
+const { CARD_WAVE_COLUMNS, CARD_WAVE_JOIN, cardWaveOf } = require('./artifactWaves');
 const { locateDatabase, startsFromScratch } = require('../utils/databaseFile');
 const { currentActor } = require('../utils/requestActor');
 
@@ -300,11 +301,11 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
   sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
-  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count, ${COVER_COLUMNS},
+  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count, ${COVER_COLUMNS}, ${CARD_WAVE_COLUMNS},
   ${LAST_ACTIVITY} AS last_activity_at, ${WAIT_COLUMNS}`;
-// The artifact a task came from goes with it too, how many it produced, the picture of a video of
-// them and when something last happened to it, for the card to say so.
-const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN}`;
+// The artifact a task came from goes with it too, how many it produced, the picture of a video or the
+// wave of a sound of them and when something last happened to it, for the card to say so.
+const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN} ${CARD_WAVE_JOIN}`;
 const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${ARTIFACTS_JOIN}`;
 
 /** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
@@ -370,6 +371,8 @@ function rowToTask(row) {
   if (row.result_count > 0) task.resultCount = row.result_count;
   const cover = coverOf(row);
   if (cover) task.cover = cover;
+  const wave = cardWaveOf(row);
+  if (wave) task.wave = wave;
   return task;
 }
 
