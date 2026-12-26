@@ -43,7 +43,7 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
   const frames = useFilmStrip(spaceId, artifact, !wait || width === 0 ? null : height > width ? 'tall' : 'wide');
   const noteButton = useRef<HTMLButtonElement>(null);
   const notesTitle = useRef<HTMLHeadingElement>(null);
-  if (!review) return { notes: null, field: null, answer: null, tools: null };
+  if (!review) return { notes: null, field: null, answer: null, tools: null, hidesDraft: false };
 
   // Under the video, a note is written in place of the answer. Anywhere else, among the notes: on a phone
   // that lies, in the sheet.
@@ -124,5 +124,8 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
     ),
   } : null;
 
-  return { notes, field, answer, tools };
+  // Not on screen, the form cannot say that what is in it would be lost.
+  const hidesDraft = Boolean(isUnder && field && answerState.step === 'send-back' && answerState.draft.trim());
+
+  return { notes, field, answer, tools, hidesDraft };
 }

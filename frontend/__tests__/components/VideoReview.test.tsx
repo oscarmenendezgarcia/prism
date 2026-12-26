@@ -294,6 +294,15 @@ describe('the answer', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Shorter');
   });
 
+  it('half written is not lost either behind the note of a phone', async () => {
+    await open(inReview({ producer: TWO }), PHONE);
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Shorter' } });
+    press('Note at 0:00');
+    press('Video 1 of 2. Next: tall');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+  });
+
   it('leaves what was changed in a note while it was on its way', async () => {
     let arrive = () => {};
     vi.mocked(api.answerWait).mockReturnValue(new Promise((resolve) => { arrive = () => resolve({} as never); }));
@@ -353,6 +362,7 @@ describe('leaving', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
     note(34, 'Longer');
     note(50, 'Louder');
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'prism-review-notes' })); });
     expect(listed()).toEqual(['0:07Too fast', '0:34Longer', '0:50Louder']);
     fireEvent.click(screen.getByTestId('artifact-back'));
     expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');

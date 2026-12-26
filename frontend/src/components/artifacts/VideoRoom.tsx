@@ -163,7 +163,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const controls = { player, screen, idle };
 
   const parts = useReviewParts({ spaceId, artifact, player, review, shape, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
-  const { notes, field, answer } = parts;
+  const { notes, field, answer, hidesDraft } = parts;
   const tools = parts.tools && { player, screen, ...parts.tools };
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={reviewing !== null} onAnswered={onAnswered} />;
   // Under a video that is wide there is room for them; under one that is tall, for what the agent said.
@@ -177,7 +177,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
       onFocus={wake}
       data-testid="video-room"
       data-lights={playing ? 'off' : 'on'}
-      {...(notesAreKept ? unsentButKept : unsent)(noteCount > 0)}
+      {...(hidesDraft || !notesAreKept ? unsent(hidesDraft || noteCount > 0) : unsentButKept(noteCount > 0))}
       className={`relative flex-1 min-h-0 flex flex-col overflow-clip @container-size/room bg-background text-text-primary transition-colors duration-lights ease-default ${dark ? 'dark' : ''}`}
     >
       <p role="status" className="sr-only">{review?.news}</p>

@@ -27,8 +27,8 @@ function read(): Notes {
 /** `isKept` is false in a browser that keeps nothing, or has no room left: then they last as long as the page. */
 const useNotes = create<{ all: Notes; isKept: boolean }>(() => ({ all: read(), isKept: true }));
 
-// Written in another tab.
-window.addEventListener('storage', ({ key }) => { if (key === KEPT_AS) useNotes.setState({ all: read(), isKept: true }); });
+// Written in another tab. What this one could not keep is only here.
+window.addEventListener('storage', ({ key }) => { if (key === KEPT_AS && useNotes.getState().isKept) useNotes.setState({ all: read() }); });
 
 /** Others may use the same browser. */
 const keyOf = (userId: string | undefined, taskId: string) => `${userId ?? ''}/${taskId}`;
