@@ -1,6 +1,6 @@
 {
   "name": "prism-kanban",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "description": "One board for people and agents, from the plan to the result.",
   "bin": {
     "prism": "bin/cli.js"
@@ -13,6 +13,7 @@
     "mcp/",
     "!mcp/node_modules",
     "!mcp/node_modules/**",
+    "!mcp/tests",
     "agents/",
     "docs/",
     "!docs/images",
@@ -24,7 +25,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "keywords": [
     "kanban",

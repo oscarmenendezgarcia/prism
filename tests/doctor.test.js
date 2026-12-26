@@ -55,23 +55,23 @@ function makeCtx(overrides = {}) {
 // ---------------------------------------------------------------------------
 
 describe('checkNodeVersion', () => {
-  it('passes when major >= 20', () => {
+  it('passes when major >= 22', () => {
     const result = checkNodeVersion(makeCtx({ deps: { nodeVersion: '23.9.0' } }));
     assert.equal(result.status, 'pass');
     assert.ok(result.message.includes('23.9.0'));
     assert.equal(result.name, 'node-version');
   });
 
-  it('passes on boundary version 20.0.0', () => {
-    const result = checkNodeVersion(makeCtx({ deps: { nodeVersion: '20.0.0' } }));
+  it('passes on boundary version 22.0.0', () => {
+    const result = checkNodeVersion(makeCtx({ deps: { nodeVersion: '22.0.0' } }));
     assert.equal(result.status, 'pass');
   });
 
-  it('fails when major < 20', () => {
-    const result = checkNodeVersion(makeCtx({ deps: { nodeVersion: '18.17.0' } }));
+  it('fails when major < 22', () => {
+    const result = checkNodeVersion(makeCtx({ deps: { nodeVersion: '20.20.2' } }));
     assert.equal(result.status, 'fail');
-    assert.ok(result.message.includes('18.17.0'));
-    assert.ok(result.message.includes('< 20'));
+    assert.ok(result.message.includes('20.20.2'));
+    assert.ok(result.message.includes('< 22'));
   });
 
   it('fails on Node 16', () => {
@@ -81,7 +81,7 @@ describe('checkNodeVersion', () => {
 
   it('uses real process.versions.node when no stub provided', () => {
     const result = checkNodeVersion(makeCtx());
-    // The test environment runs Node 20+
+    // The test environment runs Node 22+
     assert.equal(result.status, 'pass');
   });
 });
@@ -442,7 +442,7 @@ describe('CHECKS array', () => {
 
 describe('formatText', () => {
   const passingResults = [
-    { name: 'node-version',     status: 'pass', message: 'v23.9.0 (>= 20)' },
+    { name: 'node-version',     status: 'pass', message: 'v23.9.0 (>= 22)' },
     { name: 'git',              status: 'pass', message: 'git version 2.40.0' },
     { name: 'better-sqlite3',   status: 'pass', message: 'loads and opens :memory:' },
     { name: 'claude-cli',       status: 'pass', message: '1.2.3' },
@@ -499,7 +499,7 @@ describe('formatText', () => {
 
 describe('formatJson', () => {
   const results = [
-    { name: 'node-version', status: 'pass', message: 'v23.9.0 (>= 20)' },
+    { name: 'node-version', status: 'pass', message: 'v23.9.0 (>= 22)' },
     { name: 'claude-cli',   status: 'fail', message: 'not found in PATH' },
   ];
 
@@ -574,7 +574,7 @@ describe('integration: prism doctor --json', () => {
     }
   });
 
-  it('node-version check always passes (we are on Node 20+)', () => {
+  it('node-version check always passes (we are on Node 22+)', () => {
     const tmp = makeTmp();
     try {
       const result = runCli(['doctor', '--json', '--data-dir', tmp]);

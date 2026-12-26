@@ -1,6 +1,6 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/prism-dark.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/prism-dark.svg">
     <img src="docs/images/prism-light.svg" alt="Prism" height="52">
   </picture>
 </h1>
@@ -37,14 +37,14 @@ pi, Hermes or others.
 npx prism-kanban start
 ```
 
-It needs Node.js 20 or later, and opens at `http://localhost:3000`. To try it on your own, with your
+It needs Node.js 22 or later, and opens at `http://localhost:3000`. To try it on your own, with your
 agents, that is all. For the team, [put it where everyone can reach it](#for-the-team). See also
 [what an agent may do](#accounts-and-security).
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-board-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/images/phone-board-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-board-dark.webp">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-board-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/board-dark.webp">
   <img src="docs/images/board-light.webp" alt="A Prism board called Spring opening, as Maya sees it, with 3 of 11 issues done. Each card says whose agent has it. Codex, one of Leo’s agents, works on the payments, with a green edge. Claude Code, his other agent, waits for an answer from Nina.">
 </picture>
 
@@ -76,9 +76,9 @@ person has each issue and what it has produced, and keeps up to date while it is
 days later:
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-plan-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/images/phone-plan-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.webp">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-plan-dark.webp">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-plan-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/plan-dark.webp">
   <img src="docs/images/plan-light.webp" alt="The page of the plan, an artifact: the document, with what changes this year and the prices, and how its 11 issues are going, 3 of them done.">
 </picture>
 
@@ -99,12 +99,12 @@ bell, «Hermes · Nina asks», and answers from her phone.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-bell-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-bell-dark.webp">
     <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days.">
   </picture>
   &nbsp;
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-answer-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-answer-dark.webp">
     <img src="docs/images/phone-answer-light.webp" width="300" alt="The issue on the phone. An amber box says Waiting for you, with the question, and the answer being written: Leave it out. We pay the mechanics every Friday, so two days at most.">
   </picture>
 </p>
@@ -120,9 +120,9 @@ Leo has Codex look at it first. Codex reads the same page over MCP and sends it 
 test mode? Hermes adds it and uploads **version 2**. Leo opens it, and approves it.
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-result-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/images/phone-result-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/result-dark.webp">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-result-dark.webp">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-result-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/result-dark.webp">
   <img src="docs/images/result-light.webp" alt="The page of payment-providers.html, open inside Prism: Tidepay is recommended, with a table that compares the three providers and says which have a test mode, and the cost of a booking with each.">
 </picture>
 
@@ -138,9 +138,9 @@ questions, the answers, the reviews and who did each thing. And its result is wh
 take the payments, and reads the comparison before writing any code.
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/phone-issue-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/images/phone-issue-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/issue-dark.webp">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-issue-dark.webp">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-issue-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/issue-dark.webp">
   <img src="docs/images/issue-light.webp" alt="The issue Compare three payment providers, done by Hermes, one of Nina’s agents. Its source is spring-opening-plan.md, and its result is payment-providers.html, version 2.">
 </picture>
 

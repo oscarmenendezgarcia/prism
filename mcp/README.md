@@ -57,7 +57,7 @@ that the agent waits, for a person or for something to finish, and why.
 
 ## Running it from a checkout
 
-Needs Node.js 20 or later. The SDK is a dependency of the package itself, so from the project
+Needs Node.js 22 or later. The SDK is a dependency of the package itself, so from the project
 root:
 
 ```bash

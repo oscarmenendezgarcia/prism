@@ -40,3 +40,13 @@ test('every document of the npm package links only to files that are in it', () 
     .map((file) => `${document} → ${file}`));
   assert.deepEqual(broken, []);
 });
+
+/** npm gives the README's links and `src` the address of the repository, but leaves `srcset` as it is. */
+test('the pictures the README offers by theme and width have a full address, and are in the repository', () => {
+  const IMAGES = 'https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/';
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const offered = [...readme.matchAll(/srcset="([^"]+)"/g)].map(([, address]) => address);
+  assert.ok(offered.length > 0);
+  assert.deepEqual(offered.filter((address) => !address.startsWith(IMAGES)), []);
+  assert.deepEqual(offered.filter((address) => !fs.existsSync(path.join(ROOT, address.slice(IMAGES.length)))), []);
+});

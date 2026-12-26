@@ -29,7 +29,7 @@ describe('what each role sees', () => {
     signIn('viewer');
     render(<><Header /><BoardEmptyState onCreateTask={() => {}} /></>);
     expect(screen.queryByRole('button', { name: /add new issue/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /add your first task/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add your first issue/i })).not.toBeInTheDocument();
   });
 
   it('a member gets New issue', () => {
