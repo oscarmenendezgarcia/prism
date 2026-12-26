@@ -130,7 +130,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
             type="text"
             autoFocus
             data-escape-local
-            {...unsent(title.trim() !== '')}
+            {...unsent(title.trim() !== '' && !saving)}
             value={title}
             maxLength={200}
             disabled={saving}

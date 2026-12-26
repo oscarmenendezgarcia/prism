@@ -140,8 +140,9 @@ function sync(): void {
     // The filters, or a title someone changed. And WebKit goes back out of a page whose frame is gone
     // without changing its state.
     const now = { at, chain: [...chain.slice(0, last), next] };
-    const address = app.address(next.screen);
-    if (JSON.stringify(now) !== JSON.stringify(step) || address !== window.location.pathname + window.location.search || readStep(window.history.state)?.at !== at) write('replaceState', now);
+    const isWritten = readStep(window.history.state)?.at === at && JSON.stringify(now) === JSON.stringify(step)
+      && app.address(next.screen) === window.location.pathname + window.location.search;
+    if (!isWritten) write('replaceState', now);
     return;
   }
   const closed = isUnder(next, chain[last]);

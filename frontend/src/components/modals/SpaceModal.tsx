@@ -20,6 +20,8 @@ const KEY_PATTERN       = /^[A-Z][A-Z0-9]{1,9}$/;
 const inputClass =
   'w-full bg-surface border border-border rounded-lg px-4 py-3 text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-ui duration-fast text-sm';
 
+const statusesOf = (rows: StatusRow[]) => JSON.stringify(rows.map(({ id, name, category }) => [id, name, category]));
+
 export function SpaceModal() {
   const spaceModal = useAppStore((s) => s.spaceModal);
   const closeModal = useAppStore((s) => s.closeSpaceModal);
@@ -151,7 +153,7 @@ export function SpaceModal() {
   }
 
   const isChanged = name !== (space?.name ?? '') || workingDirectory !== (space?.workingDirectory ?? '') || key !== (space?.key ?? '')
-    || rows.map((r) => r.name).join() !== toStatusRows(space?.statuses).map((r) => r.name).join();
+    || statusesOf(rows) !== statusesOf(toStatusRows(space?.statuses));
 
   return (
     <Modal open={isOpen} onClose={closeModal} labelId={TITLE_ID}>
@@ -168,7 +170,7 @@ export function SpaceModal() {
             : 'Change the settings of this space.'}
         </p>
 
-        <div {...unsent(isChanged)}>
+        <div {...unsent(isChanged && !submitting)}>
           <label htmlFor="space-name-input" className="block text-sm font-medium text-text-primary mb-1.5">
             Space name
           </label>

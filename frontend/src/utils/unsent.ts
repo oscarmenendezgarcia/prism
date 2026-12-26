@@ -7,7 +7,7 @@
 
 import { useAppStore } from '@/stores/useAppStore';
 
-/** For the form: whether what it holds would be lost. */
+/** For the form: whether what it holds would be lost. Not while it is being sent. */
 export const unsent = (isLost: boolean) => ({ 'data-unsent': isLost || undefined });
 
 export const hasUnsent = (root: ParentNode | null): boolean => root?.querySelector('[data-unsent]') != null;

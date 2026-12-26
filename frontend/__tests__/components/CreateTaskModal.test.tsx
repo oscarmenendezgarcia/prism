@@ -194,3 +194,18 @@ describe('CreateTaskModal', () => {
     });
   });
 });
+
+describe('what is written and not sent', () => {
+  it('is asked about before the X closes the form, and not while it is being sent', async () => {
+    useAppStore.setState({ createModalOpen: true, discard: null, createTask: () => new Promise<void>(() => {}) } as never);
+    render(<CreateTaskModal />);
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Half' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }));
+    expect(useAppStore.getState().discard).not.toBeNull();
+    expect(useAppStore.getState().createModalOpen).toBe(true);
+
+    fireEvent.click(screen.getByRole('radio', { name: /Chore/ }));
+    fireEvent.submit(document.querySelector('form')!);
+    expect(document.querySelector('[data-unsent]')).toBeNull();
+  });
+});

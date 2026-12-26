@@ -112,9 +112,11 @@ export function CreateTaskModal() {
     }
   }
 
+  const isWritten = [title, description, assigned, dueDate].some((text) => text.trim() !== '') || labels.length > 0;
+
   return (
     <Modal open={open} onClose={closeModal} labelId={TITLE_ID}>
-      <form {...unsent(title.trim() !== '' || description.trim() !== '')} onSubmit={handleSubmit} noValidate>
+      <form {...unsent(isWritten && !submitting)} onSubmit={handleSubmit} noValidate>
         <ModalHeader onClose={closeModal}>
           <ModalTitle id={TITLE_ID}>New issue</ModalTitle>
         </ModalHeader>

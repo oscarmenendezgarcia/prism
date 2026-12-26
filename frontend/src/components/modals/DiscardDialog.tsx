@@ -16,7 +16,7 @@ export function DiscardDialog() {
     <Modal open={discard !== null} onClose={close} labelId={TITLE_ID} descriptionId={DESCRIPTION_ID} role="alertdialog" maxWidth="max-w-sm" instant>
       <ModalBody className="flex flex-col gap-2">
         <h2 id={TITLE_ID} className="text-lg font-semibold text-text-primary">Discard what you wrote?</h2>
-        <p id={DESCRIPTION_ID} className="text-sm text-text-secondary">It is not saved, and closing this loses it.</p>
+        <p id={DESCRIPTION_ID} className="text-sm text-text-secondary">It is not saved, and closing now loses it.</p>
       </ModalBody>
       <ModalFooter>
         <Button variant="ghost" className="max-sm:touch-hit" onClick={close}>Keep writing</Button>
