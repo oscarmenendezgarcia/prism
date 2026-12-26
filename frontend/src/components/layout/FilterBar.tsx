@@ -37,12 +37,12 @@ const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 /** «3 of 10 done»: a bar and its count, where the board used to say how many issues it has. */
 function BoardProgress({ done, total }: { done: number; total: number }) {
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const pct = Math.round((done / total) * 100);
   // At the end of the row; below lg, where the views and the filters need the room, only the count.
   return (
     <div data-testid="board-progress" className="ml-auto sm:ml-0 flex items-center gap-2.5 text-[13px] font-bold whitespace-nowrap flex-shrink-0">
       <progress
-        max={total || 1}
+        max={total}
         value={done}
         aria-label="Issues done"
         className="hidden lg:block w-40 h-2 rounded-full overflow-hidden appearance-none bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-col-done [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-col-done"
@@ -69,8 +69,7 @@ export function FilterBar() {
 
   const tokens = useTokens(filters);
   const count = filterCount(filters);
-  const totals = Object.values(columnTotals);
-  const boardTotal = totals.reduce((sum, n) => sum + n, 0);
+  const boardTotal = Object.values(columnTotals).reduce((sum, n) => sum + n, 0);
   const boardDone = statuses.filter((s) => s.category === 'done').reduce((sum, s) => sum + (own(columnTotals, s.id) ?? 0), 0);
 
   return (
@@ -154,7 +153,7 @@ export function FilterBar() {
             {listTotal.toLocaleString('en-US')}<span className="sr-only sm:not-sr-only"> {listTotal === 1 ? 'issue' : 'issues'}</span>
           </span>
         )
-      ) : totals.length > 0 && (
+      ) : boardTotal > 0 && (
         <BoardProgress done={boardDone} total={boardTotal} />
       )}
       </>}

@@ -8,6 +8,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
+import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 
 describe('BoardEmptyState — rendering', () => {
@@ -58,21 +59,21 @@ describe('BoardEmptyState — CTA button', () => {
 
   it('CTA button label contains "Add first issue"', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /first issue/ });
     expect(btn).toHaveTextContent(/Add first issue/i);
   });
 
   it('calls onCreateTask once when CTA is clicked', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    await userEvent.click(screen.getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: /first issue/ }));
     expect(onCreateTask).toHaveBeenCalledOnce();
   });
 
   it('calls onCreateTask when CTA is activated via Enter key', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /first issue/ });
     btn.focus();
     await userEvent.keyboard('{Enter}');
     expect(onCreateTask).toHaveBeenCalledOnce();
@@ -81,7 +82,7 @@ describe('BoardEmptyState — CTA button', () => {
   it('calls onCreateTask when CTA is activated via Space key', async () => {
     const onCreateTask = vi.fn();
     render(<BoardEmptyState onCreateTask={onCreateTask} />);
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /first issue/ });
     btn.focus();
     await userEvent.keyboard(' ');
     expect(onCreateTask).toHaveBeenCalledOnce();
@@ -100,10 +101,18 @@ describe('BoardEmptyState — by role', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it.each([['admin', true], ['member', false]])('tells %s of the + button that makes a space: %s', (role, told) => {
-    signIn(role);
+  it('lets an admin make another space from its step, and nobody else', async () => {
+    const openSpaceModal = vi.fn();
+    useAppStore.setState({ openSpaceModal } as never);
+    signIn('admin');
+    const { unmount } = render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'make another' }));
+    expect(openSpaceModal).toHaveBeenCalledWith('create');
+    unmount();
+    signIn('member');
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
-    expect(screen.queryByText(/with the \+ button/) !== null).toBe(told);
+    expect(screen.queryByRole('button', { name: 'make another' })).not.toBeInTheDocument();
+    expect(screen.getByText(/open another from its name above/)).toBeInTheDocument();
   });
 });
 

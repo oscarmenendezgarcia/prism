@@ -351,6 +351,14 @@ describe('FilterBar', () => {
   });
 });
 
+describe('the progress of an empty board', () => {
+  it('is not there: «0 of 0 done» says nothing', () => {
+    useAppStore.setState({ view: 'board', columnTotals: { todo: 0, done: 0 }, filters: {} } as never);
+    render(<FilterBar />);
+    expect(screen.queryByTestId('board-progress')).not.toBeInTheDocument();
+  });
+});
+
 /** As the bar holds it. */
 function Saved() {
   const [open, setOpen] = useState(false);

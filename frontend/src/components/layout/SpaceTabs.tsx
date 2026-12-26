@@ -214,10 +214,10 @@ export function SpaceTabs() {
 
       {/* Add space button */}
       {isAdmin && (
-        <Tooltip label="Create new space" className="flex-shrink-0">
+        <Tooltip label="New space" className="flex-shrink-0">
         <button
           id="space-add-btn"
-          aria-label="Create new space"
+          aria-label="New space"
           onClick={() => openSpaceModal('create')}
           className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}
         >
