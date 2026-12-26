@@ -31,6 +31,17 @@ export function formatRelativeTime(iso: string | null | undefined, now = Date.no
   return `${Math.floor(days / 365)}y ago`;
 }
 
+/** How long something has waited, in words: "5 min", "3 h", "1 day". Empty in its first minute. */
+export function formatWaited(since: string, now: number): string {
+  const minutes = Math.floor((now - new Date(since).getTime()) / 60_000);
+  if (!(minutes >= 1)) return '';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
 /**
  * How long until a moment, in the same short units: "in 28m", "in 3h". A moment already past
  * reads "any moment now". Pair it with formatTimestamp() as the title.
