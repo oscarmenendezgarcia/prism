@@ -42,6 +42,21 @@ function Mark({ stalled, shown }: { stalled: boolean; shown: boolean }) {
   );
 }
 
+/** Why it stopped. A browser says the same of what it cannot play and of what never came: the server knows. */
+export async function problemOf(spaceId: string, id: string, error: MediaError | null): Promise<VideoProblem> {
+  const wasCut = error?.code === MediaError.MEDIA_ERR_NETWORK;
+  return !wasCut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
+}
+
+export function Unplayable({ what, spaceId, artifact }: { what: 'video' | 'audio'; spaceId: string; artifact: ArtifactDetail }) {
+  return (
+    <Placeholder icon={what === 'video' ? 'videocam_off' : 'volume_off'} role="alert">
+      <p>This browser cannot play this {what}. Download it to {what === 'video' ? 'watch' : 'listen to'} it in another app.</p>
+      <div className="mt-3"><DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} /></div>
+    </Placeholder>
+  );
+}
+
 interface VideoStageProps {
   spaceId: string;
   artifact: ArtifactDetail;
@@ -72,22 +87,13 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, marked, pr
   const onError = async (e: SyntheticEvent<HTMLVideoElement>) => {
     const { error, currentTime } = e.currentTarget;
     stop();
-    const cut = error?.code === MediaError.MEDIA_ERR_NETWORK;
-    // A browser says the same of what it cannot play and of what never came: the server knows.
-    const found = !cut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
+    const found = await problemOf(spaceId, id, error);
     setFrom(Math.max(currentTime, FIRST_FRAME_S));
     onProblem(found);
   };
 
   if (problem === 'failed') return <LoadFailed onRetry={() => onProblem(null)} />;
-  if (problem === 'unplayable') {
-    return (
-      <Placeholder icon="videocam_off" role="alert">
-        <p>This browser cannot play this video. Download it to watch it in another app.</p>
-        <div className="mt-3"><DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${name}`} /></div>
-      </Placeholder>
-    );
-  }
+  if (problem === 'unplayable') return <Unplayable what="video" spaceId={spaceId} artifact={artifact} />;
   return (
     <div ref={stage} className={`relative overflow-hidden bg-surface-sunken [--video-ratio:calc(16/9)] ${sizeOf(shape, height > width)} ${className}`}>
       <video

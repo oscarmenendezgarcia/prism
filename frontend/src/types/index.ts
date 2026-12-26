@@ -246,6 +246,8 @@ export interface Task {
   resultCount?: number;
   /** The picture of a video among them, as it is now. */
   cover?: VideoPicture & { artifactId: string };
+  /** The wave of an audio among them, as it is now. */
+  wave?: ArtifactWave & { artifactId: string };
   createdAt: string;
   updatedAt: string;
   /** When a person or an agent last did something to it, or commented. */
@@ -259,6 +261,13 @@ export interface VideoPicture {
   seconds: number | null;
 }
 
+/** How loud a sound, or a video that has it, is all along. */
+export interface ArtifactWave {
+  seconds: number;
+  /** A byte for each part of it, from 0 to 255, in base64: fewer in a list or on a card than in its page. */
+  levels: string;
+}
+
 /** What a task says about the artifact it came from. */
 export interface ArtifactRef {
   id: string;
@@ -270,6 +279,8 @@ export interface ArtifactRef {
   version?: number;
   /** Of a video, once a browser has taken it. */
   picture?: VideoPicture | null;
+  /** Of a sound, or a video that has it, once a browser has heard it. */
+  wave?: ArtifactWave | null;
 }
 
 /** One version of a document. */
@@ -285,7 +296,7 @@ export interface ArtifactVersion {
 export type ArtifactLink = { taskId: string; as: 'source' | 'result' } | { replaces: string };
 
 /** How the viewer shows an artifact, from the end of its name. */
-export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'video' | 'download';
+export type ArtifactView = 'html' | 'markdown' | 'text' | 'image' | 'video' | 'audio' | 'download';
 
 /** A document of a space. It never changes. */
 export interface Artifact extends ArtifactRef {

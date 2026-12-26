@@ -6,6 +6,7 @@
 
 import { appendFilters } from '@/utils/issueFilters';
 import type { Frame } from '@/utils/videoFrame';
+import type { TakenWave } from '@/utils/wave';
 import type {
   Artifact,
   ArtifactDetail,
@@ -612,7 +613,7 @@ export const uploadArtifact = (
   request.send(file);
 });
 
-/** Where the bytes of an artifact are: for an <img>, a <video> or a download. Opened as a page, they are a download too. */
+/** Where the bytes of an artifact are: for an <img>, a <video>, an <audio> or a download. Opened as a page, they are a download too. */
 export const artifactContentUrl = (spaceId: string, id: string): string =>
   `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/content`;
 
@@ -624,6 +625,13 @@ export const artifactPictureUrl = (spaceId: string, id: string): string =>
 export const keepArtifactPicture = async (spaceId: string, id: string, { jpeg, seconds }: Frame): Promise<void> => {
   const query = seconds === null ? '' : `?seconds=${seconds}`;
   const res = await fetch(`${artifactPictureUrl(spaceId, id)}${query}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+};
+
+/** Give a sound, or a video that has it, its wave. One that has it already keeps it. */
+export const keepArtifactWave = async (spaceId: string, id: string, { levels, seconds }: TakenWave): Promise<void> => {
+  const url = `${API_BASE}/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(id)}/wave?seconds=${seconds}`;
+  const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: levels });
   if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
 };
 

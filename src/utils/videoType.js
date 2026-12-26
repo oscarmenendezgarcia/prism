@@ -16,23 +16,33 @@ const INDEX_BYTES = 4 * 1024 * 1024;
 /** Before its index, a file has a handful of boxes. */
 const BOXES_MAX = 64;
 
+/** Of a `hdlr` box, how far from its name it says what its track is: past its version and four more. */
+const HANDLER_AT = 12;
+
 /**
- * Whether an MP4 or QuickTime has its index (`moov`), whole, with a track of picture in it. One
- * that was cut short while recording or copying does not, and nothing can play it.
+ * What tracks an MP4 or QuickTime says it has in its index (`moov`): 'vide', 'soun'… None when the
+ * index is not whole: one that was cut short while recording or copying, and nothing can play.
+ *
+ * @returns {Set<string>}
  */
-function hasPicture(readAt, size) {
+function mp4Tracks(readAt, size) {
+  const tracks = new Set();
   let at = 0;
   for (let n = 0; n < BOXES_MAX && at + 16 <= size; n += 1) {
     const box = readAt(at, 16);
     const short = box.readUInt32BE(0);
     const length = short === 1 ? Number(box.readBigUInt64BE(8)) : short;
     if (box.toString('latin1', 4, 8) === 'moov') {
-      return at + length <= size && readAt(at, Math.min(length, INDEX_BYTES)).includes('vide');
+      const index = at + length <= size ? readAt(at, Math.min(length, INDEX_BYTES)) : Buffer.alloc(0);
+      for (let found = index.indexOf('hdlr'); found >= 0; found = index.indexOf('hdlr', found + 4)) {
+        tracks.add(index.toString('latin1', found + HANDLER_AT, found + HANDLER_AT + 4));
+      }
+      return tracks;
     }
-    if (length < 8) return false;
+    if (length < 8) return tracks;
     at += length;
   }
-  return false;
+  return tracks;
 }
 
 /**
@@ -46,8 +56,8 @@ function videoType(readAt, size) {
   if (head.readUInt32BE(0) === EBML) {
     return head.subarray(0, 64).includes(WEBM_DOCTYPE) && head.includes('V_') ? 'video/webm' : null;
   }
-  if (head.toString('latin1', 4, 8) !== 'ftyp' || !hasPicture(readAt, size)) return null;
+  if (head.toString('latin1', 4, 8) !== 'ftyp' || !mp4Tracks(readAt, size).has('vide')) return null;
   return head.toString('latin1', 8, 12) === 'qt  ' ? 'video/quicktime' : 'video/mp4';
 }
 
-module.exports = { videoType };
+module.exports = { mp4Tracks, videoType };

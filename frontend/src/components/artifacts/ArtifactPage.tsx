@@ -2,7 +2,8 @@
  * The page of an artifact: the document across the screen, and beside it the issues it is linked
  * to. On a phone the document takes the whole screen, and the issues are in a sheet that a bar at
  * the bottom opens. Its back button goes where it was opened from: the library, the board, or the
- * issue whose detail opened it. A video has another shape, with the same in it: VideoRoom.
+ * issue whose detail opened it. A video and an audio have another shape, with the same in it: VideoRoom
+ * and AudioRoom.
  *
  * While it is open, its issues, their progress and its versions follow what others do. The
  * document stays as it was opened: a new version is announced, and opened by whoever wants it.
@@ -15,6 +16,7 @@ import { ArtifactViewer } from '@/components/artifacts/ArtifactViewer';
 import { ArtifactLinks, linksSummary } from '@/components/artifacts/ArtifactLinks';
 import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
+import { AudioRoom } from '@/components/artifacts/AudioRoom';
 import { VideoRoom } from '@/components/artifacts/VideoRoom';
 import { ArtifactIconTile, ProgressBar, StatusDot } from '@/components/artifacts/ArtifactProgress';
 import { BottomSheet } from '@/components/shared/BottomSheet';
@@ -66,6 +68,7 @@ export function ArtifactPage(): React.ReactElement | null {
   const { data: shown, failed, gone, refresh } = usePolled(id && `${spaceId}/${id}`, (etag) => api.getArtifact(spaceId, id!, etag));
 
   const isVideo = shown?.view === 'video';
+  const isAudio = shown?.view === 'audio';
   // With room, the details of a video are beside it, and not in a sheet.
   const beside = useMediaQuery(WIDE_LAYOUT) && isVideo;
   // Deleted by someone, there is nothing for the sheet to show.
@@ -100,7 +103,7 @@ export function ArtifactPage(): React.ReactElement | null {
 
   useFocusTrap(container, open && !sheetOpen);
   // A note is written under its video: both fit in what the keyboard leaves.
-  useVisibleArea(container, open && isVideo);
+  useVisibleArea(container, open && (isVideo || isAudio));
 
   // Escape goes back, unless something on top of the page — a sheet, a modal — is the one to close.
   useEffect(() => {
@@ -157,7 +160,7 @@ export function ArtifactPage(): React.ReactElement | null {
   const newIssueButton = canEdit && shown && (
     <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={newIssue} data-testid="artifact-new-issue">
       <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">add</span>
-      New issue from this {isVideo ? 'video' : 'document'}
+      New issue from this {isVideo ? 'video' : isAudio ? 'audio' : 'document'}
     </Button>
   );
   const summary = shown && linksSummary(shown);
@@ -188,6 +191,19 @@ export function ArtifactPage(): React.ReactElement | null {
     </>
   );
 
+  /** What a video and an audio have alike. */
+  const room = shown && {
+    spaceId,
+    artifact: shown,
+    page: container,
+    wasOld: opened.old,
+    back,
+    actions,
+    links: <>{links}{newIssueButton && <div>{newIssueButton}</div>}</>,
+    onOpenVersion: openAnother,
+    onAnswered: refresh,
+  };
+
   return (
     <div
       ref={container}
@@ -199,23 +215,9 @@ export function ArtifactPage(): React.ReactElement | null {
       data-testid="artifact-page"
       className="fixed inset-x-0 top-in-sight h-[var(--visible-height,100%)] z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
     >
-      {isVideo ? (
-        <VideoRoom
-          // Its own: the dialog that deletes it, beside it, goes by the id.
-          key={`video-${shown.id}`}
-          spaceId={spaceId}
-          artifact={shown}
-          page={container}
-          beside={beside}
-          wasOld={opened.old}
-          back={back}
-          actions={actions}
-          links={<>{links}{newIssueButton && <div>{newIssueButton}</div>}</>}
-          detailsOpen={sheetAsked}
-          onDetails={setSheetAsked}
-          onOpenVersion={openAnother}
-          onAnswered={refresh}
-        />
+      {/* The key, their own: the dialog that deletes it, beside them, goes by the id. */}
+      {isAudio && room ? <AudioRoom key={`audio-${shown.id}`} {...room} /> : isVideo && room ? (
+        <VideoRoom key={`video-${shown.id}`} {...room} beside={beside} detailsOpen={sheetAsked} onDetails={setSheetAsked} />
       ) : (
         <>
           {/* ── Top bar ── */}

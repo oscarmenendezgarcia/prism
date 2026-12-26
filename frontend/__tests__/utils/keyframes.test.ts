@@ -1,7 +1,8 @@
 /** The frames for the strip of a video: found with its index alone, without reading the rest of it. */
 
 import { describe, expect, it } from 'vitest';
-import { keyFrames, type ReadBytes } from '../../src/utils/keyframes';
+import { keyFrames } from '../../src/utils/keyframes';
+import type { ReadBytes } from '../../src/utils/mp4';
 
 const u32 = (...values: number[]) => values.flatMap((v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
 const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0));

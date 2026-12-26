@@ -8,6 +8,7 @@
  *   GET    /spaces/:s/artifacts/:id/text     its words, by pages, for agents
  *   GET    /spaces/:s/artifacts/:id/picture  a frame of a video, to know it by in a list
  *   PUT    /spaces/:s/artifacts/:id/picture?seconds=   that frame, a JPEG a browser took: only when it has none
+ *   PUT    /spaces/:s/artifacts/:id/wave?seconds=   how loud a sound or a video is all along, as a browser heard it: only when it has none
  *   DELETE /spaces/:s/artifacts/:id          only if no task came from it, and what others uploaded, only an admin
  */
 
@@ -16,6 +17,7 @@
 const { pipeline } = require('stream/promises');
 const { DISK_FULL } = require('../services/artifacts');
 const { PICTURE_MAX_BYTES, PICTURE_MIME } = require('../services/artifactPictures');
+const { WAVE_LEVELS } = require('../services/artifactWaves');
 const { sendJSON, sendJSONWithETag, sendError, readActor, readMember, readWorker } = require('../utils/http');
 const { mayRequest } = require('../utils/permissions');
 
@@ -117,20 +119,27 @@ function sendPicture(req, res, artifacts, artifact) {
   return res.end(bytes);
 }
 
-async function keepPicture(req, res, artifacts, artifact, query) {
-  const tooLarge = () => sendError(res, 413, 'PAYLOAD_TOO_LARGE', `The picture of a video can be ${PICTURE_MAX_BYTES / 1024} KB at most.`);
-  if (Number(req.headers['content-length']) > PICTURE_MAX_BYTES) return tooLarge();
+/** What a browser says of a video or a sound, which the server cannot open. */
+const TOLD = {
+  picture: { maxBytes: PICTURE_MAX_BYTES, tooLarge: `The picture of a video can be ${PICTURE_MAX_BYTES / 1024} KB at most.`, keep: 'keepPicture' },
+  wave: { maxBytes: WAVE_LEVELS, tooLarge: `A wave has ${WAVE_LEVELS} levels, a byte each.`, keep: 'keepWave' },
+};
+
+async function keepTold(req, res, artifacts, artifact, query, part) {
+  const { maxBytes, keep } = TOLD[part];
+  const tooLarge = () => sendError(res, 413, 'PAYLOAD_TOO_LARGE', TOLD[part].tooLarge);
+  if (Number(req.headers['content-length']) > maxBytes) return tooLarge();
   const chunks = [];
   let size = 0;
   for await (const chunk of arriving(req)) {
     size += chunk.length;
-    if (size > PICTURE_MAX_BYTES) return tooLarge();
+    if (size > maxBytes) return tooLarge();
     chunks.push(chunk);
   }
   if (req.stillAllowed && !req.stillAllowed()) return sendError(res, 403, 'FORBIDDEN', 'Your access changed while this was on its way.');
   // It may have been deleted while this arrived.
   if (!artifacts.get(artifact.spaceId, artifact.id)) return sendError(res, 404, 'ARTIFACT_NOT_FOUND', `Artifact '${artifact.id}' not found`);
-  const result = artifacts.keepPicture(artifact, { bytes: Buffer.concat(chunks), seconds: query.has('seconds') ? Number(query.get('seconds')) : null, createdBy: readActor(req) });
+  const result = artifacts[keep](artifact, { bytes: Buffer.concat(chunks), seconds: query.has('seconds') ? Number(query.get('seconds')) : null, createdBy: readActor(req) });
   if (result.error) return sendFailure(res, result.error);
   return sendJSON(res, result.created ? 201 : 200, artifacts.get(artifact.spaceId, artifact.id));
 }
@@ -178,7 +187,7 @@ function deletable(req, artifacts, spaceId) {
  * @param {object} store
  * @param {string} spaceId
  * @param {string|undefined} id
- * @param {string|undefined} part - 'content', 'text' or 'picture'
+ * @param {string|undefined} part - 'content', 'text', 'picture' or 'wave'
  */
 async function handleArtifacts(req, res, store, spaceId, id, part) {
   const { method } = req;
@@ -232,7 +241,12 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (part === 'picture') {
     if (method === 'GET') return sendPicture(req, res, artifacts, artifact);
-    if (method === 'PUT') return receiving(req, res, () => keepPicture(req, res, artifacts, artifact, query));
+    if (method === 'PUT') return receiving(req, res, () => keepTold(req, res, artifacts, artifact, query, part));
+    return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
+  }
+
+  if (part === 'wave') {
+    if (method === 'PUT') return receiving(req, res, () => keepTold(req, res, artifacts, artifact, query, part));
     return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
   }
 
@@ -240,7 +254,7 @@ async function handleArtifacts(req, res, store, spaceId, id, part) {
 
   if (method === 'GET') {
     return sendJSONWithETag(req, res, {
-      ...artifact, versions: artifacts.versionsOf(artifact), cards: artifacts.cardsFrom(artifact), producer: artifacts.producerOf(spaceId, artifact),
+      ...artifact, wave: artifacts.readWave(artifact), versions: artifacts.versionsOf(artifact), cards: artifacts.cardsFrom(artifact), producer: artifacts.producerOf(spaceId, artifact),
       canDelete: deletable(req, artifacts, spaceId)(artifact),
     });
   }

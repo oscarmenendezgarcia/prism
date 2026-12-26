@@ -97,8 +97,8 @@ export function ArtifactsView() {
 
   const artifacts = shown?.artifacts ?? [];
   const someToDelete = artifacts.some((a) => a.canDelete);
-  // Where there are videos every icon takes the room of a picture, so that the names stay in line.
-  const tile = artifacts.some((a) => a.view === 'video') ? ROW_STILL : undefined;
+  // Where there are videos or audio every icon takes the room of a picture, so that the names stay in line.
+  const tile = artifacts.some((a) => a.view === 'video' || a.view === 'audio') ? ROW_STILL : undefined;
   const visible = artifacts.filter(FILTERS.find((f) => f.id === filter)!.matches);
   useKeepPlace(root, visible.map((a) => a.id).join(','));
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });

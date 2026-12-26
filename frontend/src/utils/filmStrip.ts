@@ -3,7 +3,8 @@
  */
 
 import { openUnseen, draw, next } from '@/utils/videoFrame';
-import { FRAME_SECONDS, keyFrames, type ReadBytes } from '@/utils/keyframes';
+import { FRAME_SECONDS, keyFrames } from '@/utils/keyframes';
+import { readerOf } from '@/utils/readBytes';
 
 export interface StripFrame {
   /** In seconds, in its video. */
@@ -15,16 +16,6 @@ export interface StripFrame {
 const HEIGHT = 112;
 /** A slow phone still has the rest of the page meanwhile. */
 const PATIENCE_MS = 20_000;
-
-/** Some bytes of a file on the server; all of it is not what was asked for. */
-const readerOf = (url: string, signal: AbortSignal): ReadBytes => async (from, to) => {
-  const res = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1}` }, signal });
-  if (res.status !== 206) {
-    await res.body?.cancel();
-    throw new Error(`Asked for a part of a video, and got ${res.status}`);
-  }
-  return res.arrayBuffer();
-};
 
 /**
  * @param most - How many, at most.

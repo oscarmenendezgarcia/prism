@@ -27,6 +27,7 @@ import { HarnessMark } from '@/components/shared/WorkerChip';
 import { KNOWN_HARNESSES, harnessNamed } from '@/utils/harnessList';
 import { WorkerLine } from '@/components/board/WorkerLine';
 import { WaitNote } from '@/components/board/WaitNote';
+import { WaveStill } from '@/components/artifacts/Wave';
 import { VideoStill } from '@/components/artifacts/VideoStill';
 import { workerView } from '@/utils/workers';
 import { isYours } from '@/utils/waits';
@@ -234,6 +235,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         {task.cover && (
           <VideoStill spaceId={activeSpaceId} artifactId={task.cover.artifactId} picture={task.cover} className="-mx-card-x -mt-card-y mb-3.5 w-[calc(100%+2*var(--spacing-card-x))] aspect-video rounded-t-card" />
         )}
+        {!task.cover && task.wave && <WaveStill levels={task.wave.levels} seconds={task.wave.seconds} className="-mx-card-x -mt-card-y mb-3.5 h-[76px] px-card-x py-4 rounded-t-card" />}
 
         {/* Drag handle — visible on hover only, in the left padding of the card.
             ADR-1 (touch-reorder): coarse-pointer affordance removed — the

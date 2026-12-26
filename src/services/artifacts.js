@@ -14,6 +14,8 @@ const fs = require('fs');
 const path = require('path');
 const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifactBytes');
 const { PICTURES_SQL, createArtifactPictures, pictureColumns, pictureOf } = require('./artifactPictures');
+const { WAVES_SQL, createArtifactWaves, waveColumns, waveOf } = require('./artifactWaves');
+const { audioType } = require('../utils/audioType');
 const { videoType } = require('../utils/videoType');
 const { waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 
@@ -32,15 +34,17 @@ const KEYS_SAID = 10;
 /**
  * A video is a screen recording or a short clip: 200 MB are 90 seconds of 1080p as an iPhone
  * records it, or two minutes at the 12 Mb/s of one made to be published.
+ * Of sound, they are three hours and a half of MP3 at 128 kb/s, or 18 minutes of WAV.
  */
-const VIDEO_MAX_BYTES = 200 * MB;
+const MEDIA_MAX_BYTES = 200 * MB;
 /** The same file with another label, and phones mix up their names: it is served as what it is. */
 const MP4_OR_MOV = ['video/mp4', 'video/quicktime'];
 
 /**
  * What may be uploaded, by the end of its name: the type it is served as, and how the viewer
  * shows it. The name decides, never what the client says the type is. `maxBytes`, when it is not
- * what fits in a row; `holds`, for what is looked into: the types its bytes may turn out to be.
+ * what fits in a row; `holds`, for what is looked into, by its view: the types its bytes may turn
+ * out to be.
  */
 const TYPES = {
   html:     { mime: 'text/html',        view: 'html' },
@@ -57,9 +61,18 @@ const TYPES = {
   gif:      { mime: 'image/gif',        view: 'image' },
   webp:     { mime: 'image/webp',       view: 'image' },
   pdf:      { mime: 'application/pdf',  view: 'download' },
-  mp4:      { mime: 'video/mp4',        view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: MP4_OR_MOV },
-  mov:      { mime: 'video/quicktime',  view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: MP4_OR_MOV },
-  webm:     { mime: 'video/webm',       view: 'video', maxBytes: VIDEO_MAX_BYTES, holds: ['video/webm'] },
+  mp4:      { mime: 'video/mp4',        view: 'video', maxBytes: MEDIA_MAX_BYTES, holds: MP4_OR_MOV },
+  mov:      { mime: 'video/quicktime',  view: 'video', maxBytes: MEDIA_MAX_BYTES, holds: MP4_OR_MOV },
+  webm:     { mime: 'video/webm',       view: 'video', maxBytes: MEDIA_MAX_BYTES, holds: ['video/webm'] },
+  mp3:      { mime: 'audio/mpeg',       view: 'audio', maxBytes: MEDIA_MAX_BYTES, holds: ['audio/mpeg'] },
+  m4a:      { mime: 'audio/mp4',        view: 'audio', maxBytes: MEDIA_MAX_BYTES, holds: ['audio/mp4'] },
+  wav:      { mime: 'audio/wav',        view: 'audio', maxBytes: MEDIA_MAX_BYTES, holds: ['audio/wav'] },
+};
+
+/** How the bytes of a view are looked into, and what is said of those that are not what they say. */
+const LOOKS = {
+  video: { typeOf: videoType, refusal: 'is not a whole video of the kind its name says. Prism keeps .mp4, .mov and .webm.' },
+  audio: { typeOf: audioType, refusal: 'is not an audio of the kind its name says. Prism keeps .mp3, .m4a and .wav.' },
 };
 
 const EXTENSIONS = Object.keys(TYPES);
@@ -123,6 +136,7 @@ function addArtifactSchema(db) {
   db.exec(ARTIFACTS_SQL);
   db.exec(PIECES_SQL);
   db.exec(PICTURES_SQL);
+  db.exec(WAVES_SQL);
   const has = (table, column) => db.pragma(`table_info(${table})`).some((c) => c.name === column);
   if (!has('tasks', 'source_artifact_id')) db.exec('ALTER TABLE tasks ADD COLUMN source_artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source ON tasks(source_artifact_id) WHERE source_artifact_id IS NOT NULL');
@@ -137,12 +151,13 @@ function addArtifactSchema(db) {
 const joinNewest = (newest, artifact) => `LEFT JOIN artifacts ${newest} ON ${newest}.doc_id = ${artifact}.doc_id AND ${newest}.version > ${artifact}.version
   AND ${newest}.version = (SELECT MAX(version) FROM artifacts WHERE doc_id = ${artifact}.doc_id)`;
 
-/** An artifact without its bytes, and the version that replaced it, each with what is said of its picture. */
+/** An artifact without its bytes, and the version that replaced it, each with what is said of its picture and its wave. */
 const SELECT_META = `SELECT a.id, a.space_id, a.name, a.mime, a.size, a.sha256, a.created_by, a.created_at, a.task_id, a.doc_id, a.version,
   n.id AS n_id, n.name AS n_name, n.mime AS n_mime, n.size AS n_size, n.version AS n_version, n.created_by AS n_created_by, n.created_at AS n_created_at,
-  ${pictureColumns('ap')}, ${pictureColumns('np')}
+  ${pictureColumns('ap')}, ${pictureColumns('np')}, ${waveColumns('aw')}
   FROM artifacts a ${joinNewest('n', 'a')}
-  LEFT JOIN artifact_pictures ap ON ap.artifact_id = a.id LEFT JOIN artifact_pictures np ON np.artifact_id = n.id`;
+  LEFT JOIN artifact_pictures ap ON ap.artifact_id = a.id LEFT JOIN artifact_pictures np ON np.artifact_id = n.id
+  LEFT JOIN artifact_waves aw ON aw.artifact_id = a.id`;
 
 /** Of what a task produced, only the last version it made of each document. */
 const LAST_OF_ITS_TASK = 'NOT EXISTS (SELECT 1 FROM artifacts later WHERE later.doc_id = a.doc_id AND later.task_id = a.task_id AND later.version > a.version)';
@@ -152,7 +167,7 @@ function rowToArtifact(row) {
   return {
     id: row.id, spaceId: row.space_id, name: row.name, mime: row.mime, size: row.size, sha256: row.sha256,
     view: typeOfName(row.name)?.view ?? 'download', createdBy: row.created_by, createdAt: row.created_at,
-    resultOf: row.task_id ?? null, documentId: row.doc_id, version: row.version, picture: pictureOf(row, 'ap'),
+    resultOf: row.task_id ?? null, documentId: row.doc_id, version: row.version, picture: pictureOf(row, 'ap'), wave: waveOf(row, 'aw'),
     replacedBy: row.n_id == null ? null : {
       id: row.n_id, name: row.n_name, mime: row.n_mime, size: row.n_size, version: row.n_version,
       createdBy: row.n_created_by, createdAt: row.n_created_at, picture: pictureOf(row, 'np'),
@@ -228,6 +243,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
 
   const bytes = createArtifactBytes(db);
   const pictures = createArtifactPictures(db);
+  const waves = createArtifactWaves(db);
   /** The uploads on their way: what they weigh is taken already, so that several at once fit too. */
   const arriving = new Set();
 
@@ -309,10 +325,9 @@ function createArtifacts({ db, getTask, recordHistory }) {
   function add(upload, { createdBy, taskId, as, replaces, actorMeta }) {
     const { spaceId, name, type, size, incoming } = upload;
     if (size === 0) return fail('VALIDATION_ERROR', 'The file is empty.');
-    const mime = type.holds ? videoType(incoming.readAt, size) : type.mime;
-    if (type.holds && !type.holds.includes(mime)) {
-      return fail('UNSUPPORTED_TYPE', `'${name}' is not a whole video of the kind its name says. Prism keeps .mp4, .mov and .webm.`);
-    }
+    const look = LOOKS[type.view];
+    const mime = look ? look.typeOf(incoming.readAt, size) : type.mime;
+    if (look && !type.holds.includes(mime)) return fail('UNSUPPORTED_TYPE', `'${name}' ${look.refusal}`);
     if (taskId && !['source', 'result'].includes(as)) return fail('VALIDATION_ERROR', "With a task, say how it relates to it: as 'source' or 'result'.");
     if (as && !taskId) return fail('VALIDATION_ERROR', `To link it as ${as}, say which task.`);
 
@@ -528,6 +543,9 @@ function createArtifacts({ db, getTask, recordHistory }) {
   /** Keep the picture of a video that has none, if the disk has room for it. */
   const keepPicture = (artifact, input) => (diskTakes(input.bytes.length) ? pictures.keep(artifact, input) : DISK_FULL);
 
+  /** Keep the wave of a sound or a video that has none, if the disk has room for it. */
+  const keepWave = (artifact, input) => (diskTakes(input.bytes.length) ? waves.keep(artifact, input) : DISK_FULL);
+
   /** The documents of a space that someone else than `name` uploaded, or added a version to. */
   const uploadedByOthers = (spaceId, name) => new Set(stmts.uploadedByOthers.all(spaceId, name));
 
@@ -555,6 +573,8 @@ function createArtifacts({ db, getTask, recordHistory }) {
     dropUnfinished: bytes.dropUnfinished,
     keepPicture,
     readPicture: pictures.read,
+    keepWave,
+    readWave: waves.read,
     usage: (spaceId) => ({ used: stmts.used.get(spaceId).used, quota: spaceQuotaBytes() }),
   };
 }

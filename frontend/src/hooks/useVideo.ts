@@ -1,5 +1,5 @@
 /**
- * What a <video> is doing, for controls of our own: read again from the element on each of its
+ * What a <video>, or an <audio>, is doing, for controls of our own: read again from the element on each of its
  * events, so that what moves it from outside (a headset, the full screen of an iPhone) shows too.
  */
 
@@ -28,8 +28,9 @@ const START: VideoState = { width: 0, height: 0, duration: null, second: 0, play
 function stateOf(video: HTMLVideoElement): VideoState {
   const playing = !video.paused && !video.ended;
   return {
-    width: video.videoWidth,
-    height: video.videoHeight,
+    // A sound has none.
+    width: video.videoWidth || 0,
+    height: video.videoHeight || 0,
     duration: Number.isFinite(video.duration) ? video.duration : null,
     second: Math.floor(video.currentTime),
     playing,

@@ -77,7 +77,7 @@ export function ReviewNotes({ title, review: { issue, wait, all, notes, writing,
         </p>
       )}
       {field}
-      {wait && all.length === 0 && !writing && removed.length === 0 && <p className="text-[13px] text-text-tertiary">Stop the video where something has to change, and write it there.</p>}
+      {wait && all.length === 0 && !writing && removed.length === 0 && <p className="text-[13px] text-text-tertiary">Stop where something has to change, and write it there.</p>}
       {elsewhere.map(({ artifactId: id, name, version }) => (
         <button key={id} type="button" onClick={() => onOpenVideo(id)} data-testid="notes-elsewhere" className={`flex items-center gap-2 -mx-2.5 px-2.5 min-h-9 pointer-coarse:min-h-11 rounded-[12px] text-left text-[13px] text-text-secondary hover:bg-surface-variant ${FOCUS}`}>
           <span className="min-w-0 flex-1 truncate">{countNotes(all.filter((note) => note.artifactId === id).length)} on {artifactDisplayName(name)}, version {version}</span>
