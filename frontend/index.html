@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Prism</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='16' y='24' font-size='22' text-anchor='middle' fill='%235746E0'%3E%E2%97%86%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='50' fill='%235746E0'/%3E%3Crect x='45' y='45' width='90' height='90' rx='28.44' fill='%23FAF9F6'/%3E%3C/svg%3E" />
+  <!-- In public/, so that it keeps its name: iOS asks for it by its address. -->
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <!-- ADR-003 §4A.4: FOIT prevention — set html.dark class synchronously before any CSS or React loads.
        Reads localStorage('prism-theme'). Light is the default («B · Papel»); 'system' follows prefers-color-scheme.
        Wrapped in try/catch: some mobile/privacy browsers throw on localStorage access. -->
