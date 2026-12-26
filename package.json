@@ -33,6 +33,7 @@
     "claude-code",
     "local-first"
   ],
+  "homepage": "https://oscarmenendezgarcia.github.io/prism/",
   "license": "MIT",
   "repository": {
     "type": "git",
