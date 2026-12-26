@@ -36,21 +36,6 @@ function Step({ n, icon, title, body, className = '' }: StepProps) {
   );
 }
 
-const STEPS: StepProps[] = [
-  {
-    n: 2,
-    icon: 'add_task',
-    title: 'Add an issue',
-    body: 'Say what you want built, fixed or found out.',
-  },
-  {
-    n: 3,
-    icon: 'smart_toy',
-    title: 'Connect an agent',
-    body: 'Settings, in the account menu, has the steps. Then ask your agent to take the issue.',
-  },
-];
-
 export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
   const canEdit = useCanEdit();
   const isAdmin = useIsAdmin();
@@ -63,6 +48,30 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
       </section>
     );
   }
+
+  const steps: StepProps[] = [
+    {
+      n: 1,
+      icon: 'dashboard',
+      title: 'Choose a space',
+      body: `A board for each project or team. Use this one, or ${isAdmin ? 'make another with the + button' : 'open another from its name above'}.`,
+      className: '[animation-delay:120ms]',
+    },
+    {
+      n: 2,
+      icon: 'add_task',
+      title: 'Add an issue',
+      body: 'Say what you want built, fixed or found out.',
+      className: '[animation-delay:190ms]',
+    },
+    {
+      n: 3,
+      icon: 'smart_toy',
+      title: 'Connect an agent',
+      body: 'Settings, in the account menu, has the steps. Then ask your agent to take the issue.',
+      className: '[animation-delay:260ms]',
+    },
+  ];
 
   return (
     <section
@@ -101,15 +110,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
 
         {/* Right — steps */}
         <ol className="flex flex-col gap-0">
-          <Step
-            n={1}
-            icon="dashboard"
-            title="Choose a space"
-            body={isAdmin ? 'A board for each project or team. Use this one, or make another with the + button.' : 'A board for each project or team. Use this one, or open another at the top.'}
-            className="[animation-delay:120ms]"
-          />
-          <Step {...STEPS[0]} className="[animation-delay:190ms]" />
-          <Step {...STEPS[1]} className="[animation-delay:260ms]" />
+          {steps.map((step) => <Step key={step.n} {...step} />)}
         </ol>
 
       </div>

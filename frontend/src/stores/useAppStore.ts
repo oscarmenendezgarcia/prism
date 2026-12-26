@@ -73,7 +73,8 @@ interface AppState {
   spaces: Space[];
   activeSpaceId: string;
   setActiveSpace: (id: string) => void;
-  loadSpaces: () => Promise<void>;
+  /** @param options.linked - The space on screen is the one of a link, not where Prism starts. */
+  loadSpaces: (options?: { linked?: boolean }) => Promise<void>;
   createSpace: (name: string, workingDirectory?: string, key?: string) => Promise<void>;
   renameSpace: (id: string, name: string, workingDirectory?: string, key?: string) => Promise<void>;
   deleteSpace: (id: string) => Promise<void>;
@@ -332,11 +333,10 @@ function applyToComments(taskId: string, change: (comments: Comment[]) => Commen
 /** Where whoever has not chosen a space yet starts: one with issues, not an empty board beside a full one. */
 async function firstWithIssues(spaces: Space[]): Promise<Space | undefined> {
   if (spaces.length < 2) return undefined;
-  for (const space of [...spaces].sort((a, b) => Number(b.id === 'default') - Number(a.id === 'default'))) {
-    const totals = await api.getColumnTotals(space.id);
-    if (Object.values(totals).some((count) => count > 0)) return space;
-  }
-  return undefined;
+  const haveIssues = await Promise.all(spaces.map(({ id }) =>
+    api.getColumnTotals(id).then((totals) => Object.values(totals).some((count) => count > 0), () => false)));
+  const withIssues = spaces.filter((_, i) => haveIssues[i]);
+  return withIssues.find((s) => s.id === 'default') ?? withIssues[0];
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -359,19 +359,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  loadSpaces: async () => {
+  loadSpaces: async ({ linked = false } = {}) => {
     try {
       const spaces = await api.getSpaces();
       const { activeSpaceId, setActiveSpace, loadBoard } = get();
+      const hasChosenNone = () => get().activeSpaceId === 'default' && safeStorage.getItem(ACTIVE_SPACE_KEY) === null;
 
       // Guard: stored activeSpaceId might refer to a deleted space.
       const exists = spaces.some((s) => s.id === activeSpaceId);
       if (!exists && spaces.length > 0) {
         const fallback = spaces.find((s) => s.id === 'default') || spaces[0];
         setActiveSpace(fallback.id);
-      } else if (activeSpaceId === 'default' && safeStorage.getItem(ACTIVE_SPACE_KEY) === null) {
-        const busy = await firstWithIssues(spaces);
-        if (busy) setActiveSpace(busy.id);
+      } else if (!linked && hasChosenNone()) {
+        const start = await firstWithIssues(spaces);
+        // Unless they chose one meanwhile.
+        if (start && hasChosenNone()) setActiveSpace(start.id);
       }
 
       set({ spaces });
@@ -540,7 +542,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ spaces: await api.getSpaces() });
       }
     } catch (err) {
-      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load the issues: ${(err as Error).message}`, 'error');
+      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load issues: ${(err as Error).message}`, 'error');
     }
   },
 

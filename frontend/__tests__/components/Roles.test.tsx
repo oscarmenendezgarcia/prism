@@ -82,7 +82,7 @@ describe('the tabs of spaces', () => {
   it('offer options to an admin only', () => {
     signIn('member');
     const { unmount } = render(<SpaceTabs />);
-    expect(screen.queryByRole('button', { name: /^Options of / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Options for / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /create new space/i })).not.toBeInTheDocument();
     unmount();
     signIn('admin');

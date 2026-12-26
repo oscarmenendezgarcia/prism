@@ -382,7 +382,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
                   aria-label={`From ${artifactDisplayName(source.name)}`}
                   data-testid="card-source"
                   // The first to give way, down to its icon: its whole name is one click away.
-                  className={`${FOOTER_LINK} gap-[3px] shrink-[99] min-w-3.5`}
+                  className={`${FOOTER_LINK} gap-[3px] shrink-[99] min-w-3.5 pointer-coarse:min-w-6`}
                 >
                   <span className="material-symbols-outlined text-sm leading-none flex-shrink-0 text-text-tertiary" aria-hidden="true">description</span>
                   <span className="truncate">{artifactDisplayName(source.name)}</span>
