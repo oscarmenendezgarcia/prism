@@ -1,0 +1,33 @@
+/**
+ * What someone wrote, on the way out of where they wrote it.
+ *
+ * What is sent with a button would be lost. The form that holds it says so with `data-unsent`, and nothing
+ * that closes it (its X, Escape, a click outside, the browser's Back) does before asking.
+ */
+
+import { useAppStore } from '@/stores/useAppStore';
+
+/** For the form: whether what it holds would be lost. */
+export const unsent = (isLost: boolean) => ({ 'data-unsent': isLost || undefined });
+
+export const hasUnsent = (root: ParentNode | null): boolean => root?.querySelector('[data-unsent]') != null;
+
+const savers = new Set<() => void>();
+
+/** For what is saved on leaving its field: `save` runs before Back closes it. @returns How to stop. */
+export function savesOnLeaving(save: () => void): () => void {
+  savers.add(save);
+  return () => { savers.delete(save); };
+}
+
+export function saveWritten(): void {
+  savers.forEach((save) => save());
+  // Whatever field had focus, as clicking outside does.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+/** Closes something, or asks first. */
+export function closeAsking(root: ParentNode | null, close: () => void): void {
+  if (hasUnsent(root)) useAppStore.getState().askDiscard(close);
+  else close();
+}

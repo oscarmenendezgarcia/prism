@@ -10,6 +10,7 @@ import { useCanEdit } from '@/stores/useAuthStore';
 import { parentIssueOf, statusDotClass } from '@/utils/issues';
 import type { Task } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
+import { unsent } from '@/utils/unsent';
 
 /** How many of them show, and how many more each "Show more" brings: an epic can have thousands. */
 const CHILDREN_STEP = 200;
@@ -129,6 +130,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
             type="text"
             autoFocus
             data-escape-local
+            {...unsent(title.trim() !== '')}
             value={title}
             maxLength={200}
             disabled={saving}

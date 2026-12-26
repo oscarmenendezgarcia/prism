@@ -15,6 +15,7 @@ import type { Invite, Role, User } from '@/types';
 import { getGradient, getInitials } from '@/utils/avatar';
 import { copyText } from '@/utils/clipboard';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import { unsent } from '@/utils/unsent';
 
 const ROLES: { id: Role; label: string }[] = [
   { id: 'admin', label: 'Admin' },
@@ -111,6 +112,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
         {link && <LinkBox {...link} onDismiss={() => { setLink(null); focusList(); }} />}
 
         <form
+          {...unsent(email !== '')}
           className="flex flex-wrap items-center gap-2 mb-4"
           onSubmit={(e) => { e.preventDefault(); void invite(email, role); }}
         >

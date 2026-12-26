@@ -5,6 +5,7 @@
 import { useId, useState } from 'react';
 import { Button } from '@/components/shared/Button';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
+import { unsent } from '@/utils/unsent';
 
 const TEXT_MAX = 5000;
 
@@ -29,7 +30,7 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onCancel, 
   const [text, setText] = useState(draft);
   const fieldId = useId();
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
+    <form {...unsent(text.trim() !== '')} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
       <label htmlFor={fieldId} className="flex flex-col gap-1.5 text-xs font-semibold">
         {label}
         <textarea

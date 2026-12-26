@@ -49,6 +49,7 @@ import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 import * as api from '@/api/client';
 import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
+import { closeAsking, savesOnLeaving } from '@/utils/unsent';
 import { openQuestions } from '@/utils/waits';
 
 // ---------------------------------------------------------------------------
@@ -395,13 +396,18 @@ export function TaskDetailPanel(): React.ReactElement | null {
   }, [resumedEdit, detailTask?.id]);
 
   // Closing saves what was left unsaved, wherever the focus is: a failed save, say.
-  const closePanel = useCallback(() => {
+  const saveText = useCallback(() => {
     const active = document.activeElement;
     if (active === titleInputRef.current || active === descTextareaRef.current) (active as HTMLElement).blur();
     else {
       handleTitleBlur();
       handleSaveDescription();
     }
+  }, [handleTitleBlur, handleSaveDescription]);
+  useEffect(() => (isOpen ? savesOnLeaving(saveText) : undefined), [isOpen, saveText]);
+
+  const closePanel = useCallback(() => {
+    saveText();
     if (closingRef.current) return;
     const closingId = useAppStore.getState().detailTask?.id;
     // Without a re-render: the panel has nothing left to do but leave.
@@ -429,13 +435,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
         backdropExit?.cancel();
       }
     });
-  }, [closeDetailPanel, handleTitleBlur, handleSaveDescription]);
+  }, [closeDetailPanel, saveText]);
 
-  closePanelRef.current = () => {
+  const leavePanel = () => closeAsking(document, closePanel);
+  closePanelRef.current = () => closeAsking(document, () => {
     closePanel();
     // Whatever field had focus, leaving saves what it holds, as clicking outside does.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  };
+  });
 
   // Comment handlers — delegate to the store so the board badge refreshes.
   const handleCommentCreated = useCallback(
@@ -846,7 +853,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
   const closeButton = (
     <button
-      onClick={closePanel}
+      onClick={leavePanel}
       aria-label="Close issue detail"
       className="w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
     >
@@ -863,7 +870,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
   return (
     <>
       {/* Backdrop */}
-      <div ref={backdropRef} className="fixed inset-0 z-[105] bg-scrim animate-backdrop-in" aria-hidden="true" onClick={closePanel} />
+      <div ref={backdropRef} className="fixed inset-0 z-[105] bg-scrim animate-backdrop-in" aria-hidden="true" onClick={leavePanel} />
 
       {/* Centers it in what is in sight: between the browser's bars, and above the phone's keyboard. */}
       <div ref={frameRef} className="fixed inset-x-0 top-in-sight h-[var(--visible-height,100%)] z-[110] flex items-center justify-center px-4 pointer-events-none">

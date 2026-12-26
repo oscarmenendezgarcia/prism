@@ -27,6 +27,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
 import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
+import { closeAsking } from '@/utils/unsent';
 import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
 /** What the back button says. */
@@ -105,7 +106,7 @@ export function ArtifactPage(): React.ReactElement | null {
       // Of a field that has its own use for it, or of the full screen of a video.
       if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]') || document.fullscreenElement) return;
       if (isUnderDialog(container.current)) return;
-      useAppStore.getState().closeArtifact();
+      closeAsking(document, useAppStore.getState().closeArtifact);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -161,7 +162,7 @@ export function ArtifactPage(): React.ReactElement | null {
   const back = (
     <button
       type="button"
-      onClick={closeArtifact}
+      onClick={() => closeAsking(document, closeArtifact)}
       data-testid="artifact-back"
       className={`${BAR_BUTTON} px-3 ${BAR_BUTTON_QUIET}`}
     >

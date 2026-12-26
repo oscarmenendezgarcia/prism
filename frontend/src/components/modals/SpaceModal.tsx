@@ -11,6 +11,7 @@ import type { ApiError } from '@/api/client';
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
+import { unsent } from '@/utils/unsent';
 
 const SPACE_NAME_MAX    = 100;
 const TITLE_ID          = 'space-modal-title';
@@ -149,6 +150,9 @@ export function SpaceModal() {
     }
   }
 
+  const isChanged = name !== (space?.name ?? '') || workingDirectory !== (space?.workingDirectory ?? '') || key !== (space?.key ?? '')
+    || rows.map((r) => r.name).join() !== toStatusRows(space?.statuses).map((r) => r.name).join();
+
   return (
     <Modal open={isOpen} onClose={closeModal} labelId={TITLE_ID}>
       <ModalHeader onClose={closeModal}>
@@ -164,7 +168,7 @@ export function SpaceModal() {
             : 'Change the settings of this space.'}
         </p>
 
-        <div>
+        <div {...unsent(isChanged)}>
           <label htmlFor="space-name-input" className="block text-sm font-medium text-text-primary mb-1.5">
             Space name
           </label>

@@ -12,6 +12,7 @@ import { useCanEdit } from '@/stores/useAuthStore';
 import { useDismiss } from '@/hooks/useDismiss';
 import { cleanFilters, hasFilters } from '@/utils/issueFilters';
 import { BAR_BUTTON, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_ICON, BAR_PANEL } from '@/components/shared/barButton';
+import { unsent } from '@/utils/unsent';
 
 const NAME_MAX = 80;
 
@@ -43,6 +44,7 @@ function SaveDialog({ title, initialName, initialShared, showShared, busy, error
     <Modal open onClose={onClose} labelId={labelId} maxWidth="max-w-sm">
       <div className="px-4 pt-4"><ModalTitle id={labelId}>{title}</ModalTitle></div>
       <form
+        {...unsent(name !== initialName)}
         className="flex flex-col gap-3 p-4"
         onSubmit={(e) => {
           e.preventDefault();

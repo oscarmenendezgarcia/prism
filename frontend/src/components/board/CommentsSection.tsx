@@ -22,6 +22,7 @@ import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { getGradient } from '@/utils/avatar';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
 import { keepFieldFocus } from '@/utils/touch';
+import { unsent } from '@/utils/unsent';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -124,7 +125,7 @@ function AddCommentForm({ onSubmit, disabled }: AddCommentFormProps) {
 
   return (
     // «B · Papel»: a sheet of 40px with a hairline, and nothing beside it.
-    <div className="flex flex-col gap-2 pt-3" data-testid="add-comment-form">
+    <div className="flex flex-col gap-2 pt-3" data-testid="add-comment-form" {...unsent(text.trim() !== '')}>
     {/* The label carries the thumb's zone on the phone, and a tap on it focuses the field. */}
     <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
       <textarea
