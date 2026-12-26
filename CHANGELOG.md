@@ -204,9 +204,10 @@ convert it. Its own databases, also in `prism.db`, go on opening with everything
   it in. An issue in review no longer goes back either when its agent goes quiet. (PB-39)
 - **The MCP server says the right version.** `serverInfo.version` comes from the package, not
   a number written in the code (it said 2.3.0 in 2.0.0-beta.1). (PB-12)
-- **The npm package carries its documentation.** `README.md` and `mcp/README.md` linked to `docs/` and to
-  the changelog, the security policy and the contributing guide, and none of them was in it. The pictures
-  stay in the repository. `repository.url` is the address npm asks for. (PB-13, PB-16)
+- **The npm package carries its documentation.** `README.md` and `mcp/README.md` linked to `docs/`, the
+  changelog, the security policy and the contributing guide, and none of those files was in the package.
+  The pictures stay out, as npm shows the README with those of the repository. (PB-13)
+- **Publishing no longer makes npm correct `repository.url`**: it is written as npm wants it. (PB-16)
 
 ### Removed
 - **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`, and the script that
