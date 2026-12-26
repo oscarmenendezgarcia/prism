@@ -71,6 +71,21 @@ export function setForbiddenHandler(handler: () => void): void {
 }
 
 /**
+ * What Prism answered. When it did not (it is stopped, there is no network, or a proxy answered for it
+ * with a page of its own), an error that says so, instead of the browser's «Failed to fetch».
+ */
+async function answerOf(path: string, options: RequestInit, onResponse?: (res: Response) => void): Promise<{ res: Response; data: unknown }> {
+  try {
+    const res = await fetch(`${API_BASE}${path}`, options);
+    onResponse?.(res);
+    return { res, data: res.status === 204 || res.status === 304 ? null : await res.json() };
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new Error('Prism could not be reached.', { cause: err });
+  }
+}
+
+/**
  * Generic fetch wrapper with typed response and error handling.
  * Throws an ApiError with status + code from the response body on HTTP errors.
  * Returns null for 204 No Content and 304 Not Modified responses.
@@ -86,18 +101,12 @@ export async function apiFetch<T>(
     'Content-Type': 'application/json',
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const { res, data } = await answerOf(path, {
     ...options,
     headers: { ...defaultHeaders, ...(options.headers as Record<string, string> || {}) },
-  });
+  }, onResponse);
 
-  onResponse?.(res);
-
-  if (res.status === 204 || res.status === 304) return null as unknown as T;
-
-  const data = await res.json();
-
-  if (!res.ok) throw refusal(res.status, data);
+  if (!res.ok && res.status !== 304) throw refusal(res.status, data);
 
   return data as T;
 }

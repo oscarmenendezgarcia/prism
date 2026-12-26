@@ -62,7 +62,7 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
   return (
     <fieldset className="flex flex-col gap-1.5 min-w-0" data-testid="statuses-editor">
       <legend className="block text-sm font-medium text-text-primary mb-0.5">Statuses</legend>
-      <p className="text-xs text-text-disabled mb-1">
+      <p className="text-xs text-text-tertiary mb-1">
         The category says what a status means for dependencies and agents.
       </p>
 

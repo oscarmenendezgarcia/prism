@@ -91,7 +91,7 @@ function AppContent() {
     void (async () => {
       await loadSpaces();
       const now = useAppStore.getState();
-      if (space && now.spaces.length > 0 && now.activeSpaceId !== space) now.showToast('The space in that link does not exist', 'error');
+      if (space && now.spaces.length > 0 && !now.spaces.some((s) => s.id === space)) now.showToast('The space in that link does not exist', 'error');
       // A link to an issue, such as /?issue=WEB-142. Old keys keep working.
       const params = new URLSearchParams(window.location.search);
       const key = params.get('issue');

@@ -162,7 +162,7 @@ describe('Board — keyboard reorder', () => {
     render(<Board />);
     fireEvent.keyDown(findCard('a'), { key: 'ArrowDown', altKey: true });
     expect(useAnnouncer.getState().message).toBe(
-      'Task "Task a" moved to position 2 of 3 in Todo.'
+      'Issue "Task a" moved to position 2 of 3 in Todo.'
     );
   });
 
@@ -173,7 +173,7 @@ describe('Board — keyboard reorder', () => {
     fireEvent.keyDown(findCard('a'), { key: 'ArrowUp', altKey: true });
     expect(reorderTask).not.toHaveBeenCalled();
     expect(useAnnouncer.getState().message).toBe(
-      'Task "Task a" is already at the top of Todo.'
+      'Issue "Task a" is already at the top of Todo.'
     );
   });
 
@@ -184,7 +184,7 @@ describe('Board — keyboard reorder', () => {
     fireEvent.keyDown(findCard('c'), { key: 'ArrowDown', altKey: true });
     expect(reorderTask).not.toHaveBeenCalled();
     expect(useAnnouncer.getState().message).toBe(
-      'Task "Task c" is already at the bottom of Todo.'
+      'Issue "Task c" is already at the bottom of Todo.'
     );
   });
 
@@ -202,7 +202,7 @@ describe('Board — keyboard reorder', () => {
     render(<Board />);
     fireEvent.keyDown(findCard('a'), { key: 'ArrowDown', altKey: true });
     expect(reorderTask).toHaveBeenCalledWith('a', 'todo', 4000);
-    expect(useAnnouncer.getState().message).toBe('Task "Task a" moved to position 2 of 2 in Todo.');
+    expect(useAnnouncer.getState().message).toBe('Issue "Task a" moved to position 2 of 2 in Todo.');
   });
 
   it('the last card the epic filter shows is at the bottom', () => {
@@ -218,7 +218,7 @@ describe('Board — keyboard reorder', () => {
     render(<Board />);
     fireEvent.keyDown(findCard('a'), { key: 'ArrowDown', altKey: true });
     expect(reorderTask).not.toHaveBeenCalled();
-    expect(useAnnouncer.getState().message).toBe('Task "Task a" is already at the bottom of Todo.');
+    expect(useAnnouncer.getState().message).toBe('Issue "Task a" is already at the bottom of Todo.');
   });
 
   it('isMutating suppresses reorder AND announcement (silent no-op)', () => {

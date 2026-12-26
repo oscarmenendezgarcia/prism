@@ -321,7 +321,7 @@ describe('changing space', () => {
     expect(useAppStore.getState().showToast).not.toHaveBeenCalled();
     vi.mocked(api.getBoard).mockRejectedValueOnce(new Error('Load failed'));
     await useAppStore.getState().loadBoard();
-    expect(useAppStore.getState().showToast).toHaveBeenCalledWith('Failed to load tasks: Load failed', 'error');
+    expect(useAppStore.getState().showToast).toHaveBeenCalledWith('Failed to load the issues: Load failed', 'error');
   });
 });
 

@@ -115,9 +115,9 @@ export function IssueHistory({ spaceId, taskId, version }: IssueHistoryProps) {
   }, [spaceId, taskId, version]);
 
   if (failed) return <p className="text-sm text-error">Could not load the history.</p>;
-  if (!history) return <p className="text-sm text-text-disabled">Loading…</p>;
+  if (!history) return <p className="text-sm text-text-tertiary">Loading…</p>;
   if (history.length === 0) {
-    return <p className="text-sm text-text-disabled">Nothing recorded yet. Changes appear here from now on.</p>;
+    return <p className="text-sm text-text-tertiary">Nothing recorded yet. Changes appear here from now on.</p>;
   }
 
   return (

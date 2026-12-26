@@ -321,7 +321,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     : state.step === 'space' ? 'Choose which space it is for.'
     : why ? `${why.title} ${why.hint}`
       : showNoMatch ? `No matches for “${phrase}”` : '';
-  const label        = hasModel ? 'Search issues in every space, or say what to do' : 'Search tasks across all spaces';
+  const label        = hasModel ? 'Search issues in every space, or say what to do' : 'Search issues in every space';
 
   return (
     <Modal
@@ -346,7 +346,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
           type="search"
           autoComplete="off"
           spellCheck={false}
-          placeholder={hasModel ? 'Search, or say what to do…' : 'Search tasks…'}
+          placeholder={hasModel ? 'Search, or say what to do…' : 'Search issues…'}
           value={query}
           onChange={(e) => changeQuery(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -377,7 +377,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
             <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">close</span>
           </button>
         )}
-        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-text-disabled border border-border rounded shrink-0">
+        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-text-tertiary border border-border rounded shrink-0">
           ESC
         </kbd>
       </div>

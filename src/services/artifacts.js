@@ -308,7 +308,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
    */
   function add(upload, { createdBy, taskId, as, replaces, actorMeta }) {
     const { spaceId, name, type, size, incoming } = upload;
-    if (size === 0) return fail('VALIDATION_ERROR', 'The artifact is empty.');
+    if (size === 0) return fail('VALIDATION_ERROR', 'The file is empty.');
     const mime = type.holds ? videoType(incoming.readAt, size) : type.mime;
     if (type.holds && !type.holds.includes(mime)) {
       return fail('UNSUPPORTED_TYPE', `'${name}' is not a whole video of the kind its name says. Prism keeps .mp4, .mov and .webm.`);

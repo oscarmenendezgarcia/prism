@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/shared/Button';
-import { useCanEdit } from '@/stores/useAuthStore';
+import { useCanEdit, useIsAdmin } from '@/stores/useAuthStore';
 
 export interface BoardEmptyStateProps {
   onCreateTask: () => void;
@@ -38,12 +38,6 @@ function Step({ n, icon, title, body, className = '' }: StepProps) {
 
 const STEPS: StepProps[] = [
   {
-    n: 1,
-    icon: 'dashboard',
-    title: 'Choose a space',
-    body: 'A board for each project or team. Use this one, or make another with the + button.',
-  },
-  {
     n: 2,
     icon: 'add_task',
     title: 'Add an issue',
@@ -59,6 +53,17 @@ const STEPS: StepProps[] = [
 
 export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
   const canEdit = useCanEdit();
+  const isAdmin = useIsAdmin();
+
+  if (!canEdit) {
+    return (
+      <section aria-labelledby="onboarding-title" className="flex flex-1 flex-col items-center justify-center gap-2 px-8 py-12 text-center">
+        <h2 id="onboarding-title" className="text-2xl font-semibold text-text-primary tracking-tight leading-tight">No issues here yet</h2>
+        <p className="text-sm text-text-secondary leading-relaxed">What your team adds to this space shows up here.</p>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby="onboarding-title"
@@ -81,7 +86,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
             </p>
           </div>
 
-          {canEdit && <div className="animate-fade-in-up">
+          <div className="animate-fade-in-up">
             <Button
               variant="primary"
               onClick={onCreateTask}
@@ -91,14 +96,20 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
               <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
               Add first issue
             </Button>
-          </div>}
+          </div>
         </div>
 
         {/* Right — steps */}
         <ol className="flex flex-col gap-0">
-          <Step {...STEPS[0]} className="[animation-delay:120ms]" />
-          <Step {...STEPS[1]} className="[animation-delay:190ms]" />
-          <Step {...STEPS[2]} className="[animation-delay:260ms]" />
+          <Step
+            n={1}
+            icon="dashboard"
+            title="Choose a space"
+            body={isAdmin ? 'A board for each project or team. Use this one, or make another with the + button.' : 'A board for each project or team. Use this one, or open another at the top.'}
+            className="[animation-delay:120ms]"
+          />
+          <Step {...STEPS[0]} className="[animation-delay:190ms]" />
+          <Step {...STEPS[1]} className="[animation-delay:260ms]" />
         </ol>
 
       </div>

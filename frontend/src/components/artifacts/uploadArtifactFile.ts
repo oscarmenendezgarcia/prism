@@ -22,7 +22,7 @@ export async function uploadArtifactFile(
   onProgress?: (percent: number) => void,
 ): Promise<ArtifactUpload | null> {
   const { showToast } = useAppStore.getState();
-  const problem = viewOf(file.name) ? tooLarge(file) : `Prism does not keep files such as ${file.name}. A video has to be .mp4, .mov or .webm.`;
+  const problem = viewOf(file.name) ? tooLarge(file) : `Prism cannot keep ${file.name}. It takes documents (.md, .html, .pdf, .txt, .csv, .json), images, and .mp4, .mov or .webm videos.`;
   if (problem) {
     showToast(problem, 'error');
     return null;

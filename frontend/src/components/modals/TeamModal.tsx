@@ -119,7 +119,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email of someone to invite"
+            placeholder="Email to invite"
             aria-label="Email to invite"
             className={`${FIELD} flex-1 min-w-[200px] py-1.5`}
           />

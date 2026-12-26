@@ -329,6 +329,16 @@ function applyToComments(taskId: string, change: (comments: Comment[]) => Commen
   useAppStore.setState({ detailTask: { ...open, comments: change(open.comments ?? []) } });
 }
 
+/** Where whoever has not chosen a space yet starts: one with issues, not an empty board beside a full one. */
+async function firstWithIssues(spaces: Space[]): Promise<Space | undefined> {
+  if (spaces.length < 2) return undefined;
+  for (const space of [...spaces].sort((a, b) => Number(b.id === 'default') - Number(a.id === 'default'))) {
+    const totals = await api.getColumnTotals(space.id);
+    if (Object.values(totals).some((count) => count > 0)) return space;
+  }
+  return undefined;
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   // ── Spaces ──────────────────────────────────────────────────────────────
 
@@ -359,6 +369,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (!exists && spaces.length > 0) {
         const fallback = spaces.find((s) => s.id === 'default') || spaces[0];
         setActiveSpace(fallback.id);
+      } else if (activeSpaceId === 'default' && safeStorage.getItem(ACTIVE_SPACE_KEY) === null) {
+        const busy = await firstWithIssues(spaces);
+        if (busy) setActiveSpace(busy.id);
       }
 
       set({ spaces });
@@ -527,7 +540,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ spaces: await api.getSpaces() });
       }
     } catch (err) {
-      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load tasks: ${(err as Error).message}`, 'error');
+      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load the issues: ${(err as Error).message}`, 'error');
     }
   },
 

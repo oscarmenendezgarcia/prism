@@ -331,7 +331,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               <span
                 className="inline-flex items-center gap-0.5 h-[21px] px-2 rounded-full text-[11.5px] font-bold bg-error-container text-error"
                 data-testid="blocked-badge"
-                aria-label={`Blocked by ${task.blockedByCount} task${task.blockedByCount !== 1 ? 's' : ''}`}
+                aria-label={`Blocked by ${task.blockedByCount} ${task.blockedByCount === 1 ? 'issue' : 'issues'}`}
               >
                 <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">lock</span>
                 blocked by {task.blockedByCount}
@@ -368,7 +368,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           ) : <span className="sr-only">Medium priority</span>}
           <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
           {firstLabel && (
-            <span className="text-xs text-text-tertiary whitespace-nowrap truncate max-w-[8rem] flex-shrink-0" data-testid="card-label" title={task.labels!.join(', ')}>
+            <span className="text-xs text-text-tertiary truncate min-w-0 max-w-[8rem]" data-testid="card-label" title={task.labels!.join(', ')}>
               {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
             </span>
           )}

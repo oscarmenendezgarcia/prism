@@ -87,7 +87,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
             maxLength={50}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Name, such as Codex on my laptop"
+            placeholder="Name, such as laptop"
             aria-label="Agent name"
             className={`${TOKEN_FIELD} flex-1 min-w-[160px]`}
           />
