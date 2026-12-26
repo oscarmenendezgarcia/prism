@@ -17,7 +17,7 @@ interface VideoStillProps {
   className: string;
   /** 'cover' fills the box; 'whole' shows all of it, in one too small to lose any. */
   fit?: 'cover' | 'whole';
-  /** Whether it says how long it lasts. */
+  /** Whether it says how long it lasts, for the eye: the words beside it say it too. */
   timed?: boolean;
 }
 
@@ -33,7 +33,7 @@ export function VideoStill({ spaceId, artifactId, picture, className, fit = 'cov
         <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(src)} className={`absolute inset-0 w-full h-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} />
       )}
       {timed && picture.seconds !== null && (
-        <span className="dark absolute right-1.5 bottom-1.5 h-5 px-1.5 rounded-md bg-surface-sunken/75 text-text-primary text-[11.5px] font-semibold leading-5 tabular-nums">{clock(picture.seconds)}</span>
+        <span aria-hidden="true" className="dark absolute right-1.5 bottom-1.5 h-5 px-1.5 rounded-md bg-surface-sunken/75 text-text-primary text-[11.5px] font-semibold leading-5 tabular-nums">{clock(picture.seconds)}</span>
       )}
     </span>
   );

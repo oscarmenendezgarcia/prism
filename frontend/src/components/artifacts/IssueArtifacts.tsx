@@ -14,7 +14,7 @@ import { ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/Ar
 import { ArtifactTile, VideoStill } from '@/components/artifacts/VideoStill';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
-import { artifactDisplayName, countByStatus, publishedLine } from '@/utils/artifacts';
+import { artifactDisplayName, artifactKind, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactListItem, ArtifactRef, Task, VideoPicture } from '@/types';
 
 // At least 28px tall, and a thumb's zone on the phone: these are the only way to unlink a source and to replace it.
@@ -44,7 +44,8 @@ function ResultStill({ spaceId, artifact, picture, onOpen }: { spaceId: string; 
     <button type="button" onClick={onOpen} title={artifact.name} data-testid="artifact-still" className="flex flex-col gap-2 w-min max-sm:touch-hit text-left rounded-[12px] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface press">
       <VideoStill spaceId={spaceId} artifactId={artifact.id} picture={picture} className={`h-[132px] ${shape} rounded-[12px]`} />
       {/* As wide as its picture, and no wider. */}
-      <span className="w-0 min-w-full text-[13.5px] font-semibold text-text-primary truncate">{artifactDisplayName(artifact.name)}</span>
+      <span className="w-0 min-w-full text-[13.5px] leading-snug font-semibold text-text-primary line-clamp-2 break-words">{artifactDisplayName(artifact.name)}</span>
+      <span className="sr-only">{artifactKind(artifact)}</span>
     </button>
   );
 }

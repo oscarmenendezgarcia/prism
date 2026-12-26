@@ -238,7 +238,7 @@ describe('where a video is shown', () => {
     render(<IssueResults spaceId="space-1" task={ISSUE} canEdit={false} onChanged={() => {}} onOpen={onOpen} />);
     const still = await screen.findByTestId('artifact-still');
     expect(still).toHaveTextContent('0:16');
-    expect(still).toHaveTextContent('launch');
+    expect(still).toHaveAccessibleName(/^launch ?MP4 video · 0:16/);
     fireEvent.click(still);
     expect(onOpen).toHaveBeenCalledWith('art-clip');
     expect(screen.getAllByTestId('artifact-card')).toHaveLength(2);
