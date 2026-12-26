@@ -1,4 +1,4 @@
-/** The controls of a video: on it, where it has the room to itself, or below it. */
+/** The controls of a video: on it, where it has the room to itself, or below it, also with its frames to review it. */
 
 import type { ReactNode } from 'react';
 import { SeekBar } from '@/components/artifacts/SeekBar';
@@ -12,6 +12,13 @@ interface VideoControlsProps {
   screen: Fullscreen;
   /** Out of sight, a finger on the bar would move the video: it goes through, to what brings them back. */
   idle: boolean;
+}
+
+interface ReviewControlsProps extends Omit<VideoControlsProps, 'idle'> {
+  /** The way to move along it. */
+  strip: ReactNode;
+  /** The button to write a note. */
+  note: ReactNode;
 }
 
 const TIME = 'text-[13px] font-semibold tabular-nums';
@@ -31,24 +38,64 @@ function Sound({ player: { video, muted } }: { player: VideoPlayer }) {
   return <Control icon={muted ? 'volume_off' : 'volume_up'} label={muted ? 'Unmute' : 'Mute'} onClick={toggle} />;
 }
 
-function Screen({ player: { width }, screen: { fullscreen, toggleFullscreen } }: Omit<VideoControlsProps, 'idle'>) {
+function Screen({ player: { width }, screen: { fullscreen, toggleFullscreen } }: Pick<VideoControlsProps, 'player' | 'screen'>) {
   return <Control icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'} label={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen} disabled={!width} />;
 }
 
 const Bar = ({ player, idle }: Omit<VideoControlsProps, 'screen'>) => <SeekBar player={player} className={idle ? 'pointer-events-none' : ''} />;
 
-export function ControlsOnVideo({ player, screen, idle }: VideoControlsProps) {
+const Time = ({ player: { second, duration } }: { player: VideoPlayer }) => (
+  <span className={`whitespace-nowrap ${TIME}`}>
+    {clock(second)}
+    {/* Beside the button to write a note, the narrowest phone has no room for it. */}
+    {duration !== null && <span className="max-[359px]:hidden"> / {clock(duration)}</span>}
+  </span>
+);
+
+export function ControlsOnVideo({ player, screen, idle, strip, note }: VideoControlsProps & Partial<ReviewControlsProps>) {
   return (
     <>
-      <Bar player={player} idle={idle} />
+      {strip ?? <Bar player={player} idle={idle} />}
       <div className="flex items-center gap-2">
         <Control {...playControl(player)} onClick={player.toggle} />
-        <span className={TIME}>{clock(player.second)}{player.duration !== null && ` / ${clock(player.duration)}`}</span>
+        <Time player={player} />
         <span className="flex-1" />
+        {note}
         <Sound player={player} />
         <Screen player={player} screen={screen} />
       </div>
     </>
+  );
+}
+
+/** Under the video, on a computer: all in a row. */
+export function ReviewControlsWide({ player, screen, strip, note }: ReviewControlsProps) {
+  return (
+    <div className="flex items-center gap-2 px-6 pt-5 pb-4 flex-shrink-0">
+      <Control {...playControl(player)} onClick={player.toggle} />
+      <div className="flex-1 min-w-0 mr-2">{strip}</div>
+      <Time player={player} />
+      <Sound player={player} />
+      <Screen player={player} screen={screen} />
+      {note}
+    </div>
+  );
+}
+
+/** Under the video, on a phone: its frames across it, and the buttons below, which leave their room to the keyboard. */
+export function ReviewControlsNarrow({ player, screen, strip, note, writing }: ReviewControlsProps & { writing: boolean }) {
+  return (
+    <div className={`flex flex-col gap-1.5 px-4 pt-4 flex-shrink-0 ${writing ? 'pb-4' : ''}`}>
+      {strip}
+      <div className={`${writing ? 'hidden' : 'flex'} items-center gap-2 h-touch`}>
+        <Control {...playControl(player)} onClick={player.toggle} />
+        <Time player={player} />
+        <span className="flex-1" />
+        <Sound player={player} />
+        <Screen player={player} screen={screen} />
+        {note}
+      </div>
+    </div>
   );
 }
 

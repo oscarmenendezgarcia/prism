@@ -23,11 +23,12 @@ import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/comp
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { usePolled } from '@/hooks/usePolled';
+import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
 import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
-import { closeAsking } from '@/utils/unsent';
+import { closeAsking, goAsking } from '@/utils/unsent';
 import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
 /** What the back button says. */
@@ -98,6 +99,8 @@ export function ArtifactPage(): React.ReactElement | null {
   useEffect(() => { setSheetAsked(false); setDeleteOpen(false); }, [id]);
 
   useFocusTrap(container, open && !sheetOpen);
+  // A note is written under its video: both fit in what the keyboard leaves.
+  useVisibleArea(container, open && isVideo);
 
   // Escape goes back, unless something on top of the page — a sheet, a modal — is the one to close.
   useEffect(() => {
@@ -117,10 +120,10 @@ export function ArtifactPage(): React.ReactElement | null {
   const { closeArtifact, openDetailPanel, openArtifact, openCreateFromArtifact } = useAppStore.getState();
   const cameFrom = cameFromOf(page.origin);
 
-  const openIssue = (card: ArtifactCard) => {
+  const openIssue = (card: ArtifactCard) => goAsking(() => {
     setSheetAsked(false);
     openDetailPanel(taskOfCard(card));
-  };
+  });
   const newIssue = () => {
     if (!shown) return;
     setSheetAsked(false);
@@ -137,13 +140,13 @@ export function ArtifactPage(): React.ReactElement | null {
     if (useAppStore.getState().artifactPage?.id === page.id) closeArtifact();
   };
 
-  const openAnother = (next: string) => {
+  const openAnother = (next: string) => goAsking(() => {
     setSheetAsked(false);
     openArtifact(next, page.origin);
     // What was pressed goes away with the document it was in, and the page takes the keyboard once
     // the sheet no longer holds it.
     requestAnimationFrame(() => container.current?.focus());
-  };
+  });
 
   const links = shown && (
     <div className="flex flex-col gap-6">
@@ -194,7 +197,7 @@ export function ArtifactPage(): React.ReactElement | null {
       tabIndex={-1}
       inert={sheetOpen || undefined}
       data-testid="artifact-page"
-      className="fixed inset-0 z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
+      className="fixed inset-x-0 top-in-sight h-[var(--visible-height,100%)] z-[100] flex flex-col bg-background outline-none animate-fade-in-up"
     >
       {isVideo ? (
         <VideoRoom

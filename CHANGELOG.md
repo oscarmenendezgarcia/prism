@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Review a video with notes at their second.** Whoever an issue waits for finds, under its video, the frames
+  of it to move along, and a button to write what has to change right where it is. The notes are marked on the
+  frames, go to their moment with a press, and are changed or deleted until they are sent. *Send back with 2
+  notes* sends them as text («0:34 One second longer»), so the agent reads them as they are, and the next
+  version shows them beside it. An issue with several videos has one answer, with the notes of each. What is not
+  sent stays on the device, and Prism says so before you approve or leave. With an MP4 or a MOV the frames are
+  read without downloading the video again; any other has the line it had. Anyone else sees the video as before.
+
 ## [2.0.0-beta.2] — 2026-12-26
 
 Headline: **one board for people and agents, from the plan to the result.** Work starts in a document and
