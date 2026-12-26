@@ -17,7 +17,7 @@ const found = (text, pattern) => [...text.matchAll(pattern)].map(([, value]) => 
 test('the files the website asks for are in it, by their relative address', () => {
   const asked = [
     ...found(page, /\s(?:src|href|poster)="([^"]+)"/g),
-    ...found(page, /\ssrcset="([^"]+)"/g).flatMap((set) => set.split(', ').map((one) => one.split(' ')[0])),
+    ...found(page, /\ssrcset="([^"]+)"/g).flatMap((set) => set.split(',').map((one) => one.trim().split(/\s+/)[0])),
     ...found(page, /content="(https:[^"]+)"/g),
     ...found(read('style.css'), /url\(([^)]+)\)/g),
   ].map((address) => address.replace(HOME, './'));
