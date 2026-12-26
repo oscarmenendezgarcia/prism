@@ -97,8 +97,7 @@ export async function keyFrames(read: ReadBytes, size: number, most: number): Pr
   const movie = await openMp4(read, size);
   const track = movie?.trackOf('vide');
   if (!movie || !track) return null;
-  const all: Sample[] = [];
-  for (const sample of movie.samplesOf(track)) if (sample.isKey && sample.size <= FRAMES_MAX_BYTES) all.push(sample);
+  const all = movie.samplesOf(track).filter(({ isKey, size: weight }) => isKey && weight <= FRAMES_MAX_BYTES);
   if (all.length === 0) return null;
 
   const chosen = spread(all, movie.seconds, most);

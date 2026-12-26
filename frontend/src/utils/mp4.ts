@@ -25,7 +25,7 @@ export interface Mp4 {
   /** The first track of picture, 'vide', or of sound, 'soun'. */
   trackOf: (handler: string) => Box | undefined;
   /** What is in a track, in order, without what is broken. */
-  samplesOf: (track: Box) => Generator<Sample>;
+  samplesOf: (track: Box) => Sample[];
 }
 
 /** The index of an hour of video is some 3 MB. */
@@ -83,11 +83,12 @@ function secondsOf(data: DataView, { body }: Box): number {
   return isLong ? Number(data.getBigUint64(body + 24)) / data.getUint32(body + 20) : data.getUint32(body + 16) / data.getUint32(body + 12);
 }
 
-function* samplesOf(data: DataView, track: Box, fileSize: number): Generator<Sample> {
+/** Not a generator, which is how it reads best: WebKit closes the page when it frees memory while one as long as this is open. */
+function samplesOf(data: DataView, track: Box, fileSize: number): Sample[] {
   const table = (type: string) => find(data, track, 'mdia', 'minf', 'stbl', type);
   const [clockBox, durations, sizes, perChunk] = [find(data, track, 'mdia', 'mdhd'), table('stts'), table('stsz'), table('stsc')];
   const [chunks, farChunks, keys] = [table('stco'), table('co64'), table('stss')];
-  if (!clockBox || !durations || !sizes || !perChunk || !(chunks || farChunks)) return;
+  if (!clockBox || !durations || !sizes || !perChunk || !(chunks || farChunks)) return [];
 
   const ticksPerSecond = data.getUint32(clockBox.body + (data.getUint8(clockBox.body) === 1 ? 20 : 12));
   const offsets = chunks ? rows(data, chunks, 1).map(([at]) => at) : rows(data, farChunks!, 2).map(([high, low]) => high * 2 ** 32 + low);
@@ -96,21 +97,23 @@ function* samplesOf(data: DataView, track: Box, fileSize: number): Generator<Sam
   // Without a list, none needs another.
   const isKey = keys && new Set(rows(data, keys, 1).map(([sample]) => sample));
   const [sameSize, count] = [data.getUint32(sizes.body + 4), data.getUint32(sizes.body + 8)];
-  if (count > SAMPLES_MAX) return;
+  if (count > SAMPLES_MAX) return [];
 
+  const found: Sample[] = [];
   let [sample, run, step, inStep, ticks] = [1, 0, 0, 0, 0];
-  for (const [chunk, start] of offsets.entries()) {
+  offsets.forEach((start, chunk) => {
     while (run + 1 < runs.length && runs[run + 1][0] <= chunk + 1) run += 1;
     let offset = start;
     for (let i = 0; i < runs[run][1] && sample <= count; i += 1, sample += 1) {
       const size = sameSize || data.getUint32(sizes.body + 12 + (sample - 1) * 4);
-      if (size > 0 && offset + size <= fileSize) yield { time: ticks / ticksPerSecond, offset, size, isKey: !isKey || isKey.has(sample) };
+      if (size > 0 && offset + size <= fileSize) found.push({ time: ticks / ticksPerSecond, offset, size, isKey: !isKey || isKey.has(sample) });
       offset += size;
       ticks += steps[step]?.[1] ?? 0;
       inStep += 1;
       if (inStep === steps[step]?.[0]) [step, inStep] = [step + 1, 0];
     }
-  }
+  });
+  return found;
 }
 
 /**
