@@ -152,6 +152,17 @@ describe('its wave', () => {
     expect(screen.queryByTestId('wave-head')).toBeNull();
   });
 
+  it('that did not come is asked for again the next time', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+    vi.mocked(takeWave).mockImplementation(async (read) => { await read(0, 1).catch(() => {}); return null; });
+    for (const times of [1, 2]) {
+      const view = await open(song({ id: 'cut', wave: null }));
+      await waitFor(() => expect(screen.queryByTestId('wave-head')).toBeNull());
+      expect(takeWave).toHaveBeenCalledTimes(times);
+      view.unmount();
+    }
+  });
+
   it('is not given by who may only look', async () => {
     useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'viewer' } } } as never);
     vi.mocked(takeWave).mockResolvedValue(TAKEN);

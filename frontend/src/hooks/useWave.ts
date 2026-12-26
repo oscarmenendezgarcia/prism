@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { artifactContentUrl, keepArtifactWave } from '@/api/client';
 import { useCanEdit } from '@/stores/useAuthStore';
+import type { ReadBytes } from '@/utils/mp4';
 import { readerOf } from '@/utils/readBytes';
 import { isWaveForHere, levelsOf, takeWave } from '@/utils/wave';
 import type { Artifact } from '@/types';
@@ -19,19 +20,24 @@ const taken = new Map<string, number[] | null>();
  */
 export function useWave(spaceId: string, { id, size, mime, wave }: Artifact, when: 'now' | 'soon' | 'never'): number[] | null | undefined {
   const canEdit = useCanEdit();
-  const [, setDone] = useState(false);
+  const [here, setHere] = useState<number[] | null>();
   const kept = wave?.levels;
   const keptLevels = useMemo(() => kept && levelsOf(kept), [kept]);
-  const known = keptLevels || (isWaveForHere(size, mime) ? taken.get(id) : null);
+  const known = keptLevels || (isWaveForHere(size, mime) ? (taken.has(id) ? taken.get(id) : here) : null);
   const takesIt = when === 'now' && known === undefined;
 
   useEffect(() => {
     if (!takesIt) return undefined;
     const asked = new AbortController();
-    void takeWave(readerOf(artifactContentUrl(spaceId, id), asked.signal), size, mime).then((found) => {
+    const read = readerOf(artifactContentUrl(spaceId, id), asked.signal);
+    let wasCut = false;
+    const reading: ReadBytes = (from, to) => read(from, to).catch((error: unknown) => { wasCut = true; throw error; });
+    void takeWave(reading, size, mime).then((found) => {
       if (asked.signal.aborted) return;
-      taken.set(id, found && [...found.levels]);
-      setDone(true);
+      const levels = found && [...found.levels];
+      // One that did not come may come the next time.
+      if (!wasCut) taken.set(id, levels);
+      setHere(levels);
       // Refused, whoever opens it next tries again.
       if (found && canEdit) keepArtifactWave(spaceId, id, found).catch(() => {});
     });

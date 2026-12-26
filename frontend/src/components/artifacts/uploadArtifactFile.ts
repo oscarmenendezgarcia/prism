@@ -45,7 +45,7 @@ export async function uploadArtifactFile(
     const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
     await givePicture(spaceId, artifact, await taken);
-    waves = waves.then(() => giveWave(spaceId, artifact, file));
+    waves = waves.then(() => giveWave(spaceId, artifact, file)).catch(() => {});
     const note = !created
       ? ' The space already had it.'
       : sameName.length > 0 ? ' Another document has that name; its page can add a version.' : '';
