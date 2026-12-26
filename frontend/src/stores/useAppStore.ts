@@ -73,8 +73,8 @@ interface AppState {
   spaces: Space[];
   activeSpaceId: string;
   setActiveSpace: (id: string) => void;
-  /** @param options.linked - The space on screen is the one of a link, not where Prism starts. */
-  loadSpaces: (options?: { linked?: boolean }) => Promise<void>;
+  /** @param options.pickStart - Prism opens, with no link: whoever has not chosen a space yet gets one with issues. */
+  loadSpaces: (options?: { pickStart?: boolean }) => Promise<void>;
   createSpace: (name: string, workingDirectory?: string, key?: string) => Promise<void>;
   renameSpace: (id: string, name: string, workingDirectory?: string, key?: string) => Promise<void>;
   deleteSpace: (id: string) => Promise<void>;
@@ -359,7 +359,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  loadSpaces: async ({ linked = false } = {}) => {
+  loadSpaces: async ({ pickStart = false } = {}) => {
     try {
       const spaces = await api.getSpaces();
       const { activeSpaceId, setActiveSpace, loadBoard } = get();
@@ -370,7 +370,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (!exists && spaces.length > 0) {
         const fallback = spaces.find((s) => s.id === 'default') || spaces[0];
         setActiveSpace(fallback.id);
-      } else if (!linked && hasChosenNone()) {
+      } else if (pickStart && hasChosenNone()) {
         const start = await firstWithIssues(spaces);
         // Unless they chose one meanwhile.
         if (start && hasChosenNone()) setActiveSpace(start.id);

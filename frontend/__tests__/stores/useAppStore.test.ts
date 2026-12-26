@@ -125,14 +125,14 @@ describe('loadSpaces', () => {
 
   describe('for whoever has not been here before', () => {
     const space = (id: string) => ({ id, name: id, createdAt: '', updatedAt: '' });
-    const open = async (issues: Record<string, number>, options?: { linked: boolean }) => {
+    const open = async (issues: Record<string, number>, options = { pickStart: true }) => {
       vi.mocked(api.getSpaces).mockResolvedValue(Object.keys(issues).map(space));
       vi.mocked(api.getColumnTotals).mockImplementation(async (id) => ({ todo: issues[id], done: 0 }));
       vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
       await useAppStore.getState().loadSpaces(options);
       return useAppStore.getState().activeSpaceId;
     };
-    beforeEach(() => localStorage.removeItem('prism-active-space'));
+    beforeEach(() => { localStorage.removeItem('prism-active-space'); vi.mocked(api.getColumnTotals).mockReset(); });
 
     it.each([
       [{ default: 0, empty: 0, bikes: 36 }, 'bikes'],
@@ -142,13 +142,17 @@ describe('loadSpaces', () => {
       expect(await open(issues)).toBe(expected);
     });
 
-    it('stays where a link goes', async () => {
-      expect(await open({ default: 0, bikes: 36 }, { linked: true })).toBe('default');
+    it('stays where it is when it is not the start, or there is a link', async () => {
+      expect(await open({ default: 0, bikes: 36 }, { pickStart: false })).toBe('default');
+      expect(api.getColumnTotals).not.toHaveBeenCalled();
     });
 
     it('stays where they went while it was finding out', async () => {
       const opening = open({ default: 0, bikes: 36, news: 0 });
-      useAppStore.getState().setActiveSpace('news');
+      vi.mocked(api.getColumnTotals).mockImplementation(async (id) => {
+        useAppStore.getState().setActiveSpace('news');
+        return { todo: id === 'bikes' ? 36 : 0 };
+      });
       await opening;
       expect(useAppStore.getState().activeSpaceId).toBe('news');
     });
@@ -157,7 +161,7 @@ describe('loadSpaces', () => {
       vi.mocked(api.getSpaces).mockResolvedValue(['default', 'bikes'].map(space));
       vi.mocked(api.getColumnTotals).mockRejectedValue(new Error('No'));
       vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-      await useAppStore.getState().loadSpaces();
+      await useAppStore.getState().loadSpaces({ pickStart: true });
       expect(useAppStore.getState().spaces).toHaveLength(2);
       expect(useAppStore.getState().activeSpaceId).toBe('default');
     });

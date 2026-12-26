@@ -89,7 +89,7 @@ function AppContent() {
     useAppStore.setState({ ...(space && { activeSpaceId: space }), view: linkedView, filters, listSort: sort });
 
     void (async () => {
-      await loadSpaces({ linked: Boolean(space) });
+      await loadSpaces({ pickStart: window.location.search === '' });
       const now = useAppStore.getState();
       if (space && now.spaces.length > 0 && !now.spaces.some((s) => s.id === space)) now.showToast('The space in that link does not exist', 'error');
       // A link to an issue, such as /?issue=WEB-142. Old keys keep working.
