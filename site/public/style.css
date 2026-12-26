@@ -85,9 +85,9 @@ video:focus-visible { border-radius: 28px }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 72px; font-size: 19px; line-height: 1.45; margin-top: 72px }
 .facts li { border-top: 2px solid; padding-top: 16px }
 
-.end { min-height: 70svh; display: flex; flex-direction: column; justify-content: space-between; gap: 72px; padding-top: 72px; padding-bottom: 56px }
-.big { width: min(100%, 732px); height: auto; aspect-ratio: 366/100 }
-.go { display: inline-flex; align-items: center; height: 60px; padding: 0 28px; margin-top: 40px; border-radius: 19px; background: var(--paper); color: var(--violet); font-size: 20px; font-weight: 700; text-decoration: none }
+.end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 72px; padding-top: 72px; padding-bottom: 56px }
+.big { display: block; width: 205px; height: 56px }
+.go { display: inline-flex; align-items: center; height: 60px; padding: 0 28px; margin-top: 32px; border-radius: 19px; background: var(--paper); color: var(--violet); font-size: 20px; font-weight: 700; text-decoration: none }
 .go:hover { background: #fff }
 .go:focus-visible { border-radius: 19px }
 .contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 72px; font-size: 19px; line-height: 1.3 }
@@ -145,7 +145,8 @@ video:focus-visible { border-radius: 28px }
   .roles p { font-size: 22px; margin-top: 6px }
   .steps { gap: 40px; margin-top: 36px }
   .facts { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 48px }
-  .end { min-height: 80svh; padding-top: 56px; gap: 64px }
+  .end { grid-template-columns: minmax(0, 1fr); padding-top: 56px; gap: 48px }
+  .big { width: 161px; height: 44px }
   .contact { grid-template-columns: minmax(0, 1fr); gap: 12px }
 }
 @keyframes open-phone {
