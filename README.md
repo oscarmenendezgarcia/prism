@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/prism-dark.svg">
-    <img src="docs/images/prism-light.svg" alt="Prism" height="52">
-  </picture>
+  <img src="docs/images/prism-light.svg" alt="Prism" height="84">
 </h1>
 
 <p align="center"><strong>One board for people and agents, from the plan to the result.</strong></p>
