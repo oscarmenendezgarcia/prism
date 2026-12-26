@@ -373,7 +373,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             </span>
           )}
           {(source || resultCount > 0) && (
-            <span className="flex items-center gap-[7px] min-w-0" data-testid="card-artifacts">
+            <span className="contents" data-testid="card-artifacts">
               {source && (
                 <button
                   type="button"
@@ -381,7 +381,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
                   title={`From ${source.name}`}
                   aria-label={`From ${artifactDisplayName(source.name)}`}
                   data-testid="card-source"
-                  className={`${FOOTER_LINK} gap-[3px] min-w-0`}
+                  // The first to give way, down to its icon: its whole name is one click away.
+                  className={`${FOOTER_LINK} gap-[3px] shrink-[99] min-w-3.5`}
                 >
                   <span className="material-symbols-outlined text-sm leading-none flex-shrink-0 text-text-tertiary" aria-hidden="true">description</span>
                   <span className="truncate">{artifactDisplayName(source.name)}</span>

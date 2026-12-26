@@ -11,6 +11,7 @@ import { MAX_COLUMN_LIMIT, useAppStore } from '@/stores/useAppStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { TaskCard } from './TaskCard';
 import { EmptyState } from './EmptyState';
+import { hasFilters } from '@/utils/issueFilters';
 import { own, statusDotClass } from '@/utils/issues';
 import { scrollerOf } from '@/utils/scroller';
 
@@ -47,6 +48,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
   const fromEnd       = status?.category === 'done';
   const limit         = useAppStore((s) => own(s.columnLimits, column)) ?? 0;
   const showMoreCards = useAppStore((s) => s.showMoreCards);
+  const filtered      = useAppStore((s) => hasFilters(s.filters));
   const [loadingMore, setLoadingMore] = useState(false);
 
   // A done column reveals the cards before those it shows, above them: what is on screen stays
@@ -183,7 +185,7 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           // change one of those and this. Not sticky: stuck, it would be a layer of its own, and
           // Chrome draws the names after it grey.
           <div className="flex flex-col flex-1 sm:flex-none sm:h-[calc(100cqh-93.75px)]">
-            <EmptyState column={status?.category ?? 'todo'} />
+            <EmptyState column={status?.category ?? 'todo'} filtered={filtered} />
           </div>
         ) : (
           tasks.map((task, cardIndex) => (
