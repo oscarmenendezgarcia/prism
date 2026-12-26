@@ -14,8 +14,13 @@
     "!mcp/node_modules",
     "!mcp/node_modules/**",
     "agents/",
+    "docs/",
+    "!docs/images",
     "server.js",
     "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "engines": {
@@ -30,7 +35,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/oscarmenendezgarcia/prism"
+    "url": "git+https://github.com/oscarmenendezgarcia/prism.git"
   },
   "scripts": {
     "test": "node --test --test-concurrency=2 tests/*.test.js",
