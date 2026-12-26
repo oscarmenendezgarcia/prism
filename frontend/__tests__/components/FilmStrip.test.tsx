@@ -44,6 +44,57 @@ describe('reading them', () => {
     expect(await ask()).toBeNull();
     expect(cancel).toHaveBeenCalledOnce();
   });
+
+  /** What the browser does each time it is given the clip; past the last one, that again. */
+  const opening = (...does: Array<(video: HTMLVideoElement) => void>) => {
+    let times = 0;
+    return vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLVideoElement) {
+      Object.defineProperties(this, { videoWidth: { value: 1920 }, videoHeight: { value: 1080 } });
+      const doesNow = does[Math.min(times, does.length - 1)];
+      times += 1;
+      setTimeout(() => doesNow(this));
+    });
+  };
+
+  it('opens them again when the browser fails to, without asking the server again', async () => {
+    answers(206);
+    const opened = opening(fireEvent.error, fireEvent.loadedMetadata);
+    expect(await ask()).toHaveLength(2);
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('has none when they never open', async () => {
+    answers(206);
+    const opened = opening(fireEvent.error);
+    expect(await ask()).toBeNull();
+    expect(opened).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits no longer for having tried more than once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      answers(206);
+      const opened = opening((video) => { setTimeout(() => fireEvent.error(video), 5000); }, () => {});
+      const done = vi.fn();
+      void ask().then(done);
+      await vi.advanceTimersByTimeAsync(19_900);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(done).toHaveBeenCalledWith(null);
+      expect(opened).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not open them again for nobody', async () => {
+    answers(206);
+    const asked = new AbortController();
+    const opened = opening((video) => { asked.abort(); fireEvent.error(video); });
+    expect(await filmStrip('/clip.mp4', 1000, 12, asked.signal)).toBeNull();
+    expect(opened).toHaveBeenCalledOnce();
+  });
 });
 
 describe('drawing them', () => {

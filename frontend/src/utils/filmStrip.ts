@@ -16,6 +16,22 @@ export interface StripFrame {
 const HEIGHT = 112;
 /** A slow phone still has the rest of the page meanwhile. */
 const PATIENCE_MS = 20_000;
+/** WebKit, while it opens the video itself, fails now and then to open their clip, and opens the same one at the next try. */
+const TRIES = 3;
+
+/** Draws them from the clip that keyFrames gives, where each is a second. */
+const framesAt = (times: number[]) => async (video: HTMLVideoElement): Promise<StripFrame[]> => {
+  await next(video, 'loadedmetadata');
+  const width = Math.max(1, Math.round((HEIGHT * video.videoWidth) / video.videoHeight));
+  const frames: StripFrame[] = [];
+  for (const [i, time] of times.entries()) {
+    const there = next(video, 'seeked');
+    video.currentTime = (i + 0.5) * FRAME_SECONDS;
+    await there;
+    frames.push({ time, picture: draw(video, width, HEIGHT).canvas });
+  }
+  return frames;
+};
 
 /**
  * @param most - How many, at most.
@@ -25,18 +41,12 @@ export async function filmStrip(url: string, size: number, most: number, signal:
   try {
     const found = await keyFrames(readerOf(url, signal), size, most);
     if (!found) return null;
-    return await openUnseen(found.clip, async (video) => {
-      await next(video, 'loadedmetadata');
-      const width = Math.max(1, Math.round((HEIGHT * video.videoWidth) / video.videoHeight));
-      const frames: StripFrame[] = [];
-      for (const [i, time] of found.times.entries()) {
-        const there = next(video, 'seeked');
-        video.currentTime = (i + 0.5) * FRAME_SECONDS;
-        await there;
-        frames.push({ time, picture: draw(video, width, HEIGHT).canvas });
-      }
-      return frames;
-    }, PATIENCE_MS);
+    const until = performance.now() + PATIENCE_MS;
+    let frames: StripFrame[] | null = null;
+    for (let tries = 0; !frames && tries < TRIES && performance.now() < until && !signal.aborted; tries += 1) {
+      frames = await openUnseen(found.clip, framesAt(found.times), until - performance.now());
+    }
+    return frames;
   } catch {
     return null;
   }
