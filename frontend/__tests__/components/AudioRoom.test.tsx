@@ -137,16 +137,25 @@ describe('its wave', () => {
 
   it('is taken by whoever opens it first, and given to the server', async () => {
     vi.mocked(takeWave).mockResolvedValue(TAKEN);
-    await open(song({ wave: null }));
-    await waitFor(() => expect(api.keepArtifactWave).toHaveBeenCalledWith('space-1', 'song', TAKEN));
+    await open(song({ id: 'new', wave: null }));
+    await waitFor(() => expect(api.keepArtifactWave).toHaveBeenCalledWith('space-1', 'new', TAKEN));
     expect(takeWave).toHaveBeenCalledOnce();
     expect(screen.getByTestId('wave-head')).toBeInTheDocument();
+  });
+
+  it('that could not be taken is not tried again, and all of the sound is not read again', async () => {
+    const view = await open(song({ id: 'mute', wave: null }));
+    await waitFor(() => expect(takeWave).toHaveBeenCalledOnce());
+    view.unmount();
+    await open(song({ id: 'mute', wave: null }));
+    expect(takeWave).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('wave-head')).toBeNull();
   });
 
   it('is not given by who may only look', async () => {
     useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'viewer' } } } as never);
     vi.mocked(takeWave).mockResolvedValue(TAKEN);
-    await open(song({ wave: null }));
+    await open(song({ id: 'looked', wave: null }));
     await waitFor(() => expect(takeWave).toHaveBeenCalled());
     expect(api.keepArtifactWave).not.toHaveBeenCalled();
   });
@@ -177,6 +186,14 @@ describe('its wave', () => {
     expect(api.keepArtifactWave).not.toHaveBeenCalled();
     await act(async () => taken(TAKEN));
     expect(api.keepArtifactWave).toHaveBeenCalledWith('space-1', 'song', TAKEN);
+  });
+
+  it('is not taken on a phone of one that is too large, when it is uploaded either', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(PHONE), media: query, addEventListener() {}, removeEventListener() {} }) as never);
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: song({ wave: null }), created: true, sameName: [] } as never);
+    await uploadArtifactFile('space-1', Object.defineProperty(new File(['x'], 'song.m4a'), 'size', { value: 100 * 1024 * 1024 }), undefined, () => {});
+    await act(async () => {});
+    expect(takeWave).not.toHaveBeenCalled();
   });
 });
 

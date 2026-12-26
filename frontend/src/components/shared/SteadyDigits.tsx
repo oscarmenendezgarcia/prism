@@ -17,12 +17,15 @@ export function SteadyDigits({ children }: { children: string }) {
   );
 }
 
-/** The second something is at, in the room of the last one: from 9:59 to 10:00 there is a digit more. */
-export function SteadyTime({ second, duration }: { second: number; duration: number | null }) {
+/**
+ * The second something is at, in the room of the last one: from 9:59 to 10:00 there is a digit more.
+ * @param large - The gaps of a digit in the room of another would show: only what is beside it stays still.
+ */
+export function SteadyTime({ second, duration, large = false }: { second: number; duration: number | null; large?: boolean }) {
   return (
     <span className="inline-grid">
       <span aria-hidden="true" className="invisible col-start-1 row-start-1 h-0">{clock(duration ?? 0).replace(/\d/g, '0')}</span>
-      <span className="col-start-1 row-start-1"><SteadyDigits>{clock(second)}</SteadyDigits></span>
+      <span className="col-start-1 row-start-1">{large ? clock(second) : <SteadyDigits>{clock(second)}</SteadyDigits>}</span>
     </span>
   );
 }

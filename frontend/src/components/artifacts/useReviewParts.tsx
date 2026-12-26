@@ -47,7 +47,11 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
   const earlier = useEarlierNotes(artifact, Boolean(wait));
   const frames = useFilmStrip(spaceId, artifact, !wait || width === 0 ? null : height > width ? 'tall' : 'wide');
   // On a phone, its room is for the video.
-  const levels = useWave(spaceId, artifact, shape === 'beside' && Boolean(wait) && width > 0);
+  const mayHaveWave = !strip && shape === 'beside' && Boolean(wait);
+  const levels = useWave(spaceId, artifact, !mayHaveWave ? 'never' : width > 0 ? 'now' : 'soon');
+  // Its room stays while the page is open, though there turns out to be no sound: nothing moves.
+  const hasWaveRoom = useRef(false);
+  if (levels !== null) hasWaveRoom.current = true;
   const notesAreKept = useNotesAreKept();
   const noteButton = useRef<HTMLButtonElement>(null);
   const notesTitle = useRef<HTMLHeadingElement>(null);
@@ -113,7 +117,7 @@ export function useReviewParts({ spaceId, artifact, player, review, shape, plays
   );
 
   const tools = wait && plays ? {
-    strip: strip ? strip(review.notes, show) : <FilmStrip frames={frames} player={player} notes={review.notes} onNote={show} levels={levels} hasWave={levels !== null} className={idle ? 'pointer-events-none' : ''} />,
+    strip: strip ? strip(review.notes, show) : <FilmStrip frames={frames} player={player} notes={review.notes} onNote={show} levels={levels} hasWaveRoom={mayHaveWave && hasWaveRoom.current} className={idle ? 'pointer-events-none' : ''} />,
     note: (
       <Button
         ref={noteButton}

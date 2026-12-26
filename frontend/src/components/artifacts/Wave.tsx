@@ -7,7 +7,7 @@ import { useSize } from '@/hooks/useSize';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { clock } from '@/utils/clock';
 import { isAt, type VideoNote } from '@/utils/reviewNotes';
-import { momentsOf, wavePath } from '@/utils/wave';
+import { levelsOf, momentsOf, wavePath } from '@/utils/wave';
 
 /** Until it is known, or with no sound at all: a row of dots, in the same room. */
 const FLAT = [0];
@@ -35,7 +35,7 @@ export function Wave({ levels = FLAT, bar = 2, gap = 2, className = '' }: WavePr
 export function PlayedWave(props: Omit<WaveProps, 'className'>) {
   return (
     <>
-      <span className="absolute inset-0 text-wave-rest"><Wave {...props} className="h-full" /></span>
+      <span className={`absolute inset-0 text-wave-rest ${props.levels ? '' : 'motion-safe:animate-pulse'}`}><Wave {...props} className="h-full" /></span>
       <span className="absolute inset-0 text-text-primary wave-played"><Wave {...props} className="h-full" /></span>
     </>
   );
@@ -115,11 +115,15 @@ export function WaveStrip({ levels, player, notes = NONE, onNote = () => {} }: W
   );
 }
 
-/** On top of a card, or in a list, of one that is known: with how long it lasts, for the eye. */
-export function WaveStill({ levels, seconds, className }: { levels: number[]; seconds?: number; className: string }) {
+/**
+ * On top of a card, or in a list, of one that is known: with how long it lasts, for the eye.
+ * @param levels - As the server sends them.
+ */
+export function WaveStill({ levels, seconds, className }: { levels: string; seconds?: number; className: string }) {
+  const known = useMemo(() => levelsOf(levels), [levels]);
   return (
     <span data-testid="wave-still" className={`flex items-center gap-3 bg-surface-variant text-text-secondary ${className}`}>
-      <Wave levels={levels} className="flex-1 min-w-0 h-full" />
+      <Wave levels={known} className="flex-1 min-w-0 h-full" />
       {seconds !== undefined && <span aria-hidden="true" className="text-[11.5px] font-semibold">{clock(seconds)}</span>}
     </span>
   );

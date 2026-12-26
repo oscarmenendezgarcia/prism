@@ -5,7 +5,6 @@ import { WaitPanel } from '@/components/board/WaitPanel';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import type { ArtifactDetail } from '@/types';
 import { publishedLine } from '@/utils/artifacts';
-import { clock } from '@/utils/clock';
 
 interface VideoDetailsProps {
   spaceId: string;
@@ -23,8 +22,9 @@ interface VideoDetailsProps {
 export function VideoDetails({ spaceId, artifact, player: { duration, width, height }, links, notes, answeredBeside, onAnswered }: VideoDetailsProps) {
   const { producer } = artifact;
   const container = useRef<HTMLDivElement>(null);
-  // How long it is goes with its kind, once its picture or its wave is kept.
-  const facts = [duration !== null && artifact.picture?.seconds == null && !artifact.wave && clock(duration), width > 0 && `${width} × ${height}`, publishedLine(artifact)].filter(Boolean).join(' · ');
+  // How long it is, in its place before the server knows it.
+  const wave = artifact.wave ?? (duration === null ? null : { seconds: duration, levels: '' });
+  const facts = [width > 0 && `${width} × ${height}`, publishedLine({ ...artifact, wave })].filter(Boolean).join(' · ');
 
   return (
     <div ref={container} tabIndex={-1} className="flex flex-col gap-5 outline-none">

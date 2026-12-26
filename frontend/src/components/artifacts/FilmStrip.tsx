@@ -52,18 +52,18 @@ interface FilmStripProps {
   /** Of its sound, as useWave gives them: a thin wave under the frames. */
   levels?: number[] | null;
   /** Whether there is, or may be, such a wave: its room is there before it. */
-  hasWave?: boolean;
+  hasWaveRoom?: boolean;
   className?: string;
 }
 
-export function FilmStrip({ frames, player, notes, onNote, levels, hasWave = false, className = '' }: FilmStripProps) {
+export function FilmStrip({ frames, player, notes, onNote, levels, hasWaveRoom = false, className = '' }: FilmStripProps) {
   const canvas = useDrawn(frames, player.duration);
   const hasPicture = frames !== null;
 
   const picture = hasPicture ? (
     <span aria-hidden="true" className="absolute inset-0">
-      {hasWave && <span data-testid="film-wave" className="absolute inset-x-0 bottom-0 h-6"><PlayedWave levels={levels ?? undefined} gap={1.5} /></span>}
-      <span className={`absolute inset-x-0 top-0 ${hasWave ? 'bottom-[30px]' : 'bottom-0'} rounded-[10px] overflow-hidden bg-surface-variant`}>
+      {hasWaveRoom && levels !== null && <span data-testid="film-wave" className="absolute inset-x-0 bottom-0 h-6"><PlayedWave levels={levels} gap={1.5} /></span>}
+      <span className={`absolute inset-x-0 top-0 ${hasWaveRoom ? 'bottom-[30px]' : 'bottom-0'} rounded-[10px] overflow-hidden bg-surface-variant`}>
         <canvas ref={canvas} data-testid="film-strip" className={`absolute inset-0 w-full h-full transition-opacity duration-slow ease-default ${frames ? '' : 'opacity-0'}`} />
         <span className="absolute inset-y-0 right-0 left-[calc(var(--played)*100%)] bg-background/50" />
       </span>
@@ -72,7 +72,7 @@ export function FilmStrip({ frames, player, notes, onNote, levels, hasWave = fal
   ) : undefined;
 
   return (
-    <SeekBar player={player} picture={picture} className={`${hasPicture ? `${hasWave ? 'h-[74px] lg:h-[86px]' : 'h-11 lg:h-14'} rounded-[10px]` : ''} ${className}`}>
+    <SeekBar player={player} picture={picture} className={`${hasPicture ? `${hasWaveRoom ? 'h-[74px] lg:h-[86px]' : 'h-11 lg:h-14'} rounded-[10px]` : ''} ${className}`}>
       <NoteMarks notes={notes} player={player} onNote={onNote} height={hasPicture ? '-top-[11px]' : '-top-2'} />
     </SeekBar>
   );

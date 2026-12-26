@@ -8,7 +8,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { tooLarge, viewOf } from '@/utils/artifacts';
 import { readerOfFile } from '@/utils/readBytes';
 import { frameOfFile, type Frame } from '@/utils/videoFrame';
-import { takeWave } from '@/utils/wave';
+import { isWaveForHere, takeWave } from '@/utils/wave';
 import type { Artifact, ArtifactLink, ArtifactUpload } from '@/types';
 
 /** The picture of a video just uploaded. Without one, it is known by its icon. */
@@ -16,9 +16,12 @@ async function givePicture(spaceId: string, { id, picture }: Artifact, frame: Fr
   if (frame && !picture) await api.keepArtifactPicture(spaceId, id, frame).catch(() => {});
 }
 
+/** One at a time, however many are uploaded. */
+let waves = Promise.resolve();
+
 /** The wave of a sound, or of a video that has it. Nobody waits for it: without one, whoever opens it takes it. */
 async function giveWave(spaceId: string, { id, mime, wave }: Artifact, file: File) {
-  if (wave) return;
+  if (wave || !isWaveForHere(file.size, mime)) return;
   const taken = await takeWave(readerOfFile(file), file.size, mime);
   if (taken) await api.keepArtifactWave(spaceId, id, taken).catch(() => {});
 }
@@ -42,7 +45,7 @@ export async function uploadArtifactFile(
     const answer = await api.uploadArtifact(spaceId, file, link, onProgress);
     const { artifact, created, sameName, alreadyResultOf } = answer;
     await givePicture(spaceId, artifact, await taken);
-    void giveWave(spaceId, artifact, file);
+    waves = waves.then(() => giveWave(spaceId, artifact, file));
     const note = !created
       ? ' The space already had it.'
       : sameName.length > 0 ? ' Another document has that name; its page can add a version.' : '';

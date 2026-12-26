@@ -3,7 +3,7 @@
  * and the server keeps it with more levels than any screen draws: each bar is all of those under it.
  */
 
-import { soundOf, type SoundPart } from '@/utils/sound';
+import { READ_BY_PARTS, soundOf, type SoundPart } from '@/utils/sound';
 import type { ReadBytes } from '@/utils/mp4';
 
 /** As the server keeps it. */
@@ -14,6 +14,10 @@ export interface TakenWave {
 }
 
 const LEVELS = 1000;
+/** Longer than any sound of 200 MB worth its wave: a file may say it has one value a second, and each would be kept. */
+const SECONDS_MAX = 12 * 60 * 60;
+/** To take it, all of the sound is read. A phone, perhaps far from home, does not do it for more: an hour of MP3 is 57 MB. */
+const PHONE_MAX_BYTES = 64 * 1024 * 1024;
 /** How many times a second it is measured. How long the sound is, is only known at its end. */
 const PER_SECOND = 100;
 /** So that what is quiet looks quiet: a sound half as strong is a third as tall. */
@@ -48,16 +52,21 @@ function grouped(values: number[], count: number): number[] {
   });
 }
 
+/** Whether to take it, here. */
+export const isWaveForHere = (size: number, mime: string): boolean =>
+  READ_BY_PARTS.includes(mime) && (size <= PHONE_MAX_BYTES || !window.matchMedia('(pointer: coarse)').matches);
+
 /** @returns Null for a file whose wave this browser cannot take. */
 export async function takeWave(read: ReadBytes, size: number, mime: string): Promise<TakenWave | null> {
   try {
     const sound = await soundOf(read, size, mime);
-    if (!sound) return null;
+    if (!sound || (sound.seconds ?? 0) > SECONDS_MAX) return null;
     const powers: number[] = [];
     let heard = 0;
     for await (const part of sound.parts) {
       for (const power of powersOf(part)) powers.push(power);
       heard += (part.channels[0]?.length ?? 0) / part.rate;
+      if (heard > SECONDS_MAX) return null;
     }
     if (heard === 0) return null;
     const strengths = grouped(powers, LEVELS).map(Math.sqrt);

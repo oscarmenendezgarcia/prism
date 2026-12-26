@@ -57,7 +57,7 @@ function Controls({ player, note }: { player: VideoPlayer; note: ReactNode }) {
     <div className="flex items-center gap-2 sm:gap-3 w-full">
       <PlayButton player={player} size="size-13" icon="text-[28px]" />
       <span className="ml-1 sm:ml-0 text-[22px] font-bold tracking-[-0.02em] whitespace-nowrap">
-        <SteadyTime second={second} duration={duration} />
+        <SteadyTime second={second} duration={duration} large />
         {duration !== null && <span className={`text-[13px] font-semibold tracking-normal text-text-tertiary ${roomy}`}> / <SteadyDigits>{clock(duration)}</SteadyDigits></span>}
       </span>
       {isLong && (
@@ -87,7 +87,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
   const beside = useMediaQuery('(min-width: 700px)');
   // A phone that lies: a note takes the place of the answer, as when it is held up.
   const isLow = useMediaQuery('(max-height: 500px)');
-  const levels = useWave(spaceId, artifact, !problem);
+  const levels = useWave(spaceId, artifact, problem ? 'never' : 'now');
 
   const review = useVideoReview(artifact, player);
   const { notes, field, answer, tools, unsentMark } = useReviewParts({

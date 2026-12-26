@@ -78,6 +78,16 @@ describe('the wave of a WAV', () => {
     expect((await takeWave(reader(file).read, file.length, 'audio/wav'))!.levels.every((level) => level === 0)).toBe(true);
   });
 
+  it('is none of one made to fill the memory of whoever opens it', async () => {
+    const slow = wav({ bits: 8, count: 1, seconds: 400 });
+    new DataView(slow.buffer).setUint32(24, 1, true);
+    const { read, asked } = reader(slow);
+    expect(await takeWave(read, slow.length, 'audio/wav')).toBeNull();
+    expect(Math.max(...asked)).toBeLessThan(100);
+    const wide = wav({ bits: 8, count: 60_000, seconds: 0.001 });
+    expect(await takeWave(reader(wide).read, wide.length, 'audio/wav')).toBeNull();
+  });
+
   it('is none of one that is packed, or has nothing', async () => {
     const packed = wav({ kind: 7, bits: 8 });
     expect(await takeWave(reader(packed).read, packed.length, 'audio/wav')).toBeNull();

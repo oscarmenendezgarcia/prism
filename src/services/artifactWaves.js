@@ -13,6 +13,8 @@ const WAVE_LEVELS = 1000;
 /** Those of a list or a card, where it is small. */
 const SMALL_LEVELS = 64;
 const WITH_WAVE = ['audio', 'video'];
+/** It is given once and stays: one that says it lasts a century would too. */
+const SECONDS_MAX = 24 * 60 * 60;
 
 const WAVES_SQL = `
 CREATE TABLE IF NOT EXISTS artifact_waves (
@@ -73,7 +75,7 @@ function createArtifactWaves(db) {
     keep({ id, view }, { bytes, seconds, createdBy }) {
       if (!WITH_WAVE.includes(view)) return fail('VALIDATION_ERROR', 'Only a sound or a video has a wave.');
       if (bytes.length !== WAVE_LEVELS) return fail('VALIDATION_ERROR', `A wave has ${WAVE_LEVELS} levels, a byte each.`);
-      if (!(Number.isFinite(seconds) && seconds > 0)) return fail('VALIDATION_ERROR', 'Say how long it lasts: a number of seconds.');
+      if (!(seconds > 0 && seconds <= SECONDS_MAX)) return fail('VALIDATION_ERROR', 'Say how long it lasts: a number of seconds, a day at most.');
       const { changes } = stmts.keep.run({ id, seconds, createdBy, createdAt: new Date().toISOString(), small: fewer(bytes, SMALL_LEVELS), levels: bytes });
       return { created: changes > 0 };
     },

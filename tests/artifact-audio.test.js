@@ -128,7 +128,7 @@ describe('audio as artifacts', () => {
   test('only a wave of its size, for a sound or a video of the space', async () => {
     const { id } = await upload();
     for (const [body, status] of [[Buffer.alloc(0), 400], [Buffer.alloc(999), 400], [Buffer.alloc(1001), 413]]) assert.equal((await give(id, { body })).status, status);
-    for (const query of ['', '?seconds=', '?seconds=abc', '?seconds=0', '?seconds=-2', '?seconds=Infinity']) assert.equal((await give(id, { query })).status, 400, query);
+    for (const query of ['', '?seconds=', '?seconds=abc', '?seconds=0', '?seconds=-2', '?seconds=Infinity', '?seconds=1e300']) assert.equal((await give(id, { query })).status, 400, query);
     assert.equal((await api('GET', `${A}/${id}`)).json.wave, null);
     assert.equal((await api('PUT', `${A}/${id}/picture`, { body: jpeg() })).status, 400, 'it has no picture');
     const plan = (await send('plan.md', Buffer.from('# Plan'))).json.artifact;

@@ -31,6 +31,8 @@ const GAP_BYTES = 64 * 1024;
 const READS_MAX = 600;
 /** The start of the tag before an MP3, which says how long it is: its cover is in it. */
 const TAG_BYTES = 10;
+/** More than any that is made to be heard. A file may say 65535, and each would be a list of its own. */
+const WAV_CHANNELS_MAX = 32;
 /** Before its sound, a WAV has a handful of chunks. */
 const WAV_CHUNKS_MAX = 64;
 
@@ -184,7 +186,7 @@ async function soundOfWav(read: ReadBytes, size: number): Promise<Sound | null> 
     if (name === 0x666d7420) { // fmt
       const [said, count, rate, width, bits] = [head.getUint16(8, true), head.getUint16(10, true), head.getUint32(12, true), head.getUint16(20, true), head.getUint16(22, true)];
       const valueAt = valueReader(said === EXTENSIBLE ? head.getUint16(32, true) : said, bits);
-      if (!valueAt || !count || !rate || width !== (count * bits) / 8) return null;
+      if (!valueAt || !count || count > WAV_CHANNELS_MAX || !rate || width !== (count * bits) / 8) return null;
       format = { valueAt, count, rate, width };
     }
     if (name === 0x64617461) { // data
@@ -208,6 +210,9 @@ async function soundOfWav(read: ReadBytes, size: number): Promise<Sound | null> 
   }
   return null;
 }
+
+/** Those whose sound can be read by parts. */
+export const READ_BY_PARTS = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'video/mp4', 'video/quicktime'];
 
 /**
  * @param mime - As the server found it, or as its name says.
