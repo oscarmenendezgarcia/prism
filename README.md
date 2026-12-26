@@ -37,7 +37,7 @@ pi, Hermes or others.
 npx prism-kanban start
 ```
 
-It needs Node.js 20 or later, and opens at `http://localhost:3000`. To try it on your own, with your
+It needs Node.js 22 or later, and opens at `http://localhost:3000`. To try it on your own, with your
 agents, that is all. For the team, [put it where everyone can reach it](#for-the-team). See also
 [what an agent may do](#accounts-and-security).
 

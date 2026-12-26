@@ -22,7 +22,7 @@ const fs           = require('fs');
 const childProcess = require('child_process');
 
 // ---------------------------------------------------------------------------
-// 1. Node.js version >= 20
+// 1. Node.js version >= 22
 // ---------------------------------------------------------------------------
 
 /**
@@ -37,13 +37,13 @@ function checkNodeVersion(ctx) {
 
   const major = parseInt(String(nodeVersion).split('.')[0], 10);
 
-  if (major >= 20) {
-    return { name: 'node-version', status: 'pass', message: `v${nodeVersion} (>= 20)` };
+  if (major >= 22) {
+    return { name: 'node-version', status: 'pass', message: `v${nodeVersion} (>= 22)` };
   }
   return {
     name:    'node-version',
     status:  'fail',
-    message: `v${nodeVersion} (< 20, need >= 20)`,
+    message: `v${nodeVersion} (< 22, need >= 22)`,
   };
 }
 

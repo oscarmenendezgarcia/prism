@@ -8,7 +8,7 @@ How to install Prism, open it from other devices, set it up and keep it up to da
 
 | Requirement | Notes |
 |-------------|-------|
-| **Node.js ≥ 20** | [nodejs.org](https://nodejs.org) or [nvm](https://github.com/nvm-sh/nvm) |
+| **Node.js ≥ 22** | [nodejs.org](https://nodejs.org) or [nvm](https://github.com/nvm-sh/nvm) |
 | **git** | Only for your agents, when they work with code. `prism doctor` counts it as a failure if it is missing |
 
 ---
@@ -274,7 +274,8 @@ Add that line to your shell profile to keep it.
 
 ### `node-gyp` errors while installing
 
-`better-sqlite3` is compiled when no prebuilt binary fits your platform.
+`better-sqlite3` is compiled when no prebuilt binary fits your platform. With Node.js 20 there is none:
+install Node.js 22 or later. Otherwise, install what it needs to compile:
 
 | OS | Fix |
 |----|-----|

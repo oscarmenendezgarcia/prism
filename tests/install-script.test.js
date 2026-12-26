@@ -55,7 +55,7 @@ function mktmp() {
 describe('install.sh — Node detection logic', () => {
   // Extracted _need_node shell function
   const NEED_NODE_FUNC = `
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 _node_major() { node --version 2>/dev/null | sed 's/v//' | cut -d. -f1; }
 _need_node() {
   if ! command -v node > /dev/null 2>&1; then return 0; fi
@@ -66,26 +66,26 @@ _need_node() {
 }
 `;
 
-  test('TC-001: Node >=20 present → _need_node returns 1 (no install needed)', () => {
+  test('TC-001: Node >=22 present → _need_node returns 1 (no install needed)', () => {
     const r = sh(`${NEED_NODE_FUNC} _need_node && echo NEEDS || echo SKIP`);
     assert.equal(r.status, 0);
     assert.match(r.stdout, /SKIP/, 'Expected _need_node to return 1 (node is OK)');
   });
 
-  test('TC-002: Simulated Node v18 → _need_node returns 0 (install needed)', () => {
+  test('TC-002: Simulated Node v20 → _need_node returns 0 (install needed)', () => {
     const r = sh(`
-NODE_MIN_MAJOR=20
-major=18
+NODE_MIN_MAJOR=22
+major=20
 if [ "$major" -lt "$NODE_MIN_MAJOR" ] 2>/dev/null; then echo NEEDS; else echo SKIP; fi
 `);
     assert.equal(r.status, 0);
-    assert.match(r.stdout, /NEEDS/, 'Expected v18 < 20 to trigger install');
+    assert.match(r.stdout, /NEEDS/, 'Expected v20 < 22 to trigger install');
   });
 
   test('TC-004: Empty major → should return 0 (need install)', () => {
     // Without the [ -z "$major" ] guard this test FAILS — confirms BUG-002
     const r = sh(`
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 major=""
 _need_node_fixed() {
   [ -z "$major" ] && return 0
@@ -101,7 +101,7 @@ _need_node_fixed && echo NEEDS || echo SKIP
   test('TC-004b: Current code — empty major incorrectly treated as ok (BUG-002 regression guard)', () => {
     // This test documents the CURRENT broken behavior to catch regressions after fix
     const r = sh(`
-NODE_MIN_MAJOR=20
+NODE_MIN_MAJOR=22
 major=""
 if [ "$major" -lt "$NODE_MIN_MAJOR" ] 2>/dev/null; then echo NEEDS; else echo SKIP; fi
 `);

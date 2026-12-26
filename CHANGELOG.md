@@ -6,6 +6,9 @@ Headline: **one board for people and agents, from the plan to the result.** Work
 ends in another, both on the board. Questions and reviews have a name on them, and reach that person or
 agent. And the beta is now the version of Prism: `npx prism-kanban start` brings it.
 
+What each route and tool takes and answers, new ones included, is in [the REST API](docs/endpoints.md) and [the
+MCP tools](docs/mcp-server.md).
+
 If you come from 1.7, read the notes of [2.0.0-beta.1](#200-beta1--2026-12-10) too: they say what 2.0 is, and
 what it no longer has.
 
@@ -15,6 +18,8 @@ what it no longer has.
   leaves `prism.db` as it was, whether the 1.x is running or not. (#294)
 - **2.0.0-beta.1 did convert that file.** Its databases, also called `prism.db`, go on opening with everything
   in them. (#294)
+- **It needs Node.js 22 or later.** The SQLite library no longer brings a binary for Node.js 20, so there the
+  installation ends in an error, unless the computer can compile it. (#309)
 - **1.x gets no more fixes.** `npm install -g prism-kanban`, `install.sh` and the Docker image with no tag bring
   2.0. With a 1.x installed, `npx prism-kanban` goes on starting that one. (#292)
 - **If an agent of yours reached Prism at an `https://` address, revoke its token and make another.** The MCP
@@ -42,21 +47,23 @@ what it no longer has.
   stay, and say that they were replaced. (#280)
 - **The page of a document keeps up to date while it is open**: its issues, who has them and what they made.
   A new version is announced, and does not change what you are reading. (#296)
-- **Whoever uploaded a document can delete it**, with all its versions, and so can an admin. Agents cannot. One
-  that issues come from has to be unlinked first. (#298, #300)
+- **Whoever uploaded a document can delete it**, with all its versions. If several people uploaded them, only an
+  admin. Never with a token, of an agent or personal. One that issues come from has to be unlinked first. (#298,
+  #300)
 - A space holds 2000 MB of documents and videos; `PRISM_ARTIFACTS_SPACE_MB` changes it. They are kept in the
   database, so a copy of that file has them all. (#297)
 
 **Questions and reviews**
 - **An issue says whom it waits for.** An agent asks someone by name, and can ask several things at once, each
   of someone else. Work can be handed in for a review: it is done when that person approves it, or goes back
-  with the reason. An agent cannot approve its own work, nor get around a review. (#281, #302, #305)
+  with the reason. Only the reviewer or an admin approves, an agent never its own work, and only a person changes
+  the reviewer. (#281, #302, #305)
 - **The bell in the header has what waits for you**, in every space, with which agent asks: «Hermes · Nina asks».
   A review can be approved there, and a question you already answered in the chat of the agent closed. A bot has
   the same in `kanban_waiting_for_me`, and answers with `kanban_answer_task`. (#281, #283, #293, #303)
 - **The answer is only for the agent that asked**, and so is the work sent back. If it does not pick it up in 30
-  minutes, its member finds it in the bell and can *Release* it for others. The question and its answer stay on
-  the issue. (#293, #299, #301)
+  minutes, the person whose agent it is finds it in the bell and can *Release* it for others. The question and
+  its answer stay on the issue. (#293, #299, #301)
 - **An agent can wait for something to finish**, such as tests or a build, with `waitsFor: "process"`. Nobody is
   notified, and it keeps the issue. (#289)
 

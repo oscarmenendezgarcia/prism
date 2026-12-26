@@ -8,7 +8,7 @@
 #   curl -fsSL .../install.sh | sh -s -- --data-dir /custom/path --force
 #
 # Requirements: sh (POSIX), curl or wget, internet access; bash for nvm, if Node.js is missing
-# Node.js >=20 is installed automatically via nvm if missing or outdated.
+# Node.js >=22 is installed automatically via nvm if missing or outdated.
 
 set -e
 
@@ -31,8 +31,8 @@ success() { _print "${PRISM_GREEN}[prism]${PRISM_RESET} $1"; }
 warn()    { _print "${PRISM_YELLOW}[prism]${PRISM_RESET} $1"; }
 error()   { _print "${PRISM_RED}[prism] ERROR:${PRISM_RESET} $1" >&2; exit 1; }
 
-# Minimum required Node.js major version (matches package.json engines.node >=20)
-NODE_MIN_MAJOR=20
+# Minimum required Node.js major version (matches package.json engines.node >=22)
+NODE_MIN_MAJOR=22
 
 # NVM installer URL (pinned to a stable release)
 NVM_INSTALL_URL="https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh"

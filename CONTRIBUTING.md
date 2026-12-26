@@ -9,7 +9,7 @@ Thanks for your interest in contributing.
 
 ## Setup
 
-**Prerequisites:** Node.js ≥ 20. `better-sqlite3` is compiled when no prebuilt binary fits your
+**Prerequisites:** Node.js ≥ 22. `better-sqlite3` is compiled when no prebuilt binary fits your
 platform: see [`docs/installation.md`](docs/installation.md#node-gyp-errors-while-installing).
 
 ```bash
