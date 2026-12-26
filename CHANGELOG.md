@@ -115,6 +115,8 @@ what it no longer has.
 - **`install.sh` works where Node.js is missing.** (#292)
 - **The MCP server says its real version.** (#244)
 - **The npm package carries the documents its README links to.** (#308)
+- **Enter in a new issue without a type no longer closes the form**, with everything written in it. (#310)
+- **Deleting an issue from its card asks first**, as deleting a space or a document does. (#310)
 
 ### Removed
 - **The conversion of the data of 1.x**, with the copy it kept in `prism.db.before-v2`. (#294)

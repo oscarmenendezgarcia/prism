@@ -64,7 +64,7 @@ describe('DeleteSpaceDialog — open state', () => {
     render(<DeleteSpaceDialog />);
 
     expect(
-      screen.getByText(/permanently delete the space and all its tasks/i)
+      screen.getByText(/permanently delete the space with all its issues and documents/i)
     ).toBeInTheDocument();
   });
 
@@ -85,17 +85,17 @@ describe('DeleteSpaceDialog — task count display', () => {
     render(<DeleteSpaceDialog />);
 
     await waitFor(() => {
-      expect(screen.getByText(/2 tasks will be deleted/i)).toBeInTheDocument();
+      expect(screen.getByText(/2 issues will be deleted/i)).toBeInTheDocument();
     });
   });
 
-  it('shows singular "task" when count is 1', async () => {
+  it('shows singular "issue" when count is 1', async () => {
     mockGetTotals.mockResolvedValue({ todo: 1, 'in-progress': 0, done: 0 });
     openDialog();
     render(<DeleteSpaceDialog />);
 
     await waitFor(() => {
-      expect(screen.getByText(/1 task will be deleted/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 issue will be deleted/i)).toBeInTheDocument();
     });
   });
 

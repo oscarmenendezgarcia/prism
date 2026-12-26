@@ -45,6 +45,19 @@ describe('CreateTaskModal', () => {
     });
   });
 
+  it('stays open, with what was written, when Enter is pressed before choosing a type', async () => {
+    const closeCreateModal = vi.fn();
+    useAppStore.setState({ createModalOpen: true, closeCreateModal } as never);
+    const user = userEvent.setup();
+    render(<CreateTaskModal />);
+
+    await user.type(screen.getByLabelText(/title/i), 'Some title{Enter}');
+    expect(screen.getByText('Type is required')).toBeInTheDocument();
+    expect(screen.getByLabelText(/title/i)).toHaveValue('Some title');
+    await new Promise((done) => setTimeout(done, 400)); // Past the way out of the dialog.
+    expect(closeCreateModal).not.toHaveBeenCalled();
+  });
+
   it('shows type validation error when submitting without type', async () => {
     useAppStore.setState({ createModalOpen: true });
     const user = userEvent.setup();

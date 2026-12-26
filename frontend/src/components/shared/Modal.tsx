@@ -192,7 +192,9 @@ export function ModalHeader({ children, onClose }: { children: React.ReactNode; 
     <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle">
       <div className="flex-1">{children}</div>
       {handleClose && (
+        // Inside a form, a button without a type is the one Enter presses.
         <button
+          type="button"
           onClick={handleClose}
           aria-label="Close modal"
           className="ml-3 w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary press"
