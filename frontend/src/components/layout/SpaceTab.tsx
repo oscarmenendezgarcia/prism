@@ -157,7 +157,7 @@ export function SpaceTab({
       {/* Kebab affordance — real button for native keyboard focus (WCAG 2.1 SC 2.1.1) */}
       {onKebab && <button
         type="button"
-        aria-label="Space options"
+        aria-label={`Options for ${space.name}`}
         title="Space options"
         onClick={handleKebabClick}
         className={[

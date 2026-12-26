@@ -3,6 +3,8 @@ import type { StatusCategory } from '@/types';
 
 interface EmptyStateProps {
   column: StatusCategory;
+  /** The board shows only what matches a filter: there may be issues here that do not. */
+  filtered?: boolean;
 }
 
 const COLUMN_EMPTY: Record<StatusCategory, {
@@ -31,8 +33,15 @@ const COLUMN_EMPTY: Record<StatusCategory, {
   },
 };
 
-export function EmptyState({ column }: EmptyStateProps) {
-  const { icon, iconColor, title, subtitle } = COLUMN_EMPTY[column];
+const NO_MATCH: (typeof COLUMN_EMPTY)[StatusCategory] = {
+  icon: 'filter_list',
+  iconColor: 'text-text-disabled',
+  title: 'No matches',
+  subtitle: 'Nothing here matches the filter',
+};
+
+export function EmptyState({ column, filtered = false }: EmptyStateProps) {
+  const { icon, iconColor, title, subtitle } = filtered ? NO_MATCH : COLUMN_EMPTY[column];
 
   return (
     <div className="flex flex-col items-center justify-center flex-1 py-12 px-4 text-center select-none">

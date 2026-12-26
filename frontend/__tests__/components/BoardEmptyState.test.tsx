@@ -4,10 +4,11 @@
  * ADR-1: onboarding guide is shown when the active space has zero tasks.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
+import { useAuthStore } from '../../src/stores/useAuthStore';
 
 describe('BoardEmptyState — rendering', () => {
   it('renders the section with aria-labelledby pointing to the title id', () => {
@@ -84,6 +85,25 @@ describe('BoardEmptyState — CTA button', () => {
     btn.focus();
     await userEvent.keyboard(' ');
     expect(onCreateTask).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BoardEmptyState — by role', () => {
+  const signIn = (role: string) => useAuthStore.setState({ status: { needsSetup: false, user: { id: 'u', name: 'Bea', email: '', role, active: true } } } as never);
+  afterEach(() => useAuthStore.setState({ status: null }));
+
+  it('gives a viewer no steps: they cannot take any', () => {
+    signIn('viewer');
+    render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'No issues here yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([['admin', true], ['member', false]])('tells %s of the + button that makes a space: %s', (role, told) => {
+    signIn(role);
+    render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    expect(screen.queryByText(/with the \+ button/) !== null).toBe(told);
   });
 });
 

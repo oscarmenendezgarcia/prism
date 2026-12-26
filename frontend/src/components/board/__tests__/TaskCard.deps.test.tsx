@@ -101,14 +101,14 @@ describe('TaskCard — blocked badge', () => {
     const task = makeTask({ isBlocked: true, blockedByCount: 1 });
     render(<TaskCard task={task} column="todo" />);
     const badge = screen.getByTestId('blocked-badge');
-    expect(badge.getAttribute('aria-label')).toBe('Blocked by 1 task');
+    expect(badge.getAttribute('aria-label')).toBe('Blocked by 1 issue');
   });
 
   it('should_show_correct_plural_aria_label_for_multiple_blockers', () => {
     const task = makeTask({ isBlocked: true, blockedByCount: 3 });
     render(<TaskCard task={task} column="todo" />);
     const badge = screen.getByTestId('blocked-badge');
-    expect(badge.getAttribute('aria-label')).toBe('Blocked by 3 tasks');
+    expect(badge.getAttribute('aria-label')).toBe('Blocked by 3 issues');
   });
 
   it('should_render_lock_icon_inside_badge', () => {

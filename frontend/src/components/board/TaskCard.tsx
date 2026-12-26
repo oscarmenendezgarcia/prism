@@ -331,7 +331,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               <span
                 className="inline-flex items-center gap-0.5 h-[21px] px-2 rounded-full text-[11.5px] font-bold bg-error-container text-error"
                 data-testid="blocked-badge"
-                aria-label={`Blocked by ${task.blockedByCount} task${task.blockedByCount !== 1 ? 's' : ''}`}
+                aria-label={`Blocked by ${task.blockedByCount} ${task.blockedByCount === 1 ? 'issue' : 'issues'}`}
               >
                 <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">lock</span>
                 blocked by {task.blockedByCount}
@@ -368,12 +368,12 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           ) : <span className="sr-only">Medium priority</span>}
           <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
           {firstLabel && (
-            <span className="text-xs text-text-tertiary whitespace-nowrap truncate max-w-[8rem] flex-shrink-0" data-testid="card-label" title={task.labels!.join(', ')}>
+            <span className="text-xs text-text-tertiary truncate min-w-0 max-w-[8rem]" data-testid="card-label" title={task.labels!.join(', ')}>
               {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
             </span>
           )}
           {(source || resultCount > 0) && (
-            <span className="flex items-center gap-[7px] min-w-0" data-testid="card-artifacts">
+            <span className="contents" data-testid="card-artifacts">
               {source && (
                 <button
                   type="button"
@@ -381,7 +381,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
                   title={`From ${source.name}`}
                   aria-label={`From ${artifactDisplayName(source.name)}`}
                   data-testid="card-source"
-                  className={`${FOOTER_LINK} gap-[3px] min-w-0`}
+                  // The first to give way, down to its icon: its whole name is one click away.
+                  className={`${FOOTER_LINK} gap-[3px] shrink-[99] min-w-3.5 pointer-coarse:min-w-6`}
                 >
                   <span className="material-symbols-outlined text-sm leading-none flex-shrink-0 text-text-tertiary" aria-hidden="true">description</span>
                   <span className="truncate">{artifactDisplayName(source.name)}</span>

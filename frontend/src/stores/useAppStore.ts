@@ -74,7 +74,8 @@ interface AppState {
   spaces: Space[];
   activeSpaceId: string;
   setActiveSpace: (id: string) => void;
-  loadSpaces: () => Promise<void>;
+  /** @param options.pickStart - Prism opens, with no link: whoever has not chosen a space yet gets one with issues. */
+  loadSpaces: (options?: { pickStart?: boolean }) => Promise<void>;
   createSpace: (name: string, workingDirectory?: string, key?: string) => Promise<void>;
   renameSpace: (id: string, name: string, workingDirectory?: string, key?: string) => Promise<void>;
   deleteSpace: (id: string) => Promise<void>;
@@ -335,6 +336,15 @@ function applyToComments(taskId: string, change: (comments: Comment[]) => Commen
   useAppStore.setState({ detailTask: { ...open, comments: change(open.comments ?? []) } });
 }
 
+/** Where whoever has not chosen a space yet starts: one with issues, not an empty board beside a full one. */
+async function firstWithIssues(spaces: Space[]): Promise<Space | undefined> {
+  if (spaces.length < 2) return undefined;
+  const haveIssues = await Promise.all(spaces.map(({ id }) =>
+    api.getColumnTotals(id).then((totals) => Object.values(totals).some((count) => count > 0), () => false)));
+  const withIssues = spaces.filter((_, i) => haveIssues[i]);
+  return withIssues.find((s) => s.id === 'default') ?? withIssues[0];
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   // ── Spaces ──────────────────────────────────────────────────────────────
 
@@ -355,16 +365,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  loadSpaces: async () => {
+  loadSpaces: async ({ pickStart = false } = {}) => {
     try {
       const spaces = await api.getSpaces();
       const { activeSpaceId, setActiveSpace, loadBoard } = get();
+      const hasChosenNone = () => get().activeSpaceId === 'default' && safeStorage.getItem(ACTIVE_SPACE_KEY) === null;
 
       // Guard: stored activeSpaceId might refer to a deleted space.
       const exists = spaces.some((s) => s.id === activeSpaceId);
       if (!exists && spaces.length > 0) {
         const fallback = spaces.find((s) => s.id === 'default') || spaces[0];
         setActiveSpace(fallback.id);
+      } else if (pickStart && hasChosenNone()) {
+        const start = await firstWithIssues(spaces);
+        // Unless they chose one meanwhile.
+        if (start && hasChosenNone()) setActiveSpace(start.id);
       }
 
       set({ spaces });
@@ -533,7 +548,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ spaces: await api.getSpaces() });
       }
     } catch (err) {
-      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load tasks: ${(err as Error).message}`, 'error');
+      if (get().activeSpaceId === activeSpaceId) showToast(`Failed to load issues: ${(err as Error).message}`, 'error');
     }
   },
 
