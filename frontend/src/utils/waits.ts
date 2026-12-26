@@ -62,6 +62,13 @@ export function waitLead(wait: IssueWait, me: Me): string {
   }
 }
 
+/** Since when what waitLead says waits: of several questions, the one whoever is looking is told about. */
+export const waitSince = (wait: IssueWait, me: Me) => toldOf(wait, me).since;
+
+const LATE_MS = 24 * 60 * 60_000;
+/** Whether it has waited over a day for whoever is looking, and is easy to have missed. */
+export const isLate = (wait: IssueWait, me: Me, now: number) => isYours(wait, me) && now - new Date(waitSince(wait, me)).getTime() >= LATE_MS;
+
 /** The start of what it says, for where it is not read whole. */
 export const waitPreview = (wait: IssueWait, me: Me) => plainText(toldOf(wait, me).text ?? '');
 

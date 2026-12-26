@@ -85,7 +85,7 @@ describe('TaskCard with an agent', () => {
     const status = screen.getByTestId('wait-note');
     // The question in an amber box under the row; the time stays at the end of the row, so a long
     // reason never cuts it.
-    expect(status).toHaveTextContent('Waiting for you: Client or webhook?');
+    expect(status).toHaveTextContent('Waiting for you · 1 min: Client or webhook?');
     expect(status).toHaveClass('bg-warning-container');
     expect(screen.getByTestId('worker-time')).toHaveTextContent('5 min ago');
     expect(screen.getByTestId('worker-time')).toHaveClass('flex-shrink-0');
@@ -97,14 +97,14 @@ describe('TaskCard with an agent', () => {
   it('should_say_it_waits_for_you_even_without_a_reason', () => {
     card({ ...TASK, waitingFor: asks(null), worker: { ...WORKER, state: 'blocked', blockReason: null, lastSeenAt: ago(120) } });
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'blocked');
-    expect(screen.getByTestId('wait-note')).toHaveTextContent(/^Waiting for you$/);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent(/^Waiting for you · 1 min$/);
     expect(screen.getByTestId('worker-time')).toHaveTextContent('2h ago');
   });
 
   it('should_not_say_it_waits_for_an_answer_once_it_has_it', () => {
     const answered: IssueWait = { ...asks('Webhook'), kind: 'answered', member: { ...WORKER.member, agent: { harness: 'codex', harnessLabel: 'Codex', label: null, name: 'Codex', turn: 'expected' } }, from: { id: 'u', name: 'Oscar', agent: null } };
     card({ ...TASK, waitingFor: answered, worker: { ...WORKER, state: 'blocked', blockReason: 'Client or webhook?', lastSeenAt: ago(5) } });
-    expect(screen.getByTestId('wait-note')).toHaveTextContent('You answered: Webhook');
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('You answered · 1 min: Webhook');
     expect(screen.getByTestId('worker-chip')).toHaveTextContent('Codex · Pam, Answered, not resumed yet');
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('title', expect.stringContaining('Answered, not resumed yet'));
     expect(screen.getByTestId('worker-dot')).not.toHaveClass('bg-warning');

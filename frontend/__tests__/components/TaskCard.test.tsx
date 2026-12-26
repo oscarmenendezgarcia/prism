@@ -466,12 +466,13 @@ describe('TaskCard — move actions (in overlay)', () => {
     expect(mockMoveTask).toHaveBeenCalledWith('task-1', 'in-progress');
   });
 
-  it('calls deleteTask when delete clicked', () => {
+  it('asks before deleting when delete clicked', () => {
     const mockDeleteTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ deleteTask: mockDeleteTask } as never);
+    useAppStore.setState({ deleteTask: mockDeleteTask, deleteTaskDialog: null } as never);
     render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
     fireEvent.click(screen.getByRole('button', { name: /delete issue/i, hidden: true }));
-    expect(mockDeleteTask).toHaveBeenCalledWith('task-1');
+    expect(mockDeleteTask).not.toHaveBeenCalled();
+    expect(useAppStore.getState().deleteTaskDialog).toEqual({ open: true, task: BASE_TASK });
   });
 
   it('move buttons are disabled when this task is mutating', () => {

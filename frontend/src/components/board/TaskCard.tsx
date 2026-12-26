@@ -70,7 +70,7 @@ interface TaskCardProps {
 // drag state changes, giving O(1) re-renders per drag event.
 export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDragEnd, onDragOverTask, onKeyboardReorder, isFirstInList = false, isLastInList = false }: TaskCardProps) {
   const moveTask          = useAppStore((s) => s.moveTask);
-  const deleteTask        = useAppStore((s) => s.deleteTask);
+  const openDeleteTaskDialog = useAppStore((s) => s.openDeleteTaskDialog);
   const openAttachmentModal = useAppStore((s) => s.openAttachmentModal);
   const activeSpaceId     = useAppStore((s) => s.activeSpaceId);
   // Per-task mutation flag — only this card's actions get disabled while its
@@ -446,7 +446,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
               canMoveDown={canMoveDown}
               onMoveLeft={leftStatus ? () => moveTask(task.id, leftStatus.id) : undefined}
               onMoveRight={rightStatus ? () => moveTask(task.id, rightStatus.id) : undefined}
-              onDelete={canDelete ? () => deleteTask(task.id) : undefined}
+              onDelete={canDelete ? () => openDeleteTaskDialog(task) : undefined}
             />
           </div>
         </div>}

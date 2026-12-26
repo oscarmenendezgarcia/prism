@@ -50,8 +50,8 @@ export function DeleteSpaceDialog() {
       open={isOpen}
       onClose={closeDialog}
       title={`Delete “${space?.name ?? ''}”?`}
-      description="This will permanently delete the space and all its tasks. This action cannot be undone."
-      note={taskCount ? `${taskCount} task${taskCount !== 1 ? 's' : ''} will be deleted.` : null}
+      description="This will permanently delete the space with all its issues and documents. This action cannot be undone."
+      note={taskCount ? `${taskCount} ${taskCount === 1 ? 'issue' : 'issues'} will be deleted.` : null}
       onDelete={() => { void handleConfirm(); }}
       deleting={submitting}
     />

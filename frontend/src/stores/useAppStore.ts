@@ -28,6 +28,7 @@ import type {
   MarkdownModalState,
   SpaceModalState,
   DeleteSpaceDialogState,
+  DeleteTaskDialogState,
   ToastState,
   Comment,
   EditConflict,
@@ -168,6 +169,11 @@ interface AppState {
   deleteSpaceDialog: DeleteSpaceDialogState | null;
   openDeleteSpaceDialog: (spaceId: string) => void;
   closeDeleteSpaceDialog: () => void;
+
+  // Delete issue dialog
+  deleteTaskDialog: DeleteTaskDialogState | null;
+  openDeleteTaskDialog: (task: Task) => void;
+  closeDeleteTaskDialog: () => void;
 
   // Toast
   toast: ToastState | null;
@@ -779,6 +785,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   openDeleteSpaceDialog: (spaceId) =>
     set({ deleteSpaceDialog: { open: true, spaceId } }),
   closeDeleteSpaceDialog: () => set({ deleteSpaceDialog: null }),
+
+  deleteTaskDialog: null,
+  openDeleteTaskDialog: (task) => set({ deleteTaskDialog: { open: true, task } }),
+  closeDeleteTaskDialog: () => {
+    const { deleteTaskDialog } = get();
+    if (deleteTaskDialog) set({ deleteTaskDialog: { ...deleteTaskDialog, open: false } });
+  },
 
   // ── Toast ────────────────────────────────────────────────────────────────
 

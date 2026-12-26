@@ -53,6 +53,38 @@ describe('WaitNote', () => {
     expect(screen.getByTestId('wait-note')).toHaveTextContent('Hefesto sent it back: No rollback');
   });
 
+  const HOUR = 60 * 60_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  it.each([
+    [30_000, 'Waiting for your review: Plan in plan.md'],
+    [5 * 60_000, 'Waiting for your review · 5 min: Plan in plan.md'],
+    [23 * HOUR, 'Waiting for your review · 23 h: Plan in plan.md'],
+    [24 * HOUR, 'Waiting for your review · 1 day: Plan in plan.md'],
+    [200 * HOUR, 'Waiting for your review · 8 days: Plan in plan.md'],
+  ])('says for how long: %i ms', (waited, text) => {
+    render(<WaitNote wait={{ ...REVIEW, since: ago(waited) }} />);
+    expect(screen.getByTestId('wait-note').querySelector('p')!.textContent!.replace(/^schedule/, '')).toBe(text);
+  });
+
+  it('stands out after a day, only for whoever it waits for, also with no new data', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<WaitNote wait={{ ...REVIEW, since: ago(24 * HOUR - 30_000) }} />);
+    expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-late');
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByTestId('wait-note')).toHaveAttribute('data-late');
+    rerender(<WaitNote wait={{ ...REVIEW, member: HEFESTO, since: ago(48 * HOUR) }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('Waiting for Hefesto to review · 2 days');
+    expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-late');
+    vi.useRealTimers();
+  });
+
+  it('counts from the question whoever is looking is told about', () => {
+    const asked = (id: string, member: typeof OSCAR, since: string) => ({ id, member, text: `${id}?`, since });
+    render(<WaitNote wait={{ ...REVIEW, kind: 'question', member: HEFESTO, since: ago(72 * HOUR), questions: [asked('Size', HEFESTO, ago(72 * HOUR)), asked('Colour', OSCAR, ago(2 * HOUR))] }} />);
+    expect(screen.getByTestId('wait-note')).toHaveTextContent('Waiting for you · 2 h: Colour?');
+  });
+
   it('is amber for the member of an agent only once the agent did not take its turn', () => {
     const { rerender } = render(<WaitNote wait={sentBack('expected')} />);
     expect(screen.getByTestId('wait-note')).not.toHaveAttribute('data-yours');

@@ -143,6 +143,7 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         <pre className={COMMAND}>{SAVE_TOKEN}</pre>
         <p className="mt-3 mb-2">Then, with Prism installed there (<code className="font-mono text-xs">npm install -g prism-kanban</code>), run this in the folder where the agent works. <code className="font-mono text-xs">claude</code> is Claude Code; <code className="font-mono text-xs">pi</code> goes the same way, and <code className="font-mono text-xs">codex</code> and <code className="font-mono text-xs">hermes</code> ask for one more option.</p>
         <pre className={COMMAND}>{connectAgent(window.location.origin)}</pre>
+        <p className="mt-3">Then start a new session of the agent: one already open does not see Prism, nor its rules.</p>
       </div>
     </section>
   );
