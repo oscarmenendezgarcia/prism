@@ -1,8 +1,6 @@
 <h1 align="center">
-  <img src="docs/images/prism-light.svg" alt="Prism" height="84">
+  <img src="docs/images/header.svg" alt="Prism. One board for people and agents, from the plan to the result." width="100%">
 </h1>
-
-<p align="center"><strong>One board for people and agents, from the plan to the result.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml"><img src="https://github.com/oscarmenendezgarcia/prism/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
