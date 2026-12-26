@@ -368,6 +368,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadSpaces: async ({ pickStart = false } = {}) => {
     try {
       const spaces = await api.getSpaces();
+      set({ spaces });
       const { activeSpaceId, setActiveSpace, loadBoard } = get();
       const hasChosenNone = () => get().activeSpaceId === 'default' && safeStorage.getItem(ACTIVE_SPACE_KEY) === null;
 
@@ -382,7 +383,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (start && hasChosenNone()) setActiveSpace(start.id);
       }
 
-      set({ spaces });
       await loadBoard();
     } catch (err) {
       get().showToast(`Failed to load spaces: ${(err as Error).message}`, 'error');

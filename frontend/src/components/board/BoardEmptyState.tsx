@@ -60,7 +60,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
       body: isAdmin ? (
         <>
           A board for each project or team. Use this one, or{' '}
-          <button type="button" className={`${TEXT_ACTION} text-primary`} onClick={() => openSpaceModal('create')}>make another</button>.
+          <button type="button" className={`${TEXT_ACTION} text-primary underline underline-offset-2`} onClick={() => openSpaceModal('create')}>make another</button>.
         </>
       ) : 'A board for each project or team. Use this one, or open another from its name above.',
       className: '[animation-delay:120ms]',
