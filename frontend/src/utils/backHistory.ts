@@ -174,12 +174,7 @@ function schedule(): void {
 /** Puts the screen in line with the step someone went to. `was`: where they were. */
 function land(was: Step, mayDiscard = false): void {
   const { at, chain } = step;
-  const last = chain.length - 1;
-  // Forward to a dialog, which cannot be opened again: what was under it.
-  const reachable = lastIndexWhere(chain, (e) => e.overlays.every(isOpen));
-  if (reachable < last) { goBy(reachable - last, () => land(was, mayDiscard)); return; }
-
-  const to = chain[last];
+  const to = chain[chain.length - 1];
   const leaves = !sameScreen(to.screen, app!.read());
   const closing = overlays.filter((o) => !to.overlays.includes(o.id)).reverse();
   if (!mayDiscard && (leaves ? app!.hasUnsent(document) : closing.some((o) => app!.hasUnsent(o.root())))) {
@@ -201,6 +196,7 @@ function land(was: Step, mayDiscard = false): void {
     if (at > was.at) { goBy(was.at - at, schedule); return; }
     replaces = true;
   }
+  // Forward to a dialog, which cannot be opened again, ends here in what was under it.
   schedule();
 }
 

@@ -114,14 +114,17 @@ describe('an open issue', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('stays open in a reload, and Back closes it then too', async () => {
+  it.each([
+    ['t1', () => app().openDetailPanel(issue(1))],
+    ['plan', () => app().openArtifact('plan', { kind: 'board', taskId: 't1' })],
+  ])('or a document (%s) stays open in a reload, and Back closes it then too', async (id, open) => {
     const before = await start();
-    await does(() => app().openDetailPanel(issue(1)));
+    await does(open);
     before.unmount();
-    act(() => useAppStore.setState({ detailTask: null }));
+    act(() => useAppStore.setState({ detailTask: null, artifactPage: null }));
     render(<Prism />);
     await settle();
-    expect(isOpen()).toBe('t1');
+    expect(isOpen()).toBe(id);
     expect(at()).toBe(1);
     await back();
     expect(isOpen()).toBeNull();
