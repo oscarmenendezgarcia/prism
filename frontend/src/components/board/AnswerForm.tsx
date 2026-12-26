@@ -7,7 +7,8 @@ import { Button } from '@/components/shared/Button';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
 import { unsent } from '@/utils/unsent';
 
-const TEXT_MAX = 5000;
+/** The server takes no more. */
+export const ANSWER_MAX = 5000;
 
 interface AnswerFormProps {
   label: string;
@@ -15,10 +16,14 @@ interface AnswerFormProps {
   action: string;
   busy: boolean;
   onSend: (text: string) => void;
-  /** What was written before it was cancelled. */
+  /** What was written before, when this was cancelled or shown somewhere else. */
   draft?: string;
-  /** Shows Cancel, which Escape does too, and gives what was written. Without it, Escape leaves the field. */
-  onCancel?: (draft: string) => void;
+  /** What is written, for whoever keeps it. */
+  onDraft?: (text: string) => void;
+  /** Shows Cancel, which Escape does too. Without it, Escape leaves the field. */
+  onCancel?: () => void;
+  /** The longest it may be, with less room when something else goes with it. */
+  max?: number;
   autoFocus?: boolean;
   /** The id of what is answered, to tell this apart from others like it. */
   describedBy?: string;
@@ -26,9 +31,10 @@ interface AnswerFormProps {
   children?: React.ReactNode;
 }
 
-export function AnswerForm({ label, action, busy, onSend, draft = '', onCancel, autoFocus, describedBy, children }: AnswerFormProps) {
+export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, onCancel, max = ANSWER_MAX, autoFocus, describedBy, children }: AnswerFormProps) {
   const [text, setText] = useState(draft);
   const fieldId = useId();
+  const over = text.trim().length - max;
   return (
     <form {...unsent(text.trim() !== '' && !busy)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
       <label htmlFor={fieldId} className="flex flex-col gap-1.5 text-xs font-semibold">
@@ -38,20 +44,22 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onCancel, 
           aria-describedby={describedBy}
           autoFocus={autoFocus}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); onDraft?.(e.target.value); }}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return;
-            if (onCancel) onCancel(text); else e.currentTarget.blur();
+            if (onCancel) onCancel(); else e.currentTarget.blur();
           }}
           data-escape-local
           rows={3}
-          maxLength={TEXT_MAX}
+          maxLength={max}
           className={`w-full font-normal ${NOTE_FIELD}`}
         />
       </label>
+      {/* Written before there was less room. */}
+      <p role="status" className="text-[13px] leading-[1.4] empty:sr-only">{over > 0 && `${over} characters too long to send with your notes.`}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" className="max-sm:touch-hit" aria-describedby={describedBy} disabled={busy || !text.trim()}>{action}</Button>
-        {onCancel && <Button type="button" variant="ghost" className="max-sm:touch-hit" disabled={busy} onClick={() => onCancel(text)}>Cancel</Button>}
+        <Button type="submit" variant="primary" className="max-sm:touch-hit" aria-describedby={describedBy} disabled={busy || !text.trim() || over > 0}>{action}</Button>
+        {onCancel && <Button type="button" variant="ghost" className="max-sm:touch-hit" disabled={busy} onClick={onCancel}>Cancel</Button>}
         {children}
       </div>
     </form>

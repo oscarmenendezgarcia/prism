@@ -5,17 +5,20 @@
  * sent back to an agent says so, with a way to free it for others.
  */
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { IssueWait } from '@/types';
 import * as api from '@/api/client';
 import { AnswerForm } from '@/components/board/AnswerForm';
+import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useNow } from '@/hooks/useNow';
 import { useSend } from '@/hooks/useSend';
+import { useReviewNotes } from '@/stores/useReviewNotes';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
+import { countNotes, notesText } from '@/utils/reviewNotes';
 import { fixerOf, isOwnWork, isYours, mayAnswer, openQuestions, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 interface WaitPanelProps {
@@ -24,6 +27,8 @@ interface WaitPanelProps {
   taskId: string;
   /** Once it is answered or freed. */
   onChanged: () => void;
+  /** Its review is answered somewhere else on the page, which has the notes too. */
+  answeredBeside?: boolean;
 }
 
 const When = ({ since }: { since: string }) => {
@@ -70,30 +75,14 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
   );
 }
 
-function Review({ wait, spaceId, taskId, onChanged }: WaitPanelProps) {
-  const { busy, send } = useSend(onChanged);
-  const [sendingBack, setSendingBack] = useState(false);
-  const [draft, setDraft] = useState('');
-  const sendBackRef = useRef<HTMLButtonElement>(null);
-
-  const stopSendingBack = (written: string) => {
-    setDraft(written);
-    setSendingBack(false);
-    requestAnimationFrame(() => sendBackRef.current?.focus());
-  };
-
-  if (sendingBack) {
-    return (
-      <AnswerForm label="What has to change" action="Send back" autoFocus draft={draft} busy={busy} onCancel={stopSendingBack} onSend={(text) => void send(() => api.answerWait(spaceId, taskId, { approved: false, text }), `Sent back to ${sideName(wait.from)}`)}>
-        <ForSomeoneElse wait={wait} />
-      </AnswerForm>
-    );
-  }
+/** What whoever is looking wrote of its videos, as it would be sent. */
+function NotesToSend({ taskId }: { taskId: string }) {
+  const notes = useReviewNotes(taskId);
+  if (notes.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="primary" className="max-sm:touch-hit" disabled={busy} onClick={() => void send(() => api.answerWait(spaceId, taskId, { approved: true }), 'Approved')}>Approve</Button>
-      <Button ref={sendBackRef} type="button" variant="outlined" className="max-sm:touch-hit" disabled={busy} onClick={() => setSendingBack(true)}>Send back…</Button>
-      <ForSomeoneElse wait={wait} />
+    <div className="flex flex-col gap-1" data-testid="notes-to-send">
+      <p className="text-xs font-semibold">Your {countNotes(notes.length)}, not sent yet</p>
+      <MarkdownViewer content={notesText(notes)} variant="comment" />
     </div>
   );
 }
@@ -116,9 +105,10 @@ function Answered({ wait }: { wait: IssueWait }) {
 }
 
 export function WaitPanel(props: WaitPanelProps) {
-  const { wait, spaceId, taskId, onChanged } = props;
+  const { wait, spaceId, taskId, onChanged, answeredBeside = false } = props;
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(onChanged);
+  const answer = useReviewAnswer();
   const leadId = useId();
   const boxRef = useRef<HTMLElement>(null);
   const yours = isYours(wait, me);
@@ -148,7 +138,12 @@ export function WaitPanel(props: WaitPanelProps) {
 
       {toAnswer.map((one) => <ToAnswer key={one.questionId ?? wait.kind} {...props} wait={one} onChanged={onAnswered} isOneOfSeveral={toAnswer.length > 1} namesWhom={theirs.length < questions.length} />)}
 
-      {wait.kind === 'review' && mayAnswer(wait, me) && <Review {...props} />}
+      {wait.kind === 'review' && mayAnswer(wait, me) && !answeredBeside && (
+        <>
+          <NotesToSend taskId={taskId} />
+          <ReviewActions state={answer} wait={wait} spaceId={spaceId} taskId={taskId} onChanged={onChanged}><ForSomeoneElse wait={wait} /></ReviewActions>
+        </>
+      )}
 
       {fixer && !fixer.isGone && me?.role !== 'viewer' && (
         <Button variant="outlined" className="self-start max-sm:touch-hit" disabled={busy} onClick={() => void send(() => api.releaseClaim(spaceId, taskId), 'Released: any agent can take it')}>Release</Button>

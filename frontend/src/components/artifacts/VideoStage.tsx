@@ -29,7 +29,7 @@ const FITS_FRAMED = 'aspect-(--video-ratio) w-[min(100cqw,(100cqh_-_1.5rem)*var(
 
 function sizeOf(shape: RoomShape, tall: boolean): string {
   if (shape === 'whole') return 'w-full h-full';
-  return shape === 'beside' && tall ? FITS_FRAMED : FITS;
+  return tall ? FITS_FRAMED : FITS;
 }
 
 /** For the eye: a press on it goes to the video, and the button with a name is among the controls. */
@@ -48,6 +48,8 @@ interface VideoStageProps {
   player: VideoPlayer;
   stage: RefObject<HTMLDivElement | null>;
   shape: RoomShape;
+  /** There is no large button to play it under it. */
+  marked: boolean;
   problem: VideoProblem | null;
   onProblem: (problem: VideoProblem | null) => void;
   /** Of the room, when it is on. */
@@ -56,7 +58,7 @@ interface VideoStageProps {
   children: ReactNode;
 }
 
-export function VideoStage({ spaceId, artifact, player, stage, shape, problem, onProblem, className, children }: VideoStageProps) {
+export function VideoStage({ spaceId, artifact, player, stage, shape, marked, problem, onProblem, className, children }: VideoStageProps) {
   const { id, name } = artifact;
   const { video, events, width, height, playing, stalled, toggle, stop } = player;
   // Where it starts: asked for again after it was cut, where it was.
@@ -106,8 +108,7 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, problem, o
         onClick={toggle}
         className="block w-full h-full object-contain"
       />
-      {/* Below, the button to play it is already large. */}
-      <Mark stalled={stalled} shown={!playing && shape !== 'below'} />
+      <Mark stalled={stalled} shown={!playing && marked} />
       {children}
     </div>
   );

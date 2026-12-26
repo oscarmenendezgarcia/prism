@@ -1,0 +1,469 @@
+/**
+ * A video on the page of whoever has to review it: the notes at their second, the answer that takes
+ * them, and what is said before leaving them behind. Anyone else sees the room as it is.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ArtifactPage } from '../../src/components/artifacts/ArtifactPage';
+import { WaitPanel } from '../../src/components/board/WaitPanel';
+import { DiscardDialog } from '../../src/components/modals/DiscardDialog';
+import { usePolling } from '../../src/hooks/usePolling';
+import { useAppStore } from '../../src/stores/useAppStore';
+import { useAuthStore } from '../../src/stores/useAuthStore';
+import * as api from '../../src/api/client';
+import { REPORT_DETAIL, SPACE, fresh } from '../helpers/artifacts';
+import type { ArtifactDetail, IssueWait } from '../../src/types';
+
+vi.mock('../../src/api/client', async (original) => ({
+  ...(await original<typeof api>()),
+  getBoard: vi.fn(async () => null),
+  getSpaces: vi.fn(async () => { throw new Error('offline'); }),
+  getWaiting: vi.fn(async () => ({ waiting: [], total: 0 })),
+  answerWait: vi.fn(),
+  getArtifact: vi.fn(),
+  getTaskForPanel: vi.fn(),
+}));
+
+const WAIT: IssueWait = { kind: 'review', member: { id: 'me', name: 'Ana', agent: null }, from: { id: 'iris', name: 'Iris', agent: null }, since: '2026-12-21T10:00:00.000Z', text: 'The clip is ready' };
+const VIDEO = { name: 'wide.webm', mime: 'video/webm', view: 'video' as const, cards: { tasks: [], done: 0, total: 0 } };
+const WIDE_ID = { id: 'wide', name: 'wide.webm' };
+const producer = { ...REPORT_DETAIL.producer!, results: [WIDE_ID] };
+const inReview = (over: Partial<ArtifactDetail> = {}, wait: IssueWait | null = WAIT): ArtifactDetail => ({ ...REPORT_DETAIL, ...VIDEO, id: 'wide', producer: { ...producer, waitingFor: wait }, ...over });
+const TWO = { ...producer, results: [WIDE_ID, { id: 'tall', name: 'tall.webm' }], waitingFor: WAIT };
+
+const COMPUTER = 'min-width: 1024px';
+const PHONE = 'pointer: coarse';
+const LYING = 'orientation: landscape';
+
+function Polling() {
+  usePolling();
+  return null;
+}
+let video: HTMLVideoElement;
+const ready = async () => {
+  video = await screen.findByTestId<HTMLVideoElement>('artifact-video');
+  Object.defineProperties(video, { videoWidth: { value: 1920 }, videoHeight: { value: 1080 }, duration: { value: 90 }, readyState: { value: 4 } });
+  fireEvent.loadedMetadata(video);
+};
+async function open(detail = inReview(), screenIs = COMPUTER) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(screenIs), media: query, addEventListener() {}, removeEventListener() {} }) as never);
+  vi.mocked(api.getArtifact).mockResolvedValue(fresh(detail, '"one"'));
+  useAppStore.getState().openArtifact(detail.id, { kind: 'artifacts' });
+  const view = render(<><Polling /><ArtifactPage /><DiscardDialog /></>);
+  await ready();
+  await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
+  return view;
+}
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+const field = () => screen.getByTestId('note-field');
+const goTo = (second: number) => { video.currentTime = second; fireEvent.timeUpdate(video); };
+/** Writes a note at a second, and leaves it. */
+const note = (second: number, text: string) => {
+  goTo(second);
+  fireEvent.click(screen.getByTestId('add-note'));
+  fireEvent.change(field(), { target: { value: text } });
+  fireEvent.keyDown(field(), { key: 'Enter' });
+};
+const listed = () => screen.queryAllByTestId('review-note').map((el) => within(el).getByTestId('note-moment').textContent);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.answerWait).mockResolvedValue({} as never);
+  vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [] }) as never);
+  localStorage.clear();
+  window.dispatchEvent(new StorageEvent('storage', { key: 'prism-review-notes' }));
+  useAppStore.setState(useAppStore.getInitialState());
+  useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
+  useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'member' } } } as never);
+  const paused = new WeakMap<HTMLMediaElement, boolean>();
+  vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) { return paused.get(this) ?? true; });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async function (this: HTMLMediaElement) { paused.set(this, false); fireEvent.play(this); });
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { paused.set(this, true); fireEvent.pause(this); });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('a note', () => {
+  it('stops the video, and is at the second it was at', async () => {
+    await open();
+    await act(async () => press('Play'));
+    goTo(34.6);
+    press('Note at 0:34');
+    expect(video.paused).toBe(true);
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveAccessibleName('Note at 0:34');
+    fireEvent.change(field(), { target: { value: 'One second longer' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(listed()).toEqual(['0:34One second longer']);
+    expect(screen.getAllByTestId('note-mark')).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+  });
+
+  it('goes to its second, from the list and from its mark', async () => {
+    await open();
+    note(34.6, 'Longer');
+    goTo(0);
+    fireEvent.click(screen.getByTestId('note-moment'));
+    expect(video.currentTime).toBe(34.6);
+    goTo(0);
+    fireEvent.click(screen.getByTestId('note-mark'));
+    expect(video.currentTime).toBe(34.6);
+  });
+
+  it('is changed, and deleted with a way back', async () => {
+    await open();
+    note(7, 'Too fast');
+    note(34, 'Longer');
+    press('Edit the note at 0:07');
+    expect(field()).toHaveValue('Too fast');
+    fireEvent.change(field(), { target: { value: 'Too slow' } });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(useAppStore.getState().artifactPage).not.toBeNull();
+    expect(listed()).toEqual(['0:07Too slow', '0:34Longer']);
+    press('Delete the note at 0:07');
+    expect(listed()).toEqual(['0:34Longer']);
+    expect(button('Note deleted. Undo')).toHaveFocus();
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too slow', '0:34Longer']);
+    expect(screen.queryByTestId('notes-removed')).toBeNull();
+  });
+
+  it('emptied is deleted on leaving it, with a way back too', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast');
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(listed()).toEqual([]);
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fast']);
+  });
+
+  it('says that it is kept', async () => {
+    await open();
+    note(34, 'Longer');
+    expect(screen.getByText('Note kept at 0:34')).toHaveAttribute('role', 'status');
+  });
+
+  it('with nothing written is none', async () => {
+    await open();
+    note(7, '  ');
+    expect(listed()).toEqual([]);
+    expect(button('Approve')).toBeInTheDocument();
+  });
+
+  it('half written is there after a reload', async () => {
+    const view = await open();
+    goTo(7);
+    press('Note at 0:07');
+    fireEvent.change(field(), { target: { value: 'Half a' } });
+    view.unmount();
+    await open();
+    expect(listed()).toEqual(['0:07Half a']);
+  });
+
+  it('is of who wrote it, and of nobody else in the same browser', async () => {
+    const view = await open();
+    note(7, 'Mine');
+    view.unmount();
+    act(() => useAuthStore.setState({ status: { user: { id: 'eva', name: 'Eva', role: 'member' } } } as never));
+    await open(inReview({}, { ...WAIT, member: { id: 'eva', name: 'Eva', agent: null } }));
+    expect(listed()).toEqual([]);
+  });
+
+  it('keeps its field, and the video, when the page has news', async () => {
+    await open();
+    goTo(7);
+    press('Note at 0:07');
+    const [writing, playing] = [field(), video];
+    fireEvent.change(writing, { target: { value: 'Half' } });
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({ canDelete: false }), '"two"'));
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await act(async () => { await useAppStore.getState().loadBoard(); });
+    expect(field()).toBe(writing);
+    expect(field()).toHaveValue('Half');
+    expect(screen.getByTestId('artifact-video')).toBe(playing);
+  });
+});
+
+describe('the answer', () => {
+  it('is one press to approve, when there are no notes', async () => {
+    await open();
+    await act(async () => press('Approve'));
+    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: true });
+  });
+
+  it('takes the notes as text, and they are gone', async () => {
+    await open();
+    note(34, 'Longer');
+    note(7, 'Too fast');
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await act(async () => press('Send back with 2 notes'));
+    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: false, text: 'Notes on `wide.webm`, version 1:\n- 0:07 Too fast\n- 0:34 Longer' });
+    await waitFor(() => expect(screen.queryByTestId('add-note')).toBeNull());
+    expect(screen.queryByTestId('review-notes')).toBeNull();
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+  });
+
+  it('leaves no way back to a note that was deleted before it', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Delete the note at 0:07');
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await act(async () => press('Approve'));
+    await waitFor(() => expect(screen.queryByTestId('add-note')).toBeNull());
+    expect(screen.queryByTestId('review-notes')).toBeNull();
+  });
+
+  it('that did not get there leaves the notes', async () => {
+    vi.mocked(api.answerWait).mockRejectedValue(new Error('offline'));
+    await open();
+    note(7, 'Too fast');
+    await act(async () => press('Send back with 1 note'));
+    expect(listed()).toEqual(['0:07Too fast']);
+    expect(button('Send back with 1 note')).toBeEnabled();
+  });
+
+  it('asks before approving with notes', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Approve');
+    expect(api.answerWait).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Approve?' })).toHaveTextContent('Your 1 note is not sent, and approving deletes it.');
+    expect(button('Cancel')).toHaveFocus();
+    expect(button('Cancel')).toHaveAccessibleDescription('Your 1 note is not sent, and approving deletes it.');
+    fireEvent.keyDown(button('Cancel'), { key: 'Escape' });
+    expect(useAppStore.getState().artifactPage).not.toBeNull();
+    press('Approve');
+    await act(async () => press('Approve anyway'));
+    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: true });
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+  });
+
+  it('is of all the videos of the issue, with the notes of each', async () => {
+    await open(inReview({ producer: TWO }));
+    expect(button('Approve both')).toBeInTheDocument();
+    note(7, 'Too fast');
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({ id: 'tall', name: 'tall.webm', producer: TWO }), '"tall"'));
+    press('Video 1 of 2. Next: tall');
+    await waitFor(() => expect(screen.getByTestId('next-video')).toHaveTextContent('2 of 2'));
+    await ready();
+    expect(listed()).toEqual([]);
+    expect(screen.getByTestId('notes-elsewhere')).toHaveTextContent('1 note on wide, version 1');
+    note(12, 'Too dark');
+    await act(async () => press('Send back with 2 notes'));
+    expect(vi.mocked(api.answerWait).mock.calls[0][2].text).toBe('Notes on `wide.webm`, version 1:\n- 0:07 Too fast\n\nNotes on `tall.webm`, version 1:\n- 0:12 Too dark');
+  });
+
+  it('says when the notes are longer than what can be sent', async () => {
+    await open();
+    for (const second of [1, 2, 3, 4, 5]) note(second, 'x'.repeat(1000));
+    expect(button('Send back with 5 notes')).toBeDisabled();
+    expect(screen.getByText(/characters too long to send together/)).toBeInTheDocument();
+  });
+
+  it('takes a note written while what has to change is being said', async () => {
+    await open();
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox', { name: 'What has to change' }), { target: { value: 'Shorter' } });
+    note(7, 'Too fast');
+    await act(async () => press('Send back with 1 note'));
+    expect(vi.mocked(api.answerWait).mock.calls[0][2].text).toBe('Shorter\n\nNotes on `wide.webm`, version 1:\n- 0:07 Too fast');
+  });
+
+  it('counts the notes that go with what has to change', async () => {
+    await open();
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox', { name: 'What has to change' }), { target: { value: 'x'.repeat(4990) } });
+    expect(button('Send back')).toBeEnabled();
+    note(7, 'Too fast');
+    expect(button('Send back with 1 note')).toBeDisabled();
+    expect(screen.getByText(/characters too long to send with your notes/)).toBeInTheDocument();
+  });
+
+  it('half written is not lost to another video without asking', async () => {
+    await open(inReview({ producer: TWO }));
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Shorter' } });
+    press('Video 1 of 2. Next: tall');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+    press('Keep writing');
+    expect(screen.getByRole('textbox')).toHaveValue('Shorter');
+  });
+
+  it('half written is not lost either behind the note of a phone', async () => {
+    await open(inReview({ producer: TWO }), PHONE);
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Shorter' } });
+    press('Note at 0:00');
+    press('Video 1 of 2. Next: tall');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+  });
+
+  it('leaves what was changed in a note while it was on its way', async () => {
+    let arrive = () => {};
+    vi.mocked(api.answerWait).mockReturnValue(new Promise((resolve) => { arrive = () => resolve({} as never); }));
+    await open();
+    note(7, 'Too fast');
+    note(34, 'Longer');
+    press('Send back with 2 notes');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: 'Too fast, and too dark' } });
+    await act(async () => arrive());
+    expect(listed().join()).not.toContain('Longer');
+    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast, and too dark');
+  });
+
+  it('stops asking when the last note goes, and does not ask by itself with the next', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Approve');
+    press('Delete the note at 0:07');
+    note(9, 'Another');
+    expect(button('Approve')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve anyway' })).toBeNull();
+  });
+
+  it('half written is there when a phone is turned', async () => {
+    let lies = false;
+    const turned = new Set<() => void>();
+    await open(inReview(), PHONE);
+    vi.mocked(window.matchMedia).mockImplementation((query) => ({ matches: query.includes(PHONE) || (lies && query.includes(LYING)), media: query, addEventListener: (_: string, f: () => void) => turned.add(f), removeEventListener() {} }) as never);
+    press('Send back…');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Shorter' } });
+    lies = true;
+    // Any news draws it again, as the media query would.
+    goTo(3);
+    fireEvent.click(await screen.findByTestId('video-details'));
+    expect(screen.getByRole('textbox')).toHaveValue('Shorter');
+  });
+});
+
+describe('leaving', () => {
+  it('with notes not sent asks first, and keeps them', async () => {
+    await open();
+    note(7, 'Too fast');
+    fireEvent.click(screen.getByTestId('artifact-back'));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Leave without sending your notes?');
+    press('Stay');
+    expect(useAppStore.getState().artifactPage).not.toBeNull();
+    fireEvent.click(screen.getByTestId('artifact-back'));
+    press('Leave');
+    expect(useAppStore.getState().artifactPage).toBeNull();
+    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast');
+  });
+
+  it('says that they would be lost, where the browser has no room for them', async () => {
+    await open();
+    note(7, 'Too fast');
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    note(34, 'Longer');
+    note(50, 'Louder');
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'prism-review-notes' })); });
+    expect(listed()).toEqual(['0:07Too fast', '0:34Longer', '0:50Louder']);
+    fireEvent.click(screen.getByTestId('artifact-back'));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+    press('Keep writing');
+    // With room again, all of them are kept.
+    full.mockRestore();
+    note(60, 'Softer');
+    for (const text of ['Too fast', 'Longer', 'Louder', 'Softer']) expect(localStorage.getItem('prism-review-notes')).toContain(text);
+  });
+
+  it('with none does not', async () => {
+    await open();
+    fireEvent.click(screen.getByTestId('artifact-back'));
+    expect(useAppStore.getState().artifactPage).toBeNull();
+  });
+});
+
+describe('the notes of a version before', () => {
+  const V1 = { id: 'one', name: 'wide.webm', version: 1, createdBy: 'Iris', createdAt: '', producer: null };
+  const second = inReview({ version: 2, versions: [{ ...V1, id: 'wide', version: 2 }, V1] });
+  const said = (text: string) => vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [{ text: 'Great work' }, { text }] }) as never);
+
+  it('are beside the new one, and go to their second', async () => {
+    said('Notes on `wide.webm`, version 1:\n- 0:07 Too fast\n\nNotes on `other.webm`, version 1:\n- 0:09 Not of this');
+    await open(second);
+    const earlier = await screen.findByTestId('earlier-notes');
+    expect(earlier).toHaveTextContent('Asked for in version 1');
+    expect(within(earlier).getAllByTestId('note-moment').map((el) => el.textContent)).toEqual(['0:07Too fast']);
+    fireEvent.click(within(earlier).getByTestId('note-moment'));
+    expect(video.currentTime).toBe(7);
+    expect(button('Approve')).toBeInTheDocument();
+  });
+
+  it('are not asked for by a first version', async () => {
+    await open();
+    expect(api.getTaskForPanel).not.toHaveBeenCalled();
+  });
+});
+
+describe('where it is all in sight', () => {
+  it('is beside the video on a computer, from the start', async () => {
+    await open();
+    expect(screen.getByRole('complementary', { name: 'Details' })).toContainElement(screen.getByTestId('review-notes'));
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+  });
+
+  it('is under it on a phone, and the answer gives way to the note', async () => {
+    await open(inReview(), PHONE);
+    expect(screen.queryByTestId('video-details')).toBeNull();
+    expect(screen.getByTestId('wait-panel')).toHaveTextContent('The clip is ready');
+    goTo(7);
+    press('Note at 0:07');
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(button('Approve')).toBeInTheDocument();
+  });
+
+  it('is in the sheet of a phone that lies, where a note is written too', async () => {
+    await open(inReview(), LYING);
+    goTo(7);
+    press('Note at 0:07');
+    const sheet = screen.getByRole('dialog', { name: 'Details' });
+    expect(sheet).toContainElement(field());
+    expect(sheet).toContainElement(button('Approve'));
+    await act(() => new Promise((r) => { requestAnimationFrame(r); }));
+    expect(field()).toHaveFocus();
+  });
+});
+
+describe('whoever does not review it', () => {
+  it.each<[string, IssueWait | null]>([
+    ['nothing waits', null],
+    ['it waits for someone else', { ...WAIT, member: { id: 'eva', name: 'Eva', agent: null } }],
+    ['it is a question', { ...WAIT, kind: 'question', questionId: 'q' }],
+  ])('has the room, with no tools, when %s', async (_, wait) => {
+    await open(inReview({}, wait));
+    for (const id of ['add-note', 'film-strip', 'review-notes', 'next-video']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByRole('complementary', { hidden: true })).toHaveClass('hidden');
+  });
+
+  it('with notes from when they did, is told, and may copy or delete them', async () => {
+    const view = await open();
+    note(7, 'Too fast');
+    view.unmount();
+    await open(inReview({}, null));
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(screen.getByTestId('review-notes')).toHaveTextContent('ART-1 does not wait for your review any more, and nobody got these.');
+    expect(document.querySelector('[data-unsent]')).toBeNull();
+    press('Delete');
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fast']);
+  });
+});
+
+it('the issue shows the notes that are not sent, and sends them too', async () => {
+  const view = await open();
+  note(7, 'Too fast');
+  view.unmount();
+  render(<WaitPanel wait={WAIT} spaceId="space-1" taskId="task-1" onChanged={() => {}} />);
+  expect(screen.getByTestId('notes-to-send')).toHaveTextContent('Your 1 note, not sent yet');
+  await act(async () => press('Send back with 1 note'));
+  expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: false, text: 'Notes on `wide.webm`, version 1:\n- 0:07 Too fast' });
+});

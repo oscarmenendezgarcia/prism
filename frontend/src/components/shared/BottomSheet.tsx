@@ -78,7 +78,8 @@ export function BottomSheet({ open, onClose, label, dark = false, keeps = false,
     exiting.current.forEach((a) => a.cancel());
     exiting.current = [];
     if (sheet.current) sheet.current.style.transform = '';
-    requestAnimationFrame(() => sheet.current?.focus());
+    // Unless a field in it that is there to be written in has it already.
+    requestAnimationFrame(() => { if (!sheet.current?.contains(document.activeElement)) sheet.current?.focus(); });
     // Rises from below its own height. WAAPI without fill: once up, no transform is left on it.
     if (!prefersReducedMotion()) {
       sheet.current?.animate?.(

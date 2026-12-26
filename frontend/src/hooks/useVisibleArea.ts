@@ -34,6 +34,8 @@ export function useVisibleArea(ref: RefObject<HTMLElement | null>, on: boolean):
     return () => {
       viewport.removeEventListener('resize', resize);
       viewport.removeEventListener('scroll', follow);
+      element.style.removeProperty('--visible-top');
+      element.style.removeProperty('--visible-height');
     };
   }, [ref, on]);
 }
