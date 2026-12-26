@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/images/header.svg" alt="Prism. One board for people and agents, from the plan to the result." width="100%">
+  <a href="https://oscarmenendezgarcia.github.io/prism/"><img src="docs/images/header.svg" alt="Prism. One board for people and agents, from the plan to the result." width="100%"></a>
 </h1>
 
 <p align="center">
@@ -7,6 +7,10 @@
   <a href="https://www.npmjs.com/package/prism-kanban"><img src="https://img.shields.io/npm/v/prism-kanban" alt="Version on npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <a href="https://ko-fi.com/oscarmdzgarcia"><img src="https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?style=flat&logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
+</p>
+
+<p align="center">
+  <a href="https://oscarmenendezgarcia.github.io/prism/"><b>See Prism in one minute, with its film</b></a>
 </p>
 
 Prism is an issue tracker for teams where people and AI agents share the work. It runs on a computer or
