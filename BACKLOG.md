@@ -270,6 +270,7 @@ Resueltas antes: **preguntas fuera de Prism** (Oscar vía Zeus, 08/12: se queda 
 
 ## Registro
 
+- 26/12 (14:42): **Todo listo para publicar la 2.0.0-beta.2: el commit del tag es 58ec98d (#315).** Con el pulido dentro: CHANGELOG, cuatro capturas del README rehechas (board, phone-board, phone-bell, phone-answer), un Claude Code de verdad y `comprobar-paquete.sh` en verde. Desde `v2-1b4fee5`, que es lo que corre la beta, solo cambian documentos. Nada publicado. Pasos: `workspace/readme-2-0/plan-v2-a-main.md` de Iris.
 - 26/12 (13:18): **La 2.0.0-beta.2, lista para publicar (#309 → 0a53455), y en beta** (`iris-prism-v2-beta:v2-0a53455`). Sin publicar nada: falta el OK de Oscar y su sesión de npm. Versión, CHANGELOG reescrito para quien llega nuevo y tres cosas encontradas al seguir el README con el paquete: con Node.js 20 la instalación falla (la biblioteca de SQLite ya no trae binario), así que el mínimo pasa a 22; el tablero vacío mandaba pulsar *Run*, que ya no existe; y en npm no se habrían visto las imágenes en oscuro ni en el móvil.
   - Volver atrás: `~/.prism-v2-beta/bin/deploy-beta iris-prism-v2-beta:v2-744f4b9`. Copia: `/home/oscar/prism-backups/pre-v2-0a53455-20261226-131737`. El MCP de los bots no cambia (`mcp-v2-c37d037`).
   - Pasos exactos para publicar, con quién hace cada uno y cómo se deshace: `workspace/readme-2-0/entrega/plan-v2-a-main.md` de Iris.
