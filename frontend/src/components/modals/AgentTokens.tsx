@@ -18,8 +18,13 @@ const DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { 
 
 interface HarnessOption { id: WorkerHarnessId; label: string }
 
-/** How an agent connects to Prism through MCP. */
-export const mcpSnippet = (apiUrl: string) => `KANBAN_API_URL=${apiUrl} PRISM_TOKEN=<the token> node mcp/mcp-server.js`;
+const TOKEN_FILE = '~/.config/prism/agent.token';
+
+/** How an agent connects to Prism: the token goes in a file, never in a command or a configuration. */
+const SAVE_TOKEN = `mkdir -p ~/.config/prism\n(umask 077; cat > ${TOKEN_FILE})`;
+const connectAgent = (url: string) => `prism init --harness claude \\\n  --token-file ${TOKEN_FILE} \\\n  --url ${url}`;
+
+const COMMAND = 'overflow-x-auto rounded-lg border border-border bg-surface p-2 font-mono text-xs text-text-primary';
 
 export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChanged: () => Promise<unknown> }) {
   const headingId = useId();
@@ -132,9 +137,12 @@ export function AgentTokens({ tokens, onChanged }: { tokens?: ApiToken[]; onChan
         {tokens?.length === 0 && <li className="py-3 text-sm text-text-secondary">No agent tokens yet.</li>}
       </ul>
 
-      <div className="mt-4">
-        <p className="mb-1 text-xs font-medium text-text-secondary">To connect an agent through MCP</p>
-        <pre data-testid="mcp-snippet" className="overflow-x-auto rounded-lg border border-border bg-surface p-2 font-mono text-xs text-text-primary">{mcpSnippet(`${window.location.origin}/api/v1`)}</pre>
+      <div className="mt-4 text-sm text-text-secondary" data-testid="connect-agent">
+        <h4 className="font-medium text-text-primary">To connect an agent</h4>
+        <p className="mt-1 mb-2">On its computer, save the token you just made in a file only you can read: run this, paste the token, press Enter and then Ctrl-D. Each agent needs a file of its own: change <code className="font-mono text-xs">agent</code> to its name, here and below.</p>
+        <pre className={COMMAND}>{SAVE_TOKEN}</pre>
+        <p className="mt-3 mb-2">Then, with Prism installed there (<code className="font-mono text-xs">npm install -g prism-kanban</code>), run this in the folder where the agent works. <code className="font-mono text-xs">claude</code> is Claude Code; <code className="font-mono text-xs">pi</code> goes the same way, and <code className="font-mono text-xs">codex</code> and <code className="font-mono text-xs">hermes</code> ask for one more option.</p>
+        <pre className={COMMAND}>{connectAgent(window.location.origin)}</pre>
       </div>
     </section>
   );
