@@ -102,7 +102,7 @@ export function Modal({
       const active = document.activeElement as HTMLElement | null;
       previousFocusRef.current = [active, active?.closest<HTMLElement>('[tabindex="-1"]') ?? null];
     } else {
-      previousFocusRef.current.find((el) => el?.isConnected)?.focus();
+      previousFocusRef.current.find((el) => el?.isConnected)?.focus({ preventScroll: true }); // A column is taller than the board.
       previousFocusRef.current = [];
     }
   }, [open]);
