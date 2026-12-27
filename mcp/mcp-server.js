@@ -534,7 +534,7 @@ function isWithin(folder, path) {
 /** The home folder, as the environment says it and as the system does. An account may have none. */
 const HOMES = [homedir, () => userInfo().homedir].flatMap((home) => {
   try {
-    return [realpathSync(home())];
+    return [realpathSync.native(home())];
   } catch {
     return [];
   }
@@ -543,7 +543,7 @@ const HOMES = [homedir, () => userInfo().homedir].flatMap((home) => {
 /** The folder as it is on the disk; none when it is no limit at all: the root, a home folder, or one that holds it. */
 function uploadFolder(path) {
   try {
-    const folder = realpathSync(path);
+    const folder = realpathSync.native(path);
     const isLimit = statSync(folder).isDirectory() && folder !== parse(folder).root && !HOMES.some((home) => isWithin(folder, home));
     return isLimit ? [folder] : [];
   } catch {
@@ -574,7 +574,8 @@ function openUploadable(path) {
   const refuse = (message) => ({ error: true, code: 'FORBIDDEN_PATH', message });
   let real;
   try {
-    real = realpathSync(resolve(path));
+    // The native one gives the names as they are on the disk: on a Mac, /users/ana is /Users/ana.
+    real = realpathSync.native(resolve(path));
   } catch {
     return refuse(`'${path}' is not a file in the working directory.`);
   }
