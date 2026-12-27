@@ -569,6 +569,31 @@ describe('the button that shows the notes', () => {
     expect(notesButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('leaves the details open, when they were before', async () => {
+    await open(inReview({}, null));
+    const details = () => screen.queryByRole('complementary', { name: 'Details' });
+    show();
+    show();
+    expect(details()).toHaveClass('hidden');
+    fireEvent.click(screen.getByTestId('video-details'));
+    show();
+    show();
+    expect(details()).not.toHaveClass('hidden');
+  });
+
+  it('brings the note half written with the sheet of a phone that lies', async () => {
+    await open(inReview({}, null), LYING);
+    show();
+    press('Note at 0:00');
+    fireEvent.change(field(), { target: { value: 'Half' } });
+    fireEvent.click(screen.getByTestId('sheet-backdrop'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull());
+    show();
+    show();
+    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(field());
+    expect(field()).toHaveValue('Half');
+  });
+
   it('put back as it was, lets the next review show them', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await open(inReview({}, null));
@@ -693,6 +718,42 @@ describe('a note with no review to take it', () => {
     expect(field()).toHaveValue('Longer');
     await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
     expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+  });
+});
+
+describe('several left here', () => {
+  /** Two that a review left behind. */
+  const left = async () => {
+    const view = await open();
+    note(7, 'Too fast');
+    note(34, 'Longer');
+    view.unmount();
+    const again = await open(inReview({}, null));
+    fireEvent.click(notesButton());
+    return again;
+  };
+
+  it('are saved one by one, and the one that fails stays', async () => {
+    await left();
+    vi.mocked(api.createComment).mockResolvedValueOnce({ ...comment('made', 'wide.webm', 7, 'Too fast'), author: 'Ana' } as never).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => press('Save'));
+    expect(listed()).toEqual(['0:07Too fastAna', '0:34Longer']);
+    expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved');
+  });
+
+  it('are not offered again to whoever closes the page and comes back while they are on their way', async () => {
+    const view = await left();
+    let arrive = () => {};
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((resolve) => { arrive = () => resolve({ id: 'made', author: 'Ana', type: 'note', resolved: false, createdAt: '', text }); }));
+    press('Save');
+    view.unmount();
+    await open(inReview({}, null));
+    fireEvent.click(notesButton());
+    expect(listed()).toEqual(['0:07Too fast', '0:34Longer']);
+    expect(screen.queryByTestId('notes-stuck')).toBeNull();
+    await act(async () => arrive());
+    await act(async () => arrive());
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
   });
 });
 

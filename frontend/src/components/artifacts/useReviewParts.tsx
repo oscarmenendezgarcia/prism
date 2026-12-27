@@ -4,7 +4,7 @@
  * review of whoever is looking: that stays when the notes are out of sight.
  */
 
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { FilmStrip } from '@/components/artifacts/FilmStrip';
 import { NoteField } from '@/components/artifacts/NoteField';
 import { ReviewNotes } from '@/components/artifacts/ReviewNotes';
@@ -63,6 +63,9 @@ export function useReviewParts({ spaceId, artifact, player, review, place, plays
   const notesAreKept = useNotesAreKept();
   const noteButton = useRef<HTMLButtonElement>(null);
   const notesTitle = useRef<HTMLHeadingElement>(null);
+  // The place where it was being written may go, as when a phone is turned, or was out of sight: the sheet has it.
+  const writesInSheet = place === 'sheet' && shown && Boolean(review?.writing);
+  useEffect(() => { if (writesInSheet) onDetails(true); }, [writesInSheet, onDetails]);
   if (!review) return { notes: null, field: null, answer: null, tools: null, unsentMark: {} };
 
   const isAmongNotes = place === 'beside' || place === 'sheet';

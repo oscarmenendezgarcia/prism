@@ -98,12 +98,12 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const noteCount = reviewing?.all.length ?? 0;
   const noting = review?.shown ?? false;
   const tall = height > width;
-  // On a computer the list of the notes comes and goes with them.
+  // On a computer the list of the notes comes and goes with them. What was open before stays.
   const notesBeside = beside && noting;
   useLayoutEffect(() => {
     if (!notesBeside) return undefined;
     onDetails(true);
-    return () => onDetails(false);
+    return () => onDetails(detailsOpen);
   }, [notesBeside, onDetails]);
 
   const lying = useMediaQuery('(orientation: landscape)');

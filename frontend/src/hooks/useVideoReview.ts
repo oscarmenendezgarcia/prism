@@ -7,14 +7,13 @@
  */
 
 import { useState } from 'react';
-import { createComment } from '@/api/client';
 import { useSentNotes, type LeftNote } from '@/hooks/useSentNotes';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
-import { dropNote, dropNotes, keepNote, useReviewNotes } from '@/stores/useReviewNotes';
+import { dropNote, keepNote, saveNotes, useReviewNotes, useSendingNotes } from '@/stores/useReviewNotes';
 import { clock } from '@/utils/clock';
-import { bySecond, notesText, type VideoNote } from '@/utils/reviewNotes';
+import { bySecond, type VideoNote } from '@/utils/reviewNotes';
 import { isYours, mayAnswer } from '@/utils/waits';
 import type { ArtifactDetail, IssueWait } from '@/types';
 
@@ -81,7 +80,7 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
   /** Null while nobody said: then a review shows them. */
   const [asked, setAsked] = useState<boolean | null>(null);
   const [writing, setWriting] = useState<Writing | null>(null);
-  const [sending, setSending] = useState<string[]>([]);
+  const sending = useSendingNotes();
   const [removed, setRemoved] = useState<VideoNote[]>([]);
   const [news, setNews] = useState('');
 
@@ -99,19 +98,14 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
   };
 
   const save = async (notes: VideoNote[]) => {
-    const ids = notes.map(({ id }) => id);
-    setSending((before) => [...before, ...ids]);
     try {
-      for (const note of notes) {
-        sent.add(await createComment(spaceId, issue.id, { author: 'user', text: notesText([note]), type: 'note' }));
-        dropNotes(issue.id, [note]);
-        setNews(`Note saved at ${clock(note.second)}`);
-      }
+      await saveNotes(spaceId, issue.id, notes, ({ second }, comment) => {
+        sent.add(comment);
+        setNews(`Note saved at ${clock(second)}`);
+      });
     } catch (error) {
       setNews('');
       useAppStore.getState().showToast(`The note was not saved: ${error instanceof Error ? error.message : 'try again'}`, 'error');
-    } finally {
-      setSending((before) => before.filter((id) => !ids.includes(id)));
     }
   };
 
