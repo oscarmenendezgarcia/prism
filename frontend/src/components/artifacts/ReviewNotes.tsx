@@ -17,14 +17,15 @@ const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primar
 const ROW = 'flex items-start rounded-[12px] transition-colors duration-base ease-default';
 const ICON = `grid place-items-center size-9 pointer-coarse:size-11 flex-shrink-0 rounded-full text-text-tertiary hover:text-text-primary hover:bg-surface-variant press ${FOCUS}`;
 
-/** Its second, its words and who left it, if it was sent; a press goes there. */
-function Moment({ note: { second, text, by }, onShow }: { note: SentNote & Partial<LeftNote>; onShow: () => void }) {
+/** Its second, its words and who left it, if it was sent, or that it could not be; a press goes there. */
+function Moment({ note: { second, text, by }, isStuck = false, onShow }: { note: SentNote & Partial<LeftNote>; isStuck?: boolean; onShow: () => void }) {
   return (
     <button type="button" onClick={onShow} data-testid="note-moment" className={`flex-1 min-w-0 min-h-9 pointer-coarse:min-h-11 flex items-baseline gap-2.5 px-2.5 py-2 rounded-[12px] text-left text-[13.5px] leading-5 ${FOCUS}`}>
       <span className="min-w-8 text-[13px] font-bold tabular-nums text-on-primary-container">{clock(second)}</span>
       <span className="min-w-0 break-words">
         {text}
         {by && <span className="block text-xs text-text-tertiary">{by}</span>}
+        {isStuck && <span className="block text-xs text-warning-on">Not saved</span>}
       </span>
     </button>
   );
@@ -46,8 +47,8 @@ interface ReviewNotesProps {
 
 export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes, isSending, stuck, sent, earlier, writing, removed, save, remove, undo }, artifactId, second, field, onShow, onEdit, onOpenVideo }: ReviewNotesProps) {
   const elsewhere = [...new Map(all.filter((note) => note.artifactId !== artifactId).map((note) => [note.artifactId, note])).values()];
-  // Being written here, it is in its field.
-  const mine = field ? notes.filter(({ id }) => id !== writing?.id) : notes;
+  // The one being written is in its field.
+  const mine = notes.filter(({ id }) => id !== writing?.id);
   const listed: (LeftNote | VideoNote)[] = [...sent, ...mine].sort(bySecond);
 
   return (
@@ -68,7 +69,7 @@ export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes
         <ul className="flex flex-col -mx-2.5">
           {listed.map((note) => (
             <li key={note.id} data-testid="review-note" className={`${ROW} ${isAt(note, second) ? 'bg-surface-variant' : ''}`}>
-              <Moment note={note} onShow={() => onShow(note)} />
+              <Moment note={note} isStuck={stuck.some(({ id }) => id === note.id)} onShow={() => onShow(note)} />
               {'by' in note || isSending(note) ? null : (
                 <>
                   {mayWrite && <button type="button" onClick={() => onEdit(note)} aria-label={`Edit the note at ${clock(note.second)}`} title="Edit" className={ICON}><span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">edit</span></button>}

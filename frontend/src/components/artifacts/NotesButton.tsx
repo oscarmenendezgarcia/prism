@@ -15,10 +15,10 @@ interface NotesButtonProps {
 }
 
 export function NotesButton({ review: { shown, all, notes, sent, writing, isSending }, onPress, short = false }: NotesButtonProps) {
-  // One being written in sight is not one yet.
-  const isKept = ({ id }: VideoNote) => !shown || id !== writing?.id;
-  const count = sent.length + notes.filter(isKept).length;
-  const unsent = all.filter((note) => isKept(note) && !isSending(note)).length;
+  const count = sent.length + notes.length;
+  // Of one being written in sight there is nothing to tell.
+  const isInSight = ({ id }: VideoNote) => shown && id === writing?.id;
+  const unsent = all.filter((note) => !isInSight(note) && !isSending(note)).length;
   return (
     <button type="button" onClick={onPress} aria-pressed={shown} title={shown ? 'Hide the notes' : 'Show the notes'} data-testid="notes-toggle" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${shown ? BAR_BUTTON_ON : BAR_BUTTON_QUIET}`}>
       <span className="relative flex" aria-hidden="true">

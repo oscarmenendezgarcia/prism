@@ -484,7 +484,7 @@ describe('whoever does not review it', () => {
     press('Delete');
     expect(localStorage.getItem('prism-review-notes')).toBe('{}');
     press('Note deleted. Undo');
-    expect(listed()).toEqual(['0:07Too fast']);
+    expect(listed()).toEqual(['0:07Too fastNot saved']);
     await act(async () => press('Save'));
     expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', { author: 'user', type: 'note', text: 'Notes on `wide.webm`, version 1:\n- 0:07 Too fast' });
     expect(localStorage.getItem('prism-review-notes')).toBe('{}');
@@ -569,6 +569,26 @@ describe('the button that shows the notes', () => {
     expect(notesButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('on a computer says where the answer is, when it takes the details away with them', async () => {
+    await open();
+    expect(screen.getByTestId('video-details')).toHaveTextContent('Details');
+    show();
+    expect(screen.getByTestId('video-details')).toHaveTextContent('Review');
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(button('Approve')).toBeVisible();
+  });
+
+  it('says in the field that a note goes to the issue, when there is no review to take it', async () => {
+    const view = await open();
+    press('Note at 0:00');
+    expect(field()).toHaveAttribute('placeholder', 'What has to change here');
+    view.unmount();
+    await open(inReview({}, null));
+    show();
+    press('Note at 0:00');
+    expect(field()).toHaveAttribute('placeholder', 'Comment on ART-1');
+  });
+
   it('leaves the details open, when they were before', async () => {
     await open(inReview({}, null));
     const details = () => screen.queryByRole('complementary', { name: 'Details' });
@@ -648,7 +668,7 @@ describe('a note with no review to take it', () => {
     await start();
     await save(34, 'Longer');
     expect(useAppStore.getState().toast?.message).toBe('The note was not saved: offline');
-    expect(listed()).toEqual(['0:34Longer']);
+    expect(listed()).toEqual(['0:34LongerNot saved']);
     expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved');
     expect(screen.getByTestId('notes-unsent')).toBeInTheDocument();
     await act(async () => press('Save'));
@@ -676,7 +696,7 @@ describe('a note with no review to take it', () => {
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(api.createComment).not.toHaveBeenCalled();
     expect(useAppStore.getState().artifactPage).not.toBeNull();
-    expect(listed()).toEqual(['0:34Lon']);
+    expect(listed()).toEqual(['0:34LonNot saved']);
     press('Edit the note at 0:34');
     fireEvent.change(field(), { target: { value: 'Longer' } });
     await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
@@ -737,7 +757,7 @@ describe('several left here', () => {
     await left();
     vi.mocked(api.createComment).mockResolvedValueOnce({ ...comment('made', 'wide.webm', 7, 'Too fast'), author: 'Ana' } as never).mockRejectedValueOnce(new Error('offline'));
     await act(async () => press('Save'));
-    expect(listed()).toEqual(['0:07Too fastAna', '0:34Longer']);
+    expect(listed()).toEqual(['0:07Too fastAna', '0:34LongerNot saved']);
     expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved');
   });
 

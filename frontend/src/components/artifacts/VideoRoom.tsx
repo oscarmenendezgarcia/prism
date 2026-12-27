@@ -186,7 +186,8 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
           {beside && (
             <button type="button" onClick={() => onDetails(!detailsOpen)} aria-expanded={detailsOpen} aria-controls={detailsId} data-testid="video-details" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}>
               <span className={BAR_ICON} aria-hidden="true">side_navigation</span>
-              Details
+              {/* Closed, the way to answer is in there. */}
+              {reviewing && !detailsOpen ? 'Review' : 'Details'}
             </button>
           )}
           {actions}

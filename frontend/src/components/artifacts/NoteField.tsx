@@ -14,16 +14,16 @@ const WORDS = 'col-start-1 row-start-1 py-2 text-field leading-5 break-words';
 interface NoteFieldProps {
   second: number;
   text: string;
-  /** It goes with the answer to a review. */
-  inReview: boolean;
+  /** The issue it is saved on, for everyone. Null when it goes with the answer to a review. */
+  savedOn: string | null;
   onWrite: (text: string) => void;
   onDone: () => void;
   onLeave: () => void;
 }
 
-export function NoteField({ second, text, inReview, onWrite, onDone, onLeave }: NoteFieldProps) {
+export function NoteField({ second, text, savedOn, onWrite, onDone, onLeave }: NoteFieldProps) {
   const momentId = useId();
-  const done = !text ? 'Close with no note' : inReview ? 'Keep the note' : 'Save the note';
+  const done = !text ? 'Close with no note' : savedOn ? 'Save the note' : 'Keep the note';
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); onDone(); }}
@@ -37,7 +37,7 @@ export function NoteField({ second, text, inReview, onWrite, onDone, onLeave }: 
             autoFocus
             aria-labelledby={momentId}
             value={text}
-            placeholder={inReview ? 'What has to change here' : 'Write about this moment'}
+            placeholder={savedOn ? `Comment on ${savedOn}` : 'What has to change here'}
             rows={1}
             maxLength={TEXT_MAX}
             enterKeyHint="done"
