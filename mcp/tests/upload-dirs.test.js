@@ -5,8 +5,8 @@
 
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -22,14 +22,14 @@ function write(...parts) {
 }
 
 /** An MCP server that runs in `cwd` and lets agents upload from `dirs`: what it answers for each path, and what it says of the tool. */
-async function ask(dirs, paths, cwd = at('project')) {
+async function ask(dirs, paths, { cwd = at('project'), home = homedir(), once = () => {} } = {}) {
   let stderr = '';
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [SERVER],
     cwd,
     // Nothing listens there: a file that is accepted ends in the error of who cannot reach Prism.
-    env: { PATH: process.env.PATH, HOME: homedir(), KANBAN_API_URL: 'http://127.0.0.1:9/api/v1', PRISM_UPLOAD_DIRS: dirs.join(delimiter) },
+    env: { PATH: process.env.PATH, HOME: home, KANBAN_API_URL: 'http://127.0.0.1:9/api/v1', PRISM_UPLOAD_DIRS: dirs.join(delimiter) },
     stderr: 'pipe',
   });
   transport.stderr.on('data', (data) => { stderr += data; });
@@ -37,6 +37,8 @@ async function ask(dirs, paths, cwd = at('project')) {
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
+    // What changes on the disk with the server already running.
+    once();
     const answers = [];
     for (const path of paths) {
       const { content } = await client.callTool({ name: 'kanban_add_artifact', arguments: { spaceId: 'space', path } });
@@ -77,7 +79,7 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
   });
 
   it('give nothing hidden, nor what is outside them by another name', async () => {
-    const { answers } = await ask([at('plans')], [at('plans', '.git', 'config.md'), at('plans', 'link.md'), at('plans-old', 'old.md'), at('elsewhere', 'secret.md'), at('plans')]);
+    const { answers } = await ask([at('plans')], [at('plans', '.git', 'config.md'), at('plans', 'link.md'), `${at('plans')}/../elsewhere/secret.md`, at('plans-old', 'old.md'), at('elsewhere', 'secret.md'), at('plans')]);
     for (const answer of answers) assert.match(answer, REFUSED);
   });
 
@@ -88,15 +90,36 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
   });
 
   it('are never the home folder, one that holds it, or a path that is not whole', async () => {
-    const { answers, stderr, description } = await ask([homedir(), dirname(homedir()), '/', '../plans', at('missing')], [at('plans', 'plan.md')]);
+    const { answers, stderr, description } = await ask([homedir(), dirname(homedir()), '/', '../plans', at('missing'), at('plans', 'plan.md')], [at('plans', 'plan.md')]);
     assert.match(answers[0], REFUSED);
-    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 5, stderr);
+    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 6, stderr);
     assert.doesNotMatch(description, /can also be/);
   });
 
   it('are enough for a server that runs from the root', async () => {
-    const { answers } = await ask([at('plans')], [at('plans', 'plan.md'), at('elsewhere', 'secret.md')], '/');
+    const { answers } = await ask([at('plans')], [at('plans', 'plan.md'), at('elsewhere', 'secret.md')], { cwd: '/' });
     assert.doesNotMatch(answers[0], REFUSED);
     assert.match(answers[1], REFUSED);
+  });
+
+  it('stay where they were when one is changed for a link to another place', async () => {
+    const once = () => {
+      renameSync(at('plans'), at('plans-moved'));
+      symlinkSync(at('elsewhere'), at('plans'));
+    };
+    try {
+      const { answers } = await ask([at('plans')], [at('plans', 'secret.md')], { once });
+      assert.match(answers[0], REFUSED);
+    } finally {
+      unlinkSync(at('plans'));
+      renameSync(at('plans-moved'), at('plans'));
+    }
+  });
+
+  it('do not depend on the home folder that the environment says', async () => {
+    const { answers: [here, root], stderr } = await ask(['/', userInfo().homedir], ['here.md', '/etc/hostname'], { home: at('no-home') });
+    assert.doesNotMatch(here, REFUSED);
+    assert.match(root, REFUSED);
+    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 2, stderr);
   });
 });

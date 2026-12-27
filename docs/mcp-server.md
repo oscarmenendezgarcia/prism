@@ -21,8 +21,9 @@ issues. It is a client of the REST API: what a tool may do is what its token may
   certificate is checked; one of your own authority goes in `NODE_EXTRA_CA_CERTS`
 - **`PRISM_UPLOAD_DIRS`:** folders `kanban_add_artifact` may upload from besides the working
   directory, as absolute paths separated by `:` (`;` on Windows): for an agent whose documents are
-  outside its project. Nothing hidden in them is uploaded, and your home folder, or one that holds
-  it, is not accepted. Read once at start; the agent is told which ones it has
+  outside its project. Nothing hidden in them is uploaded, unless the hidden folder is itself in the
+  list. Your home folder, one that holds it, a relative path and a folder that does not exist are
+  left out, with a warning on stderr. Read once at start; the agent is told which ones it has
 - **Connecting an agent:** `prism init --harness <claude|hermes|pi|codex> --token-file <file>`
   writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
   see [`harnesses.md`](harnesses.md)

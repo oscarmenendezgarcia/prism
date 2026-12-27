@@ -26,9 +26,9 @@
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { createRequire } from 'node:module';
-import { basename, delimiter, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -531,26 +531,38 @@ function isWithin(folder, path) {
   return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
-/** The folder as it is on the disk, or null when it is no limit at all: a home folder, or one that holds it. */
+/** The home folder, as the environment says it and as the system does. An account may have none. */
+const HOMES = [homedir, () => userInfo().homedir].flatMap((home) => {
+  try {
+    return [realpathSync(home())];
+  } catch {
+    return [];
+  }
+});
+
+/** The folder as it is on the disk; none when it is no limit at all: the root, a home folder, or one that holds it. */
 function uploadFolder(path) {
   try {
     const folder = realpathSync(path);
-    return isWithin(folder, realpathSync(homedir())) ? null : folder;
+    const isLimit = statSync(folder).isDirectory() && folder !== parse(folder).root && !HOMES.some((home) => isWithin(folder, home));
+    return isLimit ? [folder] : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
 /**
  * Where agents may upload from besides the working directory: what whoever set up this server wrote in
- * PRISM_UPLOAD_DIRS, absolute paths separated as in PATH. The agent cannot change it by asking.
+ * PRISM_UPLOAD_DIRS, absolute paths separated as in PATH.
  */
-const UPLOAD_DIRS = (process.env.PRISM_UPLOAD_DIRS ?? '').split(delimiter).map((dir) => dir.trim()).filter((dir) => {
-  if (!dir) return false;
-  const isGood = isAbsolute(dir) && uploadFolder(dir) !== null;
-  if (!isGood) log('WARN', `PRISM_UPLOAD_DIRS: '${dir}' is not used. It has to be the absolute path of a folder that exists, and not your home folder or one that holds it.`);
-  return isGood;
+const MORE_UPLOAD_FOLDERS = (process.env.PRISM_UPLOAD_DIRS ?? '').split(delimiter).map((dir) => dir.trim()).filter(Boolean).flatMap((dir) => {
+  const folder = isAbsolute(dir) ? uploadFolder(dir) : [];
+  if (!folder.length) log('WARN', `PRISM_UPLOAD_DIRS: '${dir}' is not used. It has to be the absolute path of a folder that exists, and not your home folder or one that holds it.`);
+  return folder;
 });
+
+/** Known once, at start: a folder that is changed later for a link to another place does not take the limit there. */
+const UPLOAD_FOLDERS = [...uploadFolder('.'), ...MORE_UPLOAD_FOLDERS];
 
 /**
  * A file an agent asks to upload: only a regular file inside the working directory, or a folder of
@@ -567,11 +579,10 @@ function openUploadable(path) {
     return refuse(`'${path}' is not a file in the working directory.`);
   }
   // Started in a home folder or at the root, the working directory would be everything.
-  const folders = ['.', ...UPLOAD_DIRS].map(uploadFolder).filter(Boolean);
-  if (!folders.length) {
+  if (!UPLOAD_FOLDERS.length) {
     return refuse('Prism uploads files only from a project folder, and this MCP server runs from your home folder or the root. Pass the content instead.');
   }
-  const ways = folders.filter((folder) => folder !== real && isWithin(folder, real)).map((folder) => relative(folder, real));
+  const ways = UPLOAD_FOLDERS.filter((folder) => isWithin(folder, real)).map((folder) => relative(folder, real));
   if (!ways.length) {
     return refuse('Only files inside the working directory can be uploaded. Copy it there first, or pass its text as `content`. Whoever set up this MCP server can allow another folder with PRISM_UPLOAD_DIRS.');
   }
@@ -653,7 +664,7 @@ registerTool(
     if (replaces || !added.sameName?.length) return { ...added, ...(await issuesHint(spaceId, added.artifact)) };
     return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
   })),
-  UPLOAD_DIRS.length > 0 && `\`path\` can also be a file inside: ${UPLOAD_DIRS.join(', ')}.`
+  MORE_UPLOAD_FOLDERS.length > 0 && `\`path\` can also be a file inside: ${MORE_UPLOAD_FOLDERS.join(', ')}.`
 );
 
 /** What an agent gets of an artifact that has no text, such as a video: what it is, and how to have its bytes. */
