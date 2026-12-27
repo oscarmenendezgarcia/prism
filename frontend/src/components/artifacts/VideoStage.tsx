@@ -6,7 +6,7 @@
 import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
 import { artifactContentUrl } from '@/api/client';
 import { DownloadLink, LoadFailed, Placeholder, RetryButton } from '@/components/artifacts/ArtifactViewer';
-import type { useMediaProblem } from '@/hooks/useMediaProblem';
+import type { MediaOpening } from '@/hooks/useMediaProblem';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import type { ArtifactDetail } from '@/types';
 
@@ -60,7 +60,7 @@ interface VideoStageProps {
   shape: RoomShape;
   /** There is no large button to play it under it. */
   marked: boolean;
-  opening: ReturnType<typeof useMediaProblem>;
+  opening: MediaOpening;
   /** Of the room, when it is on. */
   className: string;
   /** What goes on the video. */

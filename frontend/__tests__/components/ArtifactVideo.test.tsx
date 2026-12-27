@@ -188,8 +188,10 @@ describe('a video in its page', () => {
     expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
     for (const link of screen.getAllByRole('link', { name: 'Download launch.mp4' })) expect(link).toHaveAttribute('download', 'launch.mp4');
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    screen.getByRole('button', { name: 'Try again' }).focus();
     press('Try again');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('artifact-page')).toHaveFocus();
     failWith(screen.getByTestId('artifact-video'), 4);
     expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot play this video');
     expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(4);
@@ -225,6 +227,17 @@ describe('a video in its page', () => {
     failWith(screen.getByTestId('artifact-video'), 2);
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     expect(api.hasArtifactContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('one that fails while it is watched is not opened again from its start without a word', async () => {
+    vi.mocked(api.hasArtifactContent).mockResolvedValue(true);
+    const video = await start();
+    video.currentTime = 42;
+    failWith(video, 4);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+    press('Try again');
+    expect(screen.getByTestId<HTMLVideoElement>('artifact-video').src).toMatch(/#t=42$/);
   });
 
   it('one that is cut goes on from where it was, in its own shape', async () => {

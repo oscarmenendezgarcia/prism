@@ -83,7 +83,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
   const { id, name } = artifact;
   const player = useVideo();
   const { video, events } = player;
-  const { problem, from, onFail, onRetry } = useMediaProblem(spaceId, id, player.stop);
+  const { problem, from, onFail, onRetry } = useMediaProblem(spaceId, id, player.stop, page);
   const beside = useMediaQuery('(min-width: 700px)');
   // A phone that lies: a note takes the place of the answer, as when it is held up.
   const isLow = useMediaQuery('(max-height: 500px)');

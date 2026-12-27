@@ -86,7 +86,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const { name, replacedBy } = artifact;
   const player = useVideo();
   const { video, width, height, playing } = player;
-  const opening = useMediaProblem(spaceId, artifact.id, player.stop);
+  const opening = useMediaProblem(spaceId, artifact.id, player.stop, page);
   const { problem } = opening;
   const room = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);

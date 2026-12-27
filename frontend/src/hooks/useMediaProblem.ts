@@ -3,7 +3,7 @@
  * and what is left after that is said, with why, until whoever watches asks for it again.
  */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { hasArtifactContent } from '@/api/client';
 
 /** This browser cannot play it, or it did not come. */
@@ -17,8 +17,11 @@ async function problemOf(spaceId: string, id: string, wasCut: boolean): Promise<
   return !wasCut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
 }
 
-/** @param stop - Of its player: it is known at once that it does not play. */
-export function useMediaProblem(spaceId: string, id: string, stop: () => void) {
+/**
+ * @param stop - Of its player: it is known at once that it does not play.
+ * @param page - What takes the focus when it is asked for again: the button goes with what it said.
+ */
+export function useMediaProblem(spaceId: string, id: string, stop: () => void, page: RefObject<HTMLElement | null>) {
   const [problem, setProblem] = useState<MediaProblem | null>(null);
   /** Where it was cut: asked for again, it goes on from there. */
   const [from, setFrom] = useState(0);
@@ -31,7 +34,8 @@ export function useMediaProblem(spaceId: string, id: string, stop: () => void) {
     onFail: async (el: HTMLMediaElement) => {
       const { error, currentTime } = el;
       stop();
-      const didNotOpen = !error || error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED;
+      // One that was being watched is not taken back to its start.
+      const didNotOpen = !error || (error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED && currentTime === 0);
       if (didNotOpen && retries.current < RETRIES) {
         retries.current += 1;
         el.load();
@@ -44,7 +48,10 @@ export function useMediaProblem(spaceId: string, id: string, stop: () => void) {
     },
     onRetry: () => {
       retries.current = 0;
+      page.current?.focus();
       setProblem(null);
     },
   };
 }
+
+export type MediaOpening = ReturnType<typeof useMediaProblem>;
