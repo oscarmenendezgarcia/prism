@@ -70,6 +70,8 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
     linkSync(at('elsewhere', 'secret.md'), at('plans', 'hard.md'));
     symlinkSync(at('plans'), at('plans-link'));
     symlinkSync(homedir(), at('home-link'));
+    write('homes', 'all.md');
+    write('homes', 'ana', 'hers.md');
   });
   after(() => rmSync(base, { recursive: true, force: true }));
 
@@ -134,7 +136,8 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
   });
 
   it('do not include the one it runs from when that holds the home folder', async () => {
-    assert.match((await ask([], [at('plans', 'plan.md')], { cwd: dirname(homedir()) })).answers[0], /runs from your home folder/);
+    const { answers } = await ask([at('homes')], ['all.md', 'ana/hers.md'], { cwd: at('homes'), home: at('homes', 'ana') });
+    for (const answer of answers) assert.match(answer, /runs from your home folder/);
   });
 
   it('are enough for a server that runs from the root', async () => {
