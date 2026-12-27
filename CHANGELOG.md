@@ -25,6 +25,9 @@
 ### Fixed
 - **What is beside the time of a video stays still while it plays.** The digits of the letter of Prism are not all
   as wide, so every second the time took a little more or less room, and what was next to it moved.
+- **A video or an audio that does not open at once is opened again.** A browser refuses a good file now and then,
+  and Prism took it for one it cannot play. It is tried twice more before that is said, and then there is a button
+  to try again.
 
 ## [2.0.0-beta.2] — 2026-12-26
 

@@ -62,7 +62,7 @@ const goTo = (second: number) => { audio.currentTime = second; fireEvent.timeUpd
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal('MediaError', { MEDIA_ERR_NETWORK: 2 });
+  vi.stubGlobal('MediaError', { MEDIA_ERR_NETWORK: 2, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 });
   vi.mocked(takeWave).mockResolvedValue(null);
   vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [] }) as never);
   localStorage.clear();
@@ -114,8 +114,12 @@ describe('heard', () => {
     vi.mocked(api.hasArtifactContent).mockResolvedValue(true);
     await open();
     Object.defineProperty(audio, 'error', { value: { code: 4 } });
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (this: HTMLMediaElement) { fireEvent.error(this); });
     await act(async () => { fireEvent.error(audio); });
     expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot play this audio. Download it to listen to it in another app.');
+    expect(load).toHaveBeenCalledTimes(2);
+    press('Try again');
+    expect(await screen.findByTestId('artifact-audio')).toBeInTheDocument();
   });
 
   it('goes on where it was, when it is asked for again after a cut', async () => {

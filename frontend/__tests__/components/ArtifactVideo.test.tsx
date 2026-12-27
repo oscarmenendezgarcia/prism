@@ -73,6 +73,8 @@ const failWith = (video: HTMLVideoElement, code: number) => {
   Object.defineProperty(video, 'error', { value: { code } });
   fireEvent.error(video);
 };
+/** What the browser does when it is asked to open it again: nothing, unless a test says. */
+let onLoad: (video: HTMLMediaElement) => void;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,6 +87,8 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) { return paused.get(this) ?? true; });
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async function (this: HTMLMediaElement) { paused.set(this, false); fireEvent.play(this); });
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { paused.set(this, true); fireEvent.pause(this); });
+  onLoad = () => {};
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (this: HTMLMediaElement) { onLoad(this); });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
@@ -178,13 +182,32 @@ describe('a video in its page', () => {
 
   it('one the browser cannot play is a download, and it says why', async () => {
     vi.mocked(api.hasArtifactContent).mockResolvedValue(true);
+    onLoad = (el) => fireEvent.error(el);
     failWith(await show(), 4);
     expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot play this video');
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
     for (const link of screen.getAllByRole('link', { name: 'Download launch.mp4' })) expect(link).toHaveAttribute('download', 'launch.mp4');
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    press('Try again');
+    expect(screen.queryByRole('alert')).toBeNull();
+    failWith(screen.getByTestId('artifact-video'), 4);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot play this video');
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(4);
+  });
+
+  it('one that did not open once is opened again, and nothing is said', async () => {
+    const video = await show();
+    onLoad = (el) => fireEvent.loadedMetadata(el);
+    await act(async () => { failWith(video, 4); });
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('artifact-video')).toBe(video);
+    expect(api.hasArtifactContent).not.toHaveBeenCalled();
   });
 
   it('nor is one shown that would only be heard', async () => {
+    vi.mocked(api.hasArtifactContent).mockResolvedValue(true);
+    onLoad = (el) => fireEvent.loadedMetadata(el);
     const video = await show(LOOSE, { size: [0, 0] });
     press('Play');
     fireEvent.loadedMetadata(video);
@@ -195,6 +218,7 @@ describe('a video in its page', () => {
 
   it('one that did not come is not blamed on the browser, and can be asked for again', async () => {
     vi.mocked(api.hasArtifactContent).mockResolvedValue(false);
+    onLoad = (el) => fireEvent.error(el);
     failWith(await show(), 4);
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     press('Try again');
@@ -218,6 +242,10 @@ describe('a video in its page', () => {
     const again = screen.getByTestId<HTMLVideoElement>('artifact-video');
     expect(again.src).toMatch(/#t=42$/);
     expect(shapeOf(again)).toBe('0.5625');
+    // Still cut: it does not go back to the start.
+    failWith(again, 2);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId<HTMLVideoElement>('artifact-video').src).toMatch(/#t=42$/);
   });
 });
 

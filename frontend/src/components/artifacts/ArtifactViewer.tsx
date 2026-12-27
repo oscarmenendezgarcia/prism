@@ -60,14 +60,20 @@ function useArtifactContent<T>(read: (spaceId: string, id: string, signal: Abort
   return { content, failed, retry };
 }
 
+export function RetryButton({ onRetry }: { onRetry: () => void }) {
+  return (
+    <button type="button" onClick={onRetry} className={TONAL}>
+      <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">refresh</span>
+      Try again
+    </button>
+  );
+}
+
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <Placeholder icon="error" role="alert">
       <p>This document could not be loaded.</p>
-      <button type="button" onClick={onRetry} className={`${TONAL} mt-3`}>
-        <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">refresh</span>
-        Try again
-      </button>
+      <div className="mt-3"><RetryButton onRetry={onRetry} /></div>
     </Placeholder>
   );
 }
