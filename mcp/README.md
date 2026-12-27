@@ -23,26 +23,28 @@ prism init --harness claude --token-file ~/.config/prism/ares.token   # or herme
 It writes the server where that agent's harness reads it for it alone, with the path of the
 token file, never the token ([`docs/harnesses.md`](../docs/harnesses.md)).
 
-Two variables go to the server process:
+These variables go to the server process:
 
 | Variable | Meaning |
 |---|---|
 | `PRISM_TOKEN_FILE` | the path of a file that holds the agent token and nothing else, readable only by its owner (`chmod 600`). The harness configuration then holds the path, never the token. The server reads it once, at start; if others can read it, it says so on stderr (never the token) and goes on |
 | `PRISM_TOKEN` | the agent token itself, instead of the file. When both are set, this one is used. Without either, every call is a 401 |
 | `KANBAN_API_URL` | where Prism is, when it is not `http://localhost:3000/api/v1` |
+| `PRISM_UPLOAD_DIRS` | folders the agent may upload files from besides the one it works in: absolute paths, separated by `:` (`;` on Windows) |
 
 The harness names itself in the MCP `initialize` call; Prism receives it as `X-Prism-Client` and
 shows it on the card («Codex · Pam»). Nothing about who is acting comes from the request body.
 
 ## The tools
 
-Twenty-two, in five groups. Working an issue is the second and third:
+Twenty-four, in five groups. Working an issue is the second and third:
 
 - **Reading the board** — `kanban_agent_rules` (the rules for agents, for harnesses that do not put
   the server's `instructions` in the context, such as Hermes and pi), `kanban_list_tasks`, `kanban_find_issues` (with `claimable: true`),
   `kanban_search_tasks`, `kanban_get_task`
 - **Working an issue** — `kanban_claim_task`, `kanban_report_progress`, `kanban_block_task`,
-  `kanban_submit_task`, `kanban_release_task`
+  `kanban_submit_task`, `kanban_release_task`, and what waits for the agent: `kanban_waiting_for_me`,
+  `kanban_answer_task`
 - **Writing** — `kanban_create_task`, `kanban_update_task`, `kanban_move_task`,
   `kanban_delete_task`, `kanban_clear_board`, `kanban_add_comment`
 - **Spaces** — `kanban_list_spaces`, `kanban_create_space`, `kanban_rename_space`,
@@ -53,8 +55,8 @@ Twenty-two, in five groups. Working an issue is the second and third:
   (its text by pages, marked as untrusted). Issues say where they came from with `sourceArtifactId`.
 
 A claim is a 30-minute lease that any call of the same token renews, whatever it is about, for
-every issue it holds; a blocked claim does not expire. Questions and answers happen in the harness, not in Prism: `kanban_block_task` only says
-that the agent waits, for a person or for something to finish, and why.
+every issue it holds; a blocked claim does not expire. `kanban_block_task` says why the agent waits, and for
+what: an answer of someone on the team, by name, who can give it in Prism, or something that has to finish.
 
 ## Running it from a checkout
 
