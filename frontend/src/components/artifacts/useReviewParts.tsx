@@ -88,7 +88,7 @@ export function useReviewParts({ spaceId, artifact, player, review, place, plays
       key={writing.id}
       second={writing.second}
       text={writing.text}
-      savedOn={wait ? null : review.issue.key ?? review.issue.title}
+      savedOn={wait ? null : review.issue.key ?? 'the issue'}
       onWrite={review.write}
       onDone={leaves(review.finish)}
       onLeave={leaves(review.leave)}

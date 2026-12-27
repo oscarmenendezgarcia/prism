@@ -11,7 +11,7 @@
  * It is laid out in one of three shapes (RoomShape), and the <video> is the same element in all.
  */
 
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { NextResult } from '@/components/artifacts/NextResult';
 import { NotesButton } from '@/components/artifacts/NotesButton';
@@ -50,7 +50,7 @@ interface VideoRoomProps {
   /** Its issues and its versions. */
   links: React.ReactNode;
   detailsOpen: boolean;
-  onDetails: (open: boolean) => void;
+  onDetails: Dispatch<SetStateAction<boolean>>;
   /** Another version, or another video of the same issue. */
   onOpenVersion: (id: string) => void;
   /** What it waited for was answered. */
@@ -98,12 +98,13 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const noteCount = reviewing?.all.length ?? 0;
   const noting = review?.shown ?? false;
   const tall = height > width;
-  // On a computer the list of the notes comes and goes with them. What was open before stays.
+  // On a computer the list of the notes comes and goes with them. What was open before stays, and what was
+  // closed since.
   const notesBeside = beside && noting;
   useLayoutEffect(() => {
     if (!notesBeside) return undefined;
     onDetails(true);
-    return () => onDetails(detailsOpen);
+    return () => onDetails((isOpen) => isOpen && detailsOpen);
   }, [notesBeside, onDetails]);
 
   const lying = useMediaQuery('(orientation: landscape)');
@@ -128,6 +129,11 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   // With no colour of its own: it changes with the walls, and not before them.
   const title = (look: string) => <h1 id="artifact-page-title" className={`font-extrabold ${look}`}>{artifactDisplayName(name)}</h1>;
 
+  const toggleDetails = () => {
+    // Its field goes with them: it is left as one that is not sent, which is told.
+    if (detailsOpen) review?.leave();
+    onDetails(!detailsOpen);
+  };
   const opensSheet = { type: 'button', onClick: () => onDetails(true), 'aria-haspopup': 'dialog', 'aria-expanded': detailsOpen, 'data-testid': 'video-details' } as const;
   const pill = (ground: string) => (
     <button
@@ -184,7 +190,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
           {!fullscreen && notesButton}
           {reviewing && <NextResult artifact={artifact} onOpen={onOpenVersion} />}
           {beside && (
-            <button type="button" onClick={() => onDetails(!detailsOpen)} aria-expanded={detailsOpen} aria-controls={detailsId} data-testid="video-details" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}>
+            <button type="button" onClick={toggleDetails} aria-expanded={detailsOpen} aria-controls={detailsId} data-testid="video-details" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}>
               <span className={BAR_ICON} aria-hidden="true">side_navigation</span>
               {/* Closed, the way to answer is in there. */}
               {reviewing && !detailsOpen ? 'Review' : 'Details'}

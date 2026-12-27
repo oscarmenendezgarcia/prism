@@ -578,6 +578,17 @@ describe('the button that shows the notes', () => {
     expect(button('Approve')).toBeVisible();
   });
 
+  it('on a computer does not open again the details that were closed, and tells of the note that was in them', async () => {
+    await open();
+    press('Note at 0:00');
+    fireEvent.change(field(), { target: { value: 'Half' } });
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(screen.getByTestId('notes-unsent')).toBeInTheDocument();
+    show();
+    expect(screen.getByTestId('video-details')).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('says in the field that a note goes to the issue, when there is no review to take it', async () => {
     const view = await open();
     press('Note at 0:00');
