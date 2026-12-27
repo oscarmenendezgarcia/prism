@@ -21,6 +21,8 @@
   from the start, and the same button clears the view without losing what is written.
 - **Notes over the whole screen of a computer.** The frames and the button to write a note are on the video, go
   while it plays and come back with the mouse. The note is written right there.
+- **An agent can upload from more than one folder.** `PRISM_UPLOAD_DIRS`, in the configuration of its MCP server,
+  lists the folders whose files it may upload besides the one it works in. Without it, nothing changes.
 
 ### Fixed
 - **What is beside the time of a video stays still while it plays.** The digits of the letter of Prism are not all

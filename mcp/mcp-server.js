@@ -21,13 +21,14 @@
  * Usage: node mcp/mcp-server.js
  * Config: KANBAN_API_URL overrides the default http://localhost:3000/api/v1. The agent token comes
  * from PRISM_TOKEN or, when that is not set, from the file PRISM_TOKEN_FILE names (mode 600), so a
- * harness's configuration holds only its path.
+ * harness's configuration holds only its path. PRISM_UPLOAD_DIRS lets agents upload from more folders
+ * than the one it runs in.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { createRequire } from 'node:module';
-import { basename, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -524,31 +525,70 @@ registerTool(
 
 const UPLOAD_CHUNK_BYTES = 256 * 1024;
 
+/** Whether a path is in a folder, or is that folder. */
+function isWithin(folder, path) {
+  const way = relative(folder, path);
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+}
+
+/** The home folder, as the environment says it and as the system does. An account may have none. */
+const HOMES = [homedir, () => userInfo().homedir].flatMap((home) => {
+  try {
+    return [realpathSync.native(home())];
+  } catch {
+    return [];
+  }
+});
+
+/** The folder as it is on the disk; none when it is no limit at all: the root, a home folder, or one that holds it. */
+function uploadFolder(path) {
+  try {
+    const folder = realpathSync.native(path);
+    const isLimit = statSync(folder).isDirectory() && folder !== parse(folder).root && !HOMES.some((home) => isWithin(folder, home));
+    return isLimit ? [folder] : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * A file an agent asks to upload: only a regular file inside the working directory, of a kind
- * artifacts can be, and nothing hidden (.env, .ssh, .git…).
+ * Where agents may upload from besides the working directory: what whoever set up this server wrote in
+ * PRISM_UPLOAD_DIRS, absolute paths separated as in PATH.
+ */
+const MORE_UPLOAD_FOLDERS = (process.env.PRISM_UPLOAD_DIRS ?? '').split(delimiter).map((dir) => dir.trim()).filter(Boolean).flatMap((dir) => {
+  const folder = isAbsolute(dir) ? uploadFolder(dir) : [];
+  if (!folder.length) log('WARN', `PRISM_UPLOAD_DIRS: '${dir}' is not used. It has to be the absolute path of a folder that exists, and not your home folder or one that holds it.`);
+  return folder;
+});
+
+/** Known once, at start: a folder that is changed later for a link to another place does not take the limit there. */
+const UPLOAD_FOLDERS = [...uploadFolder('.'), ...MORE_UPLOAD_FOLDERS];
+
+/**
+ * A file an agent asks to upload: only a regular file inside the working directory, or a folder of
+ * PRISM_UPLOAD_DIRS, of a kind artifacts can be, and nothing hidden in it (.env, .ssh, .git…).
  *
  * @returns {{ size: number, chunks: Iterable<Buffer>, close: () => void } | { error: true, code: string, message: string }}
  */
 function openUploadable(path) {
   const refuse = (message) => ({ error: true, code: 'FORBIDDEN_PATH', message });
-  let root;
   let real;
   try {
-    root = realpathSync(process.cwd());
-    real = realpathSync(resolve(root, path));
+    // The native one gives the names as they are on the disk: on a Mac, /users/ana is /Users/ana.
+    real = realpathSync.native(resolve(path));
   } catch {
     return refuse(`'${path}' is not a file in the working directory.`);
   }
   // Started in a home folder or at the root, the working directory would be everything.
-  if (root === sep || root === realpathSync(homedir())) {
+  if (!UPLOAD_FOLDERS.length) {
     return refuse('Prism uploads files only from a project folder, and this MCP server runs from your home folder or the root. Pass the content instead.');
   }
-  const inside = relative(root, real);
-  if (!inside || inside.startsWith('..') || inside.startsWith(sep) || resolve(root, inside) !== real) {
-    return refuse('Only files inside the working directory can be uploaded. Copy it there first, or pass its text as `content`.');
+  const ways = UPLOAD_FOLDERS.filter((folder) => isWithin(folder, real)).map((folder) => relative(folder, real));
+  if (!ways.length) {
+    return refuse('Only files inside the working directory can be uploaded. Copy it there first, or pass its text as `content`. Whoever set up this MCP server can allow another folder with PRISM_UPLOAD_DIRS.');
   }
-  if (inside.split(sep).some((part) => part.startsWith('.'))) return refuse('Hidden files and folders (.env, .ssh, .git…) are never uploaded.');
+  // A folder that was allowed by its name may be hidden itself; what is hidden in it is not uploaded.
+  if (ways.every((way) => way.split(sep).some((part) => part.startsWith('.')))) return refuse('Hidden files and folders (.env, .ssh, .git…) are never uploaded.');
   const type = typeOfName(real);
   if (!type) return refuse(NOT_A_KIND);
   // Without blocking, as the server reads attachments: a named pipe must not freeze this.
@@ -624,7 +664,8 @@ registerTool(
     // With the name of another, first it has to be known whether it is its next version.
     if (replaces || !added.sameName?.length) return { ...added, ...(await issuesHint(spaceId, added.artifact)) };
     return { ...added, hint: `The space has another document with this name. If this is its new version, upload it again with replaces="${added.sameName[0].id}".` };
-  }))
+  })),
+  MORE_UPLOAD_FOLDERS.length > 0 && `\`path\` can also be a file inside: ${MORE_UPLOAD_FOLDERS.join(', ')}.`
 );
 
 /** What an agent gets of an artifact that has no text, such as a video: what it is, and how to have its bytes. */

@@ -211,6 +211,7 @@ The MCP server, which runs next to each agent, reads its own:
 | `PRISM_TOKEN_FILE` | none | The file with the agent token (mode 600) |
 | `PRISM_TOKEN` | none | The token itself, instead of the file. Any program of the same user can see it in the environment of the process |
 | `KANBAN_API_URL` | `http://localhost:3000/api/v1` | Where Prism is |
+| `PRISM_UPLOAD_DIRS` | none | Folders the agent may upload files from besides the one it works in: absolute paths, separated by `:` (`;` on Windows) |
 
 ---
 

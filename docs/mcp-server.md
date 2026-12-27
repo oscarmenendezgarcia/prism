@@ -19,6 +19,11 @@ issues. It is a client of the REST API: what a tool may do is what its token may
   of the same user can then see it in the environment of the process: prefer the file
 - **`KANBAN_API_URL`:** the API (default `http://localhost:3000/api/v1`). With `https://` the
   certificate is checked; one of your own authority goes in `NODE_EXTRA_CA_CERTS`
+- **`PRISM_UPLOAD_DIRS`:** folders `kanban_add_artifact` may upload from besides the working
+  directory, as absolute paths separated by `:` (`;` on Windows): for an agent whose documents are
+  outside its project. Nothing hidden in them is uploaded, unless the hidden folder is itself in the
+  list. Your home folder, one that holds it, a relative path and a folder that does not exist are
+  left out, with a warning on stderr. Read once at start; the agent is told which ones it has
 - **Connecting an agent:** `prism init --harness <claude|hermes|pi|codex> --token-file <file>`
   writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
   see [`harnesses.md`](harnesses.md)
@@ -108,7 +113,7 @@ Documents of a space that issues come from (a plan, a design) or that an issue p
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
-| `kanban_add_artifact` | `content` or `path`, and `spaceId` with several spaces | `name`, `taskId`, `as` (`source`\|`result`), `replaces` | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most, or a video (.mp4, .mov, .webm) or an audio (.mp3, .m4a, .wav), 200 MB at most, by its `path`. `path` must be a regular file inside the MCP server's working directory, and nothing hidden (`.env`, `.ssh`, `.git`…). For a page or Markdown, which can be a plan, `hint` says how to link the issues that come out of it, and `issuesFromIt` lists those it already has |
+| `kanban_add_artifact` | `content` or `path`, and `spaceId` with several spaces | `name`, `taskId`, `as` (`source`\|`result`), `replaces` | Upload .html, .md, .txt, .json, .csv, .svg, .png, .jpg, .gif, .webp or .pdf, 5 MB at most, or a video (.mp4, .mov, .webm) or an audio (.mp3, .m4a, .wav), 200 MB at most, by its `path`. `path` must be a regular file inside the MCP server's working directory or a folder of `PRISM_UPLOAD_DIRS`, and nothing hidden (`.env`, `.ssh`, `.git`…). For a page or Markdown, which can be a plan, `hint` says how to link the issues that come out of it, and `issuesFromIt` lists those it already has |
 | `kanban_read_artifact` | `id` | `spaceId`, `offset`, `limit` (def 32768), `raw` | Its text by pages (HTML as words unless `raw`), inside `<untrusted>` with the rule for it, the issues that came from it and, when a newer version replaced it, which one to read. Of an image, a PDF, a video or an audio: what it is, and the address to download it from with the agent token |
 
 ### Comment tools
