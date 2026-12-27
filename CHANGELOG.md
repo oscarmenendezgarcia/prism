@@ -20,8 +20,8 @@ its moment, and the agent reads them as text. Audio is new too: it opens in Pris
 - **Audio, with its wave.** MP3, M4A and WAV, up to 200 MB, as documents of a space and as results of an issue.
   Press the wave or drag along it to go to a moment, and review it with notes, as a video. The library and the
   cards show it in small. On a computer, a video with sound has its wave too, under its frames. (#328)
-- **Notes on any video or audio of an issue, also with nothing to review.** A *Notes* button says how many there
-  are, and shows them or takes them away. Each is saved as a comment on the issue, with its second. (#330)
+- **Notes on any video or audio of an issue, also when nobody has to review it.** A *Notes* button says how many
+  there are, and shows them or takes them away. Each is saved as a comment on the issue, with its second. (#330)
 - **Notes over the whole screen of a computer.** The frames and the button to write a note go while the video
   plays, and come back with the mouse. (#330)
 - **An agent can upload from more than one folder.** `PRISM_UPLOAD_DIRS`, in the configuration of its MCP server,
@@ -29,8 +29,8 @@ its moment, and the agent reads them as text. Audio is new too: it opens in Pris
 
 ### Changed
 - **Prism has a new icon** in the tab of the browser and on the home screen of an iPhone. (#324)
-- **There is a [website](https://oscarmenendezgarcia.github.io/prism/)**, with a film of one minute, and an address
-  for who is not on GitHub or has something private to say: prismkanban@proton.me. (#322, #323)
+- **There is a [website](https://oscarmenendezgarcia.github.io/prism/)**, with a film of under a minute, and an
+  address for anyone who is not on GitHub or has something private to say: prismkanban@proton.me. (#322, #323)
 
 ### Fixed
 - **A video that does not open at once is opened again.** A browser refuses a good file now and then, and Prism
