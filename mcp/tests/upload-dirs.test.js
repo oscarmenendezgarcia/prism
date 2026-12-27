@@ -5,7 +5,7 @@
 
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +61,15 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
     write('plans-old', 'old.md');
     write('elsewhere', 'secret.md');
     symlinkSync(at('elsewhere', 'secret.md'), at('plans', 'link.md'));
+    write('plans', '..odd', 'odd.md');
+    write('project', '.out', '.keys', 'key.md');
+    symlinkSync(at('elsewhere'), at('plans', 'folder'));
+    symlinkSync(at('plans', 'folder'), at('plans', 'chain'));
+    symlinkSync(at('plans', '.git', 'config.md'), at('plans', 'to-hidden.md'));
+    symlinkSync(at('plans', 'plan.md'), at('plans', 'to-plan.md'));
+    linkSync(at('elsewhere', 'secret.md'), at('plans', 'hard.md'));
+    symlinkSync(at('plans'), at('plans-link'));
+    symlinkSync(homedir(), at('home-link'));
   });
   after(() => rmSync(base, { recursive: true, force: true }));
 
@@ -83,10 +92,24 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
     for (const answer of answers) assert.match(answer, REFUSED);
   });
 
+  it('give nothing by a link to a folder, a chain of them, a link to what is hidden or a hard link', async () => {
+    const { answers } = await ask([at('plans')], [at('plans', 'folder', 'secret.md'), at('plans', 'chain', 'secret.md'), at('plans', 'to-hidden.md'), at('plans', 'hard.md'), at('plans', '..odd', 'odd.md')]);
+    for (const answer of answers) assert.match(answer, REFUSED);
+  });
+
+  it('count a link inside them, or to one of them, as what it points to', async () => {
+    const { answers: [inside, through, outside] } = await ask([`${at('plans-link')}/`], [at('plans', 'to-plan.md'), at('plans-link', 'plan.md'), at('elsewhere', 'secret.md')]);
+    assert.doesNotMatch(inside, REFUSED);
+    assert.doesNotMatch(through, REFUSED);
+    assert.match(outside, REFUSED);
+  });
+
   it('can be a hidden one, when it is named', async () => {
     const hidden = '.out/hidden.md';
     assert.match((await ask([], [hidden])).answers[0], REFUSED);
-    assert.doesNotMatch((await ask([at('project', '.out')], [hidden])).answers[0], REFUSED);
+    const { answers: [named, hiddenInIt] } = await ask([at('project', '.out')], [hidden, '.out/.keys/key.md']);
+    assert.doesNotMatch(named, REFUSED);
+    assert.match(hiddenInIt, REFUSED);
   });
 
   it('are never the home folder, one that holds it, or a path that is not whole', async () => {
@@ -94,6 +117,24 @@ describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
     assert.match(answers[0], REFUSED);
     assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 6, stderr);
     assert.doesNotMatch(description, /can also be/);
+  });
+
+  it('are not the home folder by another name either', async () => {
+    const { answers: [here, secret], stderr } = await ask([`${homedir()}/`, `${homedir()}/.`, at('home-link')], ['here.md', at('elsewhere', 'secret.md')]);
+    assert.doesNotMatch(here, REFUSED);
+    assert.match(secret, REFUSED);
+    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 3, stderr);
+  });
+
+  it('are not widened by one that is badly written, which does not spoil the others', async () => {
+    const { answers: [plan, secret], stderr } = await ask(['~', '$HOME', ' ', '', at('plans'), `${at('plans')},${at('elsewhere')}`], [at('plans', 'plan.md'), at('elsewhere', 'secret.md')]);
+    assert.doesNotMatch(plan, REFUSED);
+    assert.match(secret, REFUSED);
+    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 3, stderr);
+  });
+
+  it('do not include the one it runs from when that holds the home folder', async () => {
+    assert.match((await ask([], [at('plans', 'plan.md')], { cwd: dirname(homedir()) })).answers[0], /runs from your home folder/);
   });
 
   it('are enough for a server that runs from the root', async () => {
