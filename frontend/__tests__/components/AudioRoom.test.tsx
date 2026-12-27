@@ -21,6 +21,7 @@ vi.mock('../../src/api/client', async (original) => ({
   getSpaces: vi.fn(async () => { throw new Error('offline'); }),
   getWaiting: vi.fn(async () => ({ waiting: [], total: 0 })),
   answerWait: vi.fn(async () => ({})),
+  createComment: vi.fn(async (_, __, { text }) => ({ id: 'made', author: 'Ana', type: 'note', resolved: false, createdAt: '', text })),
   getArtifact: vi.fn(),
   getTaskForPanel: vi.fn(),
   hasArtifactContent: vi.fn(),
@@ -46,8 +47,8 @@ function Polling() {
   return null;
 }
 let audio: HTMLAudioElement;
-async function open(detail = song(), { on = COMPUTER, seconds = 38 } = {}) {
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(on), media: query, addEventListener() {}, removeEventListener() {} }) as never);
+async function open(detail = song(), { on = COMPUTER, also = on, seconds = 38 } = {}) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(on) || query.includes(also), media: query, addEventListener() {}, removeEventListener() {} }) as never);
   vi.mocked(api.getArtifact).mockResolvedValue(fresh(detail, '"one"'));
   useAppStore.getState().openArtifact(detail.id, { kind: 'artifacts' });
   const view = render(<><Polling /><ArtifactPage /><DiscardDialog /></>);
@@ -228,5 +229,29 @@ describe('reviewed', () => {
     fireEvent.change(screen.getByTestId('note-field'), { target: { value: 'Louder' } });
     fireEvent.keyDown(screen.getByTestId('note-field'), { key: 'Enter' });
     expect(document.querySelector('[data-unsent="kept"]')).not.toBeNull();
+  });
+});
+
+describe('with nothing to review', () => {
+  it.each([['a computer', COMPUTER], ['a phone', PHONE], ['a phone that lies', COMPUTER, 'max-height: 500px']])('opens as it is, and a button brings the notes and takes them away, on %s', async (_, on, also) => {
+    await open(song(), { on, also });
+    expect(screen.queryByTestId('add-note')).toBeNull();
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    goTo(21);
+    fireEvent.click(screen.getByTestId('add-note'));
+    fireEvent.change(screen.getByTestId('note-field'), { target: { value: 'I like this' } });
+    await act(async () => { fireEvent.keyDown(screen.getByTestId('note-field'), { key: 'Enter' }); });
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', { author: 'user', type: 'note', text: 'Notes on `song.m4a`, version 1:\n- 0:21 I like this' });
+    expect(api.answerWait).not.toHaveBeenCalled();
+    expect(screen.getByTestId('note-mark')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    for (const id of ['add-note', 'note-mark', 'review-notes']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId('notes-toggle')).toHaveAccessibleName('Notes 1');
+    expect(screen.getByTestId('wave-head')).toBeInTheDocument();
+  });
+
+  it('has no button when no issue made it', async () => {
+    await open(song({ producer: null }));
+    expect(screen.queryByTestId('notes-toggle')).toBeNull();
   });
 });

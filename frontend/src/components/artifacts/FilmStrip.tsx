@@ -9,7 +9,7 @@ import { SeekBar } from '@/components/artifacts/SeekBar';
 import { PlayedWave } from '@/components/artifacts/Wave';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import type { StripFrame } from '@/utils/filmStrip';
-import type { VideoNote } from '@/utils/reviewNotes';
+import type { MarkedNote } from '@/utils/reviewNotes';
 
 /** Fills a canvas, as wide as it is on screen, with as many frames as fit, each the last one before its moment. */
 function drawStrip(canvas: HTMLCanvasElement, frames: StripFrame[], duration: number) {
@@ -47,8 +47,8 @@ interface FilmStripProps {
   /** As useFilmStrip gives them. */
   frames: StripFrame[] | null | undefined;
   player: VideoPlayer;
-  notes: VideoNote[];
-  onNote: (note: VideoNote) => void;
+  notes: MarkedNote[];
+  onNote: (note: MarkedNote) => void;
   /** Of its sound, as useWave gives them: a thin wave under the frames. */
   levels?: number[] | null;
   /** Whether there is, or may be, such a wave: its room is there before it. */

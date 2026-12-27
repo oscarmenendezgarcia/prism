@@ -1,4 +1,8 @@
-/** Where a note is written, with the second it is about. It is kept as it is written: there is nothing to save. */
+/**
+ * Where a note is written, with the second it is about. It is kept on this device as it is written. In a
+ * review there is nothing to save; anywhere else, done with it, it is saved for everyone, and Escape
+ * leaves it here.
+ */
 
 import { useId } from 'react';
 import { clock } from '@/utils/clock';
@@ -10,13 +14,16 @@ const WORDS = 'col-start-1 row-start-1 py-2 text-field leading-5 break-words';
 interface NoteFieldProps {
   second: number;
   text: string;
+  /** The issue it is saved on, for everyone. Null when it goes with the answer to a review. */
+  savedOn: string | null;
   onWrite: (text: string) => void;
   onDone: () => void;
+  onLeave: () => void;
 }
 
-export function NoteField({ second, text, onWrite, onDone }: NoteFieldProps) {
+export function NoteField({ second, text, savedOn, onWrite, onDone, onLeave }: NoteFieldProps) {
   const momentId = useId();
-  const done = text ? 'Keep the note' : 'Close with no note';
+  const done = !text ? 'Close with no note' : savedOn ? 'Save the note' : 'Keep the note';
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); onDone(); }}
@@ -30,7 +37,7 @@ export function NoteField({ second, text, onWrite, onDone }: NoteFieldProps) {
             autoFocus
             aria-labelledby={momentId}
             value={text}
-            placeholder="What has to change here"
+            placeholder={savedOn ? `Comment on ${savedOn}` : 'What has to change here'}
             rows={1}
             maxLength={TEXT_MAX}
             enterKeyHint="done"
@@ -38,7 +45,8 @@ export function NoteField({ second, text, onWrite, onDone }: NoteFieldProps) {
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || (e.key !== 'Escape' && e.key !== 'Enter')) return;
               e.preventDefault();
-              onDone();
+              if (e.key === 'Enter') onDone();
+              else onLeave();
             }}
             data-escape-local
             data-testid="note-field"

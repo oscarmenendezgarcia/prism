@@ -1,6 +1,7 @@
 /**
- * A video on the page of whoever has to review it: the notes at their second, the answer that takes
- * them, and what is said before leaving them behind. Anyone else sees the room as it is.
+ * Notes on a video, each at its second. On the page of whoever has to review it, the answer that takes them,
+ * and what is said before leaving them behind. On that of anyone else who may comment, a button to show
+ * them, and each is saved as a comment on the issue.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ vi.mock('../../src/api/client', async (original) => ({
   getSpaces: vi.fn(async () => { throw new Error('offline'); }),
   getWaiting: vi.fn(async () => ({ waiting: [], total: 0 })),
   answerWait: vi.fn(),
+  createComment: vi.fn(),
   getArtifact: vi.fn(),
   getTaskForPanel: vi.fn(),
 }));
@@ -58,6 +60,7 @@ async function open(detail = inReview(), screenIs = COMPUTER) {
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
+const notesButton = () => screen.getByTestId('notes-toggle');
 const field = () => screen.getByTestId('note-field');
 const goTo = (second: number) => { video.currentTime = second; fireEvent.timeUpdate(video); };
 /** Writes a note at a second, and leaves it. */
@@ -67,12 +70,22 @@ const note = (second: number, text: string) => {
   fireEvent.change(field(), { target: { value: text } });
   fireEvent.keyDown(field(), { key: 'Enter' });
 };
+/** The same, where it is saved for everyone. */
+const save = async (second: number, text: string) => {
+  note(second, text);
+  await act(async () => {});
+};
+/** What changed in the server since, once the timers are fake. */
+const poll = () => act(() => vi.advanceTimersByTimeAsync(3000));
+/** One with a note, as the server gives it. */
+const comment = (id: string, name: string, at: number, text: string) => ({ id, author: 'Nina', type: 'note', resolved: false, createdAt: '', text: `Notes on \`${name}\`, version 1:\n- 0:${String(at).padStart(2, '0')} ${text}` });
 const listed = () => screen.queryAllByTestId('review-note').map((el) => within(el).getByTestId('note-moment').textContent);
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.answerWait).mockResolvedValue({} as never);
   vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [] }) as never);
+  vi.mocked(api.createComment).mockImplementation(async (_, __, { text }) => ({ id: `made-${vi.mocked(api.createComment).mock.calls.length}`, author: 'Ana', type: 'note', resolved: false, createdAt: '', text }));
   localStorage.clear();
   window.dispatchEvent(new StorageEvent('storage', { key: 'prism-review-notes' }));
   useAppStore.setState(useAppStore.getInitialState());
@@ -84,7 +97,10 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { paused.set(this, true); fireEvent.pause(this); });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('its frames', () => {
   it.each([['a computer', COMPUTER], ['a phone held up', PHONE], ['a phone that lies', LYING]])('stay as wide as they are while it plays, on %s: what is beside them does too', async (_, screenIs) => {
@@ -395,22 +411,24 @@ describe('leaving', () => {
 describe('the notes of a version before', () => {
   const V1 = { id: 'one', name: 'wide.webm', version: 1, createdBy: 'Iris', createdAt: '', producer: null };
   const second = inReview({ version: 2, versions: [{ ...V1, id: 'wide', version: 2 }, V1] });
-  const said = (text: string) => vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [{ text: 'Great work' }, { text }] }) as never);
+  const said = (text: string) => vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [{ id: 'c1', author: 'Ana', text: 'Great work' }, { id: 'c2', author: 'Ana', text }] }) as never);
 
   it('are beside the new one, and go to their second', async () => {
     said('Notes on `wide.webm`, version 1:\n- 0:07 Too fast\n\nNotes on `other.webm`, version 1:\n- 0:09 Not of this');
     await open(second);
     const earlier = await screen.findByTestId('earlier-notes');
-    expect(earlier).toHaveTextContent('Asked for in version 1');
-    expect(within(earlier).getAllByTestId('note-moment').map((el) => el.textContent)).toEqual(['0:07Too fast']);
+    expect(earlier).toHaveTextContent('On version 1');
+    expect(within(earlier).getAllByTestId('note-moment').map((el) => el.textContent)).toEqual(['0:07Too fastAna']);
     fireEvent.click(within(earlier).getByTestId('note-moment'));
     expect(video.currentTime).toBe(7);
     expect(button('Approve')).toBeInTheDocument();
   });
 
-  it('are not asked for by a first version', async () => {
-    await open();
-    expect(api.getTaskForPanel).not.toHaveBeenCalled();
+  it('are together, though each was said in a comment of its own', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment('c1', 'wide.webm', 34, 'Longer'), comment('c2', 'wide.webm', 7, 'Too fast')] }) as never);
+    await open(second);
+    expect(await screen.findAllByTestId('earlier-notes')).toHaveLength(1);
+    expect(within(screen.getByTestId('earlier-notes')).getAllByTestId('note-moment').map((el) => el.textContent)).toEqual(['0:07Too fastNina', '0:34LongerNina']);
   });
 });
 
@@ -455,18 +473,393 @@ describe('whoever does not review it', () => {
     expect(screen.getByRole('complementary', { hidden: true })).toHaveClass('hidden');
   });
 
-  it('with notes from when they did, is told, and may copy or delete them', async () => {
+  it('with notes from when they did, is told, and may save or delete them', async () => {
     const view = await open();
     note(7, 'Too fast');
     view.unmount();
     await open(inReview({}, null));
-    fireEvent.click(screen.getByTestId('video-details'));
-    expect(screen.getByTestId('review-notes')).toHaveTextContent('ART-1 does not wait for your review any more, and nobody got these.');
-    expect(document.querySelector('[data-unsent]')).toBeNull();
+    expect(notesButton()).toHaveAccessibleName('Notes 1 , 1 not sent');
+    fireEvent.click(notesButton());
+    expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved: only you have it, on this device.');
     press('Delete');
     expect(localStorage.getItem('prism-review-notes')).toBe('{}');
     press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fastNot saved']);
+    await act(async () => press('Save'));
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', { author: 'user', type: 'note', text: 'Notes on `wide.webm`, version 1:\n- 0:07 Too fast' });
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+  });
+});
+
+describe('the button that shows the notes', () => {
+  const show = () => fireEvent.click(notesButton());
+
+  it.each([['a computer', COMPUTER], ['a phone held up', PHONE], ['a phone that lies', LYING]])('with nothing to review shows what they are taken with, and takes it away, on %s', async (_, screenIs) => {
+    await open(inReview({}, null), screenIs);
+    expect(notesButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('add-note')).toBeNull();
+    show();
+    expect(notesButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('add-note')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByTestId('artifact-video')).toBe(video);
+    show();
+    expect(screen.queryByTestId('add-note')).toBeNull();
+    expect(screen.getByTestId('artifact-video')).toBe(video);
+  });
+
+  it('says how many there are before they are shown, and puts their marks', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment('c1', 'wide.webm', 7, 'Too fast'), comment('c2', 'other.webm', 9, 'Not of this')] }) as never);
+    await open(inReview({}, null));
+    await waitFor(() => expect(notesButton()).toHaveAccessibleName('Notes 1'));
+    expect(screen.queryByTestId('note-mark')).toBeNull();
+    show();
+    fireEvent.click(screen.getByTestId('note-mark'));
+    expect(video.currentTime).toBe(7);
+    expect(listed()).toEqual(['0:07Too fastNina']);
+    // It is what others said: not for this person to change here.
+    expect(screen.queryByRole('button', { name: /the note at 0:07/ })).toBeNull();
+  });
+
+  it('is not there with no issue to leave them on, nor for who may only look', async () => {
+    const view = await open(inReview({ producer: null }));
+    expect(screen.queryByTestId('notes-toggle')).toBeNull();
+    view.unmount();
+    act(() => useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'viewer' } } } as never));
+    await open(inReview({}, null));
+    expect(screen.queryByTestId('notes-toggle')).toBeNull();
+  });
+
+  it('in a review takes it all out of the way, and loses nothing: neither the note half written nor those not sent', async () => {
+    await open();
+    note(7, 'Too fast');
+    expect(notesButton()).toHaveAttribute('aria-pressed', 'true');
+    goTo(34);
+    press('Note at 0:34');
+    fireEvent.change(field(), { target: { value: 'One sec' } });
+    show();
+    for (const id of ['add-note', 'review-notes', 'note-field', 'note-mark']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId('notes-unsent')).toBeInTheDocument();
+    expect(notesButton()).toHaveAccessibleName('Notes 2 , 2 not sent');
+    expect(document.querySelector('[data-unsent="kept"]')).not.toBeNull();
+    // The answer is still a press away.
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(button('Send back with 2 notes')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('video-details'));
+    show();
+    expect(field()).toHaveValue('One sec');
     expect(listed()).toEqual(['0:07Too fast']);
+  });
+
+  it.each([['held up', PHONE], ['that lies', LYING]])('in a review leaves the answer in the sheet of a phone %s', async (_, screenIs) => {
+    await open(inReview(), screenIs);
+    show();
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(button('Approve'));
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await act(async () => press('Approve'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull());
+  });
+
+  it('asks before losing the answer to a question half written in the sheet of a phone', async () => {
+    await open(inReview({}, { ...WAIT, kind: 'question', questionId: 'q' }), PHONE);
+    fireEvent.click(screen.getByTestId('video-details'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Blue' } });
+    show();
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Discard what you wrote?');
+    expect(notesButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('on a computer says where the answer is, when it takes the details away with them', async () => {
+    await open();
+    expect(screen.getByTestId('video-details')).toHaveTextContent('Details');
+    show();
+    expect(screen.getByTestId('video-details')).toHaveTextContent('Review');
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(button('Approve')).toBeVisible();
+  });
+
+  it('on a computer does not open again the details that were closed, and tells of the note that was in them', async () => {
+    await open();
+    press('Note at 0:00');
+    fireEvent.change(field(), { target: { value: 'Half' } });
+    fireEvent.click(screen.getByTestId('video-details'));
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(screen.getByTestId('notes-unsent')).toBeInTheDocument();
+    show();
+    expect(screen.getByTestId('video-details')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says in the field that a note goes to the issue, when there is no review to take it', async () => {
+    const view = await open();
+    press('Note at 0:00');
+    expect(field()).toHaveAttribute('placeholder', 'What has to change here');
+    view.unmount();
+    await open(inReview({}, null));
+    show();
+    press('Note at 0:00');
+    expect(field()).toHaveAttribute('placeholder', 'Comment on ART-1');
+  });
+
+  it('leaves the details open, when they were before', async () => {
+    await open(inReview({}, null));
+    const details = () => screen.queryByRole('complementary', { name: 'Details' });
+    show();
+    show();
+    expect(details()).toHaveClass('hidden');
+    fireEvent.click(screen.getByTestId('video-details'));
+    show();
+    show();
+    expect(details()).not.toHaveClass('hidden');
+  });
+
+  it('brings the note half written with the sheet of a phone that lies', async () => {
+    await open(inReview({}, null), LYING);
+    show();
+    press('Note at 0:00');
+    fireEvent.change(field(), { target: { value: 'Half' } });
+    fireEvent.click(screen.getByTestId('sheet-backdrop'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull());
+    show();
+    show();
+    expect(screen.getByRole('dialog', { name: 'Details' })).toContainElement(field());
+    expect(field()).toHaveValue('Half');
+  });
+
+  it('put back as it was, lets the next review show them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await open(inReview({}, null));
+    show();
+    show();
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview(), '"two"'));
+    await poll();
+    expect(screen.getByTestId('add-note')).toBeInTheDocument();
+  });
+});
+
+describe('a note with no review to take it', () => {
+  const SAID = { author: 'user', type: 'note', text: 'Notes on `wide.webm`, version 1:\n- 0:34 Longer' };
+  const start = async (screenIs = COMPUTER) => {
+    await open(inReview({}, null), screenIs);
+    fireEvent.click(notesButton());
+  };
+
+  it.each([['a computer', COMPUTER], ['a phone', PHONE]])('is saved once written as a comment on the issue, and answers nothing, on %s', async (_, screenIs) => {
+    await start(screenIs);
+    await save(34.6, 'Longer');
+    expect(api.createComment).toHaveBeenCalledOnce();
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+    expect(api.answerWait).not.toHaveBeenCalled();
+    expect(listed()).toEqual(['0:34LongerAna']);
+    expect(screen.getAllByTestId('note-mark')).toHaveLength(1);
+    expect(screen.getByText('Note saved at 0:34')).toHaveAttribute('role', 'status');
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+    expect(document.querySelector('[data-unsent]')).toBeNull();
+  });
+
+  it('is there once, when the comments are read again with it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await start();
+    await save(34, 'Longer');
+    const made = await vi.mocked(api.createComment).mock.results[0].value;
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [made] }) as never);
+    await poll();
+    expect(listed()).toEqual(['0:34LongerAna']);
+  });
+
+  it('with a review for someone else is a comment too', async () => {
+    await open(inReview({}, { ...WAIT, member: { id: 'eva', name: 'Eva', agent: null } }));
+    fireEvent.click(notesButton());
+    await save(34, 'Longer');
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+    expect(api.answerWait).not.toHaveBeenCalled();
+  });
+
+  it('that could not be saved stays here, says so, and is saved with a press', async () => {
+    vi.mocked(api.createComment).mockRejectedValueOnce(new Error('offline'));
+    await start();
+    await save(34, 'Longer');
+    expect(useAppStore.getState().toast?.message).toBe('The note was not saved: offline');
+    expect(listed()).toEqual(['0:34LongerNot saved']);
+    expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved');
+    expect(screen.getByTestId('notes-unsent')).toBeInTheDocument();
+    await act(async () => press('Save'));
+    expect(screen.queryByTestId('notes-stuck')).toBeNull();
+    expect(listed()).toEqual(['0:34LongerAna']);
+  });
+
+  it('on its way cannot be changed nor sent twice, and nothing says that it is not saved', async () => {
+    let arrive = () => {};
+    vi.mocked(api.createComment).mockImplementationOnce((_, __, { text }) => new Promise((resolve) => { arrive = () => resolve({ id: 'made', author: 'Ana', type: 'note', resolved: false, createdAt: '', text }); }));
+    await start();
+    note(34, 'Longer');
+    expect(listed()).toEqual(['0:34Longer']);
+    for (const name of [/^Edit the note/, /^Delete the note/, 'Save']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByTestId('notes-unsent')).toBeNull();
+    await act(async () => arrive());
+    expect(listed()).toEqual(['0:34LongerAna']);
+  });
+
+  it('left with Escape is not said to anyone, and stays here', async () => {
+    await start();
+    goTo(34);
+    press('Note at 0:34');
+    fireEvent.change(field(), { target: { value: 'Lon' } });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(api.createComment).not.toHaveBeenCalled();
+    expect(useAppStore.getState().artifactPage).not.toBeNull();
+    expect(listed()).toEqual(['0:34LonNot saved']);
+    press('Edit the note at 0:34');
+    fireEvent.change(field(), { target: { value: 'Longer' } });
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+  });
+
+  it('is saved when another is begun', async () => {
+    await start();
+    goTo(34);
+    press('Note at 0:34');
+    fireEvent.change(field(), { target: { value: 'Longer' } });
+    goTo(50);
+    await act(async () => press('Note at 0:50'));
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+    expect(field()).toHaveValue('');
+  });
+
+  it('emptied, of those left here, is deleted and not saved', async () => {
+    vi.mocked(api.createComment).mockRejectedValueOnce(new Error('offline'));
+    await start();
+    await save(34, 'Longer');
+    press('Edit the note at 0:34');
+    fireEvent.change(field(), { target: { value: '' } });
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    expect(api.createComment).toHaveBeenCalledOnce();
+    expect(listed()).toEqual([]);
+    expect(button('Note deleted. Undo')).toBeInTheDocument();
+  });
+
+  it('goes on being written when the review it was for is answered by someone else, and is saved then', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await open();
+    goTo(34);
+    press('Note at 0:34');
+    fireEvent.change(field(), { target: { value: 'Longer' } });
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await poll();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(field()).toHaveValue('Longer');
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    expect(api.createComment).toHaveBeenCalledWith('space-1', 'task-1', SAID);
+  });
+});
+
+describe('several left here', () => {
+  /** Two that a review left behind. */
+  const left = async () => {
+    const view = await open();
+    note(7, 'Too fast');
+    note(34, 'Longer');
+    view.unmount();
+    const again = await open(inReview({}, null));
+    fireEvent.click(notesButton());
+    return again;
+  };
+
+  it('are saved one by one, and the one that fails stays', async () => {
+    await left();
+    vi.mocked(api.createComment).mockResolvedValueOnce({ ...comment('made', 'wide.webm', 7, 'Too fast'), author: 'Ana' } as never).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => press('Save'));
+    expect(listed()).toEqual(['0:07Too fastAna', '0:34LongerNot saved']);
+    expect(screen.getByTestId('notes-stuck')).toHaveTextContent('1 note not saved');
+  });
+
+  it('are not offered again to whoever closes the page and comes back while they are on their way', async () => {
+    const view = await left();
+    let arrive = () => {};
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((resolve) => { arrive = () => resolve({ id: 'made', author: 'Ana', type: 'note', resolved: false, createdAt: '', text }); }));
+    press('Save');
+    view.unmount();
+    await open(inReview({}, null));
+    fireEvent.click(notesButton());
+    expect(listed()).toEqual(['0:07Too fast', '0:34Longer']);
+    expect(screen.queryByTestId('notes-stuck')).toBeNull();
+    await act(async () => arrive());
+    await act(async () => arrive());
+    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
+  });
+});
+
+describe('over the whole screen of a computer', () => {
+  const whole = async (detail = inReview()) => {
+    await open(detail);
+    const stage = video.parentElement!;
+    const fill = (el: Element | null) => {
+      Object.defineProperty(document, 'fullscreenElement', { value: el, configurable: true });
+      fireEvent(document, new Event('fullscreenchange'));
+    };
+    stage.requestFullscreen = vi.fn(async () => fill(stage));
+    document.exitFullscreen = vi.fn(async () => fill(null));
+    await act(async () => press('Full screen'));
+    return stage;
+  };
+  afterEach(() => { Reflect.deleteProperty(document, 'fullscreenElement'); });
+  const isHidden = (el: Element) => el.closest('[data-hides]')!.classList.contains('opacity-0');
+
+  it('has on the video its frames and the way to write a note, once each', async () => {
+    const stage = await whole();
+    for (const id of ['add-note', 'video-timeline', 'notes-toggle']) {
+      expect(screen.getAllByTestId(id)).toHaveLength(1);
+      expect(stage).toContainElement(screen.getByTestId(id));
+    }
+  });
+
+  it('writes the note there, and gives the focus back', async () => {
+    const stage = await whole();
+    goTo(34);
+    press('Note at 0:34');
+    expect(stage).toContainElement(field());
+    expect(field()).toHaveFocus();
+    fireEvent.change(field(), { target: { value: 'Longer' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(screen.getByTestId('note-mark')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+  });
+
+  it('hides them while it plays, not while a note is written', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await whole();
+    const later = () => act(() => vi.advanceTimersByTimeAsync(5000));
+    await act(async () => press('Play'));
+    await later();
+    expect(isHidden(screen.getByTestId('add-note'))).toBe(true);
+    fireEvent.pointerMove(screen.getByTestId('video-room'));
+    expect(isHidden(screen.getByTestId('add-note'))).toBe(false);
+    press('Note at 0:00');
+    // From a headset.
+    await act(async () => { void video.play(); });
+    await later();
+    expect(isHidden(field())).toBe(false);
+  });
+
+  it('keeps the note half written on the way out', async () => {
+    const stage = await whole();
+    press('Note at 0:00');
+    fireEvent.change(field(), { target: { value: 'Half' } });
+    await act(async () => press('Exit full screen'));
+    expect(field()).toHaveValue('Half');
+    expect(stage).not.toContainElement(field());
+  });
+
+  it('with nothing to review has only the button, which brings them', async () => {
+    const stage = await whole(inReview({}, null));
+    expect(screen.queryByTestId('add-note')).toBeNull();
+    fireEvent.click(notesButton());
+    expect(stage).toContainElement(screen.getByTestId('add-note'));
+    await save(34, 'Longer');
+    expect(api.createComment).toHaveBeenCalledOnce();
+    fireEvent.click(notesButton());
+    expect(screen.queryByTestId('add-note')).toBeNull();
   });
 });
 

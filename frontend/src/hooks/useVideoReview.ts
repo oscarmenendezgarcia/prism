@@ -1,13 +1,17 @@
 /**
- * Reviewing a video: the notes someone takes on it, each at its second. A note is kept from its first
- * letter, so whatever happens to the page, what was written is there. The review is of an issue, which
- * may have made several videos: its notes are of all of them, and go together.
+ * Going over a video or an audio: the notes someone takes on it, each at its second, and those others
+ * left. A note is kept on this device from its first letter, so whatever happens to the page, what was
+ * written is there. In a review it waits for the answer, which takes all of them: the review is of an
+ * issue, which may have made several videos. With no review to answer it is saved once it is written, as a
+ * comment on the issue.
  */
 
 import { useState } from 'react';
+import { useSentNotes, type LeftNote } from '@/hooks/useSentNotes';
 import type { VideoPlayer } from '@/hooks/useVideo';
-import { useAuthStore } from '@/stores/useAuthStore';
-import { dropNote, keepNote, useReviewNotes } from '@/stores/useReviewNotes';
+import { useAppStore } from '@/stores/useAppStore';
+import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
+import { dropNote, keepNote, saveNotes, useReviewNotes, useSendingNotes } from '@/stores/useReviewNotes';
 import { clock } from '@/utils/clock';
 import { bySecond, type VideoNote } from '@/utils/reviewNotes';
 import { isYours, mayAnswer } from '@/utils/waits';
@@ -24,12 +28,24 @@ interface Writing {
 export interface VideoReview {
   /** The issue that made it. */
   issue: NonNullable<ArtifactDetail['producer']>;
-  /** What it waits for, when that is the review of whoever is looking. Null once it does not, with notes left. */
+  /** What it waits for, when that is the review of whoever is looking. */
   wait: IssueWait | null;
-  /** Of all its videos. */
+  /** Whoever is looking may comment on the issue. */
+  mayWrite: boolean;
+  /** Whether the notes, and what they are taken with, are in sight. In a review they are from the start. */
+  shown: boolean;
+  toggle: () => void;
+  /** Those nobody has yet, of all its videos. */
   all: VideoNote[];
-  /** Of this video, by second. */
+  /** The same, of this video, by second. */
   notes: VideoNote[];
+  /** Those of them on their way. */
+  isSending: (note: VideoNote) => boolean;
+  /** With no review to take them, those that were left behind: half written, or that could not be saved. */
+  stuck: VideoNote[];
+  /** What everyone has: of this version, by second, and of those before it. */
+  sent: LeftNote[];
+  earlier: { version: number; notes: LeftNote[] }[];
   /** The one being written. */
   writing: Writing | null;
   /** Those just deleted, while there is a way back. */
@@ -40,7 +56,11 @@ export interface VideoReview {
   start: () => void;
   write: (text: string) => void;
   finish: () => void;
+  /** Stops writing without saving it for others: it stays on this device. */
+  leave: () => void;
   edit: (note: VideoNote) => void;
+  /** Saves them as comments, one for each. */
+  save: (notes: VideoNote[]) => Promise<void>;
   remove: (notes: VideoNote[]) => void;
   undo: () => void;
   /** Once it is answered: there is no way back to a note that was not in the answer. */
@@ -50,35 +70,81 @@ export interface VideoReview {
 /** Over http a browser has no crypto.randomUUID. */
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
-/** @returns Null when there is nothing to review here, nor notes left from when there was. */
-export function useVideoReview({ id: artifactId, name, version, producer: issue }: ArtifactDetail, { video, stop, seek }: VideoPlayer): VideoReview | null {
+/** @returns Null when no issue made it, or whoever is looking may not write on it and left nothing. */
+export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: VideoPlayer): VideoReview | null {
+  const { id: artifactId, spaceId, name, version, producer: issue } = artifact;
   const me = useAuthStore((s) => s.status?.user);
+  const mayWrite = useCanEdit();
   const all = useReviewNotes(issue?.id);
+  const sent = useSentNotes(artifact);
+  /** Null while nobody said: then a review shows them. */
+  const [asked, setAsked] = useState<boolean | null>(null);
   const [writing, setWriting] = useState<Writing | null>(null);
+  const sending = useSendingNotes();
   const [removed, setRemoved] = useState<VideoNote[]>([]);
   const [news, setNews] = useState('');
 
-  const waitingFor = issue?.waitingFor;
-  const wait = waitingFor?.kind === 'review' && isYours(waitingFor, me) && mayAnswer(waitingFor, me) ? waitingFor : null;
-  if (!issue || (!wait && all.length === 0 && removed.length === 0)) return null;
+  if (!issue || (!mayWrite && all.length === 0 && removed.length === 0)) return null;
 
-  const open = (next: Writing) => {
-    stop();
-    setWriting(next);
-    setRemoved([]);
-    setNews('');
-  };
+  const waitingFor = issue.waitingFor;
+  const wait = waitingFor?.kind === 'review' && isYours(waitingFor, me) && mayAnswer(waitingFor, me) ? waitingFor : null;
+  const shown = asked ?? wait !== null;
+  const isSending = ({ id }: VideoNote) => sending.includes(id);
+
   const remove = (notes: VideoNote[]) => {
     notes.forEach(({ id }) => dropNote(issue.id, id));
     setRemoved((before) => [...before, ...notes]);
     if (notes.some(({ id }) => id === writing?.id)) setWriting(null);
   };
 
+  const save = async (notes: VideoNote[]) => {
+    try {
+      await saveNotes(spaceId, issue.id, notes, ({ second }, comment) => {
+        sent.add(comment);
+        setNews(`Note saved at ${clock(second)}`);
+      });
+    } catch (error) {
+      setNews('');
+      useAppStore.getState().showToast(`The note was not saved: ${error instanceof Error ? error.message : 'try again'}`, 'error');
+    }
+  };
+
+  const leave = () => {
+    if (!writing) return;
+    setWriting(null);
+    if (writing.text.trim() !== '') setNews(`Note kept at ${clock(writing.second)}`);
+    else if (writing.before) remove([writing.before]);
+  };
+  const finish = () => {
+    leave();
+    const note = all.find(({ id }) => id === writing?.id);
+    if (note && writing?.text.trim() && !wait) void save([note]);
+  };
+
+  const open = (next: Writing) => {
+    // In a review the one before waits with the rest.
+    if (!wait) finish();
+    stop();
+    // Whatever happens to the review meanwhile, what is being written stays in sight.
+    setAsked(true);
+    setWriting(next);
+    setRemoved([]);
+    setNews('');
+  };
+
   return {
     issue,
     wait,
+    mayWrite,
+    shown,
+    // Back as it would be by itself, it is again as if nobody had said: a review that arrives shows them.
+    toggle: () => setAsked(shown === (wait !== null) ? !shown : null),
     all,
     notes: all.filter((note) => note.artifactId === artifactId).sort(bySecond),
+    isSending,
+    stuck: wait ? [] : all.filter((note) => note.id !== writing?.id && !isSending(note)),
+    sent: sent.here,
+    earlier: sent.earlier,
     writing,
     removed,
     news,
@@ -92,21 +158,21 @@ export function useVideoReview({ id: artifactId, name, version, producer: issue 
       else if (before) keepNote(issue.id, before);
       else dropNote(issue.id, id);
     },
-    finish: () => {
-      if (!writing) return;
-      setWriting(null);
-      if (writing.text.trim() !== '') setNews(`Note kept at ${clock(writing.second)}`);
-      else if (writing.before) remove([writing.before]);
-    },
+    finish,
+    leave,
     edit: (note) => {
       seek(note.second);
       open({ id: note.id, second: note.second, text: note.text, before: note });
     },
+    save,
     remove,
     undo: () => {
       removed.forEach((note) => keepNote(issue.id, note));
       setRemoved([]);
     },
-    settle: () => setRemoved([]),
+    settle: () => {
+      setRemoved([]);
+      setAsked(null);
+    },
   };
 }

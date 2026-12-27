@@ -6,7 +6,7 @@ import { SeekBar } from '@/components/artifacts/SeekBar';
 import { useSize } from '@/hooks/useSize';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { clock } from '@/utils/clock';
-import { isAt, type VideoNote } from '@/utils/reviewNotes';
+import { isAt, type MarkedNote } from '@/utils/reviewNotes';
 import { levelsOf, momentsOf, wavePath } from '@/utils/wave';
 
 /** Until it is known, or with no sound at all: a row of dots, in the same room. */
@@ -58,11 +58,11 @@ interface WaveStripProps {
   /** As useWave gives them. */
   levels: number[] | null | undefined;
   player: VideoPlayer;
-  notes?: VideoNote[];
-  onNote?: (note: VideoNote) => void;
+  notes?: MarkedNote[];
+  onNote?: (note: MarkedNote) => void;
 }
 
-const NONE: VideoNote[] = [];
+const NONE: MarkedNote[] = [];
 const LABEL = 'text-[11.5px] leading-5 font-medium text-text-tertiary whitespace-nowrap';
 /** Where the bars are: above, room for the notes; below, for the time. */
 const BARS = 'top-9 bottom-7';

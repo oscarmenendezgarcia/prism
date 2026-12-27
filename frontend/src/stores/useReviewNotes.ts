@@ -1,14 +1,15 @@
 /**
- * The notes of a review that are not sent yet, by issue. They stay on this device, for whoever wrote
+ * The notes on videos and audio that are not sent yet, by issue. They stay on this device, for whoever wrote
  * them, until they are sent or deleted: closing the page or reloading it takes none away, nor does it
  * that the issue is approved or sent back somewhere else.
  */
 
 import { create } from 'zustand';
-import { answerWait, type WaitAnswer } from '@/api/client';
+import { answerWait, createComment, type WaitAnswer } from '@/api/client';
 import { useAuthStore } from '@/stores/useAuthStore';
-import type { VideoNote } from '@/utils/reviewNotes';
+import { notesText, type VideoNote } from '@/utils/reviewNotes';
 import { safeStorage } from '@/utils/safeStorage';
+import type { Comment } from '@/types';
 
 const KEPT_AS = 'prism-review-notes';
 const NONE: VideoNote[] = [];
@@ -25,7 +26,7 @@ function read(): Notes {
 }
 
 /** `isKept` is false in a browser that keeps nothing, or has no room left: then they last as long as the page. */
-const useNotes = create<{ all: Notes; isKept: boolean }>(() => ({ all: read(), isKept: true }));
+const useNotes = create<{ all: Notes; isKept: boolean; sending: string[] }>(() => ({ all: read(), isKept: true, sending: [] }));
 
 // Written in another tab. What this one could not keep is only here.
 window.addEventListener('storage', ({ key }) => { if (key === KEPT_AS && useNotes.getState().isKept) useNotes.setState({ all: read() }); });
@@ -41,6 +42,9 @@ export function useReviewNotes(taskId: string | undefined): VideoNote[] {
 
 /** Whether what is written outlives the page. */
 export const useNotesAreKept = (): boolean => useNotes(({ isKept }) => isKept);
+
+/** The ids of those on their way as comments, whatever page they were sent from. */
+export const useSendingNotes = (): string[] => useNotes(({ sending }) => sending);
 
 function change(taskId: string, to: (notes: VideoNote[]) => VideoNote[]): void {
   const key = keyOf(useAuthStore.getState().status?.user?.id, taskId);
@@ -64,4 +68,18 @@ export const dropNotes = (taskId: string, gone: VideoNote[]) => change(taskId, (
 export async function answerReview(spaceId: string, taskId: string, answer: WaitAnswer, notes: VideoNote[]): Promise<void> {
   await answerWait(spaceId, taskId, answer);
   dropNotes(taskId, notes);
+}
+
+/** Saves notes as comments on their issue, one for each. The one that fails stays, with those after it. */
+export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], onSaved: (note: VideoNote, comment: Comment) => void): Promise<void> {
+  const ids = notes.map(({ id }) => id);
+  useNotes.setState(({ sending }) => ({ sending: [...sending, ...ids] }));
+  try {
+    for (const note of notes) {
+      onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note]), type: 'note' }));
+      dropNotes(taskId, [note]);
+    }
+  } finally {
+    useNotes.setState(({ sending }) => ({ sending: sending.filter((id) => !ids.includes(id)) }));
+  }
 }
