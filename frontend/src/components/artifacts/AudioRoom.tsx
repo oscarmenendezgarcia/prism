@@ -106,6 +106,8 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
 
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={Boolean(review?.wait)} onAnswered={onAnswered} />;
   const strip = tools?.strip ?? <WaveStrip levels={levels} player={player} />;
+  // A note is written in place of the answer, when it is not among the others.
+  const foot = field || answer;
   const withKeyboard = (classes: string) => (field ? classes : '');
 
   const sound = problem ? (
@@ -159,14 +161,14 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
           {!beside && (
             <>
               <div className={`flex-1 min-h-0 overflow-y-auto px-4 py-4 ${withKeyboard(GONE_WITH_KEYBOARD)}`}>{details}</div>
-              {(field || answer) && <div className="px-4 py-3 border-t border-border-subtle flex-shrink-0">{field || answer}</div>}
+              {foot && <div className="px-4 py-3 border-t border-border-subtle flex-shrink-0">{foot}</div>}
             </>
           )}
         </div>
         {beside && (
           <aside aria-label="Details" className="flex flex-col w-[320px] lg:w-[380px] flex-shrink-0 border-l border-border-subtle bg-background">
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5">{details}</div>
-            {answer && <div className="px-4 py-3.5 border-t border-border-subtle flex-shrink-0">{(isLow && field) || answer}</div>}
+            {foot && <div className="px-4 py-3.5 border-t border-border-subtle flex-shrink-0">{foot}</div>}
           </aside>
         )}
       </div>

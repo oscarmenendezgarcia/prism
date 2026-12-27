@@ -5,6 +5,7 @@
 
 import { BAR_BUTTON, BAR_BUTTON_ON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 import type { VideoReview } from '@/hooks/useVideoReview';
+import type { VideoNote } from '@/utils/reviewNotes';
 
 interface NotesButtonProps {
   review: VideoReview;
@@ -13,9 +14,11 @@ interface NotesButtonProps {
   short?: boolean;
 }
 
-export function NotesButton({ review: { shown, all, notes, sent, isSending }, onPress, short = false }: NotesButtonProps) {
-  const count = sent.length + notes.length;
-  const unsent = all.filter((note) => !isSending(note)).length;
+export function NotesButton({ review: { shown, all, notes, sent, writing, isSending }, onPress, short = false }: NotesButtonProps) {
+  // One being written in sight is not one yet.
+  const isKept = ({ id }: VideoNote) => !shown || id !== writing?.id;
+  const count = sent.length + notes.filter(isKept).length;
+  const unsent = all.filter((note) => isKept(note) && !isSending(note)).length;
   return (
     <button type="button" onClick={onPress} aria-pressed={shown} title={shown ? 'Hide the notes' : 'Show the notes'} data-testid="notes-toggle" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${shown ? BAR_BUTTON_ON : BAR_BUTTON_QUIET}`}>
       <span className="relative flex" aria-hidden="true">

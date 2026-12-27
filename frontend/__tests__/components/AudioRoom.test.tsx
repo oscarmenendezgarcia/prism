@@ -47,8 +47,8 @@ function Polling() {
   return null;
 }
 let audio: HTMLAudioElement;
-async function open(detail = song(), { on = COMPUTER, seconds = 38 } = {}) {
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(on), media: query, addEventListener() {}, removeEventListener() {} }) as never);
+async function open(detail = song(), { on = COMPUTER, also = on, seconds = 38 } = {}) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes(on) || query.includes(also), media: query, addEventListener() {}, removeEventListener() {} }) as never);
   vi.mocked(api.getArtifact).mockResolvedValue(fresh(detail, '"one"'));
   useAppStore.getState().openArtifact(detail.id, { kind: 'artifacts' });
   const view = render(<><Polling /><ArtifactPage /><DiscardDialog /></>);
@@ -233,8 +233,8 @@ describe('reviewed', () => {
 });
 
 describe('with nothing to review', () => {
-  it.each([['a computer', COMPUTER], ['a phone', PHONE]])('opens as it is, and a button brings the notes and takes them away, on %s', async (_, on) => {
-    await open(song(), { on });
+  it.each([['a computer', COMPUTER], ['a phone', PHONE], ['a phone that lies', COMPUTER, 'max-height: 500px']])('opens as it is, and a button brings the notes and takes them away, on %s', async (_, on, also) => {
+    await open(song(), { on, also });
     expect(screen.queryByTestId('add-note')).toBeNull();
     fireEvent.click(screen.getByTestId('notes-toggle'));
     goTo(21);

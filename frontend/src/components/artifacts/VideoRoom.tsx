@@ -61,9 +61,10 @@ const HEADER: Record<RoomShape, string> = {
   beside: 'relative',
   below: 'relative',
   // On the video, each of its buttons has a ground of its own.
-  whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50 [&_:is(button,a)]:text-text-primary',
+  whole: 'absolute inset-x-0 top-0 bg-linear-to-b from-surface-sunken/60 to-transparent [&_:is(button,a)]:bg-surface-sunken/50 [&_:is(button,a)]:text-text-primary [&_[aria-pressed=true]]:bg-surface-sunken/80 [&_[aria-pressed=true]]:text-on-primary-container',
 };
-const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/85 via-surface-sunken/55 to-transparent';
+/** So dark that all of them read on a video that is white. */
+const ON_VIDEO = 'dark absolute inset-x-0 bottom-0 flex flex-col text-text-primary bg-linear-to-t from-surface-sunken/95 via-surface-sunken/55 via-60% to-transparent';
 /** The light on the walls: past the edges of the room, where the blur would fade it. The room clips it: hidden, a field that takes the focus would scroll to it. */
 const GLOW = 'absolute -inset-[12%] w-[124%] h-[124%] blur-[64px] saturate-125 pointer-events-none transition-opacity duration-lights ease-default';
 
@@ -150,7 +151,8 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const notesButton = review && (
     <NotesButton
       review={review}
-      short={reviewing !== null}
+      // On a phone, the way to the next one takes its room.
+      short={reviewing !== null && reviewing.issue.results.length > 1}
       // On a phone the details change place with them, and an answer half written there would go.
       onPress={beside || reviewing ? review.toggle : () => goAsking(review.toggle)}
     />

@@ -14,7 +14,13 @@
   notes* sends them as text («0:34 One second longer»), so the agent reads them as they are, and the next
   version shows them beside it. An issue with several videos has one answer, with the notes of each. What is not
   sent stays on the device, and Prism says so before you approve or leave. With an MP4 or a MOV the frames are
-  read without downloading the video again; any other has the line it had. Anyone else sees the video as before.
+  read without downloading the video again; any other has the line it had.
+- **Notes on any video or audio of an issue, shown or not.** With nothing to review it opens as it did, with a
+  *Notes* button that says how many there are. It brings the frames, the marks and the way to write a note, which is
+  saved as a comment on the issue, with its second; pressed again, it takes them away. In a review they are there
+  from the start, and the same button clears the view without losing what is written.
+- **Notes over the whole screen of a computer.** The frames and the button to write a note are on the video, go
+  while it plays and come back with the mouse. The note is written right there.
 
 ### Fixed
 - **What is beside the time of a video stays still while it plays.** The digits of the letter of Prism are not all
