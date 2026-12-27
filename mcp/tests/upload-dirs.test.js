@@ -1,0 +1,102 @@
+/**
+ * Where kanban_add_artifact may take a file from: the working directory, and the folders that whoever set
+ * up the MCP server wrote in PRISM_UPLOAD_DIRS. No Prism is needed: what is allowed gets as far as asking it.
+ */
+
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..', 'mcp-server.js');
+
+let base;
+const at = (...parts) => join(base, ...parts);
+function write(...parts) {
+  mkdirSync(dirname(at(...parts)), { recursive: true });
+  writeFileSync(at(...parts), '# Report');
+}
+
+/** An MCP server that runs in `cwd` and lets agents upload from `dirs`: what it answers for each path, and what it says of the tool. */
+async function ask(dirs, paths, cwd = at('project')) {
+  let stderr = '';
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [SERVER],
+    cwd,
+    // Nothing listens there: a file that is accepted ends in the error of who cannot reach Prism.
+    env: { PATH: process.env.PATH, HOME: homedir(), KANBAN_API_URL: 'http://127.0.0.1:9/api/v1', PRISM_UPLOAD_DIRS: dirs.join(delimiter) },
+    stderr: 'pipe',
+  });
+  transport.stderr.on('data', (data) => { stderr += data; });
+  const client = new Client({ name: 'test', version: '1' });
+  try {
+    await client.connect(transport);
+    const { tools } = await client.listTools();
+    const answers = [];
+    for (const path of paths) {
+      const { content } = await client.callTool({ name: 'kanban_add_artifact', arguments: { spaceId: 'space', path } });
+      answers.push(content[0].text);
+    }
+    return { answers, description: tools.find(({ name }) => name === 'kanban_add_artifact').description, stderr };
+  } finally {
+    await client.close();
+  }
+}
+const REFUSED = /FORBIDDEN_PATH/;
+
+describe('the folders an agent may upload from', { timeout: 60_000 }, () => {
+  before(() => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), 'prism-upload-dirs-')));
+    write('project', 'here.md');
+    write('project', '.out', 'hidden.md');
+    write('plans', 'plan.md');
+    write('plans', '.git', 'config.md');
+    write('plans-old', 'old.md');
+    write('elsewhere', 'secret.md');
+    symlinkSync(at('elsewhere', 'secret.md'), at('plans', 'link.md'));
+  });
+  after(() => rmSync(base, { recursive: true, force: true }));
+
+  it('are the working directory alone, unless there are others', async () => {
+    const { answers: [here, plan], description } = await ask([], ['here.md', at('plans', 'plan.md')]);
+    assert.doesNotMatch(here, REFUSED);
+    assert.match(plan, REFUSED);
+    assert.match(plan, /PRISM_UPLOAD_DIRS/);
+    assert.doesNotMatch(description, /can also be/);
+  });
+
+  it('are also those of PRISM_UPLOAD_DIRS, and the agent is told', async () => {
+    const { answers, description } = await ask([at('plans')], ['here.md', at('plans', 'plan.md'), '../plans/plan.md']);
+    for (const answer of answers) assert.doesNotMatch(answer, REFUSED);
+    assert.ok(description.includes(`can also be a file inside: ${at('plans')}.`), description);
+  });
+
+  it('give nothing hidden, nor what is outside them by another name', async () => {
+    const { answers } = await ask([at('plans')], [at('plans', '.git', 'config.md'), at('plans', 'link.md'), at('plans-old', 'old.md'), at('elsewhere', 'secret.md'), at('plans')]);
+    for (const answer of answers) assert.match(answer, REFUSED);
+  });
+
+  it('can be a hidden one, when it is named', async () => {
+    const hidden = '.out/hidden.md';
+    assert.match((await ask([], [hidden])).answers[0], REFUSED);
+    assert.doesNotMatch((await ask([at('project', '.out')], [hidden])).answers[0], REFUSED);
+  });
+
+  it('are never the home folder, one that holds it, or a path that is not whole', async () => {
+    const { answers, stderr, description } = await ask([homedir(), dirname(homedir()), '/', '../plans', at('missing')], [at('plans', 'plan.md')]);
+    assert.match(answers[0], REFUSED);
+    assert.equal(stderr.match(/PRISM_UPLOAD_DIRS: '/g)?.length, 5, stderr);
+    assert.doesNotMatch(description, /can also be/);
+  });
+
+  it('are enough for a server that runs from the root', async () => {
+    const { answers } = await ask([at('plans')], [at('plans', 'plan.md'), at('elsewhere', 'secret.md')], '/');
+    assert.doesNotMatch(answers[0], REFUSED);
+    assert.match(answers[1], REFUSED);
+  });
+});
