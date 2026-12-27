@@ -48,7 +48,7 @@ Twenty-two, in five groups. Working an issue is the second and third:
 - **Spaces** — `kanban_list_spaces`, `kanban_create_space`, `kanban_rename_space`,
   `kanban_delete_space`
 - **Artifacts** — `kanban_add_artifact` (a document of the space, from `content` or a file in
-  the working directory or a folder of `PRISM_UPLOAD_DIRS`, also a video, optionally the source or
+  the working directory or a folder of `PRISM_UPLOAD_DIRS`, also a video or an audio, optionally the source or
   result of an issue) and `kanban_read_artifact`
   (its text by pages, marked as untrusted). Issues say where they came from with `sourceArtifactId`.
 

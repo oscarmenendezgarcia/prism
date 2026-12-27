@@ -83,7 +83,7 @@ A global npm install lands on one of the last two.
 
 If yours was made by 2.0.0-beta.1, the file is `prism.db`, and is opened where it is.
 
-The documents and videos of the issues are in that file too, so a copy of it is a copy of everything.
+The documents, videos and audio of the issues are in that file too, so a copy of it is a copy of everything.
 While Prism runs, make it with SQLite, which also takes what is still in `prism-2.db-wal`:
 `sqlite3 prism-2.db ".backup copy.db"`. A space holds up to 2000 MB of them
 (`PRISM_ARTIFACTS_SPACE_MB`), and every copy weighs as much as they do. Deleting them does not make the
@@ -180,7 +180,7 @@ Prism listens on `127.0.0.1` by default. Behind a proxy on the same machine:
 | `PRISM_TRUST_PROXY` | `1`, when the proxy sets `X-Forwarded-For` |
 
 If the proxy limits what may be uploaded, as nginx does to 1 MB, raise it to 200 MB
-(`client_max_body_size 200m`): what the largest video weighs.
+(`client_max_body_size 200m`): what the largest video or audio weighs.
 
 ---
 
@@ -198,7 +198,7 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
 | `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
 | `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
-| `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents and videos of a space may take, in MB |
+| `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents, videos and audio of a space may take, in MB |
 | `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
 | `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say; what you ask it to do is sent there. Without it, ⌘K only searches |
 | `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |
