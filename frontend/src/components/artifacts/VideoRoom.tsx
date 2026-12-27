@@ -11,7 +11,7 @@
  * It is laid out in one of three shapes (RoomShape), and the <video> is the same element in all.
  */
 
-import React, { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { NextResult } from '@/components/artifacts/NextResult';
 import { NotesButton } from '@/components/artifacts/NotesButton';
@@ -19,12 +19,13 @@ import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/Versi
 import { ControlsBelow, ControlsOnVideo, Hides, NoteControlsNarrow, NoteControlsWide } from '@/components/artifacts/VideoControls';
 import { useReviewParts, type NotesPlace } from '@/components/artifacts/useReviewParts';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
-import { VideoStage, type RoomShape, type VideoProblem } from '@/components/artifacts/VideoStage';
+import { VideoStage, type RoomShape } from '@/components/artifacts/VideoStage';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useGlow } from '@/hooks/useGlow';
 import { useIdle } from '@/hooks/useIdle';
+import { useMediaProblem } from '@/hooks/useMediaProblem';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useVideo } from '@/hooks/useVideo';
 import { useVideoKeys } from '@/hooks/useVideoKeys';
@@ -85,7 +86,8 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const { name, replacedBy } = artifact;
   const player = useVideo();
   const { video, width, height, playing } = player;
-  const [problem, setProblem] = useState<VideoProblem | null>(null);
+  const opening = useMediaProblem(spaceId, artifact.id, player.stop, page);
+  const { problem } = opening;
   const room = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const detailsId = useId();
@@ -212,8 +214,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
               stage={stage}
               shape={shape}
               marked={shape !== 'below' || upright}
-              problem={problem}
-              onProblem={setProblem}
+              opening={opening}
               className={`${fullscreen ? 'dark' : ''} ${idle ? 'cursor-none' : ''}`}
             >
               {whole && (

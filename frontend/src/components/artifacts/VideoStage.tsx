@@ -3,9 +3,10 @@
  * the way out.
  */
 
-import { useLayoutEffect, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
-import { artifactContentUrl, hasArtifactContent } from '@/api/client';
-import { DownloadLink, LoadFailed, Placeholder } from '@/components/artifacts/ArtifactViewer';
+import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
+import { artifactContentUrl } from '@/api/client';
+import { DownloadLink, LoadFailed, Placeholder, RetryButton } from '@/components/artifacts/ArtifactViewer';
+import type { MediaOpening } from '@/hooks/useMediaProblem';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import type { ArtifactDetail } from '@/types';
 
@@ -15,9 +16,6 @@ import type { ArtifactDetail } from '@/types';
  * held up with a video that is wide, and what goes with it is below.
  */
 export type RoomShape = 'beside' | 'whole' | 'below';
-
-/** This browser cannot play it, or it did not come. */
-export type VideoProblem = 'unplayable' | 'failed';
 
 /** Safari on a phone shows no frame of a video until it plays, unless it is asked for one. */
 const FIRST_FRAME_S = 0.001;
@@ -42,17 +40,14 @@ function Mark({ stalled, shown }: { stalled: boolean; shown: boolean }) {
   );
 }
 
-/** Why it stopped. A browser says the same of what it cannot play and of what never came: the server knows. */
-export async function problemOf(spaceId: string, id: string, error: MediaError | null): Promise<VideoProblem> {
-  const wasCut = error?.code === MediaError.MEDIA_ERR_NETWORK;
-  return !wasCut && await hasArtifactContent(spaceId, id) ? 'unplayable' : 'failed';
-}
-
-export function Unplayable({ what, spaceId, artifact }: { what: 'video' | 'audio'; spaceId: string; artifact: ArtifactDetail }) {
+export function Unplayable({ what, spaceId, artifact, onRetry }: { what: 'video' | 'audio'; spaceId: string; artifact: ArtifactDetail; onRetry: () => void }) {
   return (
     <Placeholder icon={what === 'video' ? 'videocam_off' : 'volume_off'} role="alert">
       <p>This browser cannot play this {what}. Download it to {what === 'video' ? 'watch' : 'listen to'} it in another app.</p>
-      <div className="mt-3"><DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} /></div>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <DownloadLink spaceId={spaceId} artifact={artifact} label={`Download ${artifact.name}`} />
+        <RetryButton onRetry={onRetry} />
+      </div>
     </Placeholder>
   );
 }
@@ -65,40 +60,30 @@ interface VideoStageProps {
   shape: RoomShape;
   /** There is no large button to play it under it. */
   marked: boolean;
-  problem: VideoProblem | null;
-  onProblem: (problem: VideoProblem | null) => void;
+  opening: MediaOpening;
   /** Of the room, when it is on. */
   className: string;
   /** What goes on the video. */
   children: ReactNode;
 }
 
-export function VideoStage({ spaceId, artifact, player, stage, shape, marked, problem, onProblem, className, children }: VideoStageProps) {
+export function VideoStage({ spaceId, artifact, player, stage, shape, marked, opening, className, children }: VideoStageProps) {
   const { id, name } = artifact;
-  const { video, events, width, height, playing, stalled, toggle, stop } = player;
-  // Where it starts: asked for again after it was cut, where it was.
-  const [from, setFrom] = useState(FIRST_FRAME_S);
+  const { video, events, width, height, playing, stalled, toggle } = player;
+  const { problem, from, onFail, onRetry } = opening;
 
   useLayoutEffect(() => {
     if (width && height) stage.current?.style.setProperty('--video-ratio', String(width / height));
     // Asked for again, its box is another one.
   }, [stage, width, height, problem]);
 
-  const onError = async (e: SyntheticEvent<HTMLVideoElement>) => {
-    const { error, currentTime } = e.currentTarget;
-    stop();
-    const found = await problemOf(spaceId, id, error);
-    setFrom(Math.max(currentTime, FIRST_FRAME_S));
-    onProblem(found);
-  };
-
-  if (problem === 'failed') return <LoadFailed onRetry={() => onProblem(null)} />;
-  if (problem === 'unplayable') return <Unplayable what="video" spaceId={spaceId} artifact={artifact} />;
+  if (problem === 'failed') return <LoadFailed onRetry={onRetry} />;
+  if (problem === 'unplayable') return <Unplayable what="video" spaceId={spaceId} artifact={artifact} onRetry={onRetry} />;
   return (
     <div ref={stage} className={`relative overflow-hidden bg-surface-sunken [--video-ratio:calc(16/9)] ${sizeOf(shape, height > width)} ${className}`}>
       <video
         ref={video}
-        src={`${artifactContentUrl(spaceId, id)}#t=${from}`}
+        src={`${artifactContentUrl(spaceId, id)}#t=${Math.max(from, FIRST_FRAME_S)}`}
         playsInline
         preload="metadata"
         aria-label={name}
@@ -106,11 +91,9 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, marked, pr
         {...events}
         onLoadedMetadata={(e) => {
           events.onLoadedMetadata();
-          if (e.currentTarget.videoWidth > 0) return;
-          stop();
-          onProblem('unplayable');
+          if (!e.currentTarget.videoWidth) void onFail(e.currentTarget);
         }}
-        onError={(e) => { void onError(e); }}
+        onError={(e) => { void onFail(e.currentTarget); }}
         onClick={toggle}
         className="block w-full h-full object-contain"
       />

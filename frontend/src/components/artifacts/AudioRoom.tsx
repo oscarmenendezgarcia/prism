@@ -5,7 +5,7 @@
  * under it.
  */
 
-import { useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { artifactContentUrl } from '@/api/client';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { NextResult } from '@/components/artifacts/NextResult';
@@ -14,9 +14,10 @@ import { useReviewParts } from '@/components/artifacts/useReviewParts';
 import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
 import { Control, PlayButton, Sound } from '@/components/artifacts/VideoControls';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
-import { Unplayable, problemOf, type VideoProblem } from '@/components/artifacts/VideoStage';
+import { Unplayable } from '@/components/artifacts/VideoStage';
 import { WaveStrip } from '@/components/artifacts/Wave';
 import { SteadyDigits, SteadyTime } from '@/components/shared/SteadyDigits';
+import { useMediaProblem } from '@/hooks/useMediaProblem';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useVideo, type VideoPlayer } from '@/hooks/useVideo';
 import { useVideoKeys } from '@/hooks/useVideoKeys';
@@ -81,10 +82,8 @@ const GONE_WITH_KEYBOARD = '[@container_room_(max-height:30rem)]:hidden';
 export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, links, onOpenVersion, onAnswered }: AudioRoomProps) {
   const { id, name } = artifact;
   const player = useVideo();
-  const { video, events, stop } = player;
-  const [problem, setProblem] = useState<VideoProblem | null>(null);
-  /** Asked for again after it was cut, it goes on where it was. */
-  const from = useRef(0);
+  const { video, events } = player;
+  const { problem, from, onFail, onRetry } = useMediaProblem(spaceId, id, player.stop, page);
   const beside = useMediaQuery('(min-width: 700px)');
   // A phone that lies: a note takes the place of the answer, as when it is held up.
   const isLow = useMediaQuery('(max-height: 500px)');
@@ -97,13 +96,6 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
   });
   useVideoKeys(page, player, () => {});
 
-  const onError = async (e: SyntheticEvent<HTMLAudioElement>) => {
-    from.current = e.currentTarget.currentTime;
-    const { error } = e.currentTarget;
-    stop();
-    setProblem(await problemOf(spaceId, id, error));
-  };
-
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={Boolean(review?.wait)} onAnswered={onAnswered} />;
   const strip = tools?.strip ?? <WaveStrip levels={levels} player={player} />;
   // A note is written in place of the answer, when it is not among the others.
@@ -112,7 +104,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
 
   const sound = problem ? (
     <div className="flex-1 min-h-0 min-w-0">
-      {problem === 'failed' ? <LoadFailed onRetry={() => setProblem(null)} /> : <Unplayable what="audio" spaceId={spaceId} artifact={artifact} />}
+      {problem === 'failed' ? <LoadFailed onRetry={onRetry} /> : <Unplayable what="audio" spaceId={spaceId} artifact={artifact} onRetry={onRetry} />}
     </div>
   ) : beside ? (
     <div className="flex-1 min-h-0 flex flex-col justify-center gap-7 [@container_room_(max-height:26rem)]:gap-3 px-6 lg:px-12 pb-[6%]">
@@ -138,10 +130,10 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
           data-testid="artifact-audio"
           {...events}
           onLoadedMetadata={(e) => {
-            if (from.current) e.currentTarget.currentTime = from.current;
+            if (from) e.currentTarget.currentTime = from;
             events.onLoadedMetadata();
           }}
-          onError={(e) => { void onError(e); }}
+          onError={(e) => { void onFail(e.currentTarget); }}
         />
       )}
 
