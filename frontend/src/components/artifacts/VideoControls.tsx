@@ -1,4 +1,4 @@
-/** The controls of a video: on it, where it has the room to itself, or below it, also with its frames to review it. */
+/** The controls of a video: on it, where it has the room to itself, or below it, also with its frames to take notes on it. */
 
 import type { ReactNode } from 'react';
 import { SeekBar } from '@/components/artifacts/SeekBar';
@@ -15,7 +15,7 @@ interface VideoControlsProps {
   idle: boolean;
 }
 
-interface ReviewControlsProps extends Omit<VideoControlsProps, 'idle'> {
+interface NoteControlsProps extends Omit<VideoControlsProps, 'idle'> {
   /** The way to move along it. */
   strip: ReactNode;
   /** The button to write a note. */
@@ -63,13 +63,22 @@ const Time = ({ player: { second, duration } }: { player: VideoPlayer }) => (
   </span>
 );
 
-export function ControlsOnVideo({ player, screen, idle, strip, note }: VideoControlsProps & Partial<ReviewControlsProps>) {
+interface ControlsOnVideoProps extends VideoControlsProps, Partial<Pick<NoteControlsProps, 'strip' | 'note'>> {
+  /** The button that shows the notes, with no bar at the top to have it. */
+  notes?: ReactNode;
+  /** Where a note is written, when it is here. */
+  field?: ReactNode;
+}
+
+export function ControlsOnVideo({ player, screen, idle, strip, note, notes, field }: ControlsOnVideoProps) {
   return (
     <>
+      {field && <div className="self-center w-full max-w-[560px] mb-3">{field}</div>}
       {strip ?? <Bar player={player} idle={idle} />}
       <div className="flex items-center gap-2">
         <Control {...playControl(player)} onClick={player.toggle} />
         <Time player={player} />
+        {notes}
         <span className="flex-1" />
         {note}
         <Sound player={player} />
@@ -80,7 +89,7 @@ export function ControlsOnVideo({ player, screen, idle, strip, note }: VideoCont
 }
 
 /** Under the video, on a computer: all in a row. */
-export function ReviewControlsWide({ player, screen, strip, note }: ReviewControlsProps) {
+export function NoteControlsWide({ player, screen, strip, note }: NoteControlsProps) {
   return (
     <div className="flex items-center gap-2 px-6 pt-5 pb-4 flex-shrink-0">
       <Control {...playControl(player)} onClick={player.toggle} />
@@ -94,7 +103,7 @@ export function ReviewControlsWide({ player, screen, strip, note }: ReviewContro
 }
 
 /** Under the video, on a phone: its frames across it, and the buttons below, which leave their room to the keyboard. */
-export function ReviewControlsNarrow({ player, screen, strip, note, writing }: ReviewControlsProps & { writing: boolean }) {
+export function NoteControlsNarrow({ player, screen, strip, note, writing }: NoteControlsProps & { writing: boolean }) {
   return (
     <div className={`flex flex-col gap-1.5 px-4 pt-4 flex-shrink-0 ${writing ? 'pb-4' : ''}`}>
       {strip}

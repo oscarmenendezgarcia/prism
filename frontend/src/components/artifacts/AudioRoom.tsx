@@ -1,7 +1,7 @@
 /**
  * The page of a sound: its wave, large, which is also the way to move along it. There is nothing to
- * watch, so the lights stay on. It is reviewed as a video is: notes at their second, and one answer
- * that takes them. With room, what there is to say of it is beside the wave; on a phone held up,
+ * watch, so the lights stay on. Notes are taken on it as on a video, each at its second, and in a review
+ * one answer takes them. With room, what there is to say of it is beside the wave; on a phone held up,
  * under it.
  */
 
@@ -9,6 +9,7 @@ import { useRef, useState, type ReactNode, type RefObject, type SyntheticEvent }
 import { artifactContentUrl } from '@/api/client';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { NextResult } from '@/components/artifacts/NextResult';
+import { NotesButton } from '@/components/artifacts/NotesButton';
 import { useReviewParts } from '@/components/artifacts/useReviewParts';
 import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
 import { Control, PlayButton, Sound } from '@/components/artifacts/VideoControls';
@@ -91,7 +92,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
 
   const review = useVideoReview(artifact, player);
   const { notes, field, answer, tools, unsentMark } = useReviewParts({
-    spaceId, artifact, player, review, shape: beside && !isLow ? 'beside' : 'below', plays: !problem, idle: false, page, onDetails: () => {}, onOpenVideo: onOpenVersion, onAnswered,
+    spaceId, artifact, player, review, place: beside && !isLow ? 'beside' : 'under', plays: !problem, idle: false, page, onDetails: () => {}, onOpenVideo: onOpenVersion, onAnswered,
     strip: (written, onNote) => <WaveStrip levels={levels} player={player} notes={written} onNote={onNote} />,
   });
   useVideoKeys(page, player, () => {});
@@ -146,6 +147,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
       <header className="relative z-[1] flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 [@container_room_(max-height:18rem)]:hidden">
         {back}
         <h1 id="artifact-page-title" className="min-w-0 flex-1 text-[14.5px] md:text-base font-extrabold tracking-[-0.015em] truncate">{artifactDisplayName(name)}</h1>
+        {review && <NotesButton review={review} onPress={review.toggle} short />}
         {review?.wait && <NextResult artifact={artifact} onOpen={onOpenVersion} />}
         {actions}
       </header>

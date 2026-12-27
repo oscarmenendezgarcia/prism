@@ -3,12 +3,12 @@
 import type { CSSProperties } from 'react';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { clock } from '@/utils/clock';
-import { isAt, type VideoNote } from '@/utils/reviewNotes';
+import { isAt, type MarkedNote } from '@/utils/reviewNotes';
 
 interface NoteMarksProps {
-  notes: VideoNote[];
+  notes: MarkedNote[];
   player: VideoPlayer;
-  onNote: (note: VideoNote) => void;
+  onNote: (note: MarkedNote) => void;
   /** Where they are, from the top. */
   height: string;
 }

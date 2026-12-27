@@ -1,7 +1,7 @@
 /**
- * What a reviewer says of a video, each thing at its second, as it travels in the answer to a review:
- * text that a person and an agent read as it is, and that is read back to show it beside the next
- * version. One block for each video, since an issue may have made several:
+ * What someone says of a video, each thing at its second, as it travels in the answer to a review or in a
+ * comment on its issue: text that a person and an agent read as it is, and that is read back to show it on
+ * the video and beside its next version. One block for each video, since an issue may have made several:
  *
  *     Notes on `teaser.mp4`, version 1:
  *     - 0:07 It stops at three hours. Let it go round.
@@ -26,6 +26,9 @@ export interface SentNote {
   second: number;
   text: string;
 }
+
+/** One with a mark on what moves along its video. */
+export type MarkedNote = SentNote & Pick<VideoNote, 'id'>;
 
 /** What was sent of one video. */
 export interface SentNotes {

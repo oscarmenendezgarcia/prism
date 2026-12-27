@@ -4,8 +4,9 @@
  * with a touch, the mouse or a key. What else there is to say of it (what it waits for, its
  * issues, its versions) is beside it on a computer, and in a sheet on a phone.
  *
- * Whoever has to review it has the tools for that too: its frames to move along it, notes at their
- * second, and the answer, all in sight while it plays. For anyone else, there are none.
+ * Whoever may comment on the issue that made it may take notes on it, each at its second: a button shows
+ * its frames, the marks of the notes and the way to write one, or takes it all away. For whoever has to
+ * review it they are there from the start, all in sight while it plays, with the answer.
  *
  * It is laid out in one of three shapes (RoomShape), and the <video> is the same element in all.
  */
@@ -13,9 +14,10 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { NextResult } from '@/components/artifacts/NextResult';
+import { NotesButton } from '@/components/artifacts/NotesButton';
 import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
-import { ControlsBelow, ControlsOnVideo, Hides, ReviewControlsNarrow, ReviewControlsWide } from '@/components/artifacts/VideoControls';
-import { useReviewParts } from '@/components/artifacts/useReviewParts';
+import { ControlsBelow, ControlsOnVideo, Hides, NoteControlsNarrow, NoteControlsWide } from '@/components/artifacts/VideoControls';
+import { useReviewParts, type NotesPlace } from '@/components/artifacts/useReviewParts';
 import { VideoDetails } from '@/components/artifacts/VideoDetails';
 import { VideoStage, type RoomShape, type VideoProblem } from '@/components/artifacts/VideoStage';
 import { BottomSheet } from '@/components/shared/BottomSheet';
@@ -30,6 +32,7 @@ import { useVideoPicture } from '@/hooks/useVideoPicture';
 import { useVideoReview } from '@/hooks/useVideoReview';
 import { artifactDisplayName, statusOf } from '@/utils/artifacts';
 import { countNotes } from '@/utils/reviewNotes';
+import { goAsking } from '@/utils/unsent';
 import type { ArtifactDetail } from '@/types';
 
 interface VideoRoomProps {
@@ -92,27 +95,29 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const reviewing = review?.wait ? review : null;
   /** Of what is not sent. */
   const noteCount = reviewing?.all.length ?? 0;
+  const noting = review?.shown ?? false;
   const tall = height > width;
-  // On a computer it is all in sight from the start, and gone with the review.
-  const reviewsBeside = beside && reviewing !== null;
+  // On a computer the list of the notes comes and goes with them.
+  const notesBeside = beside && noting;
   useLayoutEffect(() => {
-    if (!reviewsBeside) return undefined;
+    if (!notesBeside) return undefined;
     onDetails(true);
     return () => onDetails(false);
-  }, [reviewsBeside, onDetails]);
+  }, [notesBeside, onDetails]);
 
   const lying = useMediaQuery('(orientation: landscape)');
-  const fillsPhone = !problem && (lying || (tall && !reviewing));
+  const fillsPhone = !problem && (lying || (tall && !noting));
   const shape: RoomShape = beside ? 'beside' : fillsPhone ? 'whole' : 'below';
   const whole = shape === 'whole';
   const dark = playing || whole;
-  /** A phone held up: under the video, what it is reviewed with. */
-  const upright = reviewing !== null && shape === 'below';
+  /** A phone held up: under the video, what notes are taken with. */
+  const upright = noting && shape === 'below';
+  const place: NotesPlace = fullscreen ? 'over' : beside ? 'beside' : upright ? 'under' : 'sheet';
 
   const glows = playing && !whole;
   const glow = useGlow(video, glows);
   // Whoever is on a control with the keyboard goes on seeing it.
-  const { idle, wake, firstTouch } = useIdle(playing && (!reviewing || whole || fullscreen), () => Boolean(room.current?.querySelector('[data-hides] :focus-visible')));
+  const { idle, wake, firstTouch } = useIdle(playing && (!noting || whole || fullscreen) && !(noting && review?.writing), () => Boolean(room.current?.querySelector('[data-hides] :focus-visible')));
   useVideoKeys(page, player, wake);
   useVideoPicture(spaceId, artifact, video, !problem);
   // A new version is said among them.
@@ -137,13 +142,22 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
     <Hides idle={idle} role="status" className={place}><VersionNews artifact={artifact} wasOld={wasOld} onOpen={onOpenVersion} className={look} /></Hides>
   );
 
-  const controls = { player, screen, idle };
-
-  const parts = useReviewParts({ spaceId, artifact, player, review, shape, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
-  const { notes, field, answer, unsentMark } = parts;
-  const tools = parts.tools && { player, screen, ...parts.tools };
+  const parts = useReviewParts({ spaceId, artifact, player, review, place, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
+  const { notes, field, answer, tools, unsentMark } = parts;
   const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={reviewing !== null} onAnswered={onAnswered} />;
-  // Under a video that is wide there is room for them; under one that is tall, for what the agent said.
+  const fieldUnder = !fullscreen && field;
+  const controls = { player, screen, idle };
+  const notesButton = review && (
+    <NotesButton
+      review={review}
+      short={reviewing !== null}
+      // On a phone the details change place with them, and an answer half written there would go.
+      onPress={beside || reviewing ? review.toggle : () => goAsking(review.toggle)}
+    />
+  );
+  // Over the whole screen there is no bar at the top, nor anything else around it.
+  const onVideo = <ControlsOnVideo {...controls} {...tools} notes={fullscreen && notesButton} field={fullscreen && field} />;
+  // Under a video that is wide there is room for them; under one that is tall, for a line.
   const detailsUnder = upright && !tall;
 
   return (
@@ -165,6 +179,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
         <Hides as="header" idle={idle} className={`flex items-center gap-2 md:gap-3 h-header px-2 md:px-5 flex-shrink-0 z-10 ${HEADER[shape]}`}>
           {back}
           <div className="min-w-0 flex-1">{beside && title('text-base tracking-[-0.015em] truncate')}</div>
+          {!fullscreen && notesButton}
           {reviewing && <NextResult artifact={artifact} onOpen={onOpenVersion} />}
           {beside && (
             <button type="button" onClick={() => onDetails(!detailsOpen)} aria-expanded={detailsOpen} aria-controls={detailsId} data-testid="video-details" className={`${BAR_BUTTON} ${BAR_BUTTON_WORD} ${BAR_BUTTON_QUIET}`}>
@@ -180,7 +195,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
         <div {...firstTouch} className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {!whole && news(NEWS_PLACE, NEWS_LOOK)}
 
-          <div className={`min-h-0 @container-size grid justify-items-center ${detailsUnder && !problem ? 'w-full aspect-video' : 'flex-1'} ${beside && !reviewing ? 'items-start' : 'items-center'}`}>
+          <div className={`min-h-0 @container-size grid justify-items-center ${detailsUnder && !problem ? 'w-full aspect-video' : 'flex-1'} ${beside && !noting ? 'items-start' : 'items-center'}`}>
             <VideoStage
               spaceId={spaceId}
               artifact={artifact}
@@ -200,30 +215,30 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
                     {title('text-xl leading-tight tracking-[-0.02em] line-clamp-2 landscape:order-first landscape:flex-1')}
                     <div className="flex min-w-0">{pill('bg-text-primary/[0.18]')}</div>
                   </div>
-                  <ControlsOnVideo {...controls} {...tools} />
+                  {onVideo}
                 </Hides>
               )}
-              {((beside && !reviewing) || (fullscreen && !whole)) && (
-                <Hides idle={idle} className={`${ON_VIDEO} gap-1 px-6 pt-16 pb-4`}><ControlsOnVideo {...controls} /></Hides>
+              {((beside && !noting) || (fullscreen && !whole)) && (
+                <Hides idle={idle} className={`${ON_VIDEO} gap-1 px-6 pt-16 pb-4`}>{onVideo}</Hides>
               )}
             </VideoStage>
           </div>
 
-          {beside && tools && <ReviewControlsWide {...tools} />}
+          {beside && tools && !fullscreen && <NoteControlsWide player={player} screen={screen} {...tools} />}
 
           {upright && (
             <>
               {/* The name of the page, which has no room here. */}
               {title('sr-only')}
-              {tools && <ReviewControlsNarrow {...tools} writing={Boolean(field)} />}
-              {detailsUnder ? <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">{details}</div> : !field && (
+              {tools && !fullscreen && <NoteControlsNarrow player={player} screen={screen} {...tools} writing={Boolean(fieldUnder)} />}
+              {detailsUnder ? <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">{details}</div> : !fieldUnder && (
                 <button {...opensSheet} className="flex items-center gap-2 min-h-touch px-4 text-left text-[13px] flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                  <span className="min-w-0 flex-1 truncate">{reviewing.wait!.text ?? 'Waiting for your review'}</span>
+                  <span className="min-w-0 flex-1 flex items-center gap-2">{reviewing ? <span className="truncate">{reviewing.wait!.text ?? 'Waiting for your review'}</span> : <LinkedTo artifact={artifact} />}</span>
                   <span className="font-bold whitespace-nowrap">{noteCount > 0 ? countNotes(noteCount) : 'Details'}</span>
                   <span className={BAR_ICON} aria-hidden="true">expand_less</span>
                 </button>
               )}
-              <div className="px-4 py-3 border-t border-border-subtle flex-shrink-0">{field || answer}</div>
+              {(fieldUnder || answer) && <div className="px-4 py-3 border-t border-border-subtle flex-shrink-0">{fieldUnder || answer}</div>}
             </>
           )}
 
@@ -248,7 +263,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
       {!beside && !detailsUnder && (
         <BottomSheet open={detailsOpen} onClose={() => onDetails(false)} label="Details" dark={dark} keeps>
-          <div className="flex flex-col gap-5 px-4 pt-2 pb-5">{details}{whole && answer}</div>
+          <div className="flex flex-col gap-5 px-4 pt-2 pb-5">{details}{!upright && answer}</div>
         </BottomSheet>
       )}
     </div>
