@@ -545,6 +545,7 @@ describe('the button that shows the notes', () => {
     // The answer is still a press away.
     fireEvent.click(screen.getByTestId('video-details'));
     expect(button('Send back with 2 notes')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('video-details'));
     show();
     expect(field()).toHaveValue('One sec');
     expect(listed()).toEqual(['0:07Too fast']);

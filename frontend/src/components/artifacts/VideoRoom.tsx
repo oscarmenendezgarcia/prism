@@ -131,7 +131,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
   const toggleDetails = () => {
     // Its field goes with them: it is left as one that is not sent, which is told.
-    if (detailsOpen) review?.leave();
+    if (detailsOpen && noting) review?.leave();
     onDetails(!detailsOpen);
   };
   const opensSheet = { type: 'button', onClick: () => onDetails(true), 'aria-haspopup': 'dialog', 'aria-expanded': detailsOpen, 'data-testid': 'video-details' } as const;
