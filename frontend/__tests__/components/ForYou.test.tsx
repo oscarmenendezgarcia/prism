@@ -98,7 +98,7 @@ describe('one at a time', () => {
     await waitFor(() => expect(card()).toHaveTextContent('Which port?'));
     expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s1', 't1', { text: 'Rugged', questionId: 'q1' }]]);
     expect(place()).toBe('2 of 2');
-    expect(within(screen.getByRole('dialog')).getAllByRole('status')[0]).toHaveTextContent('GEN-25 · Answer sent to Codync · Talos');
+    expect(screen.getByRole('dialog')).toHaveTextContent('GEN-25 · Answer sent to Codync · Talos');
   });
 
   it('when none will do, another answer is written; Escape only leaves the field', async () => {
@@ -125,7 +125,7 @@ describe('one at a time', () => {
     press('Later');
     expect(card()).toHaveTextContent('Which port?');
     expect(place()).toBe('2 of 2');
-    press('Back to the one before');
+    press('Back to GEN-25, left for later');
     expect(card()).toHaveTextContent('Which case');
     expect(place()).toBe('1 of 2');
     press('Later');
@@ -174,7 +174,7 @@ describe('one at a time', () => {
 
   it('a question already answered in the chat closes with one press', async () => {
     await opensWith(PORT);
-    press('Already answered');
+    press('Already answered in chat');
     await waitFor(() => expect(screen.getByTestId('for-you-end')).toBeInTheDocument());
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't2', { text: 'Already answered in your chat. If you do not have the answer there, ask again.', questionId: 'q2' });
   });
@@ -210,7 +210,7 @@ describe('while others work', () => {
     await opensWith(CASE, PORT);
     press('Later');
     arrives(PORT);
-    expect(screen.queryByRole('button', { name: 'Back to the one before' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
     expect(place()).toBe('1 of 1');
   });
 
@@ -227,6 +227,32 @@ describe('while others work', () => {
     });
     expect(card()).toHaveTextContent('Which port?');
     expect(place()).toBe('1 of 2');
+  });
+
+  it('what was said of the one before goes when this one, half written, is settled', async () => {
+    const other = { ...CASE, questionId: 'q9', text: 'Which screws?', options: undefined, since: since(5) };
+    serverHas(other, PLAN);
+    await opensWith(CASE, other, PLAN);
+    press('Dome');
+    await waitFor(() => expect(card()).toHaveTextContent('Which screws?'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'M2' } });
+    arrives(PLAN);
+    expect(screen.getByTestId('for-you-gone')).toHaveTextContent('This was not sent');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Answer sent');
+  });
+
+  it('an answer that takes long says so, and which one it was', async () => {
+    let done: () => void = () => {};
+    vi.mocked(api.answerWait).mockImplementation(() => new Promise((yes) => { done = () => yes({} as never); }));
+    serverHas(PORT);
+    await opensWith(CASE, PORT);
+    press('Rugged');
+    expect(place()).toBe('1 of 2');
+    await waitFor(() => expect(place()).toBe('Sending…'));
+    expect(screen.getByRole('button', { name: 'Rugged' })).not.toHaveClass('disabled:opacity-50');
+    expect(screen.getByRole('button', { name: 'Dome' })).toHaveClass('disabled:opacity-50');
+    await act(async () => done());
+    await waitFor(() => expect(place()).toBe('2 of 2'));
   });
 
   it('while an answer is on its way there is no other, and if it fails with the dialog closed, a toast says so', async () => {
@@ -305,6 +331,10 @@ describe('a review', () => {
     expect(asked).toHaveTextContent('You have not opened the result. Approving finishes the issue.');
     expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Approve anyway']);
     expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    fireEvent.keyDown(within(asked).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'Approve?' })).toBeNull();
+    expect(card()).toHaveTextContent('Plan in plan.md');
+    press('Approve');
     expect(api.answerWait).not.toHaveBeenCalled();
     press('Approve anyway');
     await waitFor(() => expect(api.answerWait).toHaveBeenCalledWith('s2', 't3', { approved: true }));

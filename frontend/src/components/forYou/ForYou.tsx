@@ -4,7 +4,7 @@
  * issue opened from it, and is there again, where it was, when that closes.
  */
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ForYouCard } from '@/components/forYou/ForYouCard';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { Button } from '@/components/shared/Button';
@@ -15,6 +15,21 @@ import { isCovered, useForYou, usePlace, waitKey } from '@/stores/useForYou';
 import { useWaitingStore } from '@/stores/useWaitingStore';
 
 const TITLE_ID = 'for-you-title';
+
+/** Under this, an answer is sent before anyone wonders. */
+const SLOW_MS = 400;
+
+/** Whether an answer is taking long enough to say so. */
+function useIsSlow(): boolean {
+  const isSending = useForYou((s) => s.isSending);
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    if (!isSending) return;
+    const timer = setTimeout(() => setIsSlow(true), SLOW_MS);
+    return () => { clearTimeout(timer); setIsSlow(false); };
+  }, [isSending]);
+  return isSlow;
+}
 
 /** «You settled 3, and left one for later.» */
 function tally(settled: number, later: number): string {
@@ -55,10 +70,13 @@ function TheEnd() {
 function ForYouContent() {
   const current = useForYou((s) => s.current);
   const said = useForYou((s) => s.said);
-  const hasLater = useForYou((s) => s.later.length > 0);
+  const lastLeft = useForYou((s) => s.later.at(-1));
+  const back = useWaitingStore((s) => s.issues.find((issue) => waitKey(issue) === lastLeft));
   const isSending = useForYou((s) => s.isSending);
   const { goBack } = useForYou.getState();
   const { at, of } = usePlace();
+  const isSlow = useIsSlow();
+  const backLabel = `Back to ${back?.key}, left for later`;
   const close = useModalClose();
   const shown = current ? waitKey(current) : '';
   const onClickCapture = useNoStrayTaps(shown);
@@ -67,12 +85,13 @@ function ForYouContent() {
 
   return (
     <div onClickCapture={onClickCapture} data-testid="for-you" className="flex flex-col flex-1 min-h-0 bg-background rounded-modal max-sm:rounded-none">
-      <header className="flex items-center gap-1 pl-5 pr-3 pt-3.5">
+      <header className="flex items-center gap-2 pl-5 pr-3 pt-3.5">
         <h2 id={TITLE_ID} className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">For you</h2>
-        {current && <p className="ml-auto mr-1.5 text-sm font-semibold text-text-secondary tabular-nums" data-testid="for-you-place">{at} of {of}</p>}
-        {current && hasLater && (
-          <button type="button" disabled={isSending} onClick={() => goBack('last')} aria-label="Back to the one before" title="Back to the one before" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
-            <span className={BAR_ICON} aria-hidden="true">undo</span>
+        {current && <p className="ml-auto mr-0.5 text-sm font-semibold text-text-secondary tabular-nums" data-testid="for-you-place">{isSlow ? 'Sending…' : `${at} of ${of}`}</p>}
+        <span role="status" className="sr-only">{isSlow && 'Sending…'}</span>
+        {current && back && (
+          <button type="button" disabled={isSending} onClick={() => goBack('last')} aria-label={backLabel} title={backLabel} className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
+            <span className={BAR_ICON} aria-hidden="true">arrow_back</span>
           </button>
         )}
         <button type="button" onClick={close} aria-label="Close" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET} ${current ? '' : 'ml-auto'}`}>

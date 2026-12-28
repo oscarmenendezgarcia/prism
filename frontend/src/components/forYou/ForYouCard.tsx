@@ -36,6 +36,11 @@ const ANSWERED_IN_CHAT = 'Already answered in your chat. If you do not have the 
 /** The longest first paragraph that reads as a title: over it, all of it is text. */
 const LEAD_MAX = 160;
 
+/** Its first paragraph, or its heading, as the title of the rest. */
+const LEAD =
+  'text-text-secondary [&>div>:is(p,h4,h5,h6):first-child]:text-lg [&>div>:is(p,h4,h5,h6):first-child]:leading-snug ' +
+  '[&>div>:is(p,h4,h5,h6):first-child]:font-bold [&>div>:is(p,h4,h5,h6):first-child]:text-text-primary';
+
 const WIDE_BUTTON = 'flex-1 max-sm:touch-hit pointer-coarse:touch-hit';
 
 /** Opens something of the issue in its space; «For you» waits under it. */
@@ -64,7 +69,9 @@ function useForYouSender(): Sender {
 /** Why the answer to this one was not sent. There before it says anything, or a screen reader might not say it. */
 function Failure({ of, hasText }: { of: string; hasText: boolean }) {
   const why = useForYou(({ failure }) => (failure?.key === of ? failure.why : null));
-  return <p role="alert" className="px-3 py-2 rounded-note bg-error-container text-sm text-error empty:sr-only">{why && `It was not sent. ${why}${hasText ? ' What you wrote is still here.' : ''}`}</p>;
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (why) ref.current?.scrollIntoView?.({ block: 'nearest' }); }, [why]);
+  return <p ref={ref} role="alert" className="px-3 py-2 rounded-note bg-error-container text-sm text-error empty:sr-only">{why && `It was not sent. ${why}${hasText ? ' What you wrote is still here.' : ''}`}</p>;
 }
 
 /** Who asks: an agent by the mark of its harness, a person by their initial. */
@@ -75,10 +82,10 @@ function Mark({ issue: { from } }: { issue: WaitingIssue }) {
 
 /** What is asked, or what was handed in, whole. */
 function Says({ id, text }: { id: string; text: string }) {
-  const [lead] = text.split(/\n\s*\n/, 1);
+  const [lead] = text.split(/^#{1,6}\s/.test(text) ? '\n' : /\n\s*\n/, 1);
   const hasLead = lead.length <= LEAD_MAX && !lead.includes('\n');
   return (
-    <div id={id} className={`text-[15px] leading-normal ${hasLead ? 'text-text-secondary [&>div>p:first-child]:text-lg [&>div>p:first-child]:leading-snug [&>div>p:first-child]:font-bold [&>div>p:first-child]:text-text-primary' : 'text-text-primary'}`}>
+    <div id={id} className={`[&>div]:text-[15px] leading-normal ${hasLead ? LEAD : 'text-text-primary'}`}>
       <MarkdownViewer content={text} variant="comment" />
     </div>
   );
@@ -148,7 +155,6 @@ function Question({ issue }: { issue: WaitingIssue }) {
       saysId={saysId}
       actions={(
         <>
-          <Failure of={key} hasText={draft !== ''} />
           {options && <AnswerOptions options={options} busy={busy} onPick={answer} describedBy={saysId} />}
           {writes ? (
             <AnswerForm
@@ -167,9 +173,10 @@ function Question({ issue }: { issue: WaitingIssue }) {
           ) : (
             <Button ref={writeRef} variant="ghost" className="max-sm:touch-hit pointer-coarse:touch-hit" disabled={busy} onClick={() => { setIsAsked(true); setWrites(true); }}>Write another answer…</Button>
           )}
+          <Failure of={key} hasText={draft !== ''} />
           <div className="flex gap-2">
             <Later busy={busy} />
-            <Button variant="ghost" className={`${WIDE_BUTTON} text-text-secondary`} disabled={busy} title="You told its agent in your chat" onClick={() => answer(ANSWERED_IN_CHAT, 'Its agent will look for your answer in the chat')}>Already answered</Button>
+            <Button variant="ghost" className={`${WIDE_BUTTON} text-text-secondary`} disabled={busy} title="You told its agent in your chat" onClick={() => answer(ANSWERED_IN_CHAT, 'Its agent will look for your answer in the chat')}>Already answered in chat</Button>
           </div>
         </>
       )}
@@ -204,9 +211,9 @@ function Review({ issue }: { issue: WaitingIssue }) {
       saysId={saysId}
       actions={(
         <>
-          <Failure of={key} hasText={draft !== ''} />
           <NotesToSend taskId={id} />
           <ReviewActions state={{ step, setStep, draft, setDraft: (text) => keepAnswerDraft(key, text) }} isKept wait={issue} spaceId={spaceId} taskId={id} sender={sender} caution={caution} wide size="lg" />
+          <Failure of={key} hasText={draft !== ''} />
           <div className="flex"><Later busy={sender.busy} /></div>
         </>
       )}

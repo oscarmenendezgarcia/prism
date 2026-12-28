@@ -131,7 +131,7 @@ export const useStillWaits = (issue: WaitingIssue): boolean =>
 /** Puts what is on screen in line with the list. */
 function follow(): void {
   const state = useForYou.getState();
-  const { isOpen, current, isSending } = state;
+  const { isOpen, current, isSending, said } = state;
   if (!isOpen || isSending) return;
   if (!current) {
     const next = nextOf(state);
@@ -146,6 +146,9 @@ function follow(): void {
     // Handed in again, or with another question: the issue is still there, right under what this says.
     const text = next?.id === current.id ? `${current.key} has changed: this is what waits now` : `${current.key} no longer waits for you`;
     useForYou.setState({ current: next, said: { text, isDone: false } });
+  } else if (said) {
+    // What was said of the one before would read as being about this one.
+    useForYou.setState({ said: null });
   }
 }
 

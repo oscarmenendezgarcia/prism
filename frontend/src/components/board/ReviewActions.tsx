@@ -78,7 +78,7 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, isKep
     requestAnimationFrame(() => button.current?.focus());
   };
 
-  const width = wide ? 'flex-auto' : '';
+  const width = wide ? 'flex-1' : '';
   const approveWord = ['Approve', 'Approve', 'Approve both'][results] ?? `Approve all ${results}`;
 
   const said = notesText(notes);
@@ -94,7 +94,8 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, isKep
   }
   if (step === 'approve' && warning) {
     return (
-      <div role="group" aria-label={`${approveWord}?`} data-escape-local className="flex flex-col gap-2.5 w-full" onKeyDown={(e) => { if (e.key === 'Escape') backTo(approveRef); }}>
+      // With a key, it leaves whole: whoever gets its Escape after it is gone still finds whose it was.
+      <div key="approve" role="group" aria-label={`${approveWord}?`} data-escape-local className="flex flex-col gap-2.5 w-full" onKeyDown={(e) => { if (e.key === 'Escape') backTo(approveRef); }}>
         <p id={warningId} className="text-[13px] leading-[1.4]">{warning}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button size={size} ref={cancelRef} aria-describedby={warningId} type="button" variant="outlined" className={`max-sm:touch-hit pointer-coarse:touch-hit ${width}`} disabled={busy} onClick={() => backTo(approveRef)}>Cancel</Button>
