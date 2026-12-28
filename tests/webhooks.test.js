@@ -35,8 +35,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
 /** Make the DNS say where a name leads. */
 const leads = (tt, address) => {
-  tt.mock.method(dns.promises.Resolver.prototype, 'resolve4', async () => [address()].flat());
-  tt.mock.method(dns.promises.Resolver.prototype, 'resolve6', async () => { throw new Error('ENODATA'); });
+  const fail = (code) => { throw Object.assign(new Error(code), { code }); };
+  tt.mock.method(dns.promises.Resolver.prototype, 'resolve4', async () => address() ?? fail('ETIMEOUT'));
+  tt.mock.method(dns.promises.Resolver.prototype, 'resolve6', async () => fail('ENODATA'));
 };
 
 /** Whoever listens for the calls: keeps them, and answers what `answer` says. */
@@ -236,11 +237,11 @@ describe('who sets it, and where it may go', () => {
   });
 
   test('a name counts by where it leads when it is called, not when it was set', async (tt) => {
-    let leadsTo = '1.1.1.1';
+    let leadsTo = ['1.1.1.1'];
     leads(tt, () => leadsTo);
     assert.equal(await addressProblem('https://rebind.example/'), null);
     // One that is not public is enough, and leading nowhere is said the same way.
-    for (leadsTo of ['127.0.0.1', ['1.1.1.1', '10.0.0.1'], []]) assert.match(await addressProblem('https://rebind.example/'), /^rebind.example is not a public address/);
+    for (leadsTo of [[], null, ['1.1.1.1', '10.0.0.1'], ['127.0.0.1']]) assert.match(await addressProblem('https://rebind.example/'), /^rebind.example is not a public address/);
     const { url, lookup } = callable('https://rebind.example/');
     await assert.rejects(new Promise((resolve, reject) => { lookup(url.hostname, { all: true }, (err, found) => (err ? reject(err) : resolve(found))); }), { code: 'ADDRESS_REFUSED' });
   });
@@ -354,13 +355,22 @@ describe('when nobody answers there', () => {
   });
 
   test('nor is a name that leads to this machine by the time of the call', async (tt) => {
-    let leadsTo = '1.1.1.1';
+    let leadsTo = ['1.1.1.1'];
     leads(tt, () => leadsTo);
     assert.equal((await t.bea('PUT', `/tokens/${iris.id}/webhook`, { url: `https://rebind.example:${hook.host.split(':')[1]}/`, key: KEY })).status, 200);
-    leadsTo = '127.0.0.1';
+    leadsTo = ['127.0.0.1'];
     await answered();
     await run();
     assert.match((await failure()).message, /^rebind.example is not a public address/);
+
+    // The DNS not answering is no refusal: it is tried again.
+    leadsTo = null;
+    await answered();
+    const { mock } = dns.promises.Resolver.prototype.resolve4;
+    mock.resetCalls();
+    await run();
+    assert.equal(mock.callCount(), 3);
+    assert.match((await failure()).message, /^It could not be reached \(ETIMEOUT\)/);
     await t.bea('PUT', `/tokens/${iris.id}/webhook`, { url: hook.url, key: KEY });
   });
 

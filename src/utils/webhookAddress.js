@@ -37,14 +37,20 @@ const isListed = (url, env) => splitList(env.PRISM_WEBHOOK_HOSTS).some((host) =>
 
 const REFUSED = 'is not a public address. Whoever runs this Prism can allow it in PRISM_WEBHOOK_HOSTS';
 
+/** What the DNS says of a name that leads nowhere. Any other error is of the DNS itself. */
+const LEADS_NOWHERE = new Set(['ENOTFOUND', 'ENODATA']);
+
 /**
  * Where a name leads. Asked of the DNS, with a limit: dns.lookup has none, and a name that never
- * answers would keep the threads that also check passwords.
+ * answers would keep the threads that also check passwords. Fails if the DNS did not answer.
  */
 async function addressesOf(hostname) {
   const resolver = new dns.promises.Resolver({ timeout: 2000, tries: 2 });
-  const [v4, v6] = await Promise.all([resolver.resolve4(hostname).catch(() => []), resolver.resolve6(hostname).catch(() => [])]);
-  return [...v4.map((address) => ({ address, family: 4 })), ...v6.map((address) => ({ address, family: 6 }))];
+  const answers = await Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)]);
+  const addresses = answers.flatMap(({ value = [] }, i) => value.map((address) => ({ address, family: i === 0 ? 4 : 6 })));
+  const failed = answers.find(({ reason }) => reason && !LEADS_NOWHERE.has(reason.code));
+  if (!addresses.length && failed) throw failed.reason;
+  return addresses;
 }
 
 /**
@@ -57,7 +63,7 @@ function publicLookup(hostname, options, callback) {
       return callback(Object.assign(new Error(`${hostname} ${REFUSED}.`), { code: 'ADDRESS_REFUSED' }));
     }
     return options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
-  });
+  }, callback);
 }
 
 /**
@@ -94,7 +100,7 @@ async function addressProblem(address, env = process.env) {
   const { url, lookup, problem } = callable(address, env);
   if (problem || !lookup || net.isIP(url.hostname.replace(/^\[|\]$/g, ''))) return problem ?? null;
   return new Promise((resolve) => {
-    lookup(url.hostname, {}, (err) => resolve(err ? err.message : null));
+    lookup(url.hostname, {}, (err) => resolve(err ? `${url.hostname} ${REFUSED}.` : null));
   });
 }
 
