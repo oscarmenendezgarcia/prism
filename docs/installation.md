@@ -222,8 +222,8 @@ repositories of this Prism, and only to **read**: *Pull requests*, *Actions* and
 - No answer or log of Prism carries the key, and the programs it starts do not inherit it. Any program of the same
   user can still see it in the environment Prism was started with.
 - The tests of a private repository are told by workflow, and not one by one: GitHub does not let a
-  fine-grained token read them. If another service tests it too, it says *Ready to review* only when GitHub
-  has nothing pending or failed.
+  fine-grained token read them. It says *Ready to review* only when GitHub calls it ready to merge: nothing
+  pending or failed, no conflicts and no required review missing. Until then, *Open*.
 
 The MCP server, which runs next to each agent, reads its own:
 

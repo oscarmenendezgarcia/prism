@@ -317,6 +317,13 @@ describe('a pull request', () => {
       // Another service may have failed, and its checks are not among the workflows.
       const { status, hasChecks } = await open();
       assert.deepEqual([status, hasChecks], ['open', null]);
+      for (const state of ['unknown', 'unstable', 'blocked']) {
+        pr.pull.mergeable_state = state;
+        later(3 * MINUTE);
+        await open();
+        await settle();
+        assert.equal((await open()).status, 'open', state);
+      }
       pr.pull.mergeable_state = 'clean';
       later(3 * MINUTE);
       await open();
