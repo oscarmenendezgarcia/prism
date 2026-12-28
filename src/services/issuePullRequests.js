@@ -120,14 +120,20 @@ function createIssuePullRequests({ db, github }) {
     }
   }
 
+  /** The commits whose checks the key cannot read: not asked for again until Prism starts, maybe with another key. */
+  const refused = new Set();
+
   /** The tests of its last commit: what GitHub checks, and what other services say of it. */
   async function readChecks(parts, repo) {
     const of = parts.pull.data.head;
     const read = (name, path, keep) => readPart(parts, { name, path: `${repo}${path}`, keep, of });
-    // GitHub does not let every kind of key read the checks of a private repository. Once known, it is not asked again.
-    const isRefused = () => parts.checks?.of === of && parts.checks.data === null;
-    return (isRefused() ? undefined : await read('checks', `/commits/${of}/check-runs?per_page=${PAGE}`, keepCheckRuns))
-      ?? (isRefused() ? await read('workflows', `/actions/runs?head_sha=${of}&per_page=${PAGE}`, keepWorkflowRuns) : undefined)
+    if (!refused.has(of)) {
+      const problem = await read('checks', `/commits/${of}/check-runs?per_page=${PAGE}`, keepCheckRuns);
+      if (problem) return problem;
+      if (parts.checks.data === null) refused.add(of);
+    }
+    // GitHub does not let every kind of key read the checks of a private repository.
+    return (refused.has(of) ? await read('workflows', `/actions/runs?head_sha=${of}&per_page=${PAGE}`, keepWorkflowRuns) : undefined)
       ?? read('statuses', `/commits/${of}/status?per_page=${PAGE}`, keepStatuses);
   }
 

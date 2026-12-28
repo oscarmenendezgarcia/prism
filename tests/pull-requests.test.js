@@ -299,7 +299,8 @@ describe('a pull request', () => {
     });
 
     it('reads its workflows when the key cannot read its checks', async () => {
-      github.repos['acme/web'] = [pullRequest()];
+      const pr = pullRequest();
+      github.repos['acme/web'] = [pr];
       const { fetch } = github;
       let refused = 0;
       const runs = [{ name: 'CI', status: 'completed', conclusion: 'success', run_started_at: '2026-12-28T09:01:00Z', updated_at: '2026-12-28T09:04:00Z' }];
@@ -313,10 +314,14 @@ describe('a pull request', () => {
           return url.includes('/actions/runs?head_sha=aaa111') ? github.answer(200, { workflow_runs: runs }) : fetch(url, options);
         } }),
       });
-      assert.equal((await open()).status, 'ready');
+      // Another service may have failed, and its checks are not among the workflows.
+      const { status, hasChecks } = await open();
+      assert.deepEqual([status, hasChecks], ['open', null]);
+      pr.pull.mergeable_state = 'clean';
       later(3 * MINUTE);
       await open();
       await settle();
+      assert.equal((await open()).status, 'ready');
       // The checks of that commit are not asked for again.
       assert.equal(refused, 1);
     });

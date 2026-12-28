@@ -162,7 +162,7 @@ export function PullRequestPanel({ task, spaceId }: { task: Task & { prUrl: stri
         {summary && !isAbove && <MarkdownViewer content={summary} variant="comment" allowImages={false} />}
         {!detail && (failed ? <Note>Prism could not load it. Trying again…</Note> : (
           // About as tall as what comes, for what is under it not to move.
-          <div role="status" className="h-72 rounded-note bg-surface-variant/60 animate-pulse"><span className="sr-only">Reading it from GitHub</span></div>
+          <div role="status" className="h-72 rounded-note bg-surface-variant/60 motion-safe:animate-pulse"><span className="sr-only">Reading it from GitHub</span></div>
         ))}
         {detail?.problem && (
           <div className="flex gap-2 rounded-note bg-surface-variant px-3 py-2.5 text-[13px] leading-[1.45] text-text-secondary" data-testid="pull-request-problem">

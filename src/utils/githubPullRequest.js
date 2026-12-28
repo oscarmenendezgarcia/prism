@@ -44,6 +44,8 @@ const loginOf = (user) => firstLine(user?.login) || null;
 const keepPull = (pull) => ({
   state: pull.merged ? 'merged' : pull.state === 'closed' ? 'closed' : 'open',
   isDraft: pull.draft === true,
+  // For GitHub, nothing of its last commit failed or is running.
+  isClean: pull.mergeable_state === 'clean',
   head: pull.head.sha,
   branch: firstLine(pull.head.ref),
   base: firstLine(pull.base.ref),
@@ -126,13 +128,14 @@ const keepEvents = (events) => events.flatMap(keepEvent);
 
 /**
  * What is known of the tests of its last commit, leaving out those that did not have to run. They
- * come from two places, and one that could not be read, or not to its end, may have more.
+ * come from two places, and one that could not be read, or not to its end, may have more. So may the
+ * workflows, which are not all the checks there are, unless GitHub says that the commit is clean.
  *
  * @returns {{ ran: object[], isAll: boolean }}
  */
 function checksOf({ pull, checks, workflows, statuses }) {
   const known = [checks?.data ? checks : workflows, statuses].filter((part) => part?.of === pull.data.head && part.data);
-  return { ran: known.flatMap((part) => part.data).filter((check) => check.outcome !== 'skipped'), isAll: known.length === 2 && !known.some((part) => part.isCut) };
+  return { ran: known.flatMap((part) => part.data).filter((check) => check.outcome !== 'skipped'), isAll: known.length === 2 && !known.some((part) => part.isCut) && Boolean(checks?.data || pull.data.isClean) };
 }
 
 const isFailure = ({ outcome }) => outcome === 'failed' || outcome === 'cancelled';
