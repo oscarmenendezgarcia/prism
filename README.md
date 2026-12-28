@@ -94,17 +94,17 @@ can take the payments until the provider is chosen.
 
 Hermes, one of Nina's agents, is comparing payment providers. The cheapest one holds the money for a week,
 and only Maya can say if the shop can wait. So it stops and asks her by name. She finds it under the
-bell, «Hermes · Nina asks», and answers from her phone.
+bell, in **For you**, where what waits for her comes one at a time, and answers from her phone.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-bell-dark.webp">
-    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with the notifications open: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days. Under it, two buttons: Already answered, and Answer.">
+    <img src="docs/images/phone-bell-light.webp" width="300" alt="Prism on Maya’s phone, with For you open, 1 of 1: Hermes · Nina asks, about Compare three payment providers, whether it is all right that Northpay holds the money for 7 days. Under it, the two answers it proposes, It is all right and Leave it out, and the way to write another.">
   </picture>
   &nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/oscarmenendezgarcia/prism/HEAD/docs/images/phone-answer-dark.webp">
-    <img src="docs/images/phone-answer-light.webp" width="300" alt="The issue on the phone. An amber box says Waiting for you, with the question, and the answer being written: Leave it out. We pay the mechanics every Friday, so two days at most.">
+    <img src="docs/images/phone-answer-light.webp" width="300" alt="The issue on the phone. An amber box says Waiting for you, with the question, the two answers it proposes, and another being written: Leave it out, and any that holds it over two days: we pay the mechanics every Friday.">
   </picture>
 </p>
 
