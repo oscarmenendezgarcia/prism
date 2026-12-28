@@ -210,7 +210,8 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 An issue handed in with a pull request of github.com says how it is going there. Prism only reads, and only
 from `https://api.github.com`. Public repositories need no key, but GitHub answers 60 requests an hour
 without one, to everything that asks from your address. Prism keeps what it reads and asks again only when
-someone looks: an open pull request, at most every 15 minutes, or every 3 while its tests run.
+someone looks: an open pull request, at most every 15 minutes, or every 3 while its tests run. The board spends
+at most half of them; the rest are for the issues you open. When there are none left, the issue says until when.
 
 For private repositories, or to see changes sooner (2 minutes, and 30 seconds while the tests run), make a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with access only to the
@@ -218,7 +219,8 @@ repositories of this Prism, and only to **read**: *Pull requests*, *Actions* and
 
 - **Who sees what it reads:** anyone who can hand in an issue here can see the state, commit titles and first
   lines of the comments of any pull request that key can read. Give it no other repository.
-- Prism takes the key out of its own environment when it starts, and no answer or log carries it.
+- No answer or log of Prism carries the key, and the programs it starts do not inherit it. Any program of the same
+  user can still see it in the environment Prism was started with.
 - The tests of a private repository are told by workflow, and not one by one: GitHub does not let a
   fine-grained token read them.
 

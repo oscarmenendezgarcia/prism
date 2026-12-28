@@ -55,8 +55,9 @@ a card are what the member and the agent declared.
 
 **GitHub.** Prism asks `api.github.com` for the pull requests that issues were handed in with: always with
 `GET`, and never the address in an issue, of which it only uses the owner, the repository and the number. The
-optional key (`PRISM_GITHUB_TOKEN`) goes to that address alone, is taken out of the environment at start, and is
-in no answer or log. It reads for everyone: whoever can hand in an issue can see the pull requests that key
+optional key (`PRISM_GITHUB_TOKEN`) goes to that address alone, is in no answer or log, and is not inherited by the
+programs Prism starts. Like any variable, other programs of the same user can see it in the environment Prism was
+started with. It reads for everyone: whoever can hand in an issue can see the pull requests that key
 can read, so give it only the repositories of this Prism, and only to read.
 
 **Text written by people is untrusted input.** Issue titles, descriptions and comments reach
