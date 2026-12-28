@@ -63,6 +63,7 @@ const TASK_RANK_ROUTE               = /^\/tasks\/([^/]+)\/rank$/;
 const TASK_ATTACHMENTS_ROUTE        = /^\/tasks\/([^/]+)\/attachments$/;
 const TASK_ATTACHMENT_CONTENT_ROUTE = /^\/tasks\/([^/]+)\/attachments\/(\d+)$/;
 const TASK_HISTORY_ROUTE            = /^\/tasks\/([^/]+)\/history$/;
+const TASK_PULL_REQUEST_ROUTE       = /^\/tasks\/([^/]+)\/pull-request$/;
 const TASK_CLAIM_ROUTE              = /^\/tasks\/([^/]+)\/(claim|progress|block|submit|answer)$/;
 const TASK_SINGLE_ROUTE             = /^\/tasks\/([^/]+)$/;
 
@@ -480,6 +481,7 @@ function createApp(spaceId, store) {
       }
       const parsed = parseFilters(qs);
       if (parsed.error) return sendError(res, 400, 'VALIDATION_ERROR', parsed.error);
+      store.pullRequests.keepFresh(spaceId);
       sendJSONWithETag(req, res, serializeBoard(store.getBoard(spaceId, { limits, filters: parsed.filters, include })));
     } catch (err) {
       console.error('GET board error:', err);
@@ -1206,6 +1208,19 @@ function createApp(spaceId, store) {
     }
   }
 
+  /** GET /spaces/:id/tasks/:taskId/pull-request — what GitHub says of it, as Prism last read it. */
+  async function handleGetPullRequest(req, res, taskId) {
+    try {
+      const task = store.getTask(spaceId, taskId);
+      if (!task) return sendError(res, 404, 'TASK_NOT_FOUND', `Task with id '${taskId}' not found`);
+      if (!task.prUrl) return sendError(res, 404, 'NO_PULL_REQUEST', 'This issue has no pull request');
+      sendJSONWithETag(req, res, await store.pullRequests.ofIssue(task));
+    } catch (err) {
+      console.error(`GET tasks/${taskId}/pull-request error:`, err);
+      sendError(res, 500, 'INTERNAL_ERROR', 'Failed to read the pull request');
+    }
+  }
+
   function handleClearBoard(req, res) {
     try {
       if (taskRunner.spaceHasActiveRun(spaceId)) {
@@ -1572,6 +1587,11 @@ function createApp(spaceId, store) {
     const historyMatch = TASK_HISTORY_ROUTE.exec(taskPath);
     if (method === 'GET' && historyMatch) {
       return handleGetHistory(res, historyMatch[1]);
+    }
+
+    const pullRequestMatch = TASK_PULL_REQUEST_ROUTE.exec(taskPath);
+    if (method === 'GET' && pullRequestMatch) {
+      return handleGetPullRequest(req, res, pullRequestMatch[1]);
     }
 
     const singleMatch = TASK_SINGLE_ROUTE.exec(taskPath);

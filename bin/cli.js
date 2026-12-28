@@ -220,11 +220,13 @@ function runStart(flags) {
 
   const { startServer }              = require(path.join(__dirname, '..', 'server.js'));
   const { getActiveProcessCount }    = require(path.join(__dirname, '..', 'src', 'services', 'taskRunner.js'));
+  const { githubFromEnv }            = require(path.join(__dirname, '..', 'src', 'services', 'github.js'));
 
   const server = startServer({
     port:    port,
     host:    flags.host,
     silent:  flags.silent || false,
+    github:  githubFromEnv(),
   });
 
   // Graceful shutdown

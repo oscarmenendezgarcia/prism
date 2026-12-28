@@ -9,9 +9,10 @@ const { startServer } = require('../../server');
  * Start an isolated test server with a temporary data directory. Without accounts, unless
  * a test is about them: every request counts as an admin.
  *
+ * @param {object} [options] - More for startServer.
  * @returns {Promise<{ port: number, close: Function }>}
  */
-function startTestServer() {
+function startTestServer(options = {}) {
   return new Promise((resolve, reject) => {
     const tmpDir    = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-test-'));
     const runsDir = path.join(tmpDir, 'runs');
@@ -19,7 +20,7 @@ function startTestServer() {
     const prevRunsDir = process.env.PIPELINE_RUNS_DIR;
     process.env.PIPELINE_RUNS_DIR = runsDir;
 
-    const server = startServer({ port: 0, dataDir: tmpDir, silent: true, auth: false });
+    const server = startServer({ port: 0, dataDir: tmpDir, silent: true, auth: false, ...options });
 
     server.once('listening', () => {
       const port = server.address().port;
