@@ -14,7 +14,7 @@ import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { HarnessMark } from '@/components/shared/WorkerChip';
 import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { usePolled } from '@/hooks/usePolled';
-import { useAnswers, type GivenAnswer } from '@/stores/useAnswers';
+import { useAnswers, type Failure, type GivenAnswer } from '@/stores/useAnswers';
 import { useReviewNotes } from '@/stores/useReviewNotes';
 import type { User, WaitingIssue, WaitSide } from '@/types';
 import { getGradient, getInitial } from '@/utils/avatar';
@@ -34,7 +34,7 @@ const quote = (text: string) => `“${text.length > QUOTE_MAX ? `${text.slice(0,
 
 /** A small button, which a finger gets a little larger. */
 const ACTION = 'pointer-coarse:h-control pointer-coarse:px-4 pointer-coarse:text-[13px] pointer-coarse:touch-hit';
-/** Its zone grows away from the text over it. */
+/** Its zone grows away from the text over it, and under what comes next: text there is `relative`. */
 const LINK = 'inline-flex items-center gap-1.5 min-w-0 max-w-full pointer-coarse:touch-hit pointer-coarse:touch-hit-down rounded-xs hover:text-text-primary hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 const ANSWER = 'flex flex-col gap-2 mt-2';
 
@@ -126,7 +126,7 @@ function ReviewAnswer({ issue, askedId, onGive, onOpen }: AnswerProps & { onOpen
   const hasNotes = notes.length > 0;
   return (
     <div data-answer className={ANSWER} onClickCapture={onClickCapture}>
-      {hasNotes && <p className="text-xs text-text-primary">{notesWouldBeLost(notes.length)}</p>}
+      {hasNotes && <p className="relative text-xs text-text-primary">{notesWouldBeLost(notes.length)}</p>}
       {field && !hasNotes ? (
         <AnswerLine label="What has to change" action="Send back" text={text} onChange={onChange} onSend={(why) => onGive({ approved: false, text: why }, 'Sending back')} onCancel={stop} autoFocus={field === 'asked'} describedBy={askedId} />
       ) : (
@@ -140,12 +140,12 @@ function ReviewAnswer({ issue, askedId, onGive, onOpen }: AnswerProps & { onOpen
   );
 }
 
-/** Someone else settled it while its answer was being written, or before it was sent. */
-function NoLongerWaits({ issue }: { issue: WaitingIssue }) {
+/** It was settled while its answer was being written, or on its way: `why` says what is known. */
+function NoLongerWaits({ issue, why }: { issue: WaitingIssue; why: string }) {
   const written = useAnswers((s) => s.drafts[waitKey(issue)]?.text);
   return (
     <div role="alert" className="flex flex-col items-start gap-1 mt-2 text-field pointer-coarse:text-sm">
-      <p className="font-semibold text-text-primary">It no longer waits for you. You had written:</p>
+      <p className="font-semibold text-text-primary">{why}. You had written:</p>
       <p className="max-w-full whitespace-pre-wrap break-words text-text-secondary">{written}</p>
       <Button variant="outlined" size="sm" className={`${ACTION} mt-1`} onClick={() => useAnswers.getState().keepDraft(issue, '')}>Dismiss</Button>
     </div>
@@ -160,8 +160,8 @@ interface NotificationRowProps {
   /** Its answer, not sent yet. */
   given?: GivenAnswer;
   /** What came of its last answer, when it has to be given again. */
-  failure?: string;
-  /** Someone else settled it, and something was written for it. */
+  failure?: Failure;
+  /** It was settled, and something was written for it. */
   isGone: boolean;
   onToggle: () => void;
   onGive: AnswerProps['onGive'];
@@ -183,7 +183,9 @@ export function NotificationRow({ issue, me, now, isOpen, given, failure, isGone
   const isReview = issue.kind === 'review';
   const { side, who, lead, rest } = wordsOf(issue, me);
   const line = lead || plainText(rest);
-  const news = isGone ? 'It no longer waits for you' : failure && `${failure}. Open it to try again`;
+  const canAnswer = !isGone && mayAnswer(issue, me);
+  const gone = failure === 'Not confirmed' ? 'Your answer may have arrived' : 'It no longer waits for you';
+  const toRetry = canAnswer && failure;
   // For useCardMotion.
   const place = { ref: rowRef, 'data-id': waitKey(issue), 'data-column': 'waiting' };
 
@@ -212,7 +214,9 @@ export function NotificationRow({ issue, me, now, isOpen, given, failure, isGone
             <span className={`min-w-0 truncate font-semibold ${isOpen ? 'text-text-secondary' : 'text-text-primary'}`}>{who}</span>
             <time dateTime={issue.since} className={`ml-auto flex-shrink-0 text-xs pointer-coarse:text-[13px] tabular-nums ${isLate(issue, me, now) ? 'font-semibold text-warning-on' : 'text-text-secondary'}`}>{formatRelativeTime(issue.since, now)}</time>
           </span>
-          {!isOpen && <span className={`block truncate ${news ? 'text-error' : 'text-text-secondary'}`}>{news || `${isReview ? 'To review: ' : ''}${line}`}</span>}
+          {!isOpen && (toRetry
+            ? <span className="block truncate text-error">{failure}. Open it to try again</span>
+            : <span className="block truncate text-text-secondary">{isGone ? gone : `${isReview ? 'To review: ' : ''}${line}`}</span>)}
         </span>
       </button>
 
@@ -228,9 +232,10 @@ export function NotificationRow({ issue, me, now, isOpen, given, failure, isGone
             </button>
             {isReview && <Results issue={issue} onOpen={onOpen} />}
           </div>
-          {isReview && isOwnWork(issue, me) && <p className="text-xs text-text-secondary">This is your own work: the history will say that you approved it.</p>}
-          {isGone && <NoLongerWaits issue={issue} />}
-          {!isGone && mayAnswer(issue, me) && (isReview
+          {isReview && isOwnWork(issue, me) && <p className="relative text-xs text-text-secondary">This is your own work: the history will say that you approved it.</p>}
+          {isGone && <NoLongerWaits issue={issue} why={gone} />}
+          {toRetry && <p className="relative mt-1 text-xs pointer-coarse:text-[13px] text-error">{failure}. Try again</p>}
+          {canAnswer && (isReview
             ? <ReviewAnswer issue={issue} askedId={askedId} onGive={onGive} onOpen={() => onOpen()} />
             : <QuestionAnswer issue={issue} askedId={askedId} onGive={onGive} />)}
         </div>

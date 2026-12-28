@@ -480,6 +480,7 @@ describe('For you', () => {
 
   it.each([
     ['the server refused it', new api.ApiError('You cannot answer it.', 403), 'Not sent', 'PB-2: not sent. You cannot answer it.'],
+    ['a proxy answered for it', new api.ApiError('Bad gateway', 502), 'Not confirmed', 'PB-2: not confirmed. Bad gateway'],
     ['the server did not say, and may have it', new Error('Prism could not be reached.'), 'Not confirmed', 'PB-2: not confirmed. Prism could not be reached.'],
   ])('one that failed waits again, says so and has what was written: %s', async (_, error, outcome, toast) => {
     vi.mocked(api.answerWait).mockRejectedValueOnce(error);
@@ -491,9 +492,11 @@ describe('For you', () => {
     expect(bell()).toHaveAccessibleName('For you · 1');
     expect(rows()[0]).toHaveTextContent(`${outcome}. Open it to try again`);
     fireEvent.click(rows()[0]);
+    expect(screen.getByTestId('notification-body')).toHaveTextContent(`${outcome}. Try again`);
     expect(screen.getByRole('textbox')).toHaveValue('8901');
     press('Send');
     press(/^Undo/);
+    expect(screen.getByTestId('notification-body')).not.toHaveTextContent('Try again');
     fireEvent.click(rows()[0]);
     expect(rows()[0]).toHaveTextContent('Which port?');
   });
@@ -514,15 +517,18 @@ describe('For you', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.');
   });
 
-  it('settled by someone else before the answer was sent, what was written stays', async () => {
-    vi.mocked(api.answerWait).mockRejectedValue(new api.ApiError('It waits for no answer.', 409, 'NOT_WAITING'));
+  it.each([
+    ['settled by someone else before the answer was sent', new api.ApiError('It waits for no answer.', 409, 'NOT_WAITING'), 'It no longer waits for you'],
+    ['settled, perhaps by the answer that was not confirmed', new Error('Prism could not be reached.'), 'Your answer may have arrived'],
+  ])('%s, what was written stays', async (_, error, why) => {
+    vi.mocked(api.answerWait).mockRejectedValueOnce(error);
     openWith(question, issue);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '8901' } });
     press('Send');
     vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [issue] });
     await pass(UNDO_MS);
-    fireEvent.click(rows().find((row) => row.textContent?.includes('It no longer waits for you'))!);
-    expect(screen.getByRole('alert')).toHaveTextContent('8901');
+    fireEvent.click(rows().find((row) => row.textContent?.includes(why))!);
+    expect(screen.getByRole('alert')).toHaveTextContent(`${why}. You had written:8901`);
   });
 
   it('undoing an approval keeps what was written to send it back', () => {

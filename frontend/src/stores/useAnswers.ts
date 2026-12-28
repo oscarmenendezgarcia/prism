@@ -27,13 +27,16 @@ export interface GivenAnswer {
   isSending: boolean;
 }
 
+/** What came of an answer that failed. With no word from the server, it may have it. */
+export type Failure = 'Not sent' | 'Not confirmed';
+
 interface AnswersState {
   /** Not sent yet, the last one at the end. */
   given: GivenAnswer[];
   /** What was sent, by waitKey: the list may have it for a moment more. */
   sent: string[];
-  /** What came of the last try of those that wait again, by waitKey: «Not sent». */
-  failed: Record<string, string>;
+  /** The last try of those that wait again, by waitKey. */
+  failed: Record<string, Failure>;
   /** What is written and not sent, by waitKey, with what it answers: that may stop waiting meanwhile. */
   drafts: Record<string, { issue: WaitingIssue; text: string }>;
   keepDraft: (issue: WaitingIssue, text: string) => void;
@@ -56,10 +59,10 @@ export const useAnswers = create<AnswersState>((set, get) => {
       const { [key]: _sent, ...drafts } = get().drafts;
       set({ given: without(key), sent: [...get().sent, key], drafts });
     } catch (err) {
-      // With no answer from the server, it may have it.
-      const outcome = err instanceof ApiError ? 'Not sent' : 'Not confirmed';
-      set({ given: without(key), failed: { ...get().failed, [key]: outcome } });
-      useAppStore.getState().showToast(`${issue.key}: ${outcome.toLowerCase()}. ${err instanceof Error ? err.message : 'It could not be done'}`, 'error');
+      // A 5xx may come from a proxy, with the answer already in.
+      const failure: Failure = err instanceof ApiError && err.status < 500 ? 'Not sent' : 'Not confirmed';
+      set({ given: without(key), failed: { ...get().failed, [key]: failure } });
+      useAppStore.getState().showToast(`${issue.key}: ${failure.toLowerCase()}. ${err instanceof Error ? err.message : 'It could not be done'}`, 'error');
     }
     void useWaitingStore.getState().refresh();
   };
