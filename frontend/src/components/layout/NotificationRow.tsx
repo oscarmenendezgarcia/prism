@@ -7,11 +7,12 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { listArtifacts, type WaitAnswer } from '@/api/client';
-import { AnswerLine } from '@/components/board/AnswerLine';
+import { ANSWER_MAX } from '@/components/board/AnswerForm';
 import { AnswerOptions } from '@/components/board/AnswerOptions';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { HarnessMark } from '@/components/shared/WorkerChip';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { usePolled } from '@/hooks/usePolled';
 import { useAnswers, type Failure, type GivenAnswer } from '@/stores/useAnswers';
@@ -21,6 +22,7 @@ import { getGradient, getInitial } from '@/utils/avatar';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { plainText } from '@/utils/plainText';
 import { notesWouldBeLost, type VideoNote } from '@/utils/reviewNotes';
+import { keepFieldFocus } from '@/utils/touch';
 import { isLate, isOwnWork, mayAnswer, sideName, waitKey, waitLead } from '@/utils/waits';
 
 type Me = User | null | undefined;
@@ -104,6 +106,69 @@ function useWriting(issue: WaitingIssue) {
   };
 }
 
+interface WritingProps {
+  label: string;
+  /** The word of the button that sends it. */
+  action: string;
+  text: string;
+  onChange: (text: string) => void;
+  onSend: (text: string) => void;
+  /** Shows Cancel, which Escape does too. Without it, Escape leaves the field. */
+  onCancel?: () => void;
+  autoFocus: boolean;
+  /** The id of what is answered. */
+  describedBy: string;
+}
+
+/** A field as tall as what is written in it, and under it its buttons, where those that opened it were. */
+function Writing({ label, action, text, onChange, onSend, onCancel, autoFocus, describedBy }: WritingProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // On a phone, Enter is the only way to a new line.
+  const entersToSend = useMediaQuery('(pointer: fine)');
+  useLayoutEffect(() => {
+    const field = ref.current!;
+    field.style.height = '0';
+    field.style.height = `${field.scrollHeight}px`;
+    if (document.activeElement === field) field.scrollIntoView?.({ block: 'nearest' });
+  }, [text]);
+
+  const answer = text.trim();
+  const send = () => { if (answer) onSend(answer); };
+  return (
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <label className="flex pointer-coarse:touch-hit" onMouseDown={keepFieldFocus}>
+        <textarea
+          ref={ref}
+          rows={1}
+          value={text}
+          placeholder={label}
+          aria-label={label}
+          aria-describedby={describedBy}
+          autoFocus={autoFocus}
+          maxLength={ANSWER_MAX}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && entersToSend && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              send();
+            }
+            if (e.key !== 'Escape') return;
+            // The first Escape is for the field, not for the list.
+            e.stopPropagation();
+            if (onCancel) onCancel(); else e.currentTarget.blur();
+          }}
+          // In sight over the keyboard, with its buttons.
+          className="w-full min-h-control max-h-33 scroll-mt-3.5 scroll-mb-15 px-3.5 py-2 rounded-doc bg-transparent shadow-[inset_0_0_0_1px_var(--color-border)] focus:shadow-[inset_0_0_0_2px_var(--color-primary)] text-field leading-5 text-text-primary placeholder:text-text-secondary resize-none outline-none transition-ui"
+        />
+      </label>
+      <div className="flex gap-2">
+        <Button type="submit" variant="tonal" size="sm" className={ACTION} disabled={!answer}>{action}</Button>
+        {onCancel && <Button type="button" variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} onClick={onCancel}>Cancel</Button>}
+      </div>
+    </form>
+  );
+}
+
 function QuestionAnswer({ issue: { options, questionId }, issue, askedId, onGive }: AnswerProps) {
   const { text, onChange, field, askRef, ask, stop, onClickCapture } = useWriting(issue);
   const give = (answer: string) => onGive({ text: answer, questionId }, `Sending ${quote(answer)}`);
@@ -114,7 +179,7 @@ function QuestionAnswer({ issue: { options, questionId }, issue, askedId, onGive
           <Button ref={askRef} variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} onClick={ask}>Other…</Button>
         </AnswerOptions>
       ) : (
-        <AnswerLine label="Your answer" action="Send" text={text} onChange={onChange} onSend={give} onCancel={options && stop} autoFocus={field === 'asked'} describedBy={askedId} />
+        <Writing label="Your answer" action="Send" text={text} onChange={onChange} onSend={give} onCancel={options && stop} autoFocus={field === 'asked'} describedBy={askedId} />
       )}
     </div>
   );
@@ -128,7 +193,7 @@ function ReviewAnswer({ issue, askedId, onGive, onOpen }: AnswerProps & { onOpen
     <div data-answer className={ANSWER} onClickCapture={onClickCapture}>
       {hasNotes && <p className="relative text-xs text-text-primary">{notesWouldBeLost(notes.length)}</p>}
       {field && !hasNotes ? (
-        <AnswerLine label="What has to change" action="Send back" text={text} onChange={onChange} onSend={(why) => onGive({ approved: false, text: why }, 'Sending back')} onCancel={stop} autoFocus={field === 'asked'} describedBy={askedId} />
+        <Writing label="What has to change" action="Send back" text={text} onChange={onChange} onSend={(why) => onGive({ approved: false, text: why }, 'Sending back')} onCancel={stop} autoFocus={field === 'asked'} describedBy={askedId} />
       ) : (
         <div className="flex gap-2">
           <Button variant="tonal" size="sm" className={ACTION} aria-label={`Approve ${issue.key}`} onClick={() => onGive({ approved: true }, 'Approving', notes)}>Approve</Button>

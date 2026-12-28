@@ -405,7 +405,7 @@ describe('For you', () => {
     openWith(issue, question);
     press('Send back PB-1');
     expect(screen.getByRole('textbox', { name: 'What has to change' })).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Send back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: ' No rollback ' } });
     press('Send back');
     press('Undo: Sending back, PB-1');
