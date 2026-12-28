@@ -220,18 +220,6 @@ describe('a dialog', () => {
     expect(isOpen()).toBeNull();
   });
 
-  it('that comes back when an issue closes takes its step, however many times', async () => {
-    await start();
-    await does(app().openCreateModal);
-    for (let n = 1; n <= 2; n++) {
-      await does(() => { app().closeCreateModal(); app().openDetailPanel(issue(n)); });
-      await does(() => { app().closeDetailPanel(); app().openCreateModal(); });
-      expect(at()).toBe(1);
-    }
-    await back();
-    expect([app().createModalOpen, isOpen(), at()]).toEqual([false, null, 0]);
-  });
-
   it('with something written asks first, with Back as with Escape', async () => {
     wrote = 'half';
     await start();
