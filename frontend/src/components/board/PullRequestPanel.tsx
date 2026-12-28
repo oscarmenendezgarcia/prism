@@ -160,12 +160,19 @@ export function PullRequestPanel({ task, spaceId }: { task: Task & { prUrl: stri
           </a>
         </div>
         {summary && !isAbove && <MarkdownViewer content={summary} variant="comment" allowImages={false} />}
-        {!detail && <Note>{failed ? 'Prism could not load it. Trying again…' : 'Reading it from GitHub…'}</Note>}
+        {!detail && (failed ? <Note>Prism could not load it. Trying again…</Note> : (
+          // About as tall as what comes, for what is under it not to move.
+          <div role="status" className="h-72 rounded-note bg-surface-variant/60 animate-pulse"><span className="sr-only">Reading it from GitHub</span></div>
+        ))}
         {detail?.problem && (
-          <p role="status" className="flex gap-2 rounded-note bg-surface-variant px-3 py-2.5 text-[13px] leading-[1.45] text-text-secondary" data-testid="pull-request-problem">
+          <div className="flex gap-2 rounded-note bg-surface-variant px-3 py-2.5 text-[13px] leading-[1.45] text-text-secondary" data-testid="pull-request-problem">
             <span className="material-symbols-outlined text-[17px] leading-[1.1]" aria-hidden="true">info</span>
-            {problemText(detail.problem, detail.readAt, now)}
-          </p>
+            <div>
+              <p role="status">{problemText(detail.problem)}</p>
+              {/* Apart, or a screen reader would say it all again every minute. */}
+              {detail.readAt && <p>What you see is from {formatRelativeTime(detail.readAt, now)}.</p>}
+            </div>
+          </div>
         )}
         {facts && <Facts pullRequest={facts} now={now} />}
       </div>

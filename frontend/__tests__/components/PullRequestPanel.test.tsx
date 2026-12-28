@@ -110,7 +110,7 @@ describe('PullRequestPanel', () => {
       ['limit', /no more requests/],
     ])('should_say_why_and_no_state_for_%s', async (code, text) => {
       show({ ...READ, readAt: null, problem: { code } });
-      expect(await screen.findByRole('status')).toHaveTextContent(text);
+      expect(await screen.findByText(text)).toHaveAttribute('role', 'status');
       expect(screen.queryByTestId('pull-request-pill')).toBeNull();
       expect(screen.queryByTestId('pull-request-activity')).toBeNull();
       expect(screen.getByRole('link', { name: '#7 on GitHub' })).toBeInTheDocument();
@@ -119,13 +119,15 @@ describe('PullRequestPanel', () => {
     it('should_not_say_that_another_site_is_github', async () => {
       const prUrl = 'https://gitlab.com/a/b/-/merge_requests/3';
       show({ url: prUrl, number: null, readAt: null, problem: { code: 'not-github' } }, { ...TASK, prUrl, lastWorker: { ...LAST, pr: { url: prUrl, number: 3 } } });
-      expect(await screen.findByRole('status')).toHaveTextContent('Prism only reads pull requests of GitHub');
+      expect(await screen.findByText(/Prism only reads pull requests of GitHub/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: '#3' })).toHaveAttribute('href', prUrl);
     });
 
     it('should_say_from_when_is_what_it_shows', async () => {
       show({ ...READ, ...FACTS, readAt: ago(40), problem: { code: 'unreachable' } });
-      expect(await screen.findByRole('status')).toHaveTextContent('What you see is from 40 min ago.');
+      expect(await screen.findByText('What you see is from 40 min ago.')).toBeInTheDocument();
+      // Not where a screen reader would say it again every minute.
+      expect(screen.getByRole('status')).toHaveTextContent(/^GitHub is not answering. Prism will try again.$/);
       expect(screen.getByTestId('pull-request-pill')).toHaveTextContent('Ready to review');
     });
 

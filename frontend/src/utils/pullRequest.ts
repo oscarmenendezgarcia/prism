@@ -4,7 +4,6 @@
  */
 
 import type { Comment, LastWorker, PullRequestCheck, PullRequestProblem, PullRequestState } from '@/types';
-import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
 const NEUTRAL = 'bg-surface-variant text-text-secondary';
 
@@ -67,11 +66,10 @@ const PROBLEMS: Record<Exclude<PullRequestProblem['code'], 'limit'>, string> = {
   unreachable: 'GitHub is not answering. Prism will try again.',
 };
 
-/** Why Prism could not read it, and from when is what it shows, if it shows anything. */
-export function problemText({ code, until }: PullRequestProblem, readAt: string | null, now: number): string {
+/** Why Prism could not read it. */
+export function problemText({ code, until }: PullRequestProblem): string {
   const time = until && new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const why = code === 'limit' ? `GitHub takes no more requests from this Prism${time ? ` until ${time}` : ' for now'}.` : PROBLEMS[code];
-  return readAt ? `${why} What you see is from ${formatRelativeTime(readAt, now)}.` : why;
+  return code === 'limit' ? `GitHub takes no more requests from this Prism${time ? ` until ${time}` : ' for now'}.` : PROBLEMS[code];
 }
 
 /** The server writes the summary of a delivery and the delivery in one go, some milliseconds apart. */
