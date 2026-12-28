@@ -44,18 +44,21 @@ const opensWith = async (...issues: WaitingIssue[]) => {
 };
 
 const setActiveSpace = vi.fn();
+const showToast = vi.fn();
 const real = useAppStore.getState();
 
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  // As another tab that kept nothing.
+  window.dispatchEvent(new StorageEvent('storage', { key: 'prism-answer-drafts' }));
   vi.mocked(api.answerWait).mockResolvedValue({} as never);
   vi.mocked(api.getTaskForPanel).mockResolvedValue({ data: { id: 't3', prUrl: null }, etag: null } as never);
   vi.mocked(api.listArtifacts).mockResolvedValue({ data: { artifacts: [FILE] }, etag: null } as never);
   serverHas();
-  useForYou.setState({ isOpen: false, current: null, settled: [], later: [], seen: [], isSending: false, said: null });
+  useForYou.setState({ isOpen: false, current: null, settled: [], later: [], seen: [], isSending: false, failure: null, said: null });
   useWaitingStore.setState({ issues: [], total: 0 });
-  useAppStore.setState({ ...real, setActiveSpace, loadBoard: vi.fn().mockResolvedValue(undefined), refreshDetail: vi.fn(), detailTask: null, artifactPage: null } as never);
+  useAppStore.setState({ ...real, setActiveSpace, showToast, loadBoard: vi.fn().mockResolvedValue(undefined), refreshDetail: vi.fn(), detailTask: null, artifactPage: null } as never);
   signIn();
 });
 
@@ -108,6 +111,9 @@ describe('one at a time', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     press('Write another answer…');
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'The thin one' } });
+    press('Cancel');
+    press('Write another answer…');
+    expect(screen.getByRole('textbox')).toHaveFocus();
     press('Answer');
     await waitFor(() => expect(screen.getByTestId('for-you-end')).toHaveTextContent('That’s all for now'));
     expect(screen.getByTestId('for-you-end')).toHaveTextContent('You settled one.');
@@ -152,6 +158,20 @@ describe('one at a time', () => {
     expect(card()).toHaveTextContent('Hermes has not picked it up');
   });
 
+  it('says how many more there are than it can show', async () => {
+    useWaitingStore.setState({ issues: [PORT], total: 140 });
+    render(<ForYouButton />);
+    fireEvent.click(bell());
+    expect(place()).toBe('1 of 140');
+    press('Later');
+    expect(screen.getByTestId('for-you-end')).toHaveTextContent('You left one for later. 139 more wait behind those');
+  });
+
+  it('says when the agent it is for has no token left', async () => {
+    await opensWith({ ...LATE, member: { ...LATE.member!, agent: { ...LATE.member!.agent!, turn: 'gone' } } });
+    expect(card()).toHaveTextContent('Hermes has no agent token left');
+  });
+
   it('a question already answered in the chat closes with one press', async () => {
     await opensWith(PORT);
     press('Already answered');
@@ -184,6 +204,60 @@ describe('while others work', () => {
     arrives(PLAN);
     expect(card()).toHaveTextContent('Plan in plan.md');
     expect(screen.getByRole('dialog')).toHaveTextContent('GEN-33 no longer waits for you');
+  });
+
+  it('one left for later that is settled is no longer one to go back to', async () => {
+    await opensWith(CASE, PORT);
+    press('Later');
+    arrives(PORT);
+    expect(screen.queryByRole('button', { name: 'Back to the one before' })).toBeNull();
+    expect(place()).toBe('1 of 1');
+  });
+
+  it('an older list that arrives after a newer one changes nothing', async () => {
+    await opensWith(PORT);
+    const answers: Array<(list: { total: number; waiting: WaitingIssue[] }) => void> = [];
+    vi.mocked(api.getWaiting).mockImplementation(() => new Promise((done) => { answers.push(done); }));
+    const { refresh } = useWaitingStore.getState();
+    const both = [refresh(), refresh()];
+    await act(async () => {
+      answers[1]({ total: 2, waiting: [PORT, PLAN] });
+      answers[0]({ total: 1, waiting: [PLAN] });
+      await Promise.all(both);
+    });
+    expect(card()).toHaveTextContent('Which port?');
+    expect(place()).toBe('1 of 2');
+  });
+
+  it('while an answer is on its way there is no other, and if it fails with the dialog closed, a toast says so', async () => {
+    let fail: (err: Error) => void = () => {};
+    vi.mocked(api.answerWait).mockImplementation(() => new Promise((_, no) => { fail = no; }));
+    serverHas(CASE);
+    await opensWith(CASE);
+    press('Rugged');
+    press('Close');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(bell());
+    expect(screen.getByRole('button', { name: 'Dome' })).toBeDisabled();
+    press('Close');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => fail(new Error('Prism could not be reached.')));
+    expect(showToast).toHaveBeenCalledWith('GEN-25: your answer was not sent. Prism could not be reached.', 'error');
+    expect(api.answerWait).toHaveBeenCalledTimes(1);
+    fireEvent.click(bell());
+    expect(screen.getByRole('button', { name: 'Dome' })).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('It was not sent.');
+  });
+
+  it('what another tab keeps is not lost, and what no longer waits is not kept', async () => {
+    await opensWith(PORT, PLAN);
+    localStorage.setItem('prism-answer-drafts', '{"oscar/other":"Of another tab"}');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Try 8901' } });
+    expect(Object.values(JSON.parse(localStorage.getItem('prism-answer-drafts')!))).toEqual(['Of another tab', 'Try 8901']);
+    press('Close');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    arrives(PLAN);
+    expect(localStorage.getItem('prism-answer-drafts')).toBe('{}');
   });
 
   it('with something written, it stays until they go on', async () => {
@@ -291,5 +365,7 @@ describe('a review', () => {
     arrives({ ...PLAN, text: 'Plan, with the rollback', since: since(0) });
     expect(screen.queryByRole('group', { name: 'Approve?' })).toBeNull();
     expect(card()).toHaveTextContent('Plan, with the rollback');
+    expect(screen.getByRole('dialog')).toHaveTextContent('PB-49 has changed: this is what waits now');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('no longer waits');
   });
 });

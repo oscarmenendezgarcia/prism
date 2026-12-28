@@ -4,29 +4,17 @@
  * issue opened from it, and is there again, where it was, when that closes.
  */
 
-import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ForYouCard } from '@/components/forYou/ForYouCard';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { Button } from '@/components/shared/Button';
 import { Modal, useModalClose } from '@/components/shared/Modal';
+import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { useAppStore } from '@/stores/useAppStore';
-import { useForYou, usePlace, waitKey } from '@/stores/useForYou';
+import { isCovered, useForYou, usePlace, waitKey } from '@/stores/useForYou';
+import { useWaitingStore } from '@/stores/useWaitingStore';
 
 const TITLE_ID = 'for-you-title';
-
-/** For how long a press is still the second of a double tap on what was there before. */
-const DOUBLE_TAP_MS = 350;
-
-/** Presses that were meant for the one before do nothing. Those of the keyboard have no detail. */
-function useNoStrayTaps(shown: string) {
-  const since = useRef(0);
-  useLayoutEffect(() => { since.current = performance.now(); }, [shown]);
-  return (e: MouseEvent) => {
-    if (e.detail === 0 || performance.now() - since.current > DOUBLE_TAP_MS) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-}
 
 /** «You settled 3, and left one for later.» */
 function tally(settled: number, later: number): string {
@@ -39,6 +27,7 @@ function tally(settled: number, later: number): string {
 function TheEnd() {
   const settled = useForYou((s) => s.settled.length);
   const later = useForYou((s) => s.later.length);
+  const unlisted = useWaitingStore((s) => s.total - s.issues.length);
   const { goBack } = useForYou.getState();
   const close = useModalClose();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -53,6 +42,7 @@ function TheEnd() {
       <h3 ref={headingRef} tabIndex={-1} className="text-xl font-bold tracking-[-0.01em] text-text-primary outline-none">{isEmpty ? 'Nothing waits for you' : 'That’s all for now'}</h3>
       <p className="text-sm text-text-secondary">
         {isEmpty ? 'Work to review and questions from your team show up here.' : tally(settled, later)}
+        {unlisted > 0 && ` ${unlisted} more wait behind those: settle some to get to them.`}
       </p>
       <div className="flex flex-wrap justify-center gap-2 mt-3">
         {later > 0 && <Button variant="outlined" className="max-sm:touch-hit pointer-coarse:touch-hit" onClick={() => goBack('all')}>Go back to {later === 1 ? 'it' : 'them'}</Button>}
@@ -66,6 +56,7 @@ function ForYouContent() {
   const current = useForYou((s) => s.current);
   const said = useForYou((s) => s.said);
   const hasLater = useForYou((s) => s.later.length > 0);
+  const isSending = useForYou((s) => s.isSending);
   const { goBack } = useForYou.getState();
   const { at, of } = usePlace();
   const close = useModalClose();
@@ -80,7 +71,7 @@ function ForYouContent() {
         <h2 id={TITLE_ID} className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">For you</h2>
         {current && <p className="ml-auto mr-1.5 text-sm font-semibold text-text-secondary tabular-nums" data-testid="for-you-place">{at} of {of}</p>}
         {current && hasLater && (
-          <button type="button" onClick={() => goBack('last')} aria-label="Back to the one before" title="Back to the one before" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
+          <button type="button" disabled={isSending} onClick={() => goBack('last')} aria-label="Back to the one before" title="Back to the one before" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
             <span className={BAR_ICON} aria-hidden="true">undo</span>
           </button>
         )}
@@ -110,9 +101,9 @@ function ForYouContent() {
 
 export function ForYou() {
   const isOpen = useForYou((s) => s.isOpen);
-  const isCovered = useAppStore((s) => s.artifactPage !== null || s.detailTask !== null);
+  const isUnderAnother = useAppStore(isCovered);
   return (
-    <Modal open={isOpen && !isCovered} onClose={useForYou.getState().close} labelId={TITLE_ID} fullOnPhone className="sm:h-[min(38rem,86dvh)]">
+    <Modal open={isOpen && !isUnderAnother} onClose={useForYou.getState().close} labelId={TITLE_ID} fullOnPhone className="sm:h-[min(38rem,86dvh)]">
       <ForYouContent />
     </Modal>
   );

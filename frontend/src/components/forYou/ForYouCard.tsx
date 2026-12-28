@@ -51,24 +51,21 @@ const openIssue = (issue: WaitingIssue) => show(issue, (app) => app.openDetailPa
 const openResult = (issue: WaitingIssue, artifactId: string) => show(issue, (app) => app.openArtifact(artifactId, { kind: 'for-you', taskId: issue.id }));
 
 /** Sends from here: what came of it is said over the next one, and why it was not sent, here. */
-function useForYouSender(): Sender & { failure: string | null } {
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+function useForYouSender(): Sender {
+  const busy = useForYou((s) => s.isSending);
   const send: Sender['send'] = async (call, done) => {
     const giveBack = focusKeeper();
-    setBusy(true);
-    setFailure(null);
-    const why = await useForYou.getState().send(call, done);
-    setFailure(why);
-    setBusy(false);
-    if (why) giveBack();
+    await useForYou.getState().send(call, done);
+    if (useForYou.getState().failure) giveBack();
   };
-  return { busy, send, failure };
+  return { busy, send };
 }
 
-const Failure = ({ why, hasText }: { why: string | null; hasText: boolean }) => (
-  <p role="alert" className="px-3 py-2 rounded-note bg-error-container text-sm text-error empty:hidden">{why && `It was not sent. ${why}${hasText ? ' What you wrote is still here.' : ''}`}</p>
-);
+/** Why the answer to this one was not sent. There before it says anything, or a screen reader might not say it. */
+function Failure({ of, hasText }: { of: string; hasText: boolean }) {
+  const why = useForYou(({ failure }) => (failure?.key === of ? failure.why : null));
+  return <p role="alert" className="px-3 py-2 rounded-note bg-error-container text-sm text-error empty:sr-only">{why && `It was not sent. ${why}${hasText ? ' What you wrote is still here.' : ''}`}</p>;
+}
 
 /** Who asks: an agent by the mark of its harness, a person by their initial. */
 function Mark({ issue: { from } }: { issue: WaitingIssue }) {
@@ -81,7 +78,7 @@ function Says({ id, text }: { id: string; text: string }) {
   const [lead] = text.split(/\n\s*\n/, 1);
   const hasLead = lead.length <= LEAD_MAX && !lead.includes('\n');
   return (
-    <div id={id} className={`text-[15px] leading-normal ${hasLead ? 'text-text-secondary [&_p:first-child]:text-lg [&_p:first-child]:leading-snug [&_p:first-child]:font-bold [&_p:first-child]:text-text-primary' : 'text-text-primary'}`}>
+    <div id={id} className={`text-[15px] leading-normal ${hasLead ? 'text-text-secondary [&>div>p:first-child]:text-lg [&>div>p:first-child]:leading-snug [&>div>p:first-child]:font-bold [&>div>p:first-child]:text-text-primary' : 'text-text-primary'}`}>
       <MarkdownViewer content={text} variant="comment" />
     </div>
   );
@@ -133,9 +130,11 @@ function Later({ busy = false }: { busy?: boolean }) {
 function Question({ issue }: { issue: WaitingIssue }) {
   const key = waitKey(issue);
   const draft = useAnswerDraft(key);
-  const { busy, send, failure } = useForYouSender();
+  const { busy, send } = useForYouSender();
   const { options } = issue;
   const [writes, setWrites] = useState(!options || draft !== '');
+  // The field takes the keyboard when it is asked for, not when it is there from the start.
+  const [isAsked, setIsAsked] = useState(false);
   const writeRef = useRef<HTMLButtonElement>(null);
   const saysId = useId();
   const sameIssue = useWaitingStore((s) => s.issues.filter(({ id, kind }) => id === issue.id && kind === 'question').length);
@@ -149,7 +148,7 @@ function Question({ issue }: { issue: WaitingIssue }) {
       saysId={saysId}
       actions={(
         <>
-          <Failure why={failure} hasText={draft !== ''} />
+          <Failure of={key} hasText={draft !== ''} />
           {options && <AnswerOptions options={options} busy={busy} onPick={answer} describedBy={saysId} />}
           {writes ? (
             <AnswerForm
@@ -161,12 +160,12 @@ function Question({ issue }: { issue: WaitingIssue }) {
               draft={draft}
               onDraft={(text) => keepAnswerDraft(key, text)}
               isKept
-              autoFocus={options && draft === ''}
+              autoFocus={isAsked}
               onCancel={options && (() => { setWrites(false); requestAnimationFrame(() => writeRef.current?.focus()); })}
               onSend={answer}
             />
           ) : (
-            <Button ref={writeRef} variant="ghost" className="max-sm:touch-hit pointer-coarse:touch-hit" disabled={busy} onClick={() => setWrites(true)}>Write another answer…</Button>
+            <Button ref={writeRef} variant="ghost" className="max-sm:touch-hit pointer-coarse:touch-hit" disabled={busy} onClick={() => { setIsAsked(true); setWrites(true); }}>Write another answer…</Button>
           )}
           <div className="flex gap-2">
             <Later busy={busy} />
@@ -186,7 +185,7 @@ function Review({ issue }: { issue: WaitingIssue }) {
   const me = useAuthStore((s) => s.status?.user);
   const draft = useAnswerDraft(key);
   const [step, setStep] = useState<'choose' | 'send-back' | 'approve'>(draft ? 'send-back' : 'choose');
-  const { failure, ...sender } = useForYouSender();
+  const sender = useForYouSender();
   const isSeen = useForYou((s) => s.seen.includes(key));
   const { data: task } = usePolled(`${spaceId}/${id}`, (etag) => api.getTaskForPanel(spaceId, id, etag));
   const { data: made, failed } = usePolled(`${spaceId}/${id}`, (etag) => api.listArtifacts(spaceId, id, etag));
@@ -205,7 +204,7 @@ function Review({ issue }: { issue: WaitingIssue }) {
       saysId={saysId}
       actions={(
         <>
-          <Failure why={failure} hasText={draft !== ''} />
+          <Failure of={key} hasText={draft !== ''} />
           <NotesToSend taskId={id} />
           <ReviewActions state={{ step, setStep, draft, setDraft: (text) => keepAnswerDraft(key, text) }} isKept wait={issue} spaceId={spaceId} taskId={id} sender={sender} caution={caution} wide size="lg" />
           <div className="flex"><Later busy={sender.busy} /></div>
@@ -248,11 +247,12 @@ function NoLongerWaits({ issue }: { issue: WaitingIssue }) {
   const [draft] = useState(useAnswerDraft(waitKey(issue)));
   const ref = useRef<HTMLElement>(null);
   const headingId = useId();
+  const hasMore = useWaitingStore((s) => s.issues.some(({ id }) => id === issue.id));
   useEffect(() => { ref.current?.focus(); }, []);
   return (
     <section ref={ref} tabIndex={-1} aria-labelledby={headingId} data-testid="for-you-gone" className="flex flex-col gap-3 rounded-doc bg-surface shadow-card px-4 py-4 outline-none">
-      <h3 id={headingId} className="text-lg font-bold leading-snug text-text-primary">{issue.key} no longer waits for you</h3>
-      <p className="text-sm text-text-secondary">It was settled somewhere else while you were writing. This was not sent:</p>
+      <h3 id={headingId} className="text-lg font-bold leading-snug text-text-primary">{issue.key} {hasMore ? 'has changed' : 'no longer waits for you'}</h3>
+      <p className="text-sm text-text-secondary">{hasMore ? 'What you were answering no longer waits for you.' : 'It was settled somewhere else while you were writing.'} This was not sent:</p>
       <blockquote className="pl-3 border-l-2 border-border text-[15px] text-text-primary whitespace-pre-wrap break-words">{draft}</blockquote>
       <div className="flex gap-2 mt-1">
         <Button variant="outlined" size="lg" className={WIDE_BUTTON} onClick={() => openIssue(issue)}>Open the issue</Button>

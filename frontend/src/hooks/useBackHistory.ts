@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { getIssue } from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
+import { useForYou } from '@/stores/useForYou';
 import { backHistoryReady, screenChanged, startBackHistory, stopBackHistory, type Layer, type Screen } from '@/utils/backHistory';
 import { hasFilters, readLocation, writeLocation } from '@/utils/issueFilters';
 import { hasUnsent, saveWritten } from '@/utils/unsent';
@@ -57,7 +58,8 @@ function knownIssue(start: IssueStart): Task {
 
 function pageOf({ id, taskId, under }: PrismLayer): ArtifactPageState {
   if (under?.task) return { id, origin: { kind: 'issue', task: knownIssue(under.task) } };
-  return { id, origin: taskId ? { kind: 'board', taskId } : { kind: 'artifacts' } };
+  // «For you» is under it while it is open, which it is not after a reload.
+  return { id, origin: taskId ? { kind: useForYou.getState().isOpen ? 'for-you' : 'board', taskId } : { kind: 'artifacts' } };
 }
 
 function show({ space, view, filters, sort, layer }: PrismScreen): boolean {

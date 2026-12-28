@@ -14,6 +14,7 @@ import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { useNow } from '@/hooks/useNow';
 import { useSend } from '@/hooks/useSend';
 import { useReviewNotes } from '@/stores/useReviewNotes';
@@ -123,6 +124,9 @@ export function WaitPanel(props: WaitPanelProps) {
   const theirs = questions.filter((question) => isYours(question, me));
   const toAnswer = wait.kind === 'process' ? [wait] : [...theirs, ...questions.filter((question) => !theirs.includes(question))];
 
+  // One answered, the next takes its place under the finger.
+  const onClickCapture = useNoStrayTaps(toAnswer.map(({ questionId }) => questionId).join());
+
   // With more to answer, the next is a Tab away from here: not from the top of the issue.
   const onAnswered = () => {
     onChanged();
@@ -130,7 +134,7 @@ export function WaitPanel(props: WaitPanelProps) {
   };
 
   return (
-    <section ref={boxRef} tabIndex={-1} aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 outline-none rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
+    <section ref={boxRef} onClickCapture={onClickCapture} tabIndex={-1} aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 outline-none rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
       <div className="flex flex-col gap-1">
         <p className="flex items-baseline gap-3 text-[13.5px] leading-[1.4]">
           <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>

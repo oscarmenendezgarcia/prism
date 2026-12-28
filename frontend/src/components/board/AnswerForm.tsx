@@ -57,7 +57,8 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, i
           data-escape-local
           rows={3}
           maxLength={max}
-          className={`w-full font-normal ${NOTE_FIELD}`}
+          // Brought into sight as it gets the focus, or as a phone's keyboard opens, with its buttons under it.
+          className={`w-full font-normal scroll-mb-20 ${NOTE_FIELD}`}
         />
       </label>
       {/* Written before there was less room. */}

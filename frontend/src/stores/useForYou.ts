@@ -6,7 +6,8 @@
  */
 
 import { create } from 'zustand';
-import { answerDraft, keepAnswerDraft } from '@/stores/useAnswerDrafts';
+import { answerDraft, dropOtherDrafts, keepAnswerDraft } from '@/stores/useAnswerDrafts';
+import { useAppStore } from '@/stores/useAppStore';
 import { useWaitingStore } from '@/stores/useWaitingStore';
 import { isOpen as takesAnswer } from '@/utils/waits';
 import type { WaitingIssue } from '@/types';
@@ -24,8 +25,10 @@ interface ForYouState {
   later: string[];
   /** The reviews whose work, or whose issue, was opened from here. */
   seen: string[];
-  /** While an answer is on its way, that it left the list is no news. */
+  /** One answer at a time. While it is on its way, that it left the list is no news. */
   isSending: boolean;
+  /** Why the last answer was not sent, and of which one. */
+  failure: { key: string; why: string } | null;
   /** What came of the one before. */
   said: { text: string; isDone: boolean } | null;
   open: () => void;
@@ -34,11 +37,8 @@ interface ForYouState {
   /** Back to the last one left for later, or to all of them. */
   goBack: (to: 'last' | 'all') => void;
   markSeen: () => void;
-  /**
-   * Sends the answer to what is on screen, and goes on to the next.
-   * @returns Why it was not sent, when it still waits.
-   */
-  send: (call: () => Promise<unknown>, done: string) => Promise<string | null>;
+  /** Sends the answer to what is on screen, and goes on to the next. `done` is what is said over that one. */
+  send: (call: () => Promise<unknown>, done: string) => Promise<void>;
   /** What is on screen no longer waits: on to the next. */
   goOn: () => void;
 }
@@ -50,6 +50,9 @@ function nextOf({ current, settled, later }: ForYouState): WaitingIssue | null {
   return left.find(({ id }) => id === current?.id) ?? left.find(takesAnswer) ?? left[0] ?? null;
 }
 
+/** Whether what was opened from it, a result or an issue, is over it. */
+export const isCovered = ({ artifactPage, detailTask }: ReturnType<typeof useAppStore.getState>) => artifactPage !== null || detailTask !== null;
+
 export const useForYou = create<ForYouState>((set, get) => ({
   isOpen: false,
   current: null,
@@ -57,6 +60,7 @@ export const useForYou = create<ForYouState>((set, get) => ({
   later: [],
   seen: [],
   isSending: false,
+  failure: null,
   said: null,
 
   open: () => {
@@ -85,25 +89,26 @@ export const useForYou = create<ForYouState>((set, get) => ({
   },
 
   send: async (call, done) => {
-    const { current } = get();
-    if (!current) return null;
+    const { current, isSending } = get();
+    if (!current || isSending) return;
     const key = waitKey(current);
-    let failure: string | null = null;
-    set({ isSending: true });
+    set({ isSending: true, failure: null });
     try {
       await call();
       keepAnswerDraft(key, '');
       set({ settled: [...get().settled, key], said: { text: `${current.key} · ${done}`, isDone: true } });
-      set({ current: nextOf(get()) });
+      if (isOnScreen(key)) set({ current: nextOf(get()) });
       void useWaitingStore.getState().refresh();
     } catch (err) {
-      failure = err instanceof Error ? err.message : 'It could not be done.';
+      const why = err instanceof Error ? err.message : 'It could not be done.';
       // It may be that it no longer waits.
       await useWaitingStore.getState().refresh();
+      set({ failure: { key, why } });
+      // Closed, or under what was opened meanwhile, nobody would read it there.
+      if (!get().isOpen || !isOnScreen(key) || isCovered(useAppStore.getState())) useAppStore.getState().showToast(`${current.key}: your answer was not sent. ${why}`, 'error');
     }
     set({ isSending: false });
     follow();
-    return failure;
   },
 
   goOn: () => {
@@ -113,6 +118,11 @@ export const useForYou = create<ForYouState>((set, get) => ({
     set({ current: nextOf(get()), said: null });
   },
 }));
+
+const isOnScreen = (key: string): boolean => {
+  const { current } = useForYou.getState();
+  return current !== null && waitKey(current) === key;
+};
 
 /** Whether what is on screen still waits. */
 export const useStillWaits = (issue: WaitingIssue): boolean =>
@@ -132,11 +142,27 @@ function follow(): void {
   if (now) {
     if (now !== current) useForYou.setState({ current: now });
   } else if (!answerDraft(waitKey(current))) {
-    useForYou.setState({ current: nextOf(state), said: { text: `${current.key} no longer waits for you`, isDone: false } });
+    const next = nextOf(state);
+    // Handed in again, or with another question: the issue is still there, right under what this says.
+    const text = next?.id === current.id ? `${current.key} has changed: this is what waits now` : `${current.key} no longer waits for you`;
+    useForYou.setState({ current: next, said: { text, isDone: false } });
   }
 }
 
-useWaitingStore.subscribe(follow);
+/** Forgets what is about something that no longer waits. */
+function forget({ issues, total }: { issues: WaitingIssue[]; total: number }): void {
+  // Of what is not in the list, nothing is known.
+  if (total > issues.length) return;
+  const { isOpen, current, later } = useForYou.getState();
+  const listed = issues.map(waitKey);
+  dropOtherDrafts(isOpen && current ? [...listed, waitKey(current)] : listed);
+  if (later.some((key) => !listed.includes(key))) useForYou.setState({ later: later.filter((key) => listed.includes(key)) });
+}
+
+useWaitingStore.subscribe((list) => {
+  forget(list);
+  follow();
+});
 
 /** Which one of how many is on screen: those answered here count, and so do those left for later. */
 export function usePlace(): { at: number; of: number } {
@@ -144,7 +170,7 @@ export function usePlace(): { at: number; of: number } {
   const { settled, later } = useForYou();
   const listed = new Set(issues.map(waitKey));
   const left = total - settled.filter((key) => listed.has(key)).length;
-  const at = settled.length + later.filter((key) => listed.has(key)).length + 1;
+  const at = settled.length + later.length + 1;
   // What was settled by someone else stays on screen while it has something written, though it is not listed.
   return { at, of: Math.max(at, settled.length + left) };
 }

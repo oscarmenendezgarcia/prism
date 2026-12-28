@@ -161,6 +161,16 @@ describe('WaitPanel', () => {
     expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { text: 'Rugged', questionId: 'q1' });
   });
 
+  it('the second tap of a double one does not answer the question that takes its place', async () => {
+    const asks = (...ids: string[]): IssueWait => ({ ...REVIEW, kind: 'question', questions: ids.map((id) => ({ id, member: OSCAR, text: `${id}?`, since: REVIEW.since, options: [`Yes to ${id}`], answer: null })) });
+    const { rerender } = panel(asks('q1', 'q2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes to q1' }));
+    rerender(<WaitPanel wait={asks('q2')} spaceId="s1" taskId="t1" onChanged={onChanged} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Yes to q2' }), { detail: 2 });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(api.answerWait).toHaveBeenCalledTimes(1);
+  });
+
   it('each of several questions has its own place to answer, for whom it is; the others keep what was written', async () => {
     const { rerender } = panel(SEVERAL);
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('2 questions wait for you');
