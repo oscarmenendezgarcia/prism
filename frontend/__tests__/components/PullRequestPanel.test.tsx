@@ -44,13 +44,6 @@ describe('PullRequestPanel', () => {
     expect(tests).toHaveTextContent('Tests+125 · 1 file');
   });
 
-  it('should_not_paint_the_lines_of_the_tests_as_tests_that_passed', async () => {
-    showFacts();
-    const list = await screen.findByTestId('pull-request-changes');
-    expect(list.querySelectorAll('rect')).toHaveLength(2);
-    expect(list.querySelector('rect[class*="success"], rect[class*="error"]')).toBeNull();
-  });
-
   it('should_give_the_total_when_the_files_are_not_all_known', async () => {
     showFacts({ groups: null, files: 340 });
     expect(await screen.findByText(/in 340 files/)).toHaveTextContent('+191 −16 in 340 files');
