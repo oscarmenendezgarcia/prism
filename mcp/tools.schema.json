@@ -827,13 +827,6 @@
           "waitsFor": {
             "description": "Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can. \"process\" when something has to finish and nobody has to answer.",
             "type": "string"
-          },
-          "options": {
-            "description": "The answers you propose, when there are a few to choose from: up to 6, each a few words that say it alone (max 100 characters), such as [\"By USB cable\", \"With a bridge\"]. They pick one with one tap, and you get its text; they can always write something else. What each means goes in reason.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "required": [

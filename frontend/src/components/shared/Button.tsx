@@ -8,7 +8,7 @@
 import React from 'react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon' | 'tonal' | 'outlined';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+type ButtonSize = 'sm' | 'md';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -18,7 +18,6 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
    * 'sm' = compact h-8 px-2.5 text-xs for dense/contextual actions (panel
    * headers) that should align with the 32px icon buttons. Ignored by the
    * `icon` variant (already fixed at 32px).
-   * 'lg' = 48px, for the few decisions a phone's screen is about («For you»).
    */
   size?: ButtonSize;
   children: React.ReactNode;
@@ -33,7 +32,6 @@ const base =
 const sizeClasses: Record<ButtonSize, string> = {
   md: 'gap-1 h-control px-4 text-sm',
   sm: 'gap-1.5 px-3 h-8 text-xs',
-  lg: 'gap-1.5 h-12 px-5 text-[15px]',
 };
 
 const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {

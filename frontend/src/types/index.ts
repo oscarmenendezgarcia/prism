@@ -150,8 +150,6 @@ export interface AskedQuestion {
   member: WaitSide | null;
   text: string;
   since: string;
-  /** The answers the agent proposes. */
-  options?: string[];
   answer: { text: string; by: string } | null;
 }
 
@@ -170,8 +168,6 @@ export interface IssueWait {
   since: string;
   /** The comment that asks, of a question and of its answer. */
   questionId?: string;
-  /** Of one question: the answers its agent proposes. */
-  options?: string[];
   /** What was asked, with its answer. */
   question?: string;
   /** All the agent asked since it last went on. The wait is a question while any has no answer, and shows the first. */
@@ -439,13 +435,11 @@ export interface ArtifactDetail extends Artifact {
 
 /**
  * Where the page of an artifact was opened from, which is where its back button goes: the
- * library, a card of the board or a review in «For you» (marked on the page), or the detail of an issue
- * (opened again).
+ * library, a card of the board (marked on the page), or the detail of an issue (opened again).
  */
 export type ArtifactOrigin =
   | { kind: 'artifacts' }
   | { kind: 'board'; taskId: string }
-  | { kind: 'for-you'; taskId: string }
   | { kind: 'issue'; task: Task };
 
 /** The page of an artifact on screen. */
