@@ -178,8 +178,8 @@ export interface WaitAnswer { approved?: boolean; text?: string; questionId?: st
 export const answerWait = (spaceId: string, taskId: string, answer: WaitAnswer): Promise<Task> =>
   apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) });
 
-/** What waits for whoever is signed in, the longest wait first: as many as the server gives, of a total. */
-export const getWaiting = (): Promise<{ total: number; waiting: WaitingIssue[] }> => apiFetch('/waiting?limit=100');
+/** All that waits for whoever is signed in, the longest wait first. */
+export const getWaiting = (): Promise<{ total: number; waiting: WaitingIssue[] }> => apiFetch('/waiting');
 
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });

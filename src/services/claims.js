@@ -273,10 +273,9 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
    * The agent cannot go on without someone: whom it names, or any person, who can also answer it
    * in the agent's own harness. It may ask several, and goes on with all their answers. Or, for PROCESS (teammates.js), until something finishes.
    *
-   * @param {{ reason: string, waitsFor?: { id: string|null, name: string }|null, options?: string[] }} question - With
-   *   the answers it proposes, if any.
+   * @param {{ reason: string, waitsFor?: { id: string|null, name: string }|null }} question
    */
-  function block(spaceId, taskId, worker, { reason, waitsFor = null, options }) {
+  function block(spaceId, taskId, worker, { reason, waitsFor = null }) {
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
@@ -285,7 +284,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       const { now, expiresAt } = times();
       stmts.setState.run('blocked', reason, now, expiresAt, taskId);
       if (waitsFor === PROCESS) waits.waitForProcess(taskId, { from: asSide(worker.member, worker), text: reason });
-      else waits.ask(spaceId, taskId, { ...worker.member, worker: withMeta(own.claim, worker) }, { text: reason, member: waitsFor, options });
+      else waits.ask(spaceId, taskId, { ...worker.member, worker: withMeta(own.claim, worker) }, { text: reason, member: waitsFor });
       recordHistory(taskId, worker.member.name, 'blocked', waitsFor?.name ?? null, short(reason), withMeta(own.claim, worker));
       return { task: getTask(spaceId, taskId) };
     })();

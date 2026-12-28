@@ -446,8 +446,8 @@ export function reportProgress({ id, spaceId, text }) {
   return request('POST', `${taskPath(spaceId, id)}/progress`, { text });
 }
 
-export function blockTask({ id, spaceId, reason, waitsFor, options }) {
-  return request('POST', `${taskPath(spaceId, id)}/block`, { reason, ...(waitsFor && { waitsFor }), ...(options && { options }) });
+export function blockTask({ id, spaceId, reason, waitsFor }) {
+  return request('POST', `${taskPath(spaceId, id)}/block`, { reason, ...(waitsFor && { waitsFor }) });
 }
 
 export function submitTask({ id, spaceId, prUrl, summary, reviewer }) {

@@ -148,9 +148,8 @@ function sync(): void {
   const closed = isUnder(next, chain[last]);
   const before = closed ? lastIndexWhere(chain, (e) => sameEntry(e, next)) : -1;
   if (before >= 0) { goBy(before - last, schedule); return; }
-  // Over the last step that is still whole, in the place of what closed: a dialog that opens as an issue or an
-  // artifact closes is over what was under that.
-  const over = lastIndexWhere(chain, (e) => e.overlays.every(isOpen) && (next.screen.layer !== null || e.screen.layer === null));
+  // Over the last step that is still whole, in the place of what closed.
+  const over = lastIndexWhere(chain, (e) => e.overlays.every(isOpen));
   const position = closed || replacing ? Math.min(over + 1, last) : over + 1;
   if (position < last) {
     goBy(position - last, () => { replaces = true; sync(); });

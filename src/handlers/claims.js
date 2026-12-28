@@ -8,8 +8,7 @@
  *
  *   POST   …/tasks/:id/claim     { model?, branch? }
  *   POST   …/tasks/:id/progress  { text }
- *   POST   …/tasks/:id/block     { reason, waitsFor?, options? }: the name of a person or bot of the team, or «process»;
- *                                and the answers to pick from
+ *   POST   …/tasks/:id/block     { reason, waitsFor? }: the name of a person or bot of the team, or «process»
  *   POST   …/tasks/:id/submit    { prUrl?, summary?, reviewer? }: one of the first two at least.
  *                                A person asks for the review of an issue with { reviewer, summary? }
  *   POST   …/tasks/:id/answer    { approved?, text?, questionId? }: from whoever it waits for, person or agent;
@@ -27,8 +26,6 @@ const TEXT_MAX = 5000;
 const REASON_MAX = 1000;
 const SHORT_MAX = 200;
 const URL_MAX = 2048;
-const OPTIONS_MAX = 6;
-const OPTION_MAX = 100;
 
 const STATUS_OF = {
   TASK_NOT_FOUND: 404, CLAIMED: 409, NOT_CLAIMED: 409, NOT_CLAIMABLE: 409, NOT_REVIEWABLE: 409, NOT_WAITING: 409, REVIEWER_KEPT: 409, WHICH_QUESTION: 409,
@@ -51,13 +48,6 @@ function textProblem(name, value, max, required) {
   if (value === undefined || value === null) return required ? `${name} is required` : null;
   if (typeof value !== 'string' || (required && value.trim().length === 0)) return `${name} must be a${required ? ' non-empty' : ''} string`;
   return value.trim().length > max ? `${name} must not exceed ${max} characters` : null;
-}
-
-/** @returns {string|null} Why these are not answers to pick from. */
-function optionsProblem(options) {
-  const areTexts = Array.isArray(options) && options.every((option) => typeof option === 'string' && option.trim());
-  if (!areTexts || options.length > OPTIONS_MAX) return `options must be a list of up to ${OPTIONS_MAX} answers, each a non-empty string`;
-  return options.some((option) => option.trim().length > OPTION_MAX) ? `each of options must not exceed ${OPTION_MAX} characters: what it means goes in reason` : null;
 }
 
 /** @returns {string|null} Why this is not an address of a pull request. */
@@ -140,13 +130,8 @@ function createClaimHandlers({ store, spaceId, present }) {
   async function handleBlock(req, res, taskId) {
     const asked = await prepare(req, res, [['reason', REASON_MAX, true], ['waitsFor', SHORT_MAX]]);
     if (!asked) return;
-    const { body, worker } = asked;
-    const forProcess = isProcess(body.waitsFor ?? '');
-    const options = body.options ?? [];
-    const problem = optionsProblem(options) ?? (forProcess && options.length > 0 ? 'options are answers to a question: nobody answers a process' : null);
-    if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
-    const waitsFor = forProcess ? PROCESS : teammate(req, res, body.waitsFor);
-    if (waitsFor !== null) reply(res, store.blockClaim(spaceId, taskId, worker, { reason: body.reason.trim(), waitsFor, options: [...new Set(options.map((option) => option.trim()))] }));
+    const waitsFor = isProcess(asked.body.waitsFor ?? '') ? PROCESS : teammate(req, res, asked.body.waitsFor);
+    if (waitsFor !== null) reply(res, store.blockClaim(spaceId, taskId, asked.worker, { reason: asked.body.reason.trim(), waitsFor }));
   }
 
   async function handleSubmit(req, res, taskId) {

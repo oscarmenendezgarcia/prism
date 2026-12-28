@@ -3,7 +3,7 @@
  */
 
 import { useId, useState } from 'react';
-import { Button, type ButtonSize } from '@/components/shared/Button';
+import { Button } from '@/components/shared/Button';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
 import { unsent } from '@/utils/unsent';
 
@@ -20,8 +20,6 @@ interface AnswerFormProps {
   draft?: string;
   /** What is written, for whoever keeps it. */
   onDraft?: (text: string) => void;
-  /** Whoever keeps it does so for good: closing this loses nothing, and does not ask. */
-  isKept?: boolean;
   /** Shows Cancel, which Escape does too. Without it, Escape leaves the field. */
   onCancel?: () => void;
   /** The longest it may be, with less room when something else goes with it. */
@@ -29,19 +27,16 @@ interface AnswerFormProps {
   autoFocus?: boolean;
   /** The id of what is answered, to tell this apart from others like it. */
   describedBy?: string;
-  /** Of its buttons: the large ones share the width. */
-  size?: ButtonSize;
   /** Beside the buttons. */
   children?: React.ReactNode;
 }
 
-export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, isKept = false, onCancel, max = ANSWER_MAX, autoFocus, describedBy, size, children }: AnswerFormProps) {
+export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, onCancel, max = ANSWER_MAX, autoFocus, describedBy, children }: AnswerFormProps) {
   const [text, setText] = useState(draft);
   const fieldId = useId();
-  const buttonClass = `max-sm:touch-hit ${size === 'lg' ? 'flex-1' : ''}`;
   const over = text.trim().length - max;
   return (
-    <form {...unsent(text.trim() !== '' && !busy && !isKept)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
+    <form {...unsent(text.trim() !== '' && !busy)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
       <label htmlFor={fieldId} className="flex flex-col gap-1.5 text-xs font-semibold">
         {label}
         <textarea
@@ -57,15 +52,14 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, i
           data-escape-local
           rows={3}
           maxLength={max}
-          // Brought into sight as it gets the focus, or as a phone's keyboard opens, with its buttons under it.
-          className={`w-full font-normal scroll-mb-20 ${NOTE_FIELD}`}
+          className={`w-full font-normal ${NOTE_FIELD}`}
         />
       </label>
       {/* Written before there was less room. */}
       <p role="status" className="text-[13px] leading-[1.4] empty:sr-only">{over > 0 && `${over} characters too long to send with your notes.`}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" size={size} className={buttonClass} aria-describedby={describedBy} disabled={busy || !text.trim() || over > 0}>{action}</Button>
-        {onCancel && <Button type="button" variant="ghost" size={size} className={buttonClass} disabled={busy} onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" variant="primary" className="max-sm:touch-hit" aria-describedby={describedBy} disabled={busy || !text.trim() || over > 0}>{action}</Button>
+        {onCancel && <Button type="button" variant="ghost" className="max-sm:touch-hit" disabled={busy} onClick={onCancel}>Cancel</Button>}
         {children}
       </div>
     </form>
