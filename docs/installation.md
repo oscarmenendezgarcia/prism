@@ -214,8 +214,7 @@ someone looks: an open pull request, at most every 15 minutes, or every 3 while 
 
 For private repositories, or to see changes sooner (2 minutes, and 30 seconds while the tests run), make a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with access only to the
-repositories of this Prism, and only to **read**: *Pull requests*, *Contents*, *Actions* and *Commit
-statuses*. Start the server with it as `PRISM_GITHUB_TOKEN`.
+repositories of this Prism, and only to **read**: *Pull requests*, *Actions* and *Commit statuses*. Start the server with it as `PRISM_GITHUB_TOKEN`.
 
 - **Who sees what it reads:** anyone who can hand in an issue here can see the state, commit titles and first
   lines of the comments of any pull request that key can read. Give it no other repository.

@@ -114,7 +114,7 @@ function Activity({ pullRequest, now }: { pullRequest: Read; now: number }) {
         })}
       </ul>
       {events.length > EVENTS_SHOWN && (
-        <Button variant="ghost" size="sm" className="self-start max-sm:touch-hit" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>
+        <Button variant="ghost" size="sm" className="self-start ml-6 max-sm:touch-hit" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>
           {showsAll ? 'Show less' : `Show ${events.length - EVENTS_SHOWN} more`}
         </Button>
       )}

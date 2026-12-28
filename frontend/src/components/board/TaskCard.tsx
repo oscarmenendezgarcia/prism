@@ -370,7 +370,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             </span>
           ) : <span className="sr-only">Medium priority</span>}
           <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
-          {task.pullRequest && <span className="text-xs text-text-tertiary truncate min-w-0" data-testid="pull-request-files">· {filesText(task.pullRequest.files)}<span className="sr-only"> changed</span></span>}
+          {task.pullRequest && <span className="text-xs text-text-tertiary truncate min-w-0" data-testid="pull-request-files">· {filesText(task.pullRequest.files)} changed</span>}
           {firstLabel && (
             <span className="text-xs text-text-tertiary truncate min-w-0 max-w-[8rem]" data-testid="card-label" title={task.labels!.join(', ')}>
               {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
