@@ -9,6 +9,7 @@ import { useId, useRef } from 'react';
 import type { IssueWait } from '@/types';
 import * as api from '@/api/client';
 import { AnswerForm } from '@/components/board/AnswerForm';
+import { AnswerOptions } from '@/components/board/AnswerOptions';
 import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
@@ -55,6 +56,7 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(panel.onChanged);
   const textId = useId();
+  const answer = (text: string) => void send(() => api.answerWait(panel.spaceId, panel.taskId, { text, questionId: wait.questionId }), 'Answered');
   return (
     <div className={`flex flex-col gap-3 ${isOneOfSeveral ? 'mt-1 pt-3.5 border-t border-current/15' : ''}`} data-testid="to-answer">
       <div className="flex flex-col gap-1">
@@ -67,16 +69,19 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
         {wait.text && <div id={textId}><MarkdownViewer content={wait.text} variant="comment" /></div>}
       </div>
       {mayAnswer(wait, me) && (
-        <AnswerForm label="Your answer" action="Answer" busy={busy} describedBy={isOneOfSeveral ? textId : undefined} onSend={(text) => void send(() => api.answerWait(panel.spaceId, panel.taskId, { text, questionId: wait.questionId }), 'Answered')}>
-          <ForSomeoneElse wait={wait} />
-        </AnswerForm>
+        <>
+          {wait.options && <AnswerOptions options={wait.options} busy={busy} onPick={answer} describedBy={textId} />}
+          <AnswerForm label={wait.options ? 'Or write another answer' : 'Your answer'} action="Answer" busy={busy} describedBy={isOneOfSeveral ? textId : undefined} onSend={answer}>
+            <ForSomeoneElse wait={wait} />
+          </AnswerForm>
+        </>
       )}
     </div>
   );
 }
 
 /** What whoever is looking wrote of its videos, as it would be sent. */
-function NotesToSend({ taskId }: { taskId: string }) {
+export function NotesToSend({ taskId }: { taskId: string }) {
   const notes = useReviewNotes(taskId);
   if (notes.length === 0) return null;
   return (

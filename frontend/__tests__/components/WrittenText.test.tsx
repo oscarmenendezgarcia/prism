@@ -9,8 +9,8 @@ import { CommentsSection } from '../../src/components/board/CommentsSection';
 import { IssueHistory } from '../../src/components/board/IssueHistory';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { WaitNote } from '../../src/components/board/WaitNote';
+import { ForYouButton } from '../../src/components/layout/ForYouButton';
 import { WaitPanel } from '../../src/components/board/WaitPanel';
-import { Notifications } from '../../src/components/layout/Notifications';
 import { CommandBarSuggestion } from '../../src/components/modals/CommandBarSuggestion';
 import { GlobalSearchModal } from '../../src/components/modals/GlobalSearchModal';
 import { useWaitingStore } from '../../src/stores/useWaitingStore';
@@ -49,6 +49,14 @@ describe('read whole, it has its format', () => {
     expect(screen.getByTestId('wait-panel').textContent).not.toMatch(SYMBOLS);
   });
 
+  it('what waits, in «For you»', () => {
+    useWaitingStore.setState({ issues: [{ ...WAIT, id: 't1', key: 'PB-61', title: 'Settings', spaceId: 's1', spaceName: 'Prism beta' }], total: 1 });
+    render(<ForYouButton />);
+    fireEvent.click(screen.getByTestId('for-you-button'));
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-card').textContent).not.toMatch(SYMBOLS);
+  });
+
   it('the comment that ⌘K suggests', () => {
     const issue = { id: 't1', key: 'PB-61', title: 'Settings', statusId: 'todo', assigned: null, labels: [] };
     const action = { tool: 'kanban_add_comment' as const, args: { spaceId: 's1', taskId: 't1', text: MARKDOWN_COMMENT, type: 'note' as const } };
@@ -73,14 +81,6 @@ describe('where only its start shows, it is text without symbols', () => {
     expect(waitLine({ ...WAIT, text: '---' }, null)).toBe(waitLine({ ...WAIT, text: null }, null));
     render(<WaitNote wait={{ ...WAIT, text: '---' }} />);
     expect(screen.getByTestId('wait-note').textContent).not.toMatch(/:/);
-  });
-
-  it('the notifications', () => {
-    useWaitingStore.setState({ issues: [{ ...WAIT, id: 't1', key: 'PB-61', title: 'Settings', spaceId: 's1', spaceName: 'Prism beta' }], total: 1 });
-    render(<Notifications />);
-    fireEvent.click(screen.getByTestId('notifications-button'));
-    expect(screen.getByTestId('notification')).toHaveTextContent(START);
-    expect(screen.getByTestId('notification').textContent).not.toMatch(SYMBOLS);
   });
 
   it('the last progress of an agent on a card', () => {

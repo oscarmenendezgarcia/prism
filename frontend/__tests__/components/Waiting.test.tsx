@@ -1,5 +1,5 @@
 /**
- * What waits for someone: the note of a card, the answer in the detail, and the notifications of the header.
+ * What waits for someone: the note of a card, and the answer in the detail. For «For you», see ForYou.test.tsx.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { WaitNote } from '../../src/components/board/WaitNote';
 import { WaitPanel } from '../../src/components/board/WaitPanel';
 import { ReviewerSelect } from '../../src/components/board/ReviewerSelect';
-import { Notifications } from '../../src/components/layout/Notifications';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { keepNote } from '../../src/stores/useReviewNotes';
@@ -154,6 +153,14 @@ describe('WaitPanel', () => {
   const ASKED = (id: string, member: IssueWait['member'], text: string, answer: string | null = null) => ({ id, member, text, since: REVIEW.since, answer: answer ? { text: answer, by: 'Oscar' } : null });
   const SEVERAL: IssueWait = { ...REVIEW, kind: 'question', member: HEFESTO, text: 'Size?', questionId: 'q1', questions: [ASKED('q0', OSCAR, 'Old?', 'Yes'), ASKED('q1', HEFESTO, 'Size?'), ASKED('q2', OSCAR, 'Colour?'), ASKED('q3', null, 'Paper?')] };
 
+  it('answers with one of the answers its agent proposes, or with another', async () => {
+    panel({ ...REVIEW, kind: 'question', text: 'Which case?', questionId: 'q1', options: ['Dome', 'Rugged'] });
+    expect(screen.getByRole('textbox', { name: 'Or write another answer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rugged' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(api.answerWait).toHaveBeenCalledWith('s1', 't1', { text: 'Rugged', questionId: 'q1' });
+  });
+
   it('each of several questions has its own place to answer, for whom it is; the others keep what was written', async () => {
     const { rerender } = panel(SEVERAL);
     expect(screen.getByTestId('wait-panel')).toHaveTextContent('2 questions wait for you');
@@ -295,166 +302,5 @@ describe('ReviewerSelect', () => {
   it('is off while an agent holds the issue', () => {
     select({ ...TASK, worker: { state: 'working' } } as Task);
     expect(screen.getByRole('combobox')).toBeDisabled();
-  });
-});
-
-describe('Notifications', () => {
-  const issue = { ...REVIEW, id: 't1', key: 'PB-1', title: 'Night plan', spaceId: 's2', spaceName: 'Infra' };
-  const bell = () => screen.getByTestId('notifications-button');
-
-  it('counts what waits, lists it and opens it in its space', async () => {
-    const [setActiveSpace, loadBoard, openDetailPanel] = [vi.fn(), vi.fn().mockResolvedValue(undefined), vi.fn()];
-    useAppStore.setState({ setActiveSpace, loadBoard, openDetailPanel } as never);
-    useWaitingStore.setState({ issues: [issue], total: 3 });
-    render(<Notifications />);
-    expect(bell()).toHaveAccessibleName('Notifications · 3');
-    expect(screen.getByTestId('notifications-badge')).toHaveTextContent(/^3$/);
-    fireEvent.click(bell());
-    expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveFocus();
-    const row = screen.getByTestId('notification');
-    for (const text of ['Iris asks for your review', 'Night plan', 'Plan in plan.md', 'PB-1 · Infra']) expect(row).toHaveTextContent(text);
-    expect(screen.getByRole('dialog')).toHaveTextContent('And 2 more.');
-    fireEvent.click(row);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(setActiveSpace).toHaveBeenCalledWith('s2');
-    await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', key: 'PB-1' })));
-  });
-
-  it('says which agent asks, and which of yours did not pick up what is for it', () => {
-    const from = { ...IRIS, agent: HERMES };
-    useWaitingStore.setState({ issues: [{ ...issue, from }, { ...issue, id: 't2', kind: 'question', from }, { ...issue, ...sentBack('late'), id: 't3' }, { ...issue, ...sentBack('gone'), id: 't4' }, { ...issue, id: 't5', kind: 'question' }], total: 5 });
-    render(<Notifications />);
-    fireEvent.click(bell());
-    const rows = screen.getAllByTestId('notification').map((row) => row.textContent);
-    for (const [i, text] of ['Hermes · Iris asks for your review', 'Hermes · Iris asks', 'Hermes has not picked it up', 'Hermes has no agent token left', 'Iris asks'].entries()) expect(rows[i]).toMatch(new RegExp(`^${text}just now`));
-  });
-
-  const openWith = (...issues: object[]) => {
-    useWaitingStore.setState({ issues: issues as never, total: issues.length });
-    render(<Notifications />);
-    fireEvent.click(bell());
-  };
-
-  it('approves from the list only after asking, and a double tap finds Cancel', async () => {
-    openWith({ ...issue, from: { ...IRIS, agent: HERMES } }, { ...issue, id: 't2', key: 'PB-2' });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    expect(api.answerWait).not.toHaveBeenCalled();
-    const asked = screen.getByRole('group', { name: 'Approve PB-1?' });
-    expect(asked).toHaveTextContent('Approve the work of Hermes · Iris? It will be done.');
-    expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Approve']);
-    expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-
-    fireEvent.keyDown(within(asked).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
-    expect(screen.queryByRole('group')).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve PB-1' })).toHaveFocus());
-
-    vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [{ ...issue, id: 't2', key: 'PB-2' }] });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(screen.getAllByTestId('notification')).toHaveLength(1));
-    expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s2', 't1', { approved: true }]]);
-    expect(showToast).toHaveBeenCalledWith('PB-1 approved', 'success');
-    await waitFor(() => expect(screen.getByTestId('notification')).toHaveFocus());
-  });
-
-  it.each([['review', 'Approve', 'Open'], ['question', 'Already answered', 'Answer']])('a %s has, after «%s», a button that says it can be opened', async (kind, first, word) => {
-    const openDetailPanel = vi.fn();
-    useAppStore.setState({ setActiveSpace: vi.fn(), loadBoard: vi.fn().mockResolvedValue(undefined), openDetailPanel } as never);
-    openWith({ ...issue, kind });
-    const open = screen.getByRole('button', { name: `${word} PB-1` });
-    // Second: a double tap on Approve must not fall on it, nor on what takes its place.
-    expect(open.previousElementSibling).toHaveTextContent(first);
-    fireEvent.click(open);
-    await waitFor(() => expect(openDetailPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' })));
-    expect(api.answerWait).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('says that approving deletes the notes not sent of its videos, and then they are gone', async () => {
-    const note = { id: 'n', artifactId: 'a', name: 'clip.mp4', version: 1, second: 7, text: 'Too fast' };
-    keepNote(issue.id, note);
-    openWith(issue);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    expect(screen.getByText(/Your 1 note is not sent, and approving deletes it\./)).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Approve' })));
-    expect(localStorage.getItem('prism-review-notes')).toBe('{}');
-  });
-
-  it('says so before you approve your own work', () => {
-    openWith({ ...issue, from: OSCAR });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    expect(screen.getByRole('group')).toHaveTextContent('Approve your own work?');
-  });
-
-  it('a question already answered in the chat is closed with one press, and its agent is told where the answer is', async () => {
-    openWith({ ...issue, kind: 'question', member: null, text: 'Which port?' });
-    fireEvent.click(screen.getByRole('button', { name: 'Already answered: PB-1' }));
-    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.'));
-    expect(vi.mocked(api.answerWait).mock.calls).toEqual([['s2', 't1', { text: 'Already answered in your chat. If you do not have the answer there, ask again.' }]]);
-    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
-  });
-
-  it('work handed in again while it asks is not what was about to be approved', () => {
-    openWith(issue);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    act(() => useWaitingStore.setState({ issues: [{ ...issue, since: new Date(Date.now() + 1000).toISOString() }] }));
-    expect(screen.queryByRole('group')).toBeNull();
-  });
-
-  it('two questions of the same issue are two, and each is closed on its own', async () => {
-    openWith({ ...issue, kind: 'question', member: OSCAR, text: 'Size?', questionId: 'q1' }, { ...issue, kind: 'question', member: OSCAR, text: 'Colour?', questionId: 'q2' });
-    const buttons = screen.getAllByRole('button', { name: 'Already answered: PB-1' });
-    expect(buttons[0]).toHaveAccessibleDescription('Size?');
-    expect(buttons[1]).toHaveAccessibleDescription('Colour?');
-    fireEvent.click(buttons[1]);
-    await waitFor(() => expect(api.answerWait).toHaveBeenCalledWith('s2', 't1', expect.objectContaining({ questionId: 'q2' })));
-  });
-
-  it('says why when it could not be done, and offers it again', async () => {
-    vi.mocked(api.answerWait).mockRejectedValue(new Error('It moved on'));
-    vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [issue] });
-    openWith(issue);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PB-1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('It moved on', 'error'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve PB-1' })).toBeEnabled());
-  });
-
-  it('offers nothing on what an agent has to pick up, nor to who cannot write', () => {
-    openWith({ ...issue, ...sentBack('late') });
-    expect(screen.queryByRole('button', { name: /Approve|Already/ })).toBeNull();
-    signIn(OSCAR, 'viewer');
-    act(() => useWaitingStore.setState({ issues: [{ ...issue, kind: 'question', member: null }], total: 1 }));
-    expect(screen.queryByRole('button', { name: /Already/ })).toBeNull();
-  });
-
-  it('has no number when nothing waits, and says so', () => {
-    render(<Notifications />);
-    expect(bell()).toHaveAccessibleName('Notifications');
-    expect(screen.queryByTestId('notifications-badge')).toBeNull();
-    fireEvent.click(bell());
-    expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.');
-  });
-
-  it('keeps the badge short', () => {
-    useWaitingStore.setState({ issues: [issue], total: 140 });
-    render(<Notifications />);
-    expect(screen.getByTestId('notifications-badge')).toHaveTextContent('99+');
-    expect(bell()).toHaveAccessibleName('Notifications · 140');
-  });
-
-  it('closes on Escape, back to the bell, on a press outside, and when the keyboard leaves it', () => {
-    render(<><Notifications /><button type="button">Account</button></>);
-    fireEvent.click(bell());
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(bell()).toHaveFocus();
-    fireEvent.click(bell());
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(bell());
-    act(() => screen.getByText('Account').focus());
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

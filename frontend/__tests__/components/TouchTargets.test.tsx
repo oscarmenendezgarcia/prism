@@ -168,7 +168,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
-    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
+    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/ForYouButton.tsx', 'components/forYou/ForYou.tsx', 'components/forYou/ForYouCard.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
@@ -215,6 +215,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/\$\{segment\(/.test(c.attrs)) return 'segmento: la zona va en segment.ts (abajo)';
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
+    if (/data-testid="answer-option"/.test(c.attrs) && /min-h-12/.test(c.classes)) return 'respuesta propuesta: mide 48 px en todas partes';
     if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
     if (/data-testid="saved-filter-name"/.test(c.attrs) && /max-sm:pb-1 max-sm:-mb-1/.test(c.label)) return 'campo de 36 con su nombre encima en la misma <label>: con 4 px más debajo, la etiqueta llega a 44';
     if (/^(textarea|input)$/.test(c.tag) && ZONE.test(c.label)) return 'campo de texto: la zona es la de su <label>, que lo enfoca';
@@ -228,7 +229,6 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
     ['components/layout/SavedFilters.tsx', 'data-testid="save-filter"'],
     ['components/board/DependsOnSection.tsx', 'data-testid="search-result-item"'],
-    ['components/layout/NotificationRow.tsx', 'data-testid="notification"'],
   ];
   const isRow = (file: string, attrs: string) => ROWS.some(([f, marker]) => f === file && attrs.includes(marker));
 

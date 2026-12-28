@@ -18,7 +18,7 @@ interface PrismLayer extends Layer {
   under: PrismLayer | null;
   /** Of an issue. */
   task?: IssueStart;
-  /** Of an artifact opened from a card: its issue. */
+  /** Of an artifact opened from a card, or from «For you»: its issue. */
   taskId?: string;
 }
 
@@ -38,7 +38,7 @@ function artifactLayer({ id, origin }: ArtifactPageState): PrismLayer {
     kind: 'artifact',
     id,
     under: origin.kind === 'issue' ? issueLayer(origin.task, null) : null,
-    ...(origin.kind === 'board' && { taskId: origin.taskId }),
+    ...('taskId' in origin && { taskId: origin.taskId }),
   };
 }
 

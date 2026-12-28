@@ -1,8 +1,8 @@
 /**
  * The page of an artifact: the document across the screen, and beside it the issues it is linked
  * to. On a phone the document takes the whole screen, and the issues are in a sheet that a bar at
- * the bottom opens. Its back button goes where it was opened from: the library, the board, or the
- * issue whose detail opened it. A video and an audio have another shape, with the same in it: VideoRoom
+ * the bottom opens. Its back button goes where it was opened from: the library, the board, «For you», or
+ * the issue whose detail opened it. A video and an audio have another shape, with the same in it: VideoRoom
  * and AudioRoom.
  *
  * While it is open, its issues, their progress and its versions follow what others do. The
@@ -37,14 +37,14 @@ import type { ArtifactCard, ArtifactOrigin } from '@/types';
 function backLabel(origin: ArtifactOrigin): string {
   if (origin.kind === 'artifacts') return 'Artifacts';
   if (origin.kind === 'board') return 'Board';
+  if (origin.kind === 'for-you') return 'For you';
   return origin.task.key ?? 'Issue';
 }
 
 /** The issue the page was opened from, if any: its row says «You came from here». */
 function cameFromOf(origin: ArtifactOrigin): string | null {
-  if (origin.kind === 'board') return origin.taskId;
   if (origin.kind === 'issue') return origin.task.id;
-  return null;
+  return origin.kind === 'artifacts' ? null : origin.taskId;
 }
 
 /**

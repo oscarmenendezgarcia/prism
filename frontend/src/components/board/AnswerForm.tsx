@@ -20,6 +20,8 @@ interface AnswerFormProps {
   draft?: string;
   /** What is written, for whoever keeps it. */
   onDraft?: (text: string) => void;
+  /** Whoever keeps it does so for good: closing this loses nothing, and does not ask. */
+  isKept?: boolean;
   /** Shows Cancel, which Escape does too. Without it, Escape leaves the field. */
   onCancel?: () => void;
   /** The longest it may be, with less room when something else goes with it. */
@@ -31,12 +33,12 @@ interface AnswerFormProps {
   children?: React.ReactNode;
 }
 
-export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, onCancel, max = ANSWER_MAX, autoFocus, describedBy, children }: AnswerFormProps) {
+export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, isKept = false, onCancel, max = ANSWER_MAX, autoFocus, describedBy, children }: AnswerFormProps) {
   const [text, setText] = useState(draft);
   const fieldId = useId();
   const over = text.trim().length - max;
   return (
-    <form {...unsent(text.trim() !== '' && !busy)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
+    <form {...unsent(text.trim() !== '' && !busy && !isKept)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
       <label htmlFor={fieldId} className="flex flex-col gap-1.5 text-xs font-semibold">
         {label}
         <textarea
