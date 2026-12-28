@@ -1,7 +1,7 @@
 /**
  * The agent of an issue, in the sidebar of its detail: who works on it now and how, with a way
- * to free it; after it delivers, who did and the pull request. Also whether agents may take
- * the issue at all. Whom it waits for is WaitPanel's.
+ * to free it; after it delivers, who did. Also whether agents may take the issue at all. Whom it
+ * waits for is WaitPanel's, and its pull request, PullRequestPanel's.
  */
 
 import { useId, useState } from 'react';
@@ -84,10 +84,9 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
   if (!worker && !lastWorker) return null;
 
   if (!worker && lastWorker) {
-    const prUrl = task.prUrl ?? lastWorker.pr?.url;
     return (
       <section aria-label="Delivered by" data-testid="worker-panel" className="rounded-[14px] bg-surface shadow-card px-3.5 py-3 flex flex-col">
-        <div className="mt-[9px]"><WorkerLine task={task} /></div>
+        <div className="mt-[9px]"><WorkerLine task={task} withPullRequest={false} /></div>
         <dl className={FACTS}>
           <Fact term="When"><time dateTime={lastWorker.submittedAt} title={formatTimestamp(lastWorker.submittedAt)}>{formatRelativeTime(lastWorker.submittedAt)}</time></Fact>
           {lastWorker.model && <Fact term="Model">{lastWorker.model}</Fact>}

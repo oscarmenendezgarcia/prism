@@ -8,6 +8,10 @@
   Prism. It works with any agent that can receive a webhook, and for now it is set through the API: see
   [agent webhooks](docs/endpoints.md#agent-webhooks). Addresses of your own machine or network have to be allowed first,
   in `PRISM_WEBHOOK_HOSTS`. (#339)
+- **An issue says how its pull request is going.** For one of GitHub: what the agent wrote when it handed it in,
+  how much it changes, whether its tests pass, and its commits, reviews and comments. On the board, its state in a
+  word. Prism only reads from GitHub, and a merge does not finish the issue. Public repositories need nothing; for
+  private ones, `PRISM_GITHUB_TOKEN`, a key that can only read. (#338)
 
 ### Changed
 - **An issue in progress no longer goes back to To do on its own.** When its agent spends 30 minutes without

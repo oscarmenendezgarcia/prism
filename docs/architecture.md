@@ -37,6 +37,7 @@ Who signs a change comes from the session or the token — `readActor(req)`, and
 | `statuses` | The statuses of each space, each in a category: todo, in-progress, done |
 | `tasks` | Issues: key, status, rank, type (an epic too), parent, dependencies, labels, priority, due date, estimate, Markdown description, attachments, `agentsAllowed`, `prUrl`, `lastWorker` |
 | `task_claims` | The claim an agent holds on an issue: one per issue, `working` or `blocked` |
+| `pull_requests` | What GitHub last said of the pull requests of the issues. All of it can be read again |
 | `task_history` | Every change of every issue, with who made it |
 | `comments` | Notes on issues |
 | `saved_filters` | Filters of a person, or shared with the team |
@@ -74,6 +75,10 @@ spaces; the harness is what the member declared. The contract is in
   turn, or its work is approved. The answer leaves a row in `webhook_deliveries`, in the same transaction; the call is
   made afterwards, and what is left when the server stops goes on at the next start. Which addresses
   may be called is in `src/utils/webhookAddress.js`.
+- **Pull requests** (`src/services/issuePullRequests.js`): what GitHub says of the one an agent handed in,
+  asked with `GET` by `src/services/github.js` and to its API alone. Nothing runs on a timer here either:
+  it is read when someone looks and what is kept is old, with its `ETag`, and a board leaves half of the
+  hour's requests for the issues someone opens. It changes nothing of the issue: a merge does not move it.
 - **Harnesses** (`src/utils/workerHarnesses.js`): a known list, plus `PRISM_HARNESSES` per
   installation. Assigning an issue to a harness by name («Codex») means only agents of that
   harness may claim it.

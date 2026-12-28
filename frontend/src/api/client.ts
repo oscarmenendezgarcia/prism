@@ -42,6 +42,7 @@ import type {
   Role,
   User,
   WaitingIssue,
+  PullRequestDetail,
 } from '@/types';
 
 const API_BASE = '/api/v1';
@@ -300,6 +301,10 @@ export const getColumnTotals = async (spaceId: string): Promise<Record<string, n
 /** An issue in full, for the detail panel: cards only have the beginning of a description. */
 export const getTaskForPanel = (spaceId: string, taskId: string, etag?: string | null): Promise<Fresh<Task>> =>
   getIfChanged<Task>(`/spaces/${spaceId}/tasks/${taskId}?view=panel`, etag);
+
+/** The pull request of an issue as GitHub has it. Null if it is still what `etag` says. */
+export const getPullRequest = (spaceId: string, taskId: string, etag?: string | null): Promise<Fresh<PullRequestDetail>> =>
+  getIfChanged<PullRequestDetail>(`/spaces/${spaceId}/tasks/${taskId}/pull-request`, etag);
 
 /** A page of the issues that match, in this order. Null if it is still what `etag` says. */
 export const getIssues = (
