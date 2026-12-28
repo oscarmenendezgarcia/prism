@@ -25,6 +25,7 @@ const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { COVER_COLUMNS, COVER_JOIN, coverOf } = require('./artifactPictures');
 const { CARD_WAVE_COLUMNS, CARD_WAVE_JOIN, cardWaveOf } = require('./artifactWaves');
+const { PULL_REQUEST_COLUMNS, PULL_REQUEST_JOIN, addPullRequestSchema, createIssuePullRequests, pullRequestOf } = require('./issuePullRequests');
 const { locateDatabase, startsFromScratch } = require('../utils/databaseFile');
 const { currentActor } = require('../utils/requestActor');
 
@@ -302,11 +303,11 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
   sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
-  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count, ${COVER_COLUMNS}, ${CARD_WAVE_COLUMNS},
+  (SELECT COUNT(DISTINCT ra.doc_id) FROM artifacts ra WHERE ra.task_id = t.id) AS result_count, ${COVER_COLUMNS}, ${CARD_WAVE_COLUMNS}, ${PULL_REQUEST_COLUMNS},
   ${LAST_ACTIVITY} AS last_activity_at, ${WAIT_COLUMNS}`;
 // The artifact a task came from goes with it too, how many it produced, the picture of a video or the
-// wave of a sound of them and when something last happened to it, for the card to say so.
-const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN} ${CARD_WAVE_JOIN}`;
+// wave of a sound of them and when something last happened to it, for the card to say so. And its pull request.
+const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN} ${CARD_WAVE_JOIN} ${PULL_REQUEST_JOIN}`;
 const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${ARTIFACTS_JOIN}`;
 
 /** The agent that had a task and lost it to the one that has it: the last of claims.taken_from. */
@@ -372,6 +373,8 @@ function rowToTask(row) {
   const wait = waitOf(row);
   if (wait) task.waitingFor = wait;
   task.prUrl = row.pr_url ?? null;
+  const pullRequest = pullRequestOf(row);
+  if (pullRequest) task.pullRequest = pullRequest;
   task.sourceArtifactId = row.source_artifact_id ?? null;
   if (row.source_artifact_id && row.source_name != null) {
     task.source = {
@@ -549,9 +552,10 @@ function addCommandBarSchema(db) {
  * Create a Store bound to the given data directory (or ':memory:' for tests).
  *
  * @param {string} dataDir - Absolute path to the data directory, or ':memory:'.
+ * @param {{ github?: ReturnType<import('./github').createGithub>|null }} [options] - github: who asks GitHub for pull requests, if anyone.
  * @returns {Store}
  */
-function createStore(dataDir) {
+function createStore(dataDir, { github = null } = {}) {
   const { file: dbPath, oldFile } = dataDir === ':memory:' ? { file: ':memory:', oldFile: null } : locateDatabase(dataDir);
   if (oldFile) console.log(`[store] ${startsFromScratch(oldFile)}`);
 
@@ -568,6 +572,7 @@ function createStore(dataDir) {
   addWaitsSchema(db);
   addArtifactSchema(db);
   addCommandBarSchema(db);
+  addPullRequestSchema(db);
   // Last, so that what has it is whole. A database of a newer version keeps its own.
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
   const accounts = createAccounts(db, { onKeysDeleted: () => claims.endKeylessClaims() });
@@ -2188,6 +2193,7 @@ function createStore(dataDir) {
   const artifacts = createArtifacts({ db, getTask, recordHistory });
   const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory });
   const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits });
+  const pullRequests = createIssuePullRequests({ db, github });
 
   return {
     // Space
@@ -2253,6 +2259,7 @@ function createStore(dataDir) {
     deleteRun: deleteRun,
     // Who works on what
     artifacts,
+    pullRequests,
     claimTask: claims.claim,
     reportProgress: claims.progress,
     blockClaim: claims.block,

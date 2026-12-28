@@ -120,6 +120,14 @@ describe('TaskCard with an agent', () => {
     expect(screen.getByTestId('worker-pr')).toHaveTextContent('PR #231');
   });
 
+  it('should_say_how_the_pr_is_going_in_words_and_how_many_files_it_changes', () => {
+    const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
+    card({ ...TASK, key: 'WEB-1', worker: null, lastWorker, prUrl: lastWorker.pr!.url, pullRequest: { status: 'failing', failing: 2, files: 6 } });
+    expect(screen.getByRole('link', { name: /PR #231: .*2 checks failing/ })).toHaveAttribute('href', 'https://github.com/o/r/pull/231');
+    expect(screen.getByTestId('pull-request-pill')).toHaveAttribute('data-status', 'failing');
+    expect(screen.getByTestId('pull-request-files')).toHaveTextContent('6 files changed');
+  });
+
   it('should_underline_the_text_of_the_pr_link_and_not_its_icon', () => {
     const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(60), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/231', number: 231 } };
     card({ ...TASK, worker: null, lastWorker });

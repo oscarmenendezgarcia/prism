@@ -36,6 +36,7 @@ const fs   = require('fs');
 const os   = require('os');
 
 const { createStore }        = require('./src/services/store');
+const { githubFromEnv }      = require('./src/services/github');
 const { createSpaceManager } = require('./src/services/spaceManager');
 const taskRunner             = require('./src/services/taskRunner');
 const { createApp }          = require('./src/handlers/tasks');
@@ -81,7 +82,7 @@ function openBoard({ dataDir, access, options }) {
   fs.mkdirSync(dataDir, { recursive: true });
 
   // Step 1: Open SQLite store (creates schema on first run).
-  const store = createStore(dataDir);
+  const store = createStore(dataDir, { github: options.github });
   store.artifacts.dropUnfinished();
 
   // Step 2: Create SpaceManager bound to the store and ensure default space.
@@ -158,6 +159,7 @@ function openBoard({ dataDir, access, options }) {
  * @param {string}  [options.agentsDir] - Absolute path to agents dir (overrides env/default).
  * @param {string}  [options.host]      - Address to listen on (overrides PRISM_HOST, default 127.0.0.1).
  * @param {boolean} [options.auth]      - False to skip accounts. Only for tests: no flag or env var reaches it.
+ * @param {object}  [options.github]    - Who asks GitHub for pull requests (services/github.js). Without it, nobody does.
  * @returns {import('http').Server}
  */
 function startServer(options = {}) {
@@ -277,4 +279,4 @@ function runServer(options) {
   process.on('SIGINT',  () => gracefulShutdown('SIGINT'));
 }
 
-if (require.main === module) runServer();
+if (require.main === module) runServer({ github: githubFromEnv() });

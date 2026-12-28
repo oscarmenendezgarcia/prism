@@ -85,12 +85,12 @@ describe('WorkerPanel', () => {
     expect(screen.queryByTestId('worker-release')).toBeNull();
   });
 
-  it('should_show_delivered_by_with_the_pr_after_submit', () => {
+  it('should_show_delivered_by_after_submit_and_leave_the_pr_to_its_own_block', () => {
     const lastWorker: LastWorker = { ...WORKER, claimedAt: ago(90), submittedAt: ago(5), pr: { url: 'https://github.com/o/r/pull/9', number: 9 } };
     renderPanel({ ...TASK, worker: null, lastWorker, prUrl: lastWorker.pr!.url });
     expect(screen.getByRole('region', { name: 'Delivered by' })).toBeInTheDocument();
     expect(screen.getByTestId('worker-chip')).toHaveAttribute('data-state', 'authorship');
-    expect(screen.getByTestId('worker-pr')).toHaveAttribute('href', 'https://github.com/o/r/pull/9');
+    expect(screen.queryByTestId('worker-pr')).toBeNull();
     expect(screen.queryByTestId('worker-release')).toBeNull();
   });
 

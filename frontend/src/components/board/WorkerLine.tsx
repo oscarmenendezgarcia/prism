@@ -3,11 +3,12 @@
  * harness, «Codex · Pam» and how long ago it gave a sign; under it, its last note in one line, or
  * when it was last seen if it went quiet.
  * Whom the issue waits for, and for what, is WaitNote's.
- * After it delivers: who did, in grey, and the pull request. The state is also in words, never in
- * the colour alone.
+ * After it delivers: who did, in grey, and the pull request, with how it is going. The state is also
+ * in words, never in the colour alone.
  */
 
 import type { Task, WorkerIdentity } from '@/types';
+import { PullRequestPill } from '@/components/board/PullRequestPill';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
@@ -25,7 +26,13 @@ function AgentName({ who, quiet = false }: { who: WorkerIdentity; quiet?: boolea
   );
 }
 
-export function WorkerLine({ task }: { task: Task }) {
+interface WorkerLineProps {
+  task: Task;
+  /** Not where the pull request has a block of its own. */
+  withPullRequest?: boolean;
+}
+
+export function WorkerLine({ task, withPullRequest = true }: WorkerLineProps) {
   const { worker, lastWorker } = task;
   const now = useNow(60_000, Boolean(worker));
 
@@ -61,6 +68,7 @@ export function WorkerLine({ task }: { task: Task }) {
 
   if (lastWorker) {
     const prUrl = task.prUrl ?? lastWorker.pr?.url;
+    const prName = lastWorker.pr?.number ? `PR #${lastWorker.pr.number}` : 'Pull request';
     return (
       <div
         className="flex items-center gap-[7px] min-w-0"
@@ -76,17 +84,22 @@ export function WorkerLine({ task }: { task: Task }) {
           <AgentName who={lastWorker} quiet />
           <span className="sr-only">{`${lastWorker.harnessLabel} · ${lastWorker.member.name}, Delivered`}</span>
         </span>
-        {prUrl && (
+        {withPullRequest && prUrl && (
           <a
             href={prUrl}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="worker-pr"
             onClick={(e) => e.stopPropagation()}
-            className="group/pr ml-auto inline-flex items-center gap-0.5 flex-shrink-0 text-[12.5px] font-bold text-on-primary-container whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+            title={prName}
+            className="group/pr ml-auto max-sm:touch-hit inline-flex items-center gap-0.5 flex-shrink-0 text-[12.5px] font-bold text-on-primary-container whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
           >
-            <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">call_merge</span>
-            <span className="group-hover/pr:underline underline-offset-2">{lastWorker.pr?.number ? `PR #${lastWorker.pr.number}` : 'Pull request'}</span>
+            {task.pullRequest ? <><span className="sr-only">{prName}: </span><PullRequestPill pullRequest={task.pullRequest} /></> : (
+              <>
+                <span className="material-symbols-outlined text-[15px] leading-none" aria-hidden="true">call_merge</span>
+                <span className="group-hover/pr:underline underline-offset-2">{prName}</span>
+              </>
+            )}
           </a>
         )}
       </div>
