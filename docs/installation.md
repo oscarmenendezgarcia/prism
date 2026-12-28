@@ -197,6 +197,7 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 | `ALLOWED_HOSTS` | none | Extra `Host` names allowed on loopback, for a reverse proxy |
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
 | `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
+| `PRISM_WEBHOOK_HOSTS` | none | Hosts of this machine or its network that Prism may call when an agent has its answer, with their port, comma-separated: `127.0.0.1:8644,agents.lan`. Any member can then have Prism call them, over http too. Without it, only public `https` addresses ([webhooks](endpoints.md#agent-webhooks)) |
 | `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
 | `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents, videos and audio of a space may take, in MB |
 | `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |

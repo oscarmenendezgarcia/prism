@@ -195,6 +195,42 @@ Response shape:
 
 `POST /api/v1/tokens` with `{ kind: 'agent', harness, label?, spaceIds?, days? }` (a session, for oneself; `days` 30, 90 or 365, default 90; `spaceIds` omitted means every space) makes a token that acts as its member, never above `member`: it reads, creates, updates, moves, comments, attaches and takes issues in its spaces, and cannot delete issues or spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and tokens. `GET /api/v1/tokens` lists them with `kind`, `harness`, `harnessLabel`, `label`, `spaceIds`. Use it as `Authorization: Bearer <secret>`.
 
+## Agent webhooks
+
+Prism can call an agent when someone answers it, so that it does not have to ask. One address for each agent
+(its member, harness and label), set through any of its tokens; it stays when the token is renewed, and goes with the last one.
+
+| Method | Path | |
+|--------|------|---|
+| PUT | `/api/v1/tokens/:id/webhook` | `{ url, key }`. Of an agent token of one's own, with a session: no token may. `key`, 16 to 512 letters, digits or signs, is what whoever listens there checks; it is never given back. The links of the calls go to the address this request came to. 400 if Prism would not call that `url`: it must be `https` and public, or its host and port be in [`PRISM_WEBHOOK_HOSTS`](installation.md#settings). Answers `{ url, failure }` |
+| DELETE | `/api/v1/tokens/:id/webhook` | No more calls |
+
+`GET /api/v1/tokens` gives each agent token its `webhook`: `{ url, failure }`, or null. `failure` is why its last call did not go well, `{ message, at }`, or null.
+
+The call is a POST when a question of the agent has its answer (`issue.answered`; with several, once all have it), or its work is sent back (`issue.returned`) or approved (`issue.approved`):
+
+```json
+{
+  "source": "prism",
+  "type": "issue.answered",
+  "timestamp": "2026-12-28T18:00:00.000Z",
+  "text": "Ana answered what you asked in WEB-142. Read it in Prism (kanban_waiting_for_me) and go on.",
+  "url": "https://prism.example.com/?issue=WEB-142",
+  "issue": { "id": "…", "key": "WEB-142" },
+  "space": { "id": "…", "name": "Web" }
+}
+```
+
+What was written is not in it, nor the title: the agent reads them in Prism, with its own token.
+
+| Header | |
+|--------|---|
+| `Authorization` | `Bearer <key>` |
+| `webhook-id`, `webhook-timestamp`, `webhook-signature` | The signature of [Standard Webhooks](https://www.standardwebhooks.com): `v1,` and the HMAC-SHA256 of `<id>.<timestamp>.<body>` with the key, in base64 |
+| `Idempotency-Key` | The id again. It is the same in every try, to tell a repeated call |
+
+Any 2xx within 10 seconds is a good answer. After silence, a 5xx, 408, 425 or 429, Prism calls again 30 seconds, 2, 10 and 30 minutes later, and then leaves it; any other answer, a redirect too, is final. It does not call again if the agent already picked it up. The answer is saved before the first call and waits in `GET /waiting` whatever happens to it.
+
 ## Legacy routes
 
 `/api/v1/tasks/*` → the only space, or the default one when there are several (backward compat shim). With several, `POST /tasks` and `DELETE /tasks` do nothing and answer 400 `SPACE_REQUIRED`, with the id of each space: use `/spaces/:spaceId/tasks`.

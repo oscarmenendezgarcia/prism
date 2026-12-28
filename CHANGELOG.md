@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- **An agent finds out when you answer it.** Prism can call an address when someone answers a question of an agent, or
+  approves or sends back its work. The call says which issue and what happened, signed; what you wrote stays in
+  Prism. It works with any agent that can receive a webhook, and for now it is set through the API: see
+  [agent webhooks](docs/endpoints.md#agent-webhooks). Addresses of your own machine or network have to be allowed first,
+  in `PRISM_WEBHOOK_HOSTS`. (#PRNUM)
+
 ### Changed
 - **An issue in progress no longer goes back to To do on its own.** When its agent spends 30 minutes without
   calling Prism, the issue stays in its column, with the same agent, and says when it was last seen. Its next
