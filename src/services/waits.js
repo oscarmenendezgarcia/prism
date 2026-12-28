@@ -25,7 +25,8 @@
  * question, and only the history keeps it.
  *
  * An agent may ask several things, each of someone else, before the first is answered. They are in
- * task_questions, and the wait is a question while any has no answer: it shows the one that has waited
+ * task_questions, each with the answers its agent proposes, if any, for whoever answers to pick one or
+ * write another. The wait is a question while any has no answer: it shows the one that has waited
  * longest. Once all have theirs, the wait is answered and the agent is told, of all of them at once.
  *
  * A question, its answer and a wait for a process last as long as the claim of the agent that asked (claims.js).
@@ -96,6 +97,7 @@ function addWaitsSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_task_questions_task ON task_questions(task_id);
   `);
   addColumns(db, 'task_waits', { member_harness: 'TEXT', member_label: 'TEXT', from_harness: 'TEXT', from_label: 'TEXT', question_id: 'TEXT' });
+  addColumns(db, 'task_questions', { options: 'TEXT' });
   db.exec(`
     DELETE FROM task_waits WHERE kind IN ('question', 'answered')
       AND task_id NOT IN (SELECT task_id FROM task_claims WHERE state = 'blocked');
@@ -173,7 +175,7 @@ const WAIT_COLUMNS = `tw.kind AS w_kind, ${sideColumns('member')}, ${IS_FOR_AN_A
   ${sideColumns('from')}, tw.text AS w_text, tw.created_at AS w_created_at,
   tw.question_id AS w_question_id, (SELECT text FROM comments WHERE id = tw.question_id) AS w_question,
   (SELECT json_group_array(json(asked)) FROM (
-    SELECT json_object('id', q.id, 'memberId', q.member_id, 'memberName', q.member_name, 'text', c.text, 'since', c.created_at,
+    SELECT json_object('id', q.id, 'memberId', q.member_id, 'memberName', q.member_name, 'text', c.text, 'since', c.created_at, 'options', json(q.options),
       'answer', a.text, 'answeredBy', a.author) AS asked
     FROM task_questions q JOIN comments c ON c.id = q.id LEFT JOIN comments a ON a.id = q.answer_id
     WHERE q.task_id = tw.task_id ORDER BY c.rowid)) AS w_questions`;
@@ -218,9 +220,10 @@ function turnOf(row) {
   return Date.parse(row.w_created_at) + leaseMs() > Date.now() ? 'expected' : 'late';
 }
 
-/** What an agent asked, for the wait of an issue: of whom, and its answer once it has one. */
-const questionOf = ({ id, memberId, memberName, text, since, answer, answeredBy }) => ({
-  id, member: memberId ? asSide({ id: memberId, name: memberName }) : null, text, since, answer: answer ? { text: answer, by: answeredBy } : null,
+/** What an agent asked, for the wait of an issue: of whom, the answers it proposes, if any, and its answer once it has one. */
+const questionOf = ({ id, memberId, memberName, text, since, options, answer, answeredBy }) => ({
+  id, member: memberId ? asSide({ id: memberId, name: memberName }) : null, text, since, ...(options && { options }),
+  answer: answer ? { text: answer, by: answeredBy } : null,
 });
 
 /** @returns {object|null} What an issue says of its wait. */
@@ -245,8 +248,8 @@ function waitOf(row) {
 
 /** Of a wait with several questions, only one of them. */
 function waitForOne({ questions, ...wait }, questionId) {
-  const { member, text, since } = questions.find(({ id }) => id === questionId);
-  return { ...wait, member, text, since, questionId };
+  const { member, text, since, options } = questions.find(({ id }) => id === questionId);
+  return { ...wait, member, text, since, questionId, ...(options && { options }) };
 }
 
 /**
@@ -267,8 +270,8 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     sentBackToAnother: db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = @taskId AND ${SENT_BACK_TO_ANOTHER}`),
     openQuestions: db.prepare(`SELECT q.id, q.member_id AS memberId, q.member_name AS memberName, c.text, c.created_at AS since
       FROM task_questions q JOIN comments c ON c.id = q.id WHERE q.task_id = ? AND q.answer_id IS NULL ORDER BY c.rowid`),
-    ask: db.prepare('INSERT INTO task_questions (id, task_id, member_id, member_name) VALUES (?, ?, ?, ?)'),
-    askSomeoneElse: db.prepare('UPDATE task_questions SET member_id = ?, member_name = ? WHERE id = ?'),
+    ask: db.prepare('INSERT INTO task_questions (id, task_id, member_id, member_name, options) VALUES (@id, @taskId, @memberId, @memberName, @options)'),
+    askAgain: db.prepare('UPDATE task_questions SET member_id = @memberId, member_name = @memberName, options = @options WHERE id = @id'),
     answerQuestion: db.prepare('UPDATE task_questions SET answer_id = ? WHERE id = ?'),
     closeQuestion: db.prepare('UPDATE comments SET resolved = 1 WHERE id = ?'),
     closeQuestions: db.prepare('UPDATE comments SET resolved = 1 WHERE id IN (SELECT id FROM task_questions WHERE task_id = ?)'),
@@ -322,15 +325,16 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 
   /**
    * An agent asks something, besides what it asked before. The same words again are the same
-   * question, for whom it names now.
+   * question, for whom it names now and with the answers it proposes now.
    *
    * @param {{ id: string, name: string, worker: object }} who
-   * @param {{ text: string, member: { id: string, name: string }|null }} question - No member, any person.
+   * @param {{ text: string, member: { id: string, name: string }|null, options?: string[] }} question - No member, any person.
    */
-  function ask(spaceId, taskId, who, { text, member }) {
+  function ask(spaceId, taskId, who, { text, member, options }) {
     const asked = openQuestions(taskId).find((question) => question.text === text)?.id;
-    if (asked) stmts.askSomeoneElse.run(member?.id ?? null, member?.name ?? null, asked);
-    else stmts.ask.run(comment(spaceId, taskId, who, text, { type: 'question' }), taskId, member?.id ?? null, member?.name ?? null);
+    const question = { memberId: member?.id ?? null, memberName: member?.name ?? null, options: options?.length ? JSON.stringify(options) : null };
+    if (asked) stmts.askAgain.run({ ...question, id: asked });
+    else stmts.ask.run({ ...question, id: comment(spaceId, taskId, who, text, { type: 'question' }), taskId });
     waitForAnswer(taskId, asSide(who, who.worker));
   }
 
