@@ -22,6 +22,7 @@ const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { isQuiet } = require('../utils/lease');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
+const { createWebhooks, addWebhooksSchema } = require('./webhooks');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { COVER_COLUMNS, COVER_JOIN, coverOf } = require('./artifactPictures');
 const { CARD_WAVE_COLUMNS, CARD_WAVE_JOIN, cardWaveOf } = require('./artifactWaves');
@@ -570,12 +571,13 @@ function createStore(dataDir, { github = null } = {}) {
   db.exec(API_TOKENS_SQL);
   addAgentSchema(db);
   addWaitsSchema(db);
+  addWebhooksSchema(db);
   addArtifactSchema(db);
   addCommandBarSchema(db);
   addPullRequestSchema(db);
   // Last, so that what has it is whole. A database of a newer version keeps its own.
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
-  const accounts = createAccounts(db, { onKeysDeleted: () => claims.endKeylessClaims() });
+  const accounts = createAccounts(db, { onKeysDeleted: () => { claims.endKeylessClaims(); webhooks.dropKeyless(); } });
 
   console.log(`[store] open — WAL mode confirmed, schema ready (${dbPath})`);
 
@@ -2187,11 +2189,13 @@ function createStore(dataDir, { github = null } = {}) {
   }
 
   function close() {
+    webhooks.stop();
     db.close();
   }
 
   const artifacts = createArtifacts({ db, getTask, recordHistory });
-  const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory });
+  const webhooks = createWebhooks({ db });
+  const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory, tell: webhooks.tell });
   const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits });
   const pullRequests = createIssuePullRequests({ db, github });
 
@@ -2273,6 +2277,7 @@ function createStore(dataDir, { github = null } = {}) {
     approvalProblem: waits.approvalProblem,
     sentBackProblem: waits.sentBackProblem,
     listWaitingFor: waits.listFor,
+    webhooks,
     // People
     accounts,
     assignees,

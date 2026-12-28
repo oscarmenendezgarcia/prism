@@ -84,6 +84,7 @@ function openBoard({ dataDir, access, options }) {
   // Step 1: Open SQLite store (creates schema on first run).
   const store = createStore(dataDir, { github: options.github });
   store.artifacts.dropUnfinished();
+  store.webhooks.start();
 
   // Step 2: Create SpaceManager bound to the store and ensure default space.
   const spaceManager = createSpaceManager(store);

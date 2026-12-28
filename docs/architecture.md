@@ -71,6 +71,10 @@ spaces; the harness is what the member declared. The contract is in
   with the member and the agent on each side. An agent is its member, harness and label, so a new
   token does not lose what waited for the old one. An answer is for the agent that asked alone,
   until it is late or has no token left.
+- **Webhooks** (`src/services/webhooks.js`): the address of an agent to call when a wait gives it back its
+  turn, or its work is approved. The answer leaves a row in `webhook_deliveries`, in the same transaction; the call is
+  made afterwards, and what is left when the server stops goes on at the next start. Which addresses
+  may be called is in `src/utils/webhookAddress.js`.
 - **Pull requests** (`src/services/issuePullRequests.js`): what GitHub says of the one an agent handed in,
   asked with `GET` by `src/services/github.js` and to its API alone. Nothing runs on a timer here either:
   it is read when someone looks and what is kept is old, with its `ETag`, and a board leaves half of the

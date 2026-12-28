@@ -35,6 +35,9 @@
  * reviewer: handed in again, it goes to the same one (dueReviewer). So that outlives the wait, in a
  * table of its own. Prism does not know which accounts are of bots, so it is the same for any reviewer.
  *
+ * An agent that is answered, or whose work is approved or sent back, is also called if its member set
+ * where (webhooks.js): `tell`.
+ *
  * Every call that changes something answers `{ task }` or `{ error: { code, message } }`.
  */
 
@@ -249,8 +252,9 @@ function waitForOne({ questions, ...wait }, questionId) {
 /**
  * @param {object} deps - What the store has, which this adds to.
  * @param {import('better-sqlite3').Database} deps.db
+ * @param {(taskId: string, event: { kind: string, to: object, by: string, at?: string }) => void} deps.tell
  */
-function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory }) {
+function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory, tell }) {
   const stmts = {
     get:   db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = ?`),
     set:   db.prepare(`INSERT OR REPLACE INTO task_waits (task_id, kind, member_id, member_name, member_harness, member_label,
@@ -304,6 +308,7 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
       text: text ? short(text) : null, questionId, now: since,
     });
     if (kind === 'review') stmts.setDueReview.run(taskId, member.id, member.name, from.id);
+    if (kind === 'answered' || kind === 'returned') tell(taskId, { kind, to: member, by: from.name, at: since });
   }
 
   /** What an agent asked and has no answer yet, what has waited longest first. */
@@ -383,8 +388,10 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     if (category === 'done' || takenOutByPerson) stmts.clearDueReview.run(taskId);
     if (wait?.kind === 'review') {
       stmts.clear.run(taskId);
-      if (category === 'done') recordHistory(taskId, actor, 'approved', sideName(wait.from), null, actorMeta);
-      else recordHistory(taskId, actor, 'review-dropped', wait.member.name, null, actorMeta);
+      if (category === 'done') {
+        recordHistory(taskId, actor, 'approved', sideName(wait.from), null, actorMeta);
+        tell(taskId, { kind: 'approved', to: wait.from, by: actor });
+      } else recordHistory(taskId, actor, 'review-dropped', wait.member.name, null, actorMeta);
     } else if (wait?.kind === 'returned' && category !== 'todo') {
       stmts.clear.run(taskId);
     }

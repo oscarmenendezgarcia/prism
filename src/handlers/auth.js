@@ -12,6 +12,7 @@ const { sendJSON, sendError, parseBody } = require('../utils/http');
 const { ROLES, normalizeEmail } = require('../services/accounts');
 const { mayRequest, otherWritesAllowed } = require('../utils/permissions');
 const { isAgentId, isReservedName } = require('../utils/agents');
+const { addressProblem } = require('../utils/webhookAddress');
 const { harnessLabel, harnessOfAssignee, isWorkerHarness, workerHarnesses } = require('../utils/workerHarnesses');
 
 const COOKIE_PREFIX = 'prism_session';
@@ -38,6 +39,9 @@ const PUBLIC_ROUTES = [
 ];
 
 const TOKEN_ROUTE = /^\/api\/v1\/tokens\/([^/]+)$/;
+const WEBHOOK_ROUTE = /^\/api\/v1\/tokens\/([^/]+)\/webhook$/;
+/** What fits in a header, and is too long to guess. */
+const WEBHOOK_KEY = /^[\x21-\x7e]{16,512}$/;
 const TOKEN_DAYS = [30, 90, 365];
 const AGENT_TOKEN_DAYS = 90;
 const CLAIM_ROUTE = /^\/api\/v1\/users\/([^/]+)\/claim-assignee$/;
@@ -61,9 +65,11 @@ function sessionToken(req) {
   return null;
 }
 
+/** Whether the browser came over https, to this server or to the proxy before it. */
+const isHttps = (req) => req.socket.encrypted || String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https';
+
 function setSessionCookie(req, res, token) {
-  const proto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim();
-  const secure = req.socket.encrypted || proto === 'https' ? '; Secure' : '';
+  const secure = isHttps(req) ? '; Secure' : '';
   // Lax rather than Strict, or arriving from a link in another app would look signed out.
   // Cross-site writes are stopped by the Origin check.
   res.setHeader('Set-Cookie', `${cookieName(req)}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${COOKIE_MAX_AGE}${secure}`);
@@ -388,6 +394,31 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     sendJSON(res, 201, accounts.createApiToken({ userId: req.user.id, name, access: body.access, days: body.days }));
   }
 
+  /** The agent tokens say where their agent is called, if anywhere. */
+  const withWebhook = (userId, token) => (token.kind === 'agent' ? { ...token, webhook: store.webhooks.of(userId, token) } : token);
+
+  /**
+   * PUT { url, key }, DELETE — where Prism calls the agent of a token when someone answers it
+   * (services/webhooks.js). The links it gets go to the address this request came to.
+   */
+  async function handleWebhook(req, res, tokenId) {
+    const token = accounts.listApiTokens(req.user.id).find((t) => t.id === tokenId && t.kind === 'agent');
+    if (!token) return sendError(res, 404, 'NOT_FOUND', 'You have no such agent token.');
+    if (req.method === 'DELETE') {
+      if (!store.webhooks.drop(req.user.id, token)) return sendError(res, 404, 'NOT_FOUND', 'That agent has no webhook.');
+      return sendJSON(res, 200, { deleted: true });
+    }
+    const body = await readBody(req, res);
+    if (!body) return;
+    if (typeof body.key !== 'string' || !WEBHOOK_KEY.test(body.key)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'key must have 16 to 512 letters, digits or signs, without spaces: the one whoever listens there checks.');
+    }
+    const problem = typeof body.url === 'string' ? await addressProblem(body.url) : 'url is required.';
+    if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
+    store.webhooks.set(req.user.id, token, { url: body.url, key: body.key, prismUrl: `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}` });
+    sendJSON(res, 200, store.webhooks.of(req.user.id, token));
+  }
+
   async function handleUpdateUser(req, res, userId) {
     const body = await readBody(req, res);
     if (!body) return;
@@ -445,7 +476,7 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     if (urlPath === '/api/v1/invites' && method === 'POST') { await handleCreateInvite(req, res); return true; }
 
     if (urlPath === '/api/v1/tokens' && method === 'GET') {
-      sendJSON(res, 200, accounts.listApiTokens(req.user.id));
+      sendJSON(res, 200, accounts.listApiTokens(req.user.id).map((token) => withWebhook(req.user.id, token)));
       return true;
     }
     if (urlPath === '/api/v1/tokens' && method === 'POST') { await handleCreateToken(req, res); return true; }
@@ -455,6 +486,9 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       else sendError(res, 404, 'NOT_FOUND', 'You have no such token.');
       return true;
     }
+
+    const webhook = WEBHOOK_ROUTE.exec(urlPath);
+    if (webhook && ['PUT', 'DELETE'].includes(method)) { await handleWebhook(req, res, webhook[1]); return true; }
 
     if (urlPath === '/api/v1/assignees/unlinked' && method === 'GET') {
       if (requireAdmin(req, res)) sendJSON(res, 200, unlinkedAssignees());

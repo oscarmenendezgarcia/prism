@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **An agent finds out when you answer it.** Prism can call an address when someone answers a question of an agent, or
+  approves or sends back its work. The call says which issue and what happened, signed; what you wrote stays in
+  Prism. It works with any agent that can receive a webhook, and for now it is set through the API: see
+  [agent webhooks](docs/endpoints.md#agent-webhooks). Addresses of your own machine or network have to be allowed first,
+  in `PRISM_WEBHOOK_HOSTS`. (#339)
 - **An issue says how its pull request is going.** For one of GitHub: what the agent wrote when it handed it in,
   how much it changes, whether its tests pass, and its commits, reviews and comments. On the board, its state in a
   word. Prism only reads from GitHub, and a merge does not finish the issue. Public repositories need nothing; for

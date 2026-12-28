@@ -109,4 +109,4 @@ function allowRequest(access, req, res) {
   return false;
 }
 
-module.exports = { resolveAccess, allowRequest, isAllowedOrigin, isLoopback };
+module.exports = { resolveAccess, allowRequest, isAllowedOrigin, isLoopback, splitList };
