@@ -22,6 +22,8 @@ const RULES = [
   ['POST',           /^\/api\/v1\/spaces\/[^/]+\/filters$/, 'viewer'],
   ['PUT DELETE',     /^\/api\/v1\/spaces\/[^/]+\/filters\/[^/]+$/, 'viewer'],
   ['DELETE',         /^\/api\/v1\/tokens\/[^/]+$/, 'viewer'],
+  // Where to call an agent of theirs. Only signed in: no token gets to this (ACCOUNT_ROUTES).
+  ['PUT DELETE',     /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'member'],
   ['GET',            /^\/api\/v1\/runs\/[^/]+\/(diff|log)$/, 'member'],
   // What people corrected of agents, across every space.
   ['GET',            /^\/api\/v1\/history\/corrections$/, 'admin'],
