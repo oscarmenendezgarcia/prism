@@ -204,7 +204,8 @@ function issueConditions(filters = {}, spaceKey = null) {
       Object.assign(params, agentParams(filters.claimableBy));
       conditions.push(`NOT ${SENT_BACK_TO_ANOTHER}`);
     }
-    // One in progress whose agent went quiet may be taken too, but is not offered: it often comes back.
+    // One to do is offered too if its agent moved it back there and went quiet. One in progress is not,
+    // although it may be taken: its agent often comes back.
     params.fNow = new Date().toISOString();
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
       AND (tc.task_id IS NULL OR (tc.state != 'blocked' AND tc.expires_at <= @fNow))
