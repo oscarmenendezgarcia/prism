@@ -257,11 +257,14 @@ rm -rf ~/.local/share/prism      # the data, if it is in the default place
 
 ### `libatomic.so.1: cannot open shared object file`
 
-Recent versions of Node.js need that library, and a minimal Linux may not have it. On Debian and Ubuntu:
+Recent versions of Node.js need that library, and a minimal Linux may not have it. `install.sh` stops there and
+says so. Install it, and run it again:
 
-```bash
-sudo apt install libatomic1
-```
+| OS | Fix |
+|----|-----|
+| Debian, Ubuntu | `sudo apt install libatomic1` |
+| Fedora, RHEL | `sudo dnf install libatomic` |
+| openSUSE | `sudo zypper install libatomic1` |
 
 ### `prism: command not found`
 
