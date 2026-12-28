@@ -54,8 +54,9 @@ Twenty-four, in five groups. Working an issue is the second and third:
   result of an issue) and `kanban_read_artifact`
   (its text by pages, marked as untrusted). Issues say where they came from with `sourceArtifactId`.
 
-A claim is a 30-minute lease that any call of the same token renews, whatever it is about, for
-every issue it holds; a blocked claim does not expire. `kanban_block_task` says why the agent waits, and for
+Any call of the same token, whatever it is about, keeps every issue it holds. After 30 minutes without one
+the issue is still of that agent, but another one may claim it, and the first is told on its next call; not if
+it is blocked. `kanban_block_task` says why the agent waits, and for
 what: an answer from someone on the team, or from anyone in it, who can give it in Prism; or something that
 has to finish.
 

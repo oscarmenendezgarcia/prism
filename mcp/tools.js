@@ -335,7 +335,8 @@ export const tools = {
     description:
       'Take an issue to work on it: step 1 of the loop find (kanban_find_issues with claimable=true) -> claim -> report progress -> submit. ' +
       'Needs an agent token (PRISM_TOKEN or PRISM_TOKEN_FILE). Moves the issue to In progress and assigns it to the member whose token you use. ' +
-      'The claim is a lease of 30 minutes that any call of yours renews, on this issue or not, for every issue you hold: if you go quiet longer, the issue is free again. ' +
+      'Any call of yours to Prism, on this issue or not, keeps every issue you hold. After 30 minutes without one the issue is still yours, but quiet, and another agent may take it: Prism tells you then, and you stop. ' +
+      'So you can also take one whose `worker.state` is quiet, if it is needed: `worker.takenFrom` in the answer says who had it and on which branch. Read its comments and go on from there. ' +
       'Fails with CLAIMED if another agent has it (the error says who), and with NOT_CLAIMABLE if it is done, in review, sent back to another agent, waits for open issues, or does not allow agents. ' +
       'Claiming again what you hold just renews it.',
     params: {
@@ -359,7 +360,7 @@ export const tools = {
       'Say that you have to stop and wait, and what for. When a person or bot has to answer, give their name in `waitsFor`: they find your question in kanban_waiting_for_me, and you find the answer in yours. Prism does not notify anyone: ask a person in your own harness too. ' +
       'With several things to ask, block once for each: every question stays until it is answered, and you find the answers together once you have them all. ' +
       'Only when nobody has to answer and something has to finish, such as tests, a build or a download, give `waitsFor: "process"`: nobody is asked. ' +
-      'While blocked, the claim does not expire. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
+      'While blocked, nobody else can take the issue. Your next kanban_report_progress puts you back to work. Only for an issue you hold.',
     params: {
       id:     workIdSchema,
       spaceId: spaceIdSchema,
@@ -382,7 +383,7 @@ export const tools = {
   },
   kanban_waiting_for_me: {
     description:
-      'What waits for you, in every space: work to review, questions to answer, answers to your questions and work sent back to you. Each says what to do in `next`. Call it when you start a session, and when you are asked whether something is pending.',
+      'What waits for you, in every space: work to review, questions to answer, answers to your questions, work sent back to you, and issues another agent took while you were quiet. Each says what to do in `next`. Call it when you start a session, and when you are asked whether something is pending.',
     params: {},
   },
   kanban_answer_task: {

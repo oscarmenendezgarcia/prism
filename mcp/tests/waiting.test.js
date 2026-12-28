@@ -208,6 +208,32 @@ describe('two bots', () => {
     await new Promise((resolve) => older.close(resolve));
   });
 
+  it('an issue another agent took while its own was quiet: the first call of that one says so, whatever it is about', async () => {
+    const iris = await session('Iris');
+    const hefesto = await session('Hefesto');
+    const { data: { key: id } } = await iris('kanban_create_task', { title: 'Left halfway', type: 'chore', spaceId });
+    process.env.PRISM_CLAIM_LEASE_MS = '50';
+    try {
+      await iris('kanban_claim_task', { id, spaceId, branch: 'fix/halfway' });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+      delete process.env.PRISM_CLAIM_LEASE_MS;
+    }
+    const taken = (await hefesto('kanban_claim_task', { id, spaceId })).data;
+    assert.deepEqual([taken.worker.member.name, taken.worker.takenFrom.member.name, taken.worker.takenFrom.branch], ['Hefesto', 'Iris', 'fix/halfway']);
+
+    const { also } = await iris('kanban_list_spaces');
+    assert.equal(also.length, 1);
+    assert.match(also[0], new RegExp(`^${id}: Hermes · Hefesto took this issue .*not yours any more. Stop working on it`));
+    assert.deepEqual((await iris('kanban_list_spaces')).also, [], 'once');
+    const { waiting: [lost] } = (await iris('kanban_waiting_for_me')).data;
+    assert.deepEqual([lost.key, lost.kind, lost.from], [id, 'lost', 'Hefesto']);
+    assert.match(lost.next, /stop working on it/);
+    assert.match((await iris('kanban_report_progress', { id, spaceId, text: 'Going on' })).error, /CLAIMED.*not yours any more/);
+    await hefesto('kanban_release_task', { id, spaceId });
+    assert.equal((await iris('kanban_waiting_for_me')).data.total, 0);
+  });
+
   it('a process: nobody is asked, and the next progress note goes on', async () => {
     const iris = await session('Iris');
     const { data: { key: id } } = await iris('kanban_create_task', { title: 'Long tests', type: 'chore', spaceId });
