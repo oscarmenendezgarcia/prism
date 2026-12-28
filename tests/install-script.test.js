@@ -187,6 +187,64 @@ describe('install.sh — arg forwarding', () => {
   });
 });
 
+describe('install.sh — a Node.js that does not start', () => {
+  const NO_LIBATOMIC = 'node: error while loading shared libraries: libatomic.so.1: cannot open shared object file: No such file or directory';
+
+  /** Runs install.sh where nvm is there and the node it brings fails, with only these commands in the system. */
+  function install({ nodeSays = NO_LIBATOMIC, commands = {}, uid = 1000, nodeOnPath = false }) {
+    const home = mktmp();
+    try {
+      const bin = path.join(home, 'bin');
+      const nvmBin = path.join(home, '.nvm', 'bin');
+      const command = (dir, name, body) => fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      fs.mkdirSync(bin);
+      fs.mkdirSync(nvmBin, { recursive: true });
+      for (const name of ['sed', 'cut']) fs.symlinkSync(sh(`command -v ${name}`).stdout.trim(), path.join(bin, name));
+      command(bin, 'id', `echo ${uid}`);
+      for (const [name, body] of Object.entries(commands)) command(bin, name, body);
+      command(nvmBin, 'node', `echo "${nodeSays}" >&2; exit 127`);
+      command(nvmBin, 'npm', 'echo "npm was called"');
+      // As the real one, it asks for the version when it is loaded with a node in the PATH.
+      fs.writeFileSync(path.join(home, '.nvm', 'nvm.sh'), `
+if command -v node > /dev/null; then NVM_CURRENT="$(node --version 2>/dev/null)"; fi
+nvm() { PATH="${nvmBin}:$PATH"; }
+`);
+      const PATH = nodeOnPath ? `${nvmBin}:${bin}` : bin;
+      return spawnSync('/bin/sh', [INSTALL_SH], { encoding: 'utf8', env: { HOME: home, PATH } });
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+
+  function assertStops(r, says) {
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, says);
+    assert.doesNotMatch(r.stdout, /installed\.|npm was called/, 'nothing goes on after it');
+  }
+
+  for (const [manager, order] of [['apt-get', 'apt install libatomic1'], ['dnf', 'dnf install libatomic'], ['zypper', 'zypper install libatomic1']]) {
+    test(`without libatomic, and with ${manager}: says «${order}»`, () => {
+      assertStops(install({ commands: { [manager]: '' } }), new RegExp(`libatomic\\.so\\.1\\n[^]*\\n  sudo ${order}\\n`));
+    });
+  }
+
+  test('as root, the order has no sudo: a minimal system may not have it', () => {
+    assertStops(install({ commands: { 'apt-get': '' }, uid: 0 }), /\n {2}apt install libatomic1\n/);
+  });
+
+  test('without libatomic, on a system it does not know: says which library', () => {
+    assertStops(install({}), /package of your system that has libatomic\.so\.1/);
+  });
+
+  test('the second time, with that Node.js already in the PATH: says it again', () => {
+    assertStops(install({ commands: { 'apt-get': '' }, nodeOnPath: true }), /sudo apt install libatomic1/);
+  });
+
+  test('for any other reason: says what Node.js said', () => {
+    assertStops(install({ nodeSays: "node: version 'GLIBC_2.28' not found" }), /does not start:\n\n {2}node: version 'GLIBC_2\.28' not found/);
+  });
+});
+
 describe('install.sh — PATH fallback (BUG-001)', () => {
   test('TC-007: npm bin -g is removed in npm 10 and writes to stdout (not stderr)', () => {
     const r = spawnSync('npm', ['bin', '-g'], { encoding: 'utf8' });

@@ -45,7 +45,10 @@ _source_nvm() {
   NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # shellcheck source=/dev/null
   if [ -s "$NVM_DIR/nvm.sh" ]; then
+    # nvm is not written for `set -e`: with a Node.js that does not start, it would end this script without a word.
+    set +e
     . "$NVM_DIR/nvm.sh"
+    set -e
     return 0
   fi
   return 1
@@ -77,11 +80,34 @@ _need_node() {
   return 1  # node is fine
 }
 
-if _need_node; then
-  if command -v node > /dev/null 2>&1; then
-    warn "Node.js $(_node_major).x found — need >=${NODE_MIN_MAJOR}. Installing LTS via nvm..."
+# Stops here, saying why, if the Node.js that nvm installed does not start.
+_check_node_starts() {
+  node_error=$(node --version 2>&1 >/dev/null) && return 0
+  case "$node_error" in
+    *libatomic.so.1*) ;;
+    *) error "Node.js was installed, but it does not start:\n\n  $node_error\n" ;;
+  esac
+
+  as_root="sudo "
+  [ "$(id -u)" -eq 0 ] && as_root=""
+  if command -v apt-get > /dev/null 2>&1; then
+    fix="  ${as_root}apt install libatomic1"
+  elif command -v dnf > /dev/null 2>&1; then
+    fix="  ${as_root}dnf install libatomic"
+  elif command -v zypper > /dev/null 2>&1; then
+    fix="  ${as_root}zypper install libatomic1"
   else
-    info "Node.js not found. Installing LTS via nvm..."
+    fix="  Look for the package of your system that has libatomic.so.1"
+  fi
+  error "Node.js was installed, but it needs a library that this system does not have: libatomic.so.1\nInstall it, and then run this installer again:\n\n$fix\n"
+}
+
+if _need_node; then
+  major=$(_node_major)
+  if [ -n "$major" ]; then
+    warn "Node.js ${major}.x found — need >=${NODE_MIN_MAJOR}. Installing LTS via nvm..."
+  else
+    info "No working Node.js found. Installing LTS via nvm..."
   fi
 
   # Install nvm if not present
@@ -103,6 +129,7 @@ if _need_node; then
   nvm install --lts
   nvm use --lts
   nvm alias default 'lts/*'
+  _check_node_starts
 
   success "Node.js $(node --version) installed."
 else
