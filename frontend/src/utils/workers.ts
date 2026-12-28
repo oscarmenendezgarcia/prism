@@ -6,7 +6,7 @@
 import type { Task, Worker, WorkerHarnessId, WorkerIdentity } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
-/** A claim that stays this long without a sign, while the agent works, is quiet. */
+/** An agent that works and stays this long without a sign reads as when it was last seen: before Prism counts it as quiet, and others may take its issue. */
 export const STALE_AFTER_MS = 10 * 60_000;
 
 /** blocked waits for an answer; answered has it and did not go on yet; paused waits for a process. */
@@ -48,6 +48,7 @@ export function workerView(worker: Pick<Worker, 'state' | 'lastSeenAt'>, wait: T
     if (wait?.kind === 'process') return 'paused';
     return wait?.kind === 'answered' ? 'answered' : 'blocked';
   }
+  if (worker.state === 'quiet') return 'stale';
   const seen = Date.parse(worker.lastSeenAt);
   return Number.isFinite(seen) && now - seen > STALE_AFTER_MS ? 'stale' : 'working';
 }

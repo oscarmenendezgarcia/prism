@@ -30,7 +30,7 @@ describe('WorkerPanel', () => {
     expect(screen.getByText('gpt-5.3-codex')).toBeInTheDocument();
     expect(screen.getByText('pam/web-5')).toBeInTheDocument();
     expect(screen.getByText('40 min ago')).toHaveAttribute('title', expect.stringMatching(/\d{2}:\d{2}$/));
-    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Ends in 28m if the agent stays quiet');
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent('Another agent can take it in 28m if this one stays quiet');
   });
 
   it('should_ask_before_releasing_and_call_releaseClaim_on_confirm', async () => {
@@ -49,6 +49,13 @@ describe('WorkerPanel', () => {
     expect(state).toHaveTextContent('Waiting for an answer · last seen 1h ago');
     expect(state).toHaveClass('text-warning-on');
     expect(screen.getByTestId('worker-expires')).toHaveTextContent('Kept until the agent resumes');
+    expect(screen.getByTestId('worker-release')).toBeInTheDocument();
+  });
+
+  it('should_say_since_when_an_agent_is_quiet_and_that_another_can_take_the_issue', () => {
+    renderPanel({ ...TASK, worker: { ...WORKER, state: 'quiet', lastSeenAt: ago(45), expiresAt: ago(15) } });
+    expect(screen.getByTestId('worker-state')).toHaveTextContent(/^Last seen 45 min ago$/);
+    expect(screen.getByTestId('worker-expires')).toHaveTextContent(/^Another agent can take it$/);
     expect(screen.getByTestId('worker-release')).toBeInTheDocument();
   });
 

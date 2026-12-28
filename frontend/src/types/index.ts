@@ -107,14 +107,18 @@ export interface WorkerIdentity {
   label: string | null;
 }
 
-/** Who has an issue now. Null when nobody does, or when the claim went quiet for 30 minutes. */
+/** Who has an issue now. Null when nobody does. */
 export interface Worker extends WorkerIdentity {
-  /** blocked: it waits, for an answer or for a process (IssueWait). It does not expire then. */
-  state: 'working' | 'blocked';
+  /**
+   * blocked: it waits, for an answer or for a process (IssueWait). quiet: it gave no sign for 30
+   * minutes; it still has the issue, but another agent may take it.
+   */
+  state: 'working' | 'blocked' | 'quiet';
   blockReason: string | null;
   branch: string | null;
   claimedAt: string;
   lastSeenAt: string;
+  /** When it goes quiet if it gives no more signs. */
   expiresAt: string;
   /** The latest progress note of this claim, cut to 500 characters. Null until it reports one. */
   lastProgress: { text: string; at: string } | null;

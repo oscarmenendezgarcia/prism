@@ -50,10 +50,11 @@ interface HistoryLineProps {
 function ClaimLine({ entry, isYou }: HistoryLineProps) {
   const { field, oldValue, newValue, actorMeta } = entry;
   switch (field) {
-    case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}</>;
+    case 'claimed': return <>took it{oldValue && <> from {whom(oldValue)}</>}{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}{oldValue && ': not seen for too long'}</>;
     case 'progress': return <>reported{said(newValue)}</>;
     case 'blocked': return <>is blocked{oldValue && <>, waiting for {oldValue === 'process' ? 'something to finish' : whom(oldValue)}</>}{newValue && <>: {plainText(newValue)}</>}</>;
     case 'released': {
+      if (newValue === 'no-token') return <>lost the issue: its token was deleted</>;
       // A claim ends by a move of the issue, or with the reason of whoever ended it.
       const why = newValue === 'moved' ? <> by moving it</> : said(newValue);
       return !actorMeta && oldValue
