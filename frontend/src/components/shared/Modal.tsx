@@ -10,6 +10,9 @@ const openModals: HTMLElement[] = [];
 
 const ModalCloseContext = createContext<(() => void) | null>(null);
 
+/** Closes the modal it is in, as its X does. */
+export const useModalClose = () => useContext(ModalCloseContext) ?? undefined;
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -34,6 +37,8 @@ interface ModalProps {
    * typed in while its content changes below (⌘K): the field stays where it is.
    */
   atTop?: boolean;
+  /** Takes the whole of a phone, down to where its keyboard starts. */
+  fullOnPhone?: boolean;
   /**
    * Tailwind max-width class applied to the content box.
    * Defaults to 'max-w-lg'. Pass '' (empty string) to remove the constraint
@@ -46,6 +51,10 @@ interface ModalProps {
 const AT_TOP =
   'relative top-in-sight mt-3 max-h-[calc(var(--visible-height,100%)-1.5rem)] ' +
   'sm:pointer-fine:mt-[12.5dvh] sm:pointer-fine:max-h-[75dvh]';
+
+const FULL_ON_PHONE =
+  'max-sm:self-start max-sm:relative max-sm:top-in-sight max-sm:h-[var(--visible-height,100%)] ' +
+  'max-sm:mx-0 max-sm:max-w-none max-sm:rounded-none max-sm:shadow-none';
 
 export function Modal({
   open,
@@ -61,6 +70,7 @@ export function Modal({
   maxWidth = 'max-w-lg',
   instant = false,
   atTop = false,
+  fullOnPhone = false,
 }: ModalProps) {
   // As long as the exit animation (--animate-modal-out); nothing to wait for without one.
   const exitMs = instant ? 0 : duration('--duration-exit');
@@ -84,7 +94,7 @@ export function Modal({
     }
   }, [open, exitMs]);
 
-  useVisibleArea(overlayRef, open && atTop);
+  useVisibleArea(overlayRef, open && (atTop || fullOnPhone));
   useClosesOnBack(open, onClose, overlayRef);
 
   // Prevent background scroll while modal is open.
@@ -113,7 +123,11 @@ export function Modal({
   // Escape key.
   useEffect(() => {
     if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals.at(-1) === overlayRef.current) handleClose(); };
+    const handler = (e: KeyboardEvent) => {
+      // Not of a field that has its own use for it.
+      if (e.key !== 'Escape' || (e.target as HTMLElement).closest?.('[data-escape-local]')) return;
+      if (openModals.at(-1) === overlayRef.current) handleClose();
+    };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,7 +193,7 @@ export function Modal({
         onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
       >
         <div
-          className={`bg-surface rounded-modal shadow-modal w-full min-w-0 ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${boxMotion} ${className}`}
+          className={`bg-surface rounded-modal shadow-modal w-full min-w-0 ${maxWidth} mx-4 flex flex-col ${atTop ? AT_TOP : ''} ${fullOnPhone ? FULL_ON_PHONE : ''} ${boxMotion} ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

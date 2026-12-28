@@ -3,7 +3,7 @@
  */
 
 import { Button } from '@/components/shared/Button';
-import { Notifications } from '@/components/layout/Notifications';
+import { ForYouButton } from '@/components/layout/ForYouButton';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { useAppStore } from '@/stores/useAppStore';
@@ -79,7 +79,7 @@ export function Header() {
         >
           <span className={BAR_ICON} aria-hidden="true">search</span>
         </button>
-        <Notifications />
+        <ForYouButton />
         <UserMenu />
       </div>
     </header>

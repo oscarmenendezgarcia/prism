@@ -257,13 +257,30 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
   );
 }
 
+/** What an issue made: its videos and audio by their picture, and the rest as cards. */
+export function ResultList({ spaceId, results, onOpen }: { spaceId: string; results: ArtifactListItem[]; onOpen: (artifactId: string) => void }) {
+  // One that another version replaced has more to say than a picture.
+  const stills = results.flatMap((a) => (a.picture && !a.replacedBy ? [{ artifact: a, picture: a.picture }] : []));
+  const cards = results.filter((a) => !a.picture || a.replacedBy);
+  return (
+    <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
+      {stills.map(({ artifact, picture }) => (
+        <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
+      ))}
+      {cards.map((a) => (
+        <li key={a.id} className={`${CARD} w-full`}>
+          <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
+          {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
   const { busy, status, progress, setProgress, begin, end } = useBusy<'upload'>();
   const { data, failed, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { refreshOn: task.updatedAt });
   const results = data?.artifacts ?? null;
-  // One that another version replaced has more to say than a picture.
-  const stills = results?.flatMap((a) => (a.picture && !a.replacedBy ? [{ artifact: a, picture: a.picture }] : [])) ?? [];
-  const cards = results?.filter((a) => !a.picture || a.replacedBy) ?? [];
 
   const upload = async (file: File) => {
     if (!begin('upload', `Uploading ${file.name}…`)) return;
@@ -289,17 +306,7 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
       ) : results.length === 0 ? (
         <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot, a video or an audio this issue delivers shows here.</p>
       ) : (
-        <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
-          {stills.map(({ artifact, picture }) => (
-            <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
-          ))}
-          {cards.map((a) => (
-            <li key={a.id} className={`${CARD} w-full`}>
-              <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
-              {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
-            </li>
-          ))}
-        </ul>
+        <ResultList spaceId={spaceId} results={results} onOpen={onOpen} />
       )}
       {canEdit && (
         <UploadButton

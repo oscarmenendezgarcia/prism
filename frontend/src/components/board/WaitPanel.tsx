@@ -9,10 +9,12 @@ import { useId, useRef } from 'react';
 import type { IssueWait } from '@/types';
 import * as api from '@/api/client';
 import { AnswerForm } from '@/components/board/AnswerForm';
+import { AnswerOptions } from '@/components/board/AnswerOptions';
 import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { useNow } from '@/hooks/useNow';
 import { useSend } from '@/hooks/useSend';
 import { useReviewNotes } from '@/stores/useReviewNotes';
@@ -55,6 +57,7 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(panel.onChanged);
   const textId = useId();
+  const answer = (text: string) => void send(() => api.answerWait(panel.spaceId, panel.taskId, { text, questionId: wait.questionId }), 'Answered');
   return (
     <div className={`flex flex-col gap-3 ${isOneOfSeveral ? 'mt-1 pt-3.5 border-t border-current/15' : ''}`} data-testid="to-answer">
       <div className="flex flex-col gap-1">
@@ -67,16 +70,19 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
         {wait.text && <div id={textId}><MarkdownViewer content={wait.text} variant="comment" /></div>}
       </div>
       {mayAnswer(wait, me) && (
-        <AnswerForm label="Your answer" action="Answer" busy={busy} describedBy={isOneOfSeveral ? textId : undefined} onSend={(text) => void send(() => api.answerWait(panel.spaceId, panel.taskId, { text, questionId: wait.questionId }), 'Answered')}>
-          <ForSomeoneElse wait={wait} />
-        </AnswerForm>
+        <>
+          {wait.options && <AnswerOptions options={wait.options} busy={busy} onPick={answer} describedBy={textId} />}
+          <AnswerForm label={wait.options ? 'Or write another answer' : 'Your answer'} action="Answer" busy={busy} describedBy={isOneOfSeveral ? textId : undefined} onSend={answer}>
+            <ForSomeoneElse wait={wait} />
+          </AnswerForm>
+        </>
       )}
     </div>
   );
 }
 
 /** What whoever is looking wrote of its videos, as it would be sent. */
-function NotesToSend({ taskId }: { taskId: string }) {
+export function NotesToSend({ taskId }: { taskId: string }) {
   const notes = useReviewNotes(taskId);
   if (notes.length === 0) return null;
   return (
@@ -118,6 +124,9 @@ export function WaitPanel(props: WaitPanelProps) {
   const theirs = questions.filter((question) => isYours(question, me));
   const toAnswer = wait.kind === 'process' ? [wait] : [...theirs, ...questions.filter((question) => !theirs.includes(question))];
 
+  // One answered, the next takes its place under the finger.
+  const onClickCapture = useNoStrayTaps(toAnswer.map(({ questionId }) => questionId).join());
+
   // With more to answer, the next is a Tab away from here: not from the top of the issue.
   const onAnswered = () => {
     onChanged();
@@ -125,7 +134,7 @@ export function WaitPanel(props: WaitPanelProps) {
   };
 
   return (
-    <section ref={boxRef} tabIndex={-1} aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 outline-none rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
+    <section ref={boxRef} onClickCapture={onClickCapture} tabIndex={-1} aria-labelledby={leadId} data-testid="wait-panel" className={`flex flex-col gap-3 outline-none rounded-[14px] px-4 py-3.5 ${waitBoxTone(yours)}`}>
       <div className="flex flex-col gap-1">
         <p className="flex items-baseline gap-3 text-[13.5px] leading-[1.4]">
           <b id={leadId} className={`font-bold min-w-0 break-words ${waitLeadTone(yours)}`}>{waitLead(wait, me)}</b>

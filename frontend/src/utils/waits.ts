@@ -2,7 +2,7 @@
  * How it reads that an issue waits for someone, and for whom of those who may be looking.
  */
 
-import type { IssueWait, User, WaitSide } from '@/types';
+import type { IssueWait, User, WaitingIssue, WaitSide } from '@/types';
 import { plainText } from '@/utils/plainText';
 
 type Me = Pick<User, 'id' | 'role'> | null | undefined;
@@ -18,7 +18,7 @@ export function openQuestions(wait: IssueWait): IssueWait[] {
   if (wait.kind !== 'question') return [];
   const { questions, ...rest } = wait;
   if (!questions) return [wait];
-  return questions.filter((q) => !q.answer).map(({ id, member, text, since }) => ({ ...rest, member, text, since, questionId: id }));
+  return questions.filter((q) => !q.answer).map(({ id, member, text, since, options }) => ({ ...rest, member, text, since, options, questionId: id }));
 }
 
 /** Whether it waits for whoever is looking: by name, or for any person. What is for an agent of theirs waits for the agent, and for them once it is late. */
@@ -68,6 +68,19 @@ export const waitSince = (wait: IssueWait, me: Me) => toldOf(wait, me).since;
 const LATE_MS = 24 * 60 * 60_000;
 /** Whether it has waited over a day for whoever is looking, and is easy to have missed. */
 export const isLate = (wait: IssueWait, me: Me, now: number) => isYours(wait, me) && now - new Date(waitSince(wait, me)).getTime() >= LATE_MS;
+
+/** Who wants what of whoever is signed in, or which agent of theirs has something waiting. */
+export function askedBy(issue: WaitingIssue, me: Me): string {
+  switch (issue.kind) {
+    case 'review': return `${sideName(issue.from)} asks for your review`;
+    case 'question': return `${sideName(issue.from)} asks`;
+    default: {
+      const agent = issue.member?.agent;
+      if (!agent) return waitLead(issue, me);
+      return agent.turn === 'gone' ? `${agent.name} has no agent token left` : `${agent.name} has not picked it up`;
+    }
+  }
+}
 
 /** The start of what it says, for where it is not read whole. */
 export const waitPreview = (wait: IssueWait, me: Me) => plainText(toldOf(wait, me).text ?? '');

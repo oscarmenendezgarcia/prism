@@ -12,6 +12,12 @@
   how much it changes, whether its tests pass, and its commits, reviews and comments. On the board, its state in a
   word. Prism only reads from GitHub, and a merge does not finish the issue. Public repositories need nothing; for
   private ones, `PRISM_GITHUB_TOKEN`, a key that can only read. (#338)
+- **What waits for you, one at a time.** The bell opens **For you**: one question or one review, from any space,
+  with who asks and since when. Answer it there and the next one comes; or leave it for later, and go back to it.
+  Work can be opened, approved or sent back from there, and approving it without having opened it asks first. What
+  you write is kept until it is sent. It takes the place of the list of notifications. (PB-116)
+- **An agent can propose the answers to its question**, up to six, and you pick one with a tap or write another:
+  `options` in `kanban_block_task`, and in `POST …/tasks/:id/block`. (PB-116)
 
 ### Changed
 - **An issue in progress no longer goes back to To do on its own.** When its agent spends 30 minutes without
