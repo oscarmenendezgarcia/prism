@@ -192,6 +192,73 @@ export interface LastWorker extends WorkerIdentity {
   pr?: { url: string; number?: number };
 }
 
+/** How a pull request is going, as its card says it. */
+export interface PullRequestState {
+  /** open: nothing is known of its tests, or it has none. */
+  status: 'open' | 'draft' | 'running' | 'failing' | 'changes' | 'ready' | 'merged' | 'closed';
+  /** How many of its tests failed. */
+  failing: number;
+  /** How many files it changes. */
+  files: number;
+}
+
+export interface PullRequestCheck {
+  name: string;
+  outcome: 'running' | 'passed' | 'failed' | 'cancelled';
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+/** Something that happened to a pull request. Its texts are of whoever wrote them on GitHub. */
+export interface PullRequestEvent {
+  kind: 'opened' | 'commit' | 'checks' | 'comment' | 'approved' | 'changes' | 'reviewed' | 'dismissed' | 'merged' | 'closed' | 'reopened';
+  at: string | null;
+  who?: string | null;
+  text?: string;
+  /** Of `opened`: how many commits it had by then. */
+  commits?: number;
+  /** Of `checks`: the first ones, of how many. */
+  checks?: PullRequestCheck[];
+  total?: number;
+}
+
+/** What a pull request changes of one kind of file. */
+export interface PullRequestChanges {
+  name: 'code' | 'tests' | 'docs';
+  files: number;
+  additions: number;
+  deletions: number;
+}
+
+/** Why Prism could not read a pull request the last time. */
+export interface PullRequestProblem {
+  code: 'not-found' | 'no-access' | 'key-refused' | 'limit' | 'unreachable' | 'not-github';
+  /** Of `limit`: when GitHub answers again. */
+  until?: string;
+}
+
+/** What Prism read of a pull request. */
+export interface PullRequestFacts extends PullRequestState {
+  branch: string;
+  base: string;
+  additions: number;
+  deletions: number;
+  /** Null when GitHub does not list all its files. */
+  groups: PullRequestChanges[] | null;
+  /** Null when there may be some that Prism could not read. */
+  hasChecks: boolean | null;
+  /** The last first. */
+  activity: PullRequestEvent[];
+}
+
+/** A pull request as the detail of its issue says it. Without its facts when Prism never could read it. */
+export type PullRequestDetail = {
+  url: string;
+  number: number | null;
+  readAt: string | null;
+  problem: PullRequestProblem | null;
+} & (PullRequestFacts | { status?: undefined });
+
 /** A Kanban task. */
 export interface Task {
   /** Whether agents may take it. Default true. */
@@ -201,6 +268,8 @@ export interface Task {
   waitingFor?: IssueWait;
   /** The pull request an agent handed in. */
   prUrl?: string | null;
+  /** How it is going on GitHub, when Prism read it lately. */
+  pullRequest?: PullRequestState;
   /** Id of the account that created it. */
   createdBy?: string;
   id: string;

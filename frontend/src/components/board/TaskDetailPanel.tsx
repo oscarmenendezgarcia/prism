@@ -33,6 +33,7 @@ import { Select } from '@/components/shared/Select';
 import { CommentsSection } from '@/components/board/CommentsSection';
 import { WorkerPanel } from '@/components/board/WorkerPanel';
 import { WaitPanel } from '@/components/board/WaitPanel';
+import { PullRequestPanel } from '@/components/board/PullRequestPanel';
 import { ReviewerSelect } from '@/components/board/ReviewerSelect';
 import { WorkerMark } from '@/components/shared/WorkerChip';
 import { DependsOnSection } from '@/components/board/DependsOnSection';
@@ -971,6 +972,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   onChanged={() => { refreshIssue(); panelRef.current?.focus(); }}
                 />
               )}
+
+              {issue.prUrl && <PullRequestPanel key={`pull-request-${issue.id}`} task={{ ...issue, prUrl: issue.prUrl }} spaceId={activeSpaceId} />}
 
               {/* Where it came from, above what it says */}
               <IssueSource

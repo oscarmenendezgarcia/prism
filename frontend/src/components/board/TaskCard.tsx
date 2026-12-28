@@ -20,6 +20,7 @@ import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
 import { IDLE_SIGNAL_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
 import { plainText } from '@/utils/plainText';
+import { filesText } from '@/utils/pullRequest';
 import { getGradient, getInitial } from '@/utils/avatar';
 import { agentOf, assigneeLabel } from '@/utils/agents';
 import { HarnessIcon } from '@/components/runs/HarnessIcon';
@@ -369,6 +370,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
             </span>
           ) : <span className="sr-only">Medium priority</span>}
           <span className="text-xs text-text-tertiary tabular-nums whitespace-nowrap flex-shrink-0" data-testid="issue-key">{task.key}</span>
+          {task.pullRequest && <span className="text-xs text-text-tertiary truncate min-w-0" data-testid="pull-request-files">· {filesText(task.pullRequest.files)}<span className="sr-only"> changed</span></span>}
           {firstLabel && (
             <span className="text-xs text-text-tertiary truncate min-w-0 max-w-[8rem]" data-testid="card-label" title={task.labels!.join(', ')}>
               {firstLabel}{moreLabels > 0 ? ` +${moreLabels}` : ''}
