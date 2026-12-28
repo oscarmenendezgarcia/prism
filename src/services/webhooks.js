@@ -27,6 +27,8 @@ const { keysOfAgent } = require('./accounts');
 
 const TIMEOUT_MS = 10_000;
 const RETRY_AFTER_MS = [30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000];
+/** Calls at once, to all agents. */
+const MAX_CALLS = 16;
 /** Answers that ask to try later. Any other of 3xx or 4xx would be the same again. */
 const TRY_LATER = new Set([408, 425, 429]);
 
@@ -172,6 +174,7 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
     stmts.dropStale.run();
     const now = new Date().toISOString();
     for (const delivery of stmts.due.all(now)) {
+      if (calling.size >= MAX_CALLS) break;
       const agent = JSON.stringify(agentKey(delivery.user_id, delivery));
       if (calling.has(agent)) continue;
       calling.add(agent);

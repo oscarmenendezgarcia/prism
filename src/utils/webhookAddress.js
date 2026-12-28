@@ -23,7 +23,7 @@ for (const [address, prefix] of [
   ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3],
 ]) NOT_PUBLIC.addSubnet(address, prefix, 'ipv4');
 // Of what is public in IPv6, what is reserved or carries an IPv4 address inside.
-for (const [address, prefix] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16]]) NOT_PUBLIC.addSubnet(address, prefix, 'ipv6');
+for (const [address, prefix] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) NOT_PUBLIC.addSubnet(address, prefix, 'ipv6');
 const PUBLIC_IPV6 = new net.BlockList();
 PUBLIC_IPV6.addSubnet('2000::', 3, 'ipv6');
 
@@ -37,11 +37,25 @@ const isListed = (url, env) => splitList(env.PRISM_WEBHOOK_HOSTS).some((host) =>
 
 const REFUSED = 'is not a public address. Whoever runs this Prism can allow it in PRISM_WEBHOOK_HOSTS';
 
-/** dns.lookup for a call: fails when the name leads to any address that is not public. */
+/**
+ * Where a name leads. Asked of the DNS, with a limit: dns.lookup has none, and a name that never
+ * answers would keep the threads that also check passwords.
+ */
+async function addressesOf(hostname) {
+  const resolver = new dns.promises.Resolver({ timeout: 2000, tries: 2 });
+  const [v4, v6] = await Promise.all([resolver.resolve4(hostname).catch(() => []), resolver.resolve6(hostname).catch(() => [])]);
+  return [...v4.map((address) => ({ address, family: 4 })), ...v6.map((address) => ({ address, family: 6 }))];
+}
+
+/**
+ * The lookup of a call: fails unless the name leads to public addresses alone. It does not say
+ * whether it leads elsewhere or nowhere: that would tell the names of this network.
+ */
 function publicLookup(hostname, options, callback) {
-  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return callback(err);
-    if (!addresses.every(({ address }) => isPublicIp(address))) return callback(Object.assign(new Error(`${hostname} ${REFUSED}.`), { code: 'ADDRESS_REFUSED' }));
+  addressesOf(hostname).then((addresses) => {
+    if (!addresses.length || !addresses.every(({ address }) => isPublicIp(address))) {
+      return callback(Object.assign(new Error(`${hostname} ${REFUSED}.`), { code: 'ADDRESS_REFUSED' }));
+    }
     return options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
   });
 }
@@ -80,7 +94,7 @@ async function addressProblem(address, env = process.env) {
   const { url, lookup, problem } = callable(address, env);
   if (problem || !lookup || net.isIP(url.hostname.replace(/^\[|\]$/g, ''))) return problem ?? null;
   return new Promise((resolve) => {
-    lookup(url.hostname, {}, (err) => resolve(!err ? null : err.code === 'ADDRESS_REFUSED' ? err.message : `${url.hostname} cannot be found.`));
+    lookup(url.hostname, {}, (err) => resolve(err ? err.message : null));
   });
 }
 

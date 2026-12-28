@@ -33,6 +33,12 @@ const until = async (what, ms = 3000) => {
 /** Long enough for a call that should not be made to have been. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
+/** Make the DNS say where a name leads. */
+const leads = (tt, address) => {
+  tt.mock.method(dns.promises.Resolver.prototype, 'resolve4', async () => [address()].flat());
+  tt.mock.method(dns.promises.Resolver.prototype, 'resolve6', async () => { throw new Error('ENODATA'); });
+};
+
 /** Whoever listens for the calls: keeps them, and answers what `answer` says. */
 async function receiver() {
   const got = [];
@@ -231,10 +237,10 @@ describe('who sets it, and where it may go', () => {
 
   test('a name counts by where it leads when it is called, not when it was set', async (tt) => {
     let leadsTo = '1.1.1.1';
-    tt.mock.method(dns, 'lookup', (_name, options, callback) => callback(null, [{ address: '1.1.1.1', family: 4 }, { address: leadsTo, family: 4 }].slice(leadsTo === '1.1.1.1' ? 1 : 0)));
+    leads(tt, () => leadsTo);
     assert.equal(await addressProblem('https://rebind.example/'), null);
-    leadsTo = '127.0.0.1';
-    assert.match(await addressProblem('https://rebind.example/'), /not a public address/);
+    // One that is not public is enough, and leading nowhere is said the same way.
+    for (leadsTo of ['127.0.0.1', ['1.1.1.1', '10.0.0.1'], []]) assert.match(await addressProblem('https://rebind.example/'), /^rebind.example is not a public address/);
     const { url, lookup } = callable('https://rebind.example/');
     await assert.rejects(new Promise((resolve, reject) => { lookup(url.hostname, { all: true }, (err, found) => (err ? reject(err) : resolve(found))); }), { code: 'ADDRESS_REFUSED' });
   });
@@ -326,8 +332,7 @@ describe('when nobody answers there', () => {
 
   test('nor is a name that leads to this machine by the time of the call', async (tt) => {
     let leadsTo = '1.1.1.1';
-    const { lookup } = dns;
-    tt.mock.method(dns, 'lookup', (name, options, callback) => (name === 'rebind.example' ? callback(null, [{ address: leadsTo, family: 4 }]) : lookup(name, options, callback)));
+    leads(tt, () => leadsTo);
     assert.equal((await t.bea('PUT', `/tokens/${iris.id}/webhook`, { url: `https://rebind.example:${hook.host.split(':')[1]}/`, key: KEY })).status, 200);
     leadsTo = '127.0.0.1';
     await answered();
