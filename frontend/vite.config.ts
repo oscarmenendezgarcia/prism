@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
+import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'url';
@@ -38,6 +39,11 @@ export default defineConfig({
     setupFiles: ['./src/test-setup.ts'],
     pool: 'forks',
     teardownTimeout: 5000,
+    // jsdom draws its frames from a `setInterval`. If only that one is fake, a frame still pending when the real
+    // timers come back leaves the rest of the file with none. Vitest 3 fakes these two by default.
+    fakeTimers: {
+      toFake: [...configDefaults.fakeTimers.toFake!, 'requestAnimationFrame', 'cancelAnimationFrame'],
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
