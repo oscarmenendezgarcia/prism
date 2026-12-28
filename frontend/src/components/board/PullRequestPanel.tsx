@@ -44,7 +44,7 @@ function Changes({ groups }: { groups: PullRequestChanges[] }) {
           <li key={name} className="contents">
             <span className="text-[13.5px] text-text-primary">{GROUP_NAMES[name]}</span>
             <svg className="block w-full h-2 rounded-full bg-surface-variant" aria-hidden="true">
-              <rect width={`${((additions + deletions) / largest) * 100}%`} height="100%" className="fill-text-tertiary" />
+              <rect width={`${((additions + deletions) / largest) * 100}%`} height="100%" className="fill-text-tertiary/60" />
             </svg>
             <span className="text-[13px] text-text-secondary whitespace-nowrap"><Lines additions={additions} deletions={deletions} /> · {filesText(files)}</span>
           </li>
