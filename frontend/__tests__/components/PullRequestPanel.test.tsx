@@ -37,11 +37,18 @@ beforeEach(() => { vi.clearAllMocks(); });
 describe('PullRequestPanel', () => {
   it('should_say_how_it_is_going_and_how_much_it_changes_by_kind', async () => {
     showFacts();
-    expect(await screen.findByTestId('pull-request-pill')).toHaveTextContent('Ready to review');
+    expect(await screen.findByTestId('pull-request-pill')).toHaveTextContent('Checks passed');
     expect(screen.getByRole('link', { name: '#7 on GitHub' })).toHaveAttribute('href', URL_7);
-    const [code, tests] = within(screen.getByTestId('pull-request-changes')).getAllByRole('listitem');
+    const [code, tests] = within(screen.getByRole('list', { name: 'Lines changed' })).getAllByRole('listitem');
     expect(code).toHaveTextContent('Code+55 −14 · 1 file');
     expect(tests).toHaveTextContent('Tests+125 · 1 file');
+  });
+
+  it('should_not_paint_the_lines_of_the_tests_as_tests_that_passed', async () => {
+    showFacts();
+    const list = await screen.findByTestId('pull-request-changes');
+    expect(list.querySelectorAll('rect')).toHaveLength(2);
+    expect(list.querySelector('rect[class*="success"], rect[class*="error"]')).toBeNull();
   });
 
   it('should_give_the_total_when_the_files_are_not_all_known', async () => {
@@ -128,7 +135,7 @@ describe('PullRequestPanel', () => {
       expect(await screen.findByText('What you see is from 40 min ago.')).toBeInTheDocument();
       // Not where a screen reader would say it again every minute.
       expect(screen.getByRole('status')).toHaveTextContent(/^GitHub is not answering. Prism will try again.$/);
-      expect(screen.getByTestId('pull-request-pill')).toHaveTextContent('Ready to review');
+      expect(screen.getByTestId('pull-request-pill')).toHaveTextContent('Checks passed');
     });
 
     it.each([[false, 'Nothing tests it on GitHub.'], [null, 'Prism could not read all its tests.']])('should_tell_no_tests_from_unknown_ones_%s', async (hasChecks, text) => {

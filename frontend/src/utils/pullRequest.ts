@@ -7,12 +7,12 @@ import type { Comment, LastWorker, PullRequestCheck, PullRequestProblem, PullReq
 
 const NEUTRAL = 'bg-surface-variant text-text-secondary';
 
-/** The state of each, never by its colour alone. */
+/** The state of each, never by its colour alone. Only what GitHub knows of it: whether someone reviewed the issue is said by the issue. */
 const LOOKS: Record<PullRequestState['status'], { label: string; icon: string; tone: string }> = {
   running: { label: 'Tests running', icon: 'schedule', tone: 'bg-info-container text-info-on' },
   failing: { label: 'Failing', icon: 'close', tone: 'bg-error-container text-error' },
   changes: { label: 'Changes requested', icon: 'undo', tone: 'bg-warning-container text-warning-on' },
-  ready: { label: 'Ready to review', icon: 'check', tone: 'bg-success-container text-success' },
+  ready: { label: 'Checks passed', icon: 'check', tone: 'bg-success-container text-success' },
   merged: { label: 'Merged', icon: 'call_merge', tone: 'bg-primary-container text-on-primary-container' },
   open: { label: 'Open', icon: 'adjust', tone: NEUTRAL },
   draft: { label: 'Draft', icon: 'edit', tone: NEUTRAL },

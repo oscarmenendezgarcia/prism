@@ -32,23 +32,25 @@ function Lines({ additions, deletions }: Pick<PullRequestChanges, 'additions' | 
   );
 }
 
-/** How much changes of each kind, each against the largest. */
+/** How many lines change of each kind, each against the largest. In grey: a green bar next to «Tests» reads as tests that passed. */
 function Changes({ groups }: { groups: PullRequestChanges[] }) {
   const largest = Math.max(1, ...groups.map(({ additions, deletions }) => additions + deletions));
-  const percent = (lines: number) => `${(lines / largest) * 100}%`;
+  const captionId = useId();
   return (
-    <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2" data-testid="pull-request-changes">
-      {groups.map(({ name, files, additions, deletions }) => (
-        <li key={name} className="contents">
-          <span className="text-[13.5px] text-text-primary">{GROUP_NAMES[name]}</span>
-          <svg className="block w-full h-2 rounded-full bg-surface-variant" aria-hidden="true">
-            <rect width={percent(additions)} height="100%" className="fill-success-dot" />
-            <rect x={percent(additions)} width={percent(deletions)} height="100%" className="fill-error" />
-          </svg>
-          <span className="text-[13px] text-text-secondary whitespace-nowrap"><Lines additions={additions} deletions={deletions} /> · {filesText(files)}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2">
+      <p id={captionId} className="text-[13px] text-text-secondary">Lines changed</p>
+      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2" aria-labelledby={captionId} data-testid="pull-request-changes">
+        {groups.map(({ name, files, additions, deletions }) => (
+          <li key={name} className="contents">
+            <span className="text-[13.5px] text-text-primary">{GROUP_NAMES[name]}</span>
+            <svg className="block w-full h-2 rounded-full bg-surface-variant" aria-hidden="true">
+              <rect width={`${((additions + deletions) / largest) * 100}%`} height="100%" className="fill-text-tertiary" />
+            </svg>
+            <span className="text-[13px] text-text-secondary whitespace-nowrap"><Lines additions={additions} deletions={deletions} /> · {filesText(files)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
