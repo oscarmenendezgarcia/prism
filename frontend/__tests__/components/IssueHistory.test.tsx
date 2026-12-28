@@ -158,7 +158,7 @@ describe('IssueHistory — agents', () => {
 
   it.each([
     ['claimed', null, 'Codex · Pam', 'took it with gpt-5.3-codex'],
-    ['claimed', 'Hermes · Nina', 'Codex · Pam', 'took it from Hermes · Nina with gpt-5.3-codex: not seen for too long'],
+    ['claimed', 'Hermes · Nina', 'Codex · Pam', 'took it with gpt-5.3-codex from Hermes · Nina, not seen for too long'],
     ['progress', null, 'Tests green', 'reported Tests green'],
     ['blocked', null, 'No SMTP key', 'is blocked: No SMTP key'],
     ['blocked', 'process', 'The build', 'is blocked, waiting for something to finish: The build'],

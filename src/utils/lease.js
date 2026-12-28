@@ -16,5 +16,7 @@ function leaseMs() {
 
 /** Whether a claim is quiet, from its row. One that waits never is: the agent has nothing to do meanwhile. */
 const isQuiet = ({ state, expires_at: expiresAt }) => state !== 'blocked' && Date.parse(expiresAt) <= Date.now();
+/** The same in SQL, over task_claims as tc, with the time in @fNow. */
+const IS_QUIET = "(tc.state != 'blocked' AND tc.expires_at <= @fNow)";
 
-module.exports = { leaseMs, isQuiet };
+module.exports = { leaseMs, isQuiet, IS_QUIET };

@@ -50,7 +50,7 @@ interface HistoryLineProps {
 function ClaimLine({ entry, isYou }: HistoryLineProps) {
   const { field, oldValue, newValue, actorMeta } = entry;
   switch (field) {
-    case 'claimed': return <>took it{oldValue && <> from {whom(oldValue)}</>}{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}{oldValue && ': not seen for too long'}</>;
+    case 'claimed': return <>took it{actorMeta?.model && <> with <span className="font-mono text-xs">{actorMeta.model}</span></>}{oldValue && <> from {whom(oldValue)}, not seen for too long</>}</>;
     case 'progress': return <>reported{said(newValue)}</>;
     case 'blocked': return <>is blocked{oldValue && <>, waiting for {oldValue === 'process' ? 'something to finish' : whom(oldValue)}</>}{newValue && <>: {plainText(newValue)}</>}</>;
     case 'released': {
@@ -61,6 +61,7 @@ function ClaimLine({ entry, isYou }: HistoryLineProps) {
         ? <>ended the claim of <b className="font-medium text-text-primary">{oldValue}</b>{why}</>
         : <>released it{why}</>;
     }
+    // Only in histories from before a quiet agent kept its issue.
     case 'expired': return <>lost the issue: not seen for too long{oldValue && <> ({oldValue})</>}</>;
     case 'submitted': return <>delivered it{newValue && <> <a href={newValue} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">pull request</a></>}</>;
     case 'review-asked': return <>asked {whom(newValue)} for a review</>;

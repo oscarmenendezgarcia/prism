@@ -233,11 +233,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       if (problem) return fail('NOT_CLAIMABLE', problem);
 
       if (quiet) drop(taskId);
-      const isUnassigned = !task.assigned || (quiet && assignedByClaim(quiet, task));
+      const assigns = !task.assigned || (quiet && assignedByClaim(quiet, task));
       stmts.insert.run({
         taskId, spaceId, tokenId: worker.tokenId, memberId: worker.member.id, memberName: worker.member.name,
         harness: worker.harness, label: worker.label ?? null, model: model ?? null, branch: branch ?? null, client: client ?? null,
-        now, expiresAt, autoAssigned: isUnassigned ? 1 : 0, takenFrom: quiet && JSON.stringify(losersTo(worker, quiet)),
+        now, expiresAt, autoAssigned: assigns ? 1 : 0, takenFrom: quiet && JSON.stringify(losersTo(worker, quiet)),
       });
       const actor = worker.member.name;
       const meta = workerSnapshot({ ...worker, model });
@@ -245,7 +245,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       waits.endOnClaim(taskId);
       const working = workingStatusOf(statuses);
       if (working && task.category !== 'in-progress') moveTask(spaceId, taskId, working.id, { actor, actorMeta: meta });
-      if (isUnassigned && task.assigned !== actor) updateTask(spaceId, taskId, { assigned: actor, updatedAt: now }, { actor, actorMeta: meta });
+      if (assigns && task.assigned !== actor) updateTask(spaceId, taskId, { assigned: actor, updatedAt: now }, { actor, actorMeta: meta });
       return { task: getTask(spaceId, taskId) };
     })();
   }
@@ -343,10 +343,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
   }
 
   /**
-   * A person asks for the review of an issue no agent holds. One that already waits for a review
-   * is only given to someone else by who asked for it or by who may approve it. A quiet agent
-   * loses the issue. The
-   * work is of whoever delivered it, the agent if it was one, if it was in review, and of who asks if not.
+   * A person asks for the review of an issue no agent holds, or whose agent is quiet, which loses
+   * it. One that already waits for a review is only given to someone else by who asked for it or by
+   * who may approve it. The work is of whoever delivered it, the agent if it was one, if it was in
+   * review, and of who asks if not.
    *
    * @param {{ member: { id: string, name: string }, reviewer: { id: string, name: string }, summary?: string }} work
    */

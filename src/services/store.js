@@ -499,7 +499,6 @@ function addAgentSchema(db) {
       last_progress_at   TEXT,
       taken_from         TEXT
     );
-    CREATE INDEX IF NOT EXISTS idx_task_claims_expires ON task_claims(expires_at);
     CREATE INDEX IF NOT EXISTS idx_task_claims_token ON task_claims(token_id);
   `);
   // Claims made before these columns: whether the claim assigned the issue, its last note, and which agents lost the issue to it (JSON).

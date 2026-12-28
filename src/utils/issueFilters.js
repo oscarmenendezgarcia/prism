@@ -16,6 +16,7 @@
 
 const { isWorkerHarness, workerHarnesses } = require('./workerHarnesses');
 const { AGENT_IDS, executorIsOn } = require('./agents');
+const { IS_QUIET } = require('./lease');
 const { agentParams, SENT_BACK_TO_ANOTHER, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE } = require('../services/waits');
 
 const LIST_FIELDS = ['status', 'assignee', 'type', 'priority', 'epic', 'label', 'harness', 'workingFor'];
@@ -208,7 +209,7 @@ function issueConditions(filters = {}, spaceKey = null) {
     // although it may be taken: its agent often comes back.
     params.fNow = new Date().toISOString();
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
-      AND (tc.task_id IS NULL OR (tc.state != 'blocked' AND tc.expires_at <= @fNow))
+      AND (tc.task_id IS NULL OR ${IS_QUIET})
       AND NOT EXISTS (SELECT 1 FROM json_each(t.depends_on) d JOIN tasks dt ON dt.id = d.value WHERE dt.column != 'done'))`);
   }
   if (filters.due === 'none') {

@@ -48,8 +48,8 @@ function ReleaseDialog({ onConfirm, onClose, busy }: { onConfirm: () => void; on
 /** For how long nobody else can take the issue. */
 function claimText({ state, expiresAt }: Worker, now: number) {
   if (state === 'blocked') return 'Kept until the agent resumes';
-  if (state === 'quiet') return 'Another agent can take it';
-  return `Another agent can take it ${formatTimeUntil(expiresAt, now)} if this one stays quiet`;
+  if (state === 'quiet') return 'Others can take it';
+  return `Others can take it ${formatTimeUntil(expiresAt, now)} if it's quiet`;
 }
 
 interface WorkerPanelProps {
@@ -113,7 +113,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         {live.model && <Fact term="Model">{live.model}</Fact>}
         <Fact term="Since"><time dateTime={live.claimedAt} title={formatTimestamp(live.claimedAt)}>{formatRelativeTime(live.claimedAt, now)}</time></Fact>
         <Fact term="Claim">
-          <span data-testid="worker-expires" title={live.state === 'blocked' ? undefined : formatTimestamp(live.expiresAt)}>{claimText(live, now)}</span>
+          <span data-testid="worker-expires" title={live.state === 'working' ? formatTimestamp(live.expiresAt) : undefined}>{claimText(live, now)}</span>
         </Fact>
         {live.branch && <Fact term="Branch"><span className="font-mono">{live.branch}</span></Fact>}
       </dl>

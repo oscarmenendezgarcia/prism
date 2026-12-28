@@ -6,7 +6,7 @@
 import type { Task, Worker, WorkerHarnessId, WorkerIdentity } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 
-/** An agent that works and stays this long without a sign reads as when it was last seen: before Prism counts it as quiet, and others may take its issue. */
+/** After this long without a sign, a working agent reads as when it was last seen. Others may take its issue later: when its state is quiet. */
 export const STALE_AFTER_MS = 10 * 60_000;
 
 /** blocked waits for an answer; answered has it and did not go on yet; paused waits for a process. */
