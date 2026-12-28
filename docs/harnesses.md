@@ -34,8 +34,8 @@ prism init --harness <claude|hermes|pi|codex> --token-file ~/.config/prism/ares.
 It writes the Prism MCP server, with the path of the token file, where that harness reads it
 **for this agent alone**, keeping every other server and setting of the file; running it again
 changes nothing. An entry of the same name is replaced whole: settings added to it by hand (a
-timeout, a list of tools) go. Then it asks the harness to list the server. Start a new session of the agent
-to use it.
+timeout, a list of tools) go. Then it asks the harness to list the server. Two things are left to you:
+[the order and a new session](#4-give-it-the-order-and-start-a-new-session).
 
 | Harness | Where it goes (`prism init` options) | Checked with | Prism's rules reach the agent |
 |---|---|---|---|
@@ -60,6 +60,22 @@ It says whether that Prism answers, whether the token is valid and whose it is, 
 exits 1 if a check fails; `--json` for scripts. Without the flags it takes what the MCP server
 does, `KANBAN_API_URL` and `PRISM_TOKEN` or `PRISM_TOKEN_FILE`; with none of them, or with
 `--data-dir`, `prism doctor` checks the machine of the server.
+
+## 4. Give it the order, and start a new session
+
+Having Prism's tools does not make an agent use them. Put this in its own instructions (its
+`AGENTS.md`, `CLAUDE.md` or the like), whatever its model:
+
+> All work has an issue in Prism. Before starting, find it or create it (`kanban_create_task`) and claim
+> it (`kanban_claim_task`). When you finish, hand it in with `kanban_submit_task` and a summary.
+
+In our tests with a model on our own machine, 4 sessions of 16 handed in an issue without this line, and
+16 of 16 with it ([Tested](#tested)).
+
+Then start a new session of the agent, also when only its instructions changed. One that was already
+open may go on with the tools and the instructions it started with, and Prism cannot tell it: an MCP
+server only answers when it is called. To check, ask the agent in the new session what it does before
+starting a piece of work: it should say that it finds or creates the issue and claims it.
 
 ## By hand
 
@@ -118,17 +134,11 @@ waits for it with `kanban_waiting_for_me`.
 |---|---|---|
 | Claude Code 2.1 | `claude -p` with the MCP server, on 2.0 (10/12/2026) | Found, claimed, reported, blocked, reported again and submitted; the history shows each step as the agent, with harness and model |
 | pi 1.5 | The MCP entry `prism init` writes, started from a packaged global install, on 2.0 (10/12/2026) | The same loop end to end: found, claimed with a model and a branch, reported, blocked with a reason, unblocked by the next report, submitted with the PR. The card read «pi · Oscar» and the history attributed all eight steps to the agent |
-| Hermes 1.0, with `qwen3.8-flash-next` running on our own machine | 32 short sessions, half with code and half without, each on a new Prism (23/12/2026). In 16 of them the agent's own instructions had one more line, the one below, which we ran in Spanish | With the line, 16 of 16 claimed an issue before working and handed it in. Without it, 4 of 16 handed in an issue |
+| Hermes 1.0, with `qwen3.8-flash-next` running on our own machine | 32 short sessions, half with code and half without, each on a new Prism (23/12/2026). In 16 of them the agent's own instructions had one more line, the one in [step 4](#4-give-it-the-order-and-start-a-new-session), which we ran in Spanish | With the line, 16 of 16 claimed an issue before working and handed it in. Without it, 4 of 16 handed in an issue |
 | Hermes 1.0, with the same model | 8 short sessions of reviews and waiting (24/12/2026) | 8 of 8: it asked for a review by name, sent back work with a mistake and the reason, and blocked its issue when only someone else had the answer |
 | OpenCode | The `mcp add` command above, from its `--help` | Not run against a board |
 | `prism init --harness` | Each of the four, with a real agent token in a 600 file, against a 2.0 beta (22/12/2026) | Claude Code 2.1 (`--scope local`, `claude mcp get prism`), Hermes 1.0.3 (`HERMES_HOME` and `--profile`, `hermes mcp test prism`) and pi 1.5 (`--global`, `pi mcp list`: connected, with the 22 tools there were then) confirm the server; Codex, in the row above. No configuration holds the token |
 | Codex 0.180 | The entry `prism init --harness codex` writes, on 2.0 (25/12/2026) | `codex mcp list` shows the server; not run against a board |
-
-The line that made the difference, for the instructions of your agent (its `AGENTS.md`, `CLAUDE.md` or
-the like), whatever its model:
-
-> All work has an issue in Prism. Before starting, find it or create it (`kanban_create_task`) and claim
-> it (`kanban_claim_task`). When you finish, hand it in with `kanban_submit_task` and a summary.
 
 What «the loop» means, checked each time against the board and its history rather than the
 agent's own words: `kanban_find_issues` with `claimable` → `kanban_claim_task` →
