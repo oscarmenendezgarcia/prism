@@ -14,7 +14,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 - **PB-110, publicar la 2.0.0-beta.3.** Preparada y probada (PR #333, CI en verde); espera su «Approve» en Prism desde el 27/12. Recomendación: publicarla. Después hacen falta unos minutos suyos en el Mac para npm. Hasta entonces no se fusiona nada más en `main`.
 - **PB-112, el clip «prism for audio».** Terminado, sin publicar; espera que lo escuche. Recomendación: llevar al principio la línea de reproducción de la versión 2.
-- **Disco de la Spark: 18 GB libres (99 % ocupado).** Recomendación: borrar las copias de seguridad viejas de Prism y dejar las 10 últimas. No se borra sin su OK.
+- **Disco de la Spark: 18 GB libres (99 % ocupado).** Recomendación: quedarse con las 3 últimas copias de seguridad de la beta; borrar las demás libera unos 5 GB. Las imágenes viejas de Docker casi no ocupan. No se borra sin su OK.
 
 **2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
