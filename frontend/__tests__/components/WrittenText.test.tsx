@@ -75,10 +75,12 @@ describe('where only its start shows, it is text without symbols', () => {
     expect(screen.getByTestId('wait-note').textContent).not.toMatch(/:/);
   });
 
-  it('the notifications', () => {
+  it('a line of the bell', () => {
     useWaitingStore.setState({ issues: [{ ...WAIT, id: 't1', key: 'PB-61', title: 'Settings', spaceId: 's1', spaceName: 'Prism beta' }], total: 1 });
     render(<Notifications />);
     fireEvent.click(screen.getByTestId('notifications-button'));
+    // The first one is open: closed, it is a line.
+    fireEvent.click(screen.getByTestId('notification'));
     expect(screen.getByTestId('notification')).toHaveTextContent(START);
     expect(screen.getByTestId('notification').textContent).not.toMatch(SYMBOLS);
   });

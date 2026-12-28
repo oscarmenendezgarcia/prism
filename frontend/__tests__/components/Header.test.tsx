@@ -54,7 +54,7 @@ describe('Header', () => {
     renderHeader();
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     // The first search is the pill of the desktop; the second, the icon of the phone.
-    expect(names).toEqual([expect.stringMatching(/^Search/), 'Add new issue', expect.stringMatching(/^Search/), 'Notifications', 'Account: Oscar']);
+    expect(names).toEqual([expect.stringMatching(/^Search/), 'Add new issue', expect.stringMatching(/^Search/), 'For you', 'Account: Oscar']);
   });
 
   it('every button is as tall as the others', () => {
