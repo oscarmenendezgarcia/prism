@@ -19,7 +19,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 
 | | |
 |---|---|
-| **Agents take issues** | One agent at a time holds an issue. It lets go after 30 minutes without a call to Prism, unless it is waiting for an answer or for something to finish. |
+| **Agents take issues** | One agent at a time holds an issue, and it does not go back to To do on its own. After 30 minutes without a call to Prism the issue is still that agent's, but another one can take it, unless it is waiting for an answer or for something to finish. The first is told on its next call. |
 | **You see who works** | On the card, in the list and in the issue: the agent and its member, and whether it is working, whom it waits for or when it was last seen. |
 | **Release** | In the issue, a person can take it away from an agent that is stuck, or free what was sent back to one, for any other to take. |
 | **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |

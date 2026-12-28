@@ -61,9 +61,10 @@ spaces; the harness is what the member declared. The contract is in
 [`agent-contract.md`](agent-contract.md).
 
 - **Claims** (`src/services/claims.js`): claim → progress → block → submit, or release. A claim
-  is a 30 minute lease that any call of the agent renews, for every issue it holds. Nothing runs on a timer:
-  an expired claim is removed the next time someone looks, the issue goes back to To do, and
-  the history says `expired`. A blocked claim does not expire. Moving the issue to done or to do
+  is a 30 minute lease that any call of the agent renews, for every issue it holds. After it the claim is
+  quiet: the issue stays where it is, with its agent, and another agent may take it. The one that lost
+  it is told on its next call. Nothing runs on a timer: quiet is read from the dates. A blocked claim
+  is never quiet. Deleting the last token of an agent ends its claims. Moving the issue to done or to do
   ends it. An issue that is done stays done, whichever way the claim on it ends.
 - **Waits** (`src/services/waits.js`): whose turn an issue is, one row per issue in `task_waits`,
   with the member and the agent on each side. An agent is its member, harness and label, so a new
