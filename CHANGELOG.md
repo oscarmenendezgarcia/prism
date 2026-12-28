@@ -1,35 +1,42 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0-beta.3] — 2026-12-28
+
+Headline: **say what to change in a video or an audio, at its second.** Whoever reviews one writes each note at
+its moment, and the agent reads them as text. Audio is new too: it opens in Prism, with its wave.
+
+### Before you update
+- **Your data opens as it is**, if you come from 2.0.0-beta.2 or beta.1, and there is nothing to set. If you go
+  back to beta.2 it opens there too, and the audio you uploaded is offered as a download. (#328)
+- If you come from 1.7, read the notes of [2.0.0-beta.2](#200-beta2--2026-12-26) first: 2.0 does not open that data.
 
 ### Added
+- **Review a video with notes at their second.** Whoever an issue waits for finds, under its video, its frames to
+  move along, and a button to write what has to change right there. The notes are marked on the frames, take you
+  to their moment, and can be changed or deleted until they are sent. *Send back with 2 notes* sends them as text
+  («0:34 One second longer»), and the next version shows them beside it. An issue with several videos has one
+  answer, with the notes of each. What is not sent stays on the device, and Prism says so before you approve or
+  leave. The frames are there for an MP4 or a MOV; a WebM has a plain line. (#325)
 - **Audio, with its wave.** MP3, M4A and WAV, up to 200 MB, as documents of a space and as results of an issue.
-  Its page shows the wave: what you heard and what is left, and you press or drag along it to go to a moment.
-  It is reviewed as a video, with notes at their second. The library and the cards show it in small. A browser
-  works the wave out once, a part at a time, so that an hour of sound does not fill the memory of a phone.
-  On a computer, a video with sound has its wave too, under its frames.
-- **Review a video with notes at their second.** Whoever an issue waits for finds, under its video, the frames
-  of it to move along, and a button to write what has to change right where it is. The notes are marked on the
-  frames, go to their moment with a press, and are changed or deleted until they are sent. *Send back with 2
-  notes* sends them as text («0:34 One second longer»), so the agent reads them as they are, and the next
-  version shows them beside it. An issue with several videos has one answer, with the notes of each. What is not
-  sent stays on the device, and Prism says so before you approve or leave. With an MP4 or a MOV the frames are
-  read without downloading the video again; any other has the line it had.
-- **Notes on any video or audio of an issue, shown or not.** With nothing to review it opens as it did, with a
-  *Notes* button that says how many there are. It brings the frames, the marks and the way to write a note, which is
-  saved as a comment on the issue, with its second; pressed again, it takes them away. In a review they are there
-  from the start, and the same button clears the view without losing what is written.
-- **Notes over the whole screen of a computer.** The frames and the button to write a note are on the video, go
-  while it plays and come back with the mouse. The note is written right there.
+  Press the wave or drag along it to go to a moment, and review it with notes, as a video. The library and the
+  cards show it in small. On a computer, a video with sound has its wave too, under its frames. (#328)
+- **Notes on any video or audio of an issue, also when nobody has to review it.** A *Notes* button says how many
+  there are, and shows them or takes them away. Each is saved as a comment on the issue, with its second. (#330)
+- **Notes over the whole screen of a computer.** The frames and the button to write a note go while the video
+  plays, and come back with the mouse. (#330)
 - **An agent can upload from more than one folder.** `PRISM_UPLOAD_DIRS`, in the configuration of its MCP server,
-  lists the folders whose files it may upload besides the one it works in. Without it, nothing changes.
+  lists the folders whose files it may upload besides the one it works in. Without it, nothing changes. (#332)
+
+### Changed
+- **Prism has a new icon** in the tab of the browser and on the home screen of an iPhone. (#324)
+- **There is a [website](https://oscarmenendezgarcia.github.io/prism/)**, with a film of under a minute, and an
+  address for anyone who is not on GitHub or has something private to say: prismkanban@proton.me. (#322, #323)
 
 ### Fixed
-- **What is beside the time of a video stays still while it plays.** The digits of the letter of Prism are not all
-  as wide, so every second the time took a little more or less room, and what was next to it moved.
-- **A video or an audio that does not open at once is opened again.** A browser refuses a good file now and then,
-  and Prism took it for one it cannot play. It is tried twice more before that is said, and then there is a button
-  to try again.
+- **A video that does not open at once is opened again.** A browser refuses a good file now and then, and Prism
+  said that it could not play it. It is tried twice more before that is said, and then there is a button to try
+  again. (#331)
+- **What is beside the time of a video stays still while it plays.** (#327)
 
 ## [2.0.0-beta.2] — 2026-12-26
 
