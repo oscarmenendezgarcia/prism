@@ -45,7 +45,8 @@ _source_nvm() {
   NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # shellcheck source=/dev/null
   if [ -s "$NVM_DIR/nvm.sh" ]; then
-    # nvm is not written for `set -e`: with a Node.js that does not start, it would end this script without a word.
+    # nvm is not written for `set -e`. dash applies it to a file read with `.` even after an `if`, and with a
+    # Node.js that does not start, that ended this script without a word.
     set +e
     . "$NVM_DIR/nvm.sh"
     set -e
