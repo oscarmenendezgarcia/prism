@@ -17,7 +17,7 @@ import { daysIdle } from '../../src/utils/issues';
 import type { IssueWait, Role, Task, WaitAgent } from '../../src/types';
 import * as api from '../../src/api/client';
 
-vi.mock('../../src/api/client', () => ({ answerWait: vi.fn(), askReview: vi.fn(), getWaiting: vi.fn(), listArtifacts: vi.fn(), releaseClaim: vi.fn() }));
+vi.mock('../../src/api/client', async (original) => ({ ApiError: (await original<typeof api>()).ApiError, answerWait: vi.fn(), askReview: vi.fn(), getWaiting: vi.fn(), listArtifacts: vi.fn(), releaseClaim: vi.fn() }));
 
 const OSCAR = { id: 'oscar', name: 'Oscar', agent: null };
 const IRIS = { id: 'iris', name: 'Iris', agent: null };
@@ -327,7 +327,7 @@ describe('For you', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'performance'] });
-    useAnswers.setState({ given: [], sent: [], drafts: {} });
+    useAnswers.setState({ given: [], sent: [], failed: {}, drafts: {} });
     vi.mocked(api.listArtifacts).mockResolvedValue({ data: { artifacts: [] }, etag: null } as never);
   });
   afterEach(() => { vi.useRealTimers(); });
@@ -422,7 +422,7 @@ describe('For you', () => {
   it('a question is answered with one of the answers its agent proposes, or by writing another', async () => {
     openWith({ ...question, options: ['8901', '8902'] });
     expect(screen.getByRole('group', { name: 'Proposed answers' })).toHaveAccessibleDescription('Which port? The old one is taken.');
-    press('Write another answer');
+    press('Other…');
     expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -478,29 +478,75 @@ describe('For you', () => {
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
   });
 
-  it('what could not be sent waits again, with what was written, and says why', async () => {
-    vi.mocked(api.answerWait).mockRejectedValue(new Error('Prism does not answer.'));
+  it.each([
+    ['the server refused it', new api.ApiError('You cannot answer it.', 403), 'Not sent', 'PB-2: not sent. You cannot answer it.'],
+    ['the server did not say, and may have it', new Error('Prism could not be reached.'), 'Not confirmed', 'PB-2: not confirmed. Prism could not be reached.'],
+  ])('one that failed waits again, says so and has what was written: %s', async (_, error, outcome, toast) => {
+    vi.mocked(api.answerWait).mockRejectedValueOnce(error);
     openWith(question);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '8901' } });
     press('Send');
     await pass(UNDO_MS);
-    expect(showToast).toHaveBeenCalledWith('PB-2: your answer was not sent. Prism does not answer.', 'error');
+    expect(showToast).toHaveBeenCalledWith(toast, 'error');
     expect(bell()).toHaveAccessibleName('For you · 1');
+    expect(rows()[0]).toHaveTextContent(`${outcome}. Open it to try again`);
     fireEvent.click(rows()[0]);
     expect(screen.getByRole('textbox')).toHaveValue('8901');
+    press('Send');
+    press(/^Undo/);
+    fireEvent.click(rows()[0]);
+    expect(rows()[0]).toHaveTextContent('Which port?');
   });
 
-  it('settled by someone else, it goes; what was being written for it stays in sight, and says that it was not sent', () => {
+  it('settled by someone else, it goes; what was written for it stays until it is dismissed, whichever is open', () => {
     openWith(issue, question);
     listOf(question);
     expect(isOpen()).toEqual([false]);
     fireEvent.click(rows()[0]);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '8901' } });
-    listOf();
-    expect(screen.getByRole('alert')).toHaveTextContent('It no longer waits for you. This was not sent:8901');
-    expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.click(rows()[0]);
+    listOf();
+    expect(rows()[0]).toHaveTextContent('It no longer waits for you');
+    fireEvent.click(rows()[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent('It no longer waits for you. You had written:8901');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    press('Dismiss');
     expect(screen.getByRole('dialog')).toHaveTextContent('Nothing waits for you.');
+  });
+
+  it('settled by someone else before the answer was sent, what was written stays', async () => {
+    vi.mocked(api.answerWait).mockRejectedValue(new api.ApiError('It waits for no answer.', 409, 'NOT_WAITING'));
+    openWith(question, issue);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '8901' } });
+    press('Send');
+    vi.mocked(api.getWaiting).mockResolvedValue({ total: 1, waiting: [issue] });
+    await pass(UNDO_MS);
+    fireEvent.click(rows().find((row) => row.textContent?.includes('It no longer waits for you'))!);
+    expect(screen.getByRole('alert')).toHaveTextContent('8901');
+  });
+
+  it('undoing an approval keeps what was written to send it back', () => {
+    openWith(issue);
+    press('Send back PB-1');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'No rollback' } });
+    press('Cancel');
+    press('Approve PB-1');
+    press(/^Undo/);
+    expect(screen.getByRole('textbox')).toHaveValue('No rollback');
+  });
+
+  it('the second tap of a double one on Cancel does not pick an answer, and the focus stays there', async () => {
+    openWith({ ...question, options: ['8901'] });
+    await pass(400);
+    tap('Other…');
+    await pass(400);
+    tap('Cancel');
+    tap('8901');
+    expect(screen.queryByTestId('notification-given')).toBeNull();
+    await pass(400);
+    expect(screen.getByRole('button', { name: 'Other…' })).toHaveFocus();
+    tap('8901');
+    expect(screen.getByTestId('notification-given')).toBeInTheDocument();
   });
 
   it('work handed in again is another one: what was written for the first is not for it', () => {

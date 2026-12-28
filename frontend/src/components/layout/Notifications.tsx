@@ -32,7 +32,7 @@ interface WaitingListProps {
 
 function WaitingList({ panelRef, onOpen }: WaitingListProps) {
   const listed = useWaitingStore((s) => s.issues);
-  const { given, sent, drafts } = useAnswers();
+  const { given, sent, failed, drafts } = useAnswers();
   const { give, takeBack } = useAnswers.getState();
   const me = useAuthStore((s) => s.status?.user);
   const now = useNow(60_000);
@@ -43,18 +43,18 @@ function WaitingList({ panelRef, onOpen }: WaitingListProps) {
   const [current, setCurrent] = useState(() => waiting.find((issue) => !isGiven(issue)) ?? null);
   const currentKey = current && waitKey(current);
 
-  // Settled by someone else, what is being answered here stays in its place.
+  // Settled by someone else, what was being answered here stays in its place.
   const isListed = (issue: WaitingIssue) => waiting.some((one) => waitKey(one) === waitKey(issue));
-  const isWritten = current && drafts[waitKey(current)]?.trim() && !sent.includes(waitKey(current)) && !isGiven(current);
-  const kept = [...given.map(({ issue }) => issue), ...(isWritten ? [current] : [])].filter((issue) => !isListed(issue));
+  const written = Object.values(drafts).filter(({ issue, text }) => text.trim() && !isGiven(issue));
+  const kept = [...given, ...written].map(({ issue }) => issue).filter((issue) => !isListed(issue));
   const rows = [...waiting, ...kept].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
   const order = rows.map(waitKey).join();
   useCardMotion(listRef, { [currentKey ?? '']: rows.map((issue) => ({ id: waitKey(issue) })) }, 'waiting');
   // What is pressed gives way to something else in its place.
   const onClickCapture = useNoStrayTaps(`${currentKey} ${order}`);
-  // What had the focus may have gone with its row.
-  useEffect(() => { if (document.activeElement === document.body) panelRef.current?.focus(); }, [order, panelRef]);
+  // What had the focus may have gone, with its row or from it.
+  useEffect(() => { if (document.activeElement === document.body) panelRef.current?.focus(); });
 
   /** The first control of a row, or of its answer. */
   const focusOn = (issue: WaitingIssue | null, within = '') => requestAnimationFrame(() => {
@@ -63,7 +63,7 @@ function WaitingList({ panelRef, onOpen }: WaitingListProps) {
   });
 
   const next = (issue: WaitingIssue) => {
-    const left = rows.filter((one) => one !== issue && !isGiven(one));
+    const left = rows.filter((one) => one !== issue && !isGiven(one) && isListed(one));
     return left.find((one) => rows.indexOf(one) > rows.indexOf(issue)) ?? left[0] ?? null;
   };
 
@@ -84,6 +84,7 @@ function WaitingList({ panelRef, onOpen }: WaitingListProps) {
                 now={now}
                 isOpen={key === currentKey}
                 given={given.find((one) => keyOfGiven(one) === key)}
+                failure={failed[key]}
                 isGone={!isListed(issue)}
                 onToggle={() => setCurrent(key === currentKey ? null : issue)}
                 onGive={(answer, says, notes = []) => {

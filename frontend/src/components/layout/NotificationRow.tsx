@@ -12,6 +12,7 @@ import { AnswerOptions } from '@/components/board/AnswerOptions';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { HarnessMark } from '@/components/shared/WorkerChip';
+import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { usePolled } from '@/hooks/usePolled';
 import { useAnswers, type GivenAnswer } from '@/stores/useAnswers';
 import { useReviewNotes } from '@/stores/useReviewNotes';
@@ -27,9 +28,15 @@ type Me = User | null | undefined;
 /** The longest first paragraph of a question that reads as its title: over it, all of it is text. */
 const LEAD_MAX = 160;
 
+/** What is quoted of an answer: a line has no room for more. */
+const QUOTE_MAX = 60;
+const quote = (text: string) => `“${text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text}”`;
+
 /** A small button, which a finger gets a little larger. */
 const ACTION = 'pointer-coarse:h-control pointer-coarse:px-4 pointer-coarse:text-[13px] pointer-coarse:touch-hit';
-const LINK = 'inline-flex items-center gap-1.5 min-w-0 max-w-full pointer-coarse:touch-hit rounded-xs hover:text-text-primary hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
+/** Its zone grows away from the text over it. */
+const LINK = 'inline-flex items-center gap-1.5 min-w-0 max-w-full pointer-coarse:touch-hit pointer-coarse:touch-hit-down rounded-xs hover:text-text-primary hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
+const ANSWER = 'flex flex-col gap-2 mt-2';
 
 /** Whose it is, and what it says: its title, if it has one, and the rest. */
 interface Words { side: WaitSide; who: string; lead: string; rest: string }
@@ -77,50 +84,71 @@ interface AnswerProps {
   onGive: (answer: WaitAnswer, says: string, notes?: VideoNote[]) => void;
 }
 
-/** What is written for one, kept until it is sent. */
-function useDraft(issue: WaitingIssue): [string, (text: string) => void] {
-  const key = waitKey(issue);
-  return [useAnswers((s) => s.drafts[key] ?? ''), (text) => useAnswers.getState().keepDraft(key, text)];
+/** What is written for one, kept until it is sent, and whether its field takes the place of the buttons. */
+function useWriting(issue: WaitingIssue) {
+  const text = useAnswers((s) => s.drafts[waitKey(issue)]?.text ?? '');
+  // Asked for, the field takes the focus; with something written from before, it is only there.
+  const [field, setField] = useState<'asked' | 'kept' | null>(text ? 'kept' : null);
+  const askRef = useRef<HTMLButtonElement>(null);
+  return {
+    text,
+    onChange: (written: string) => useAnswers.getState().keepDraft(issue, written),
+    field,
+    askRef,
+    ask: () => setField('asked'),
+    stop: () => {
+      setField(null);
+      requestAnimationFrame(() => askRef.current?.focus());
+    },
+    onClickCapture: useNoStrayTaps(String(field)),
+  };
 }
 
 function QuestionAnswer({ issue: { options, questionId }, issue, askedId, onGive }: AnswerProps) {
-  const [draft, setDraft] = useDraft(issue);
-  const [writes, setWrites] = useState(draft !== '');
-  const give = (text: string) => onGive({ text, questionId }, `Sending “${text}”`);
-  const pick = (option: string) => {
-    // Instead of what was being written.
-    setDraft('');
-    give(option);
-  };
-
-  if (!options || writes) return <AnswerLine label="Your answer" action="Send" text={draft} onChange={setDraft} onSend={give} onCancel={options && (() => setWrites(false))} describedBy={askedId} />;
+  const { text, onChange, field, askRef, ask, stop, onClickCapture } = useWriting(issue);
+  const give = (answer: string) => onGive({ text: answer, questionId }, `Sending ${quote(answer)}`);
   return (
-    <AnswerOptions options={options} onPick={pick} describedBy={askedId}>
-      <Button variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} aria-label="Write another answer" onClick={() => setWrites(true)}>Other…</Button>
-    </AnswerOptions>
+    <div data-answer className={ANSWER} onClickCapture={onClickCapture}>
+      {options && !field ? (
+        <AnswerOptions options={options} onPick={give} describedBy={askedId}>
+          <Button ref={askRef} variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} onClick={ask}>Other…</Button>
+        </AnswerOptions>
+      ) : (
+        <AnswerLine label="Your answer" action="Send" text={text} onChange={onChange} onSend={give} onCancel={options && stop} autoFocus={field === 'asked'} describedBy={askedId} />
+      )}
+    </div>
   );
 }
 
 function ReviewAnswer({ issue, askedId, onGive, onOpen }: AnswerProps & { onOpen: () => void }) {
-  const [draft, setDraft] = useDraft(issue);
-  const [writes, setWrites] = useState(draft !== '');
+  const { text, onChange, field, askRef, ask, stop, onClickCapture } = useWriting(issue);
   const notes = useReviewNotes(issue.id);
   const hasNotes = notes.length > 0;
-  const approve = () => {
-    setDraft('');
-    onGive({ approved: true }, 'Approving', notes);
-  };
-
-  if (writes && !hasNotes) return <AnswerLine label="What has to change" action="Send back" text={draft} onChange={setDraft} onSend={(text) => onGive({ approved: false, text }, 'Sending back')} onCancel={() => setWrites(false)} describedBy={askedId} />;
   return (
-    <>
+    <div data-answer className={ANSWER} onClickCapture={onClickCapture}>
       {hasNotes && <p className="text-xs text-text-primary">{notesWouldBeLost(notes.length)}</p>}
-      <div className="flex gap-2">
-        <Button variant="tonal" size="sm" className={ACTION} aria-label={`Approve ${issue.key}`} onClick={approve}>Approve</Button>
-        {/* Notes are sent back from the issue, which shows them. */}
-        <Button variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} aria-label={`Send back ${issue.key}`} onClick={hasNotes ? onOpen : () => setWrites(true)}>Send back…</Button>
-      </div>
-    </>
+      {field && !hasNotes ? (
+        <AnswerLine label="What has to change" action="Send back" text={text} onChange={onChange} onSend={(why) => onGive({ approved: false, text: why }, 'Sending back')} onCancel={stop} autoFocus={field === 'asked'} describedBy={askedId} />
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="tonal" size="sm" className={ACTION} aria-label={`Approve ${issue.key}`} onClick={() => onGive({ approved: true }, 'Approving', notes)}>Approve</Button>
+          {/* Notes are sent back from the issue, which shows them. */}
+          <Button ref={askRef} variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} aria-label={`Send back ${issue.key}`} onClick={hasNotes ? onOpen : ask}>Send back…</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Someone else settled it while its answer was being written, or before it was sent. */
+function NoLongerWaits({ issue }: { issue: WaitingIssue }) {
+  const written = useAnswers((s) => s.drafts[waitKey(issue)]?.text);
+  return (
+    <div role="alert" className="flex flex-col items-start gap-1 mt-2 text-field pointer-coarse:text-sm">
+      <p className="font-semibold text-text-primary">It no longer waits for you. You had written:</p>
+      <p className="max-w-full whitespace-pre-wrap break-words text-text-secondary">{written}</p>
+      <Button variant="outlined" size="sm" className={`${ACTION} mt-1`} onClick={() => useAnswers.getState().keepDraft(issue, '')}>Dismiss</Button>
+    </div>
   );
 }
 
@@ -131,7 +159,9 @@ interface NotificationRowProps {
   isOpen: boolean;
   /** Its answer, not sent yet. */
   given?: GivenAnswer;
-  /** Someone else settled it while an answer was being written. */
+  /** What came of its last answer, when it has to be given again. */
+  failure?: string;
+  /** Someone else settled it, and something was written for it. */
   isGone: boolean;
   onToggle: () => void;
   onGive: AnswerProps['onGive'];
@@ -140,8 +170,7 @@ interface NotificationRowProps {
   onOpen: (artifactId?: string) => void;
 }
 
-export function NotificationRow({ issue, me, now, isOpen, given, isGone, onToggle, onGive, onTakeBack, onOpen }: NotificationRowProps) {
-  const [draft] = useDraft(issue);
+export function NotificationRow({ issue, me, now, isOpen, given, failure, isGone, onToggle, onGive, onTakeBack, onOpen }: NotificationRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const askedId = useId();
   // All of it in sight, or at least its start.
@@ -151,8 +180,10 @@ export function NotificationRow({ issue, me, now, isOpen, given, isGone, onToggl
     rowRef.current?.firstElementChild?.scrollIntoView?.({ block: 'nearest' });
   }, [isOpen]);
 
+  const isReview = issue.kind === 'review';
   const { side, who, lead, rest } = wordsOf(issue, me);
   const line = lead || plainText(rest);
+  const news = isGone ? 'It no longer waits for you' : failure && `${failure}. Open it to try again`;
   // For useCardMotion.
   const place = { ref: rowRef, 'data-id': waitKey(issue), 'data-column': 'waiting' };
 
@@ -181,7 +212,7 @@ export function NotificationRow({ issue, me, now, isOpen, given, isGone, onToggl
             <span className={`min-w-0 truncate font-semibold ${isOpen ? 'text-text-secondary' : 'text-text-primary'}`}>{who}</span>
             <time dateTime={issue.since} className={`ml-auto flex-shrink-0 text-xs pointer-coarse:text-[13px] tabular-nums ${isLate(issue, me, now) ? 'font-semibold text-warning-on' : 'text-text-secondary'}`}>{formatRelativeTime(issue.since, now)}</time>
           </span>
-          {!isOpen && <span className="block truncate text-text-secondary">{issue.kind === 'review' && 'To review: '}{line}</span>}
+          {!isOpen && <span className={`block truncate ${news ? 'text-error' : 'text-text-secondary'}`}>{news || `${isReview ? 'To review: ' : ''}${line}`}</span>}
         </span>
       </button>
 
@@ -195,22 +226,13 @@ export function NotificationRow({ issue, me, now, isOpen, given, isGone, onToggl
             <button type="button" onClick={() => onOpen()} aria-label={`Open ${issue.key}, ${issue.title}, in ${issue.spaceName}`} className={`${LINK} text-xs pointer-coarse:text-[13px] text-text-secondary`}>
               <span className="truncate">{issue.kind === 'question' ? `${issue.key} · ${issue.title}` : issue.key}</span>
             </button>
-            {issue.kind === 'review' && <Results issue={issue} onOpen={onOpen} />}
+            {isReview && <Results issue={issue} onOpen={onOpen} />}
           </div>
-          {issue.kind === 'review' && isOwnWork(issue, me) && <p className="text-xs text-text-secondary">This is your own work: the history will say that you approved it.</p>}
-          {isGone && (
-            <div role="alert" className="flex flex-col gap-1 mt-2 text-field pointer-coarse:text-sm">
-              <p className="font-semibold text-text-primary">It no longer waits for you. This was not sent:</p>
-              <p className="whitespace-pre-wrap break-words text-text-secondary">{draft}</p>
-            </div>
-          )}
-          {!isGone && mayAnswer(issue, me) && (
-            <div data-answer className="flex flex-col gap-2 mt-2">
-              {issue.kind === 'review'
-                ? <ReviewAnswer issue={issue} askedId={askedId} onGive={onGive} onOpen={() => onOpen()} />
-                : <QuestionAnswer issue={issue} askedId={askedId} onGive={onGive} />}
-            </div>
-          )}
+          {isReview && isOwnWork(issue, me) && <p className="text-xs text-text-secondary">This is your own work: the history will say that you approved it.</p>}
+          {isGone && <NoLongerWaits issue={issue} />}
+          {!isGone && mayAnswer(issue, me) && (isReview
+            ? <ReviewAnswer issue={issue} askedId={askedId} onGive={onGive} onOpen={() => onOpen()} />
+            : <QuestionAnswer issue={issue} askedId={askedId} onGive={onGive} />)}
         </div>
       )}
     </li>

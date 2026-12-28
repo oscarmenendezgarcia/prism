@@ -1,11 +1,11 @@
 /**
  * What is answered from the bell. An answer waits a few seconds before it is sent, since its agent is called
  * as soon as it has it, and meanwhile it can be taken back. The next answer, closing the list or leaving
- * Prism sends it at once. One that could not be sent waits again, with what was written.
+ * Prism sends it at once. One that could not be sent waits again, and says so, with what was written.
  */
 
 import { create } from 'zustand';
-import { answerWait, type WaitAnswer } from '@/api/client';
+import { ApiError, answerWait, type WaitAnswer } from '@/api/client';
 import { useAppStore } from '@/stores/useAppStore';
 import { answerReview } from '@/stores/useReviewNotes';
 import { useWaitingStore } from '@/stores/useWaitingStore';
@@ -32,9 +32,11 @@ interface AnswersState {
   given: GivenAnswer[];
   /** What was sent, by waitKey: the list may have it for a moment more. */
   sent: string[];
-  /** What is written and not sent, by waitKey. */
-  drafts: Record<string, string>;
-  keepDraft: (key: string, text: string) => void;
+  /** What came of the last try of those that wait again, by waitKey: «Not sent». */
+  failed: Record<string, string>;
+  /** What is written and not sent, by waitKey, with what it answers: that may stop waiting meanwhile. */
+  drafts: Record<string, { issue: WaitingIssue; text: string }>;
+  keepDraft: (issue: WaitingIssue, text: string) => void;
   give: (answer: Omit<GivenAnswer, 'isSending'>) => void;
   takeBack: (key: string) => void;
   /** Without waiting any longer. */
@@ -54,8 +56,10 @@ export const useAnswers = create<AnswersState>((set, get) => {
       const { [key]: _sent, ...drafts } = get().drafts;
       set({ given: without(key), sent: [...get().sent, key], drafts });
     } catch (err) {
-      set({ given: without(key) });
-      useAppStore.getState().showToast(`${issue.key}: your answer was not sent. ${err instanceof Error ? err.message : 'It could not be done'}`, 'error');
+      // With no answer from the server, it may have it.
+      const outcome = err instanceof ApiError ? 'Not sent' : 'Not confirmed';
+      set({ given: without(key), failed: { ...get().failed, [key]: outcome } });
+      useAppStore.getState().showToast(`${issue.key}: ${outcome.toLowerCase()}. ${err instanceof Error ? err.message : 'It could not be done'}`, 'error');
     }
     void useWaitingStore.getState().refresh();
   };
@@ -63,11 +67,13 @@ export const useAnswers = create<AnswersState>((set, get) => {
   return {
     given: [],
     sent: [],
+    failed: {},
     drafts: {},
-    keepDraft: (key, text) => set({ drafts: { ...get().drafts, [key]: text } }),
+    keepDraft: (issue, text) => set({ drafts: { ...get().drafts, [waitKey(issue)]: { issue, text } } }),
     give: (answer) => {
       get().sendNow();
-      set({ given: [...get().given, { ...answer, isSending: false }] });
+      const { [waitKey(answer.issue)]: _before, ...failed } = get().failed;
+      set({ given: [...get().given, { ...answer, isSending: false }], failed });
       timer = setTimeout(get().sendNow, UNDO_MS);
     },
     takeBack: (key) => {

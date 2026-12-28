@@ -17,11 +17,12 @@ interface AnswerLineProps {
   onSend: (text: string) => void;
   /** Shows Cancel, which Escape does too. Without it, Escape leaves the field. */
   onCancel?: () => void;
+  autoFocus?: boolean;
   /** The id of what is answered. */
   describedBy: string;
 }
 
-export function AnswerLine({ label, action, text, onChange, onSend, onCancel, describedBy }: AnswerLineProps) {
+export function AnswerLine({ label, action, text, onChange, onSend, onCancel, autoFocus, describedBy }: AnswerLineProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // On a phone, Enter is the only way to a new line.
   const entersToSend = useMediaQuery('(pointer: fine)');
@@ -45,8 +46,7 @@ export function AnswerLine({ label, action, text, onChange, onSend, onCancel, de
             placeholder={label}
             aria-label={label}
             aria-describedby={describedBy}
-            // With Cancel, it was asked for.
-            autoFocus={onCancel !== undefined}
+            autoFocus={autoFocus}
             maxLength={ANSWER_MAX}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
