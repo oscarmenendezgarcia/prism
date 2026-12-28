@@ -134,6 +134,11 @@ describe('PullRequestPanel', () => {
       expect(await screen.findByText(text)).toBeInTheDocument();
     });
 
+    it('should_not_say_all_passed_when_there_may_be_more', async () => {
+      showFacts({ status: 'open', hasChecks: null, activity: [{ kind: 'checks', at: ago(2), total: 2, checks: [passed('Lint', 5), passed('Tests', 9)] }] });
+      expect(await screen.findByText('2 checks passed')).toBeInTheDocument();
+    });
+
     it('should_say_that_prism_itself_did_not_answer', async () => {
       vi.mocked(api.getPullRequest).mockRejectedValue(new Error('no'));
       render(<PullRequestPanel task={TASK} spaceId="s1" />);

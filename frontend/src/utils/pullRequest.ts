@@ -45,8 +45,8 @@ function namesOf(checks: PullRequestCheck[], total = checks.length): string {
 
 const VERBS = { failed: 'failed', cancelled: 'was cancelled' };
 
-/** What the tests of the last commit say: a name to stress when there is one, the rest of the sentence, and which they are. */
-export function checksLine(checks: PullRequestCheck[], total: number): { state: 'running' | 'failed' | 'passed'; name?: string; text: string; detail: string } {
+/** What the tests of the last commit say: a name to stress when there is one, the rest of the sentence, and which they are. `isAll`: there are no others. */
+export function checksLine(checks: PullRequestCheck[], total: number, isAll: boolean): { state: 'running' | 'failed' | 'passed'; name?: string; text: string; detail: string } {
   const failed = checks.filter((check) => check.outcome === 'failed' || check.outcome === 'cancelled');
   if (failed.length === 1) {
     const [{ name, outcome }] = failed;
@@ -55,7 +55,8 @@ export function checksLine(checks: PullRequestCheck[], total: number): { state: 
   if (failed.length > 1) return { state: 'failed', text: `${failed.length} checks failed`, detail: namesOf(failed) };
   const running = checks.filter((check) => check.outcome === 'running');
   if (running.length > 0) return { state: 'running', text: 'Checks running', detail: running.map((check) => check.name).slice(0, NAMES_MAX).join(' · ') };
-  return { state: 'passed', text: total === 1 ? '1 check passed' : total === 2 ? 'Both checks passed' : `All ${total} checks passed`, detail: namesOf(checks, total) };
+  const text = total === 1 ? '1 check passed' : !isAll ? `${total} checks passed` : total === 2 ? 'Both checks passed' : `All ${total} checks passed`;
+  return { state: 'passed', text, detail: namesOf(checks, total) };
 }
 
 const PROBLEMS: Record<Exclude<PullRequestProblem['code'], 'limit'>, string> = {

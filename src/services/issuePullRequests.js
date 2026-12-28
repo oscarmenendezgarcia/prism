@@ -13,6 +13,8 @@
 const { cardOf, detailOf, githubPullRequest, keepCheckRuns, keepEvents, keepFiles, keepPull, keepStatuses, keepWorkflowRuns } = require('../utils/githubPullRequest');
 
 const MINUTE = 60_000;
+/** How many things GitHub gives at once, at most. */
+const PAGE = 100;
 /** How old what is kept may be before it is asked for again: while its tests run, while it is open, and once it is over. */
 const AGES_WITH_KEY = { running: MINUTE / 2, open: 2 * MINUTE, over: 60 * MINUTE };
 const AGES = { running: 3 * MINUTE, open: 15 * MINUTE, over: 60 * MINUTE };
@@ -99,15 +101,18 @@ function createIssuePullRequests({ db, github }) {
    * Ask for a part of it, and keep that in `parts`. One the key cannot read is kept as unknown.
    *
    * @param {object} parts
-   * @param {{ name: string, path: string, keep: Function, of?: string }} part - of: the commit, or the moment, it is of.
+   * @param {{ name: string, path: string, keep: Function, of?: string, isCut?: boolean }} part - of: the commit, or
+   *   the moment, it is of. isCut: whether there is more before this page.
    * @returns {Promise<{ code: string }|undefined>} What went wrong, if there is no point in going on.
    */
-  async function readPart(parts, { name, path, keep, of }) {
+  async function readPart(parts, { name, path, keep, of, isCut = false }) {
     const had = parts[name]?.path === path ? parts[name] : null;
     const { problem, isSame, data, etag, lastPage } = await github.get(path, had?.etag);
     if (problem && (name === 'pull' || problem.code !== 'no-access')) return problem;
     try {
-      parts[name] = isSame ? { ...had, of } : { path, of, etag, lastPage, data: problem ? null : keep(data) };
+      // A full page does not change when the next one begins, so it is asked for whole again.
+      const isFull = Array.isArray(data) && data.length >= PAGE;
+      parts[name] = isSame ? { ...had, of } : { path, of, etag: isFull ? null : etag, lastPage, isCut: isCut || lastPage > 1, data: problem ? null : keep(data) };
       return undefined;
     } catch {
       // It answered something else.
@@ -119,18 +124,19 @@ function createIssuePullRequests({ db, github }) {
   async function readChecks(parts, repo) {
     const of = parts.pull.data.head;
     const read = (name, path, keep) => readPart(parts, { name, path: `${repo}${path}`, keep, of });
-    return await read('checks', `/commits/${of}/check-runs?per_page=100`, keepCheckRuns)
-      // GitHub does not let every kind of key read the checks of a private repository.
-      ?? (parts.checks.data === null ? await read('checks', `/actions/runs?head_sha=${of}&per_page=100`, keepWorkflowRuns) : undefined)
-      ?? read('statuses', `/commits/${of}/status?per_page=100`, keepStatuses);
+    // GitHub does not let every kind of key read the checks of a private repository. Once known, it is not asked again.
+    const isRefused = () => parts.checks?.of === of && parts.checks.data === null;
+    return (isRefused() ? undefined : await read('checks', `/commits/${of}/check-runs?per_page=${PAGE}`, keepCheckRuns))
+      ?? (isRefused() ? await read('workflows', `/actions/runs?head_sha=${of}&per_page=${PAGE}`, keepWorkflowRuns) : undefined)
+      ?? read('statuses', `/commits/${of}/status?per_page=${PAGE}`, keepStatuses);
   }
 
   /** What happened to it. Of one with a lot, the end, which is on the last page. */
   async function readEvents(parts, issue) {
-    const read = (path) => readPart(parts, { name: 'events', path, keep: keepEvents, of: parts.pull.data.updatedAt });
-    const pageOf = (page) => `${issue}/timeline?per_page=100&page=${page}`;
-    const problem = await read(parts.events?.path ?? pageOf(1));
-    return problem ?? (parts.events.lastPage > 1 ? read(pageOf(parts.events.lastPage)) : undefined);
+    const first = `${issue}/timeline?per_page=${PAGE}&page=1`;
+    const read = (path) => readPart(parts, { name: 'events', path, keep: keepEvents, of: parts.pull.data.updatedAt, isCut: path !== first });
+    const problem = await read(parts.events?.path ?? first);
+    return problem ?? (parts.events.lastPage > 1 ? read(first.replace(/1$/, parts.events.lastPage)) : undefined);
   }
 
   /** Bring `parts` up to date, and stop at the first thing that goes wrong. */
@@ -143,7 +149,7 @@ function createIssuePullRequests({ db, github }) {
     return await readChecks(parts, repo)
       ?? (parts.events?.of === updatedAt ? undefined : await readEvents(parts, `${repo}/issues/${number}`))
       ?? (isWhole && isPartial(parts)
-        ? readPart(parts, { name: 'groups', path: `${repo}/pulls/${number}/files?per_page=100`, keep: (list) => keepFiles(list, files), of: head })
+        ? readPart(parts, { name: 'groups', path: `${repo}/pulls/${number}/files?per_page=${PAGE}`, keep: (list) => keepFiles(list, files), of: head })
         : undefined);
   }
 

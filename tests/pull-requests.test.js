@@ -93,6 +93,41 @@ describe('a pull request', () => {
     assert.equal((await open()).failing, 1);
   });
 
+  it('does not hide a test that failed behind another of the same name', async () => {
+    const of = (suite, conclusion, startedAt) => check('test', conclusion, { check_suite: { id: suite }, started_at: startedAt });
+    assert.equal(await statusWith({ checks: [of(1, 'failure', '2026-12-28T09:01:00Z'), of(2, 'success', '2026-12-28T09:05:00Z')] }), 'failing');
+  });
+
+  it('is not ready while there may be something it did not read', async () => {
+    const pr = pullRequest({ checks: [check('Tests')] });
+    github.repos['acme/web'] = [pr];
+    const { fetch } = github;
+    for (const part of ['/check-runs', '/timeline']) {
+      store.close();
+      store = createStore(':memory:', {
+        github: createGithub({ fetch: async (url, options) => {
+          const res = await fetch(url, options);
+          if (url.includes(part)) res.headers.set('link', '<https://api.github.com/x?per_page=100&page=2>; rel="last"');
+          return res;
+        } }),
+      });
+      const { status, hasChecks } = await open();
+      assert.deepEqual([status, hasChecks], ['open', part === '/timeline' ? true : null]);
+    }
+  });
+
+  it('sees what comes after a full page, which does not change', async () => {
+    const pr = pullRequest({ timeline: Array.from({ length: 100 }, (_, i) => commit(`c${i}`, '2026-12-28T09:01:00Z')) });
+    github.repos['acme/web'] = [pr];
+    await open();
+    pr.pull.updated_at = '2026-12-28T10:10:00Z';
+    github.takeAsked();
+    later(20 * MINUTE);
+    await open();
+    await settle();
+    assert.equal(github.asked.find(({ path }) => path.includes('/timeline')).headers['If-None-Match'], undefined);
+  });
+
   it('tells its size by kind, and what happened, the last first', async () => {
     const file = (filename, additions, deletions = 0) => ({ filename, additions, deletions, patch: '@@' });
     github.repos['acme/web'] = [pullRequest({
@@ -266,15 +301,24 @@ describe('a pull request', () => {
     it('reads its workflows when the key cannot read its checks', async () => {
       github.repos['acme/web'] = [pullRequest()];
       const { fetch } = github;
+      let refused = 0;
       const runs = [{ name: 'CI', status: 'completed', conclusion: 'success', run_started_at: '2026-12-28T09:01:00Z', updated_at: '2026-12-28T09:04:00Z' }];
       store.close();
       store = createStore(':memory:', {
         github: createGithub({ key: KEY, fetch: (url, options) => {
-          if (url.includes('check-runs')) return github.answer(403, { message: 'Resource not accessible by personal access token' });
+          if (url.includes('check-runs')) {
+            refused += 1;
+            return github.answer(403, { message: 'Resource not accessible by personal access token' });
+          }
           return url.includes('/actions/runs?head_sha=aaa111') ? github.answer(200, { workflow_runs: runs }) : fetch(url, options);
         } }),
       });
       assert.equal((await open()).status, 'ready');
+      later(3 * MINUTE);
+      await open();
+      await settle();
+      // The checks of that commit are not asked for again.
+      assert.equal(refused, 1);
     });
   });
 

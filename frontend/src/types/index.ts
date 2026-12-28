@@ -194,7 +194,7 @@ export interface LastWorker extends WorkerIdentity {
 
 /** How a pull request is going, as its card says it. */
 export interface PullRequestState {
-  /** open: nothing is known of its tests, or it has none. */
+  /** open: it has no tests, or Prism could not read it all. */
   status: 'open' | 'draft' | 'running' | 'failing' | 'changes' | 'ready' | 'merged' | 'closed';
   /** How many of its tests failed. */
   failing: number;

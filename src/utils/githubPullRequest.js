@@ -62,25 +62,25 @@ const outcomeOf = (status, conclusion) => {
   return conclusion === 'cancelled' ? 'cancelled' : 'failed';
 };
 
-/** Only the last one of each name counts: the ones before it were run again. */
-function lastOfEachName(checks) {
-  const byName = new Map();
-  for (const check of checks) {
-    const other = byName.get(check.name);
-    if (!other || String(check.startedAt ?? '') >= String(other.startedAt ?? '')) byName.set(check.name, check);
+/** Only the last one of each counts: the ones before it were run again. Two may have the same name and not be the same. */
+function lastOfEach(runs, keyOf, startOf) {
+  const last = new Map();
+  for (const run of runs) {
+    const key = JSON.stringify(keyOf(run));
+    if (!last.has(key) || String(startOf(run)) >= String(startOf(last.get(key)))) last.set(key, run);
   }
-  return [...byName.values()];
+  return [...last.values()];
 }
 
 /** GET /repos/:owner/:repo/commits/:sha/check-runs */
-const keepCheckRuns = ({ check_runs: runs }) => lastOfEachName(runs.map((run) => ({
+const keepCheckRuns = ({ check_runs: runs }) => lastOfEach(runs, (run) => [run.check_suite?.id, run.name], (run) => run.started_at).map((run) => ({
   name: firstLine(run.name), outcome: outcomeOf(run.status, run.conclusion), startedAt: run.started_at, completedAt: run.completed_at,
-})));
+}));
 
 /** GET /repos/:owner/:repo/actions/runs?head_sha=:sha: the same by workflow, for a key that cannot read the checks. */
-const keepWorkflowRuns = ({ workflow_runs: runs }) => lastOfEachName(runs.map((run) => ({
+const keepWorkflowRuns = ({ workflow_runs: runs }) => lastOfEach(runs, (run) => [run.workflow_id, run.event], (run) => run.run_started_at).map((run) => ({
   name: firstLine(run.name), outcome: outcomeOf(run.status, run.conclusion), startedAt: run.run_started_at, completedAt: run.status === 'completed' ? run.updated_at : null,
-})));
+}));
 
 /** GET /repos/:owner/:repo/commits/:sha/status: what other services say of a commit, the last of each. */
 const keepStatuses = ({ statuses }) => statuses.map((status) => ({
@@ -126,13 +126,13 @@ const keepEvents = (events) => events.flatMap(keepEvent);
 
 /**
  * What is known of the tests of its last commit, leaving out those that did not have to run. They
- * come from two places, and one that could not be read may have more.
+ * come from two places, and one that could not be read, or not to its end, may have more.
  *
  * @returns {{ ran: object[], isAll: boolean }}
  */
-function checksOf({ pull, checks, statuses }) {
-  const known = [checks, statuses].filter((part) => part?.of === pull.data.head && part.data);
-  return { ran: known.flatMap((part) => part.data).filter((check) => check.outcome !== 'skipped'), isAll: known.length === 2 };
+function checksOf({ pull, checks, workflows, statuses }) {
+  const known = [checks?.data ? checks : workflows, statuses].filter((part) => part?.of === pull.data.head && part.data);
+  return { ran: known.flatMap((part) => part.data).filter((check) => check.outcome !== 'skipped'), isAll: known.length === 2 && !known.some((part) => part.isCut) };
 }
 
 const isFailure = ({ outcome }) => outcome === 'failed' || outcome === 'cancelled';
@@ -151,15 +151,16 @@ function statusOf({ pull: { data: pull }, events }, { ran, isAll }) {
   if (ran.some((check) => check.outcome === 'running')) return 'running';
   if (asksForChanges(events?.data)) return 'changes';
   if (pull.isDraft) return 'draft';
-  return ran.length > 0 && isAll ? 'ready' : 'open';
+  // Only with nothing left to read: there may be a test that failed, or someone who asked for changes.
+  return ran.length > 0 && isAll && events?.data && !events.isCut ? 'ready' : 'open';
 }
 
 /**
  * What a card says of a pull request: numbers and names of ours, none of its texts.
  *
- * @param {object} parts - What was kept of each answer, as `{ of, data }`: `pull`, `checks`, `statuses`, `events` and `groups`.
- * @returns {{ status: string, failing: number, files: number }} status: `open` (nothing is known of its tests, or it
- *   has none), `draft`, `running`, `failing`, `changes`, `ready`, `merged` or `closed`.
+ * @param {object} parts - What was kept of each answer, as `{ of, data, isCut }`: `pull`, `checks`, `workflows`, `statuses`, `events` and `groups`.
+ * @returns {{ status: string, failing: number, files: number }} status: `open` (it has no tests, or Prism
+ *   could not read it all), `draft`, `running`, `failing`, `changes`, `ready`, `merged` or `closed`.
  */
 function cardOf(parts) {
   const checks = checksOf(parts);
@@ -203,7 +204,7 @@ function detailOf(parts) {
     /** By kind, when all its files are known. */
     groups: parts.groups?.of === pull.head ? parts.groups.data : null,
     /** Null when there may be some that Prism could not read. */
-    hasChecks: ran.length > 0 || (isAll ? false : null),
+    hasChecks: isAll ? ran.length > 0 : null,
     activity: activityOf(parts),
   };
 }

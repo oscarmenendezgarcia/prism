@@ -68,14 +68,14 @@ interface EventLook { icon: string; tone?: keyof typeof TONES; text: React.React
 
 type Read = PullRequestFacts & { number: number | null };
 
-function lookOf(event: PullRequestEvent, { number, base, branch }: Read): EventLook {
+function lookOf(event: PullRequestEvent, { number, base, branch, hasChecks }: Read): EventLook {
   const who = strong(event.who ?? 'Someone');
   const said = event.text && plainText(event.text);
   switch (event.kind) {
     case 'opened': return { icon: 'call_split', text: <>{who} opened {strong(`#${number}`)}</>, detail: <><span className="font-mono text-xs">{branch}</span>{event.commits ? ` · ${event.commits} ${event.commits === 1 ? 'commit' : 'commits'}` : ''}</> };
     case 'commit': return { icon: 'commit', text: event.text };
     case 'checks': {
-      const { state, name, text, detail } = checksLine(event.checks ?? [], event.total ?? 0);
+      const { state, name, text, detail } = checksLine(event.checks ?? [], event.total ?? 0, hasChecks !== null);
       return { icon: CHECK_ICONS[state], tone: state, text: name ? <>{strong(name)} {text}</> : text, detail };
     }
     case 'comment': return { icon: 'chat_bubble', text: <>{who} commented</>, detail: said };
