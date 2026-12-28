@@ -319,35 +319,23 @@
           },
           "parentId": {
             "description": "ID of the epic this issue belongs to, or of the issue this is a sub-task of. null removes it.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "dueDate": {
             "description": "Due date as YYYY-MM-DD. null clears it.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "estimate": {
             "description": "Estimate in points. null clears it.",
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "number",
+              "null"
             ]
           },
           "sourceArtifactId": {
@@ -506,46 +494,30 @@
           },
           "parentId": {
             "description": "ID of the epic this issue belongs to, or of the issue this is a sub-task of. null removes it.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "dueDate": {
             "description": "Due date as YYYY-MM-DD. null clears it.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "estimate": {
             "description": "Estimate in points. null clears it.",
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "number",
+              "null"
             ]
           },
           "sourceArtifactId": {
             "description": "Id of the artifact of this space the issue comes from. null unlinks it.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "mode": {
