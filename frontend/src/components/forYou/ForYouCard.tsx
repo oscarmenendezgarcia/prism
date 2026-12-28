@@ -155,6 +155,7 @@ function Question({ issue }: { issue: WaitingIssue }) {
             <AnswerForm
               label="Your answer"
               action="Answer"
+              size="lg"
               busy={busy}
               describedBy={saysId}
               draft={draft}
@@ -206,7 +207,7 @@ function Review({ issue }: { issue: WaitingIssue }) {
         <>
           <Failure why={failure} hasText={draft !== ''} />
           <NotesToSend taskId={id} />
-          <ReviewActions state={{ step, setStep, draft, setDraft: (text) => keepAnswerDraft(key, text) }} isKept wait={issue} spaceId={spaceId} taskId={id} sender={sender} caution={caution} wide />
+          <ReviewActions state={{ step, setStep, draft, setDraft: (text) => keepAnswerDraft(key, text) }} isKept wait={issue} spaceId={spaceId} taskId={id} sender={sender} caution={caution} wide size="lg" />
           <div className="flex"><Later busy={sender.busy} /></div>
         </>
       )}
@@ -233,10 +234,10 @@ function Notice({ issue }: { issue: WaitingIssue }) {
       issue={issue}
       saysId={useId()}
       actions={(
-        <div className="flex gap-2">
-          <Later />
-          <Button variant="primary" className={WIDE_BUTTON} onClick={() => openIssue(issue)}>Open the issue</Button>
-        </div>
+        <>
+          <Button variant="primary" size="lg" className="max-sm:touch-hit pointer-coarse:touch-hit" onClick={() => openIssue(issue)}>Open the issue</Button>
+          <div className="flex"><Later /></div>
+        </>
       )}
     />
   );
@@ -254,8 +255,8 @@ function NoLongerWaits({ issue }: { issue: WaitingIssue }) {
       <p className="text-sm text-text-secondary">It was settled somewhere else while you were writing. This was not sent:</p>
       <blockquote className="pl-3 border-l-2 border-border text-[15px] text-text-primary whitespace-pre-wrap break-words">{draft}</blockquote>
       <div className="flex gap-2 mt-1">
-        <Button variant="outlined" className={WIDE_BUTTON} onClick={() => openIssue(issue)}>Open the issue</Button>
-        <Button variant="primary" className={WIDE_BUTTON} onClick={useForYou.getState().goOn}>Go on</Button>
+        <Button variant="outlined" size="lg" className={WIDE_BUTTON} onClick={() => openIssue(issue)}>Open the issue</Button>
+        <Button variant="primary" size="lg" className={WIDE_BUTTON} onClick={useForYou.getState().goOn}>Go on</Button>
       </div>
     </section>
   );

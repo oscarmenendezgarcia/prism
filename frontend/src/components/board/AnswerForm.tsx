@@ -3,7 +3,7 @@
  */
 
 import { useId, useState } from 'react';
-import { Button } from '@/components/shared/Button';
+import { Button, type ButtonSize } from '@/components/shared/Button';
 import { NOTE_FIELD } from '@/components/shared/fieldClasses';
 import { unsent } from '@/utils/unsent';
 
@@ -29,13 +29,16 @@ interface AnswerFormProps {
   autoFocus?: boolean;
   /** The id of what is answered, to tell this apart from others like it. */
   describedBy?: string;
+  /** Of its buttons: the large ones share the width. */
+  size?: ButtonSize;
   /** Beside the buttons. */
   children?: React.ReactNode;
 }
 
-export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, isKept = false, onCancel, max = ANSWER_MAX, autoFocus, describedBy, children }: AnswerFormProps) {
+export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, isKept = false, onCancel, max = ANSWER_MAX, autoFocus, describedBy, size, children }: AnswerFormProps) {
   const [text, setText] = useState(draft);
   const fieldId = useId();
+  const buttonClass = `max-sm:touch-hit ${size === 'lg' ? 'flex-1' : ''}`;
   const over = text.trim().length - max;
   return (
     <form {...unsent(text.trim() !== '' && !busy && !isKept)} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
@@ -60,8 +63,8 @@ export function AnswerForm({ label, action, busy, onSend, draft = '', onDraft, i
       {/* Written before there was less room. */}
       <p role="status" className="text-[13px] leading-[1.4] empty:sr-only">{over > 0 && `${over} characters too long to send with your notes.`}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" className="max-sm:touch-hit" aria-describedby={describedBy} disabled={busy || !text.trim() || over > 0}>{action}</Button>
-        {onCancel && <Button type="button" variant="ghost" className="max-sm:touch-hit" disabled={busy} onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" variant="primary" size={size} className={buttonClass} aria-describedby={describedBy} disabled={busy || !text.trim() || over > 0}>{action}</Button>
+        {onCancel && <Button type="button" variant="ghost" size={size} className={buttonClass} disabled={busy} onClick={onCancel}>Cancel</Button>}
         {children}
       </div>
     </form>

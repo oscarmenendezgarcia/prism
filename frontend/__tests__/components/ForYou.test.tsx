@@ -124,7 +124,7 @@ describe('one at a time', () => {
     expect(place()).toBe('1 of 2');
     press('Later');
     press('Later');
-    expect(screen.getByTestId('for-you-end')).toHaveTextContent('2 left for later.');
+    expect(screen.getByTestId('for-you-end')).toHaveTextContent('You left 2 for later.');
     press('Go back to them');
     expect(card()).toHaveTextContent('Which case');
     expect(api.answerWait).not.toHaveBeenCalled();

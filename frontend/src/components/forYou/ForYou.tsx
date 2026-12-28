@@ -28,7 +28,12 @@ function useNoStrayTaps(shown: string) {
   };
 }
 
-const settledText = (n: number) => `You settled ${n === 1 ? 'one' : n}.`;
+/** «You settled 3, and left one for later.» */
+function tally(settled: number, later: number): string {
+  const [done, left] = [settled, later].map((n) => (n === 1 ? 'one' : n));
+  if (later === 0) return `You settled ${done}.`;
+  return settled === 0 ? `You left ${left} for later.` : `You settled ${done}, and left ${left} for later.`;
+}
 
 /** Nothing else to decide, or only what was left for later. */
 function TheEnd() {
@@ -47,7 +52,7 @@ function TheEnd() {
       </span>
       <h3 ref={headingRef} tabIndex={-1} className="text-xl font-bold tracking-[-0.01em] text-text-primary outline-none">{isEmpty ? 'Nothing waits for you' : 'That’s all for now'}</h3>
       <p className="text-sm text-text-secondary">
-        {isEmpty ? 'Work to review and questions from your team show up here.' : [settled > 0 && settledText(settled), later > 0 && `${later} left for later.`].filter(Boolean).join(' ')}
+        {isEmpty ? 'Work to review and questions from your team show up here.' : tally(settled, later)}
       </p>
       <div className="flex flex-wrap justify-center gap-2 mt-3">
         {later > 0 && <Button variant="outlined" className="max-sm:touch-hit pointer-coarse:touch-hit" onClick={() => goBack('all')}>Go back to {later === 1 ? 'it' : 'them'}</Button>}
@@ -85,9 +90,9 @@ function ForYouContent() {
       </header>
       {current && (
         // What the words above say.
-        <progress value={at} max={of} aria-hidden="true" className="block mx-5 mt-2 h-1 appearance-none overflow-hidden rounded-full bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-primary" />
+        <progress value={at} max={of} aria-hidden="true" className="block w-[calc(100%-2.5rem)] mx-5 mt-2 mb-1.5 h-1 appearance-none overflow-hidden rounded-full bg-surface-variant [&::-webkit-progress-bar]:bg-surface-variant [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-primary" />
       )}
-      <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-4 pt-4 pb-4">
+      <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-4 pt-2.5 pb-4">
         {/* There before it says anything, or a screen reader would not say it. */}
         <p role="status" className="empty:sr-only">
           {said && (
