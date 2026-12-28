@@ -72,7 +72,7 @@ Artifacts (documentos del espacio de los que salen tareas o que una tarea produc
 
 `kanban_create_task` y `kanban_update_task` aceptan `sourceArtifactId` (un origen por tarea; `null` lo quita). `kanban_get_task` devuelve `sourceArtifactId` y `source { id, name, mime, size, version, replacedBy }`, y `results [{ id, name }]`, los documentos que produjo la tarea.
 
-`kanban_add_comment` deja notas; las preguntas van con `kanban_block_task`. Los webhooks quedan para la 2.1 (Entrega 5).
+`kanban_add_comment` deja notas; las preguntas van con `kanban_block_task`.
 
 ### Bloque `worker` en la tarea
 

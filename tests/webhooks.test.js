@@ -319,15 +319,38 @@ describe('when nobody answers there', () => {
     assert.equal(hook.got.length, 1);
   });
 
-  test('what was left when the server stopped is called at the next start', async () => {
-    hook.answer = (_req, res) => res.writeHead(200).end();
-    const task = await answered();
-    assert.equal(left(), 1);
-    const store = createStore(t.dataDir);
-    store.webhooks.start();
+  test('what is out of date is not called: work taken out of done, an agent that no longer sees the space, a deleted issue', async () => {
+    const userId = (await t.bea('GET', '/auth/status')).json.user.id;
+    const approved = await t.taken(iris);
+    await iris.call('POST', t.at(approved, '/submit'), { summary: 'Done', reviewer: 'Ana' });
+    await t.ana('POST', t.at(approved, '/answer'), { approved: true });
+    await t.ana('PUT', t.at(approved, '/move'), { to: 'todo' });
+    const deleted = await answered();
+    assert.equal((await t.ana('DELETE', t.at(deleted))).status, 200);
+    assert.equal(left(), 1, 'the deleted one is gone');
+    await run();
+    await answered();
+    db.prepare('UPDATE api_tokens SET space_ids = ? WHERE user_id = ?').run('["another"]', userId);
+    await run();
+    db.prepare('UPDATE api_tokens SET space_ids = NULL WHERE user_id = ?').run(userId);
+    assert.equal(hook.got.length, 0);
+  });
+
+  test('an address that replaces another gets what is pending, and not the failures of the old one', async () => {
+    let answerNow;
+    hook.answer = (_req, res) => { answerNow = () => res.writeHead(404).end(); };
+    await answered();
+    mine.start();
+    await until(() => answerNow);
+    await t.bea('PUT', `/tokens/${iris.id}/webhook`, { url: `${hook.url}/new`, key: KEY });
+    answerNow();
     assert.ok(await until(() => left() === 0));
-    store.close();
-    assert.deepEqual(hook.got.map(({ json }) => json.issue.key), [task.key]);
+    assert.equal(await failure(), null);
+    hook.answer = (_req, res) => res.writeHead(200).end();
+    await answered();
+    await run();
+    assert.equal(hook.got.at(-1).url, '/hook/new');
+    await t.bea('PUT', `/tokens/${iris.id}/webhook`, { url: hook.url, key: KEY });
   });
 
   test('nor is a name that leads to this machine by the time of the call', async (tt) => {
@@ -348,5 +371,17 @@ describe('when nobody answers there', () => {
     process.env.PRISM_WEBHOOK_HOSTS = hook.host;
     assert.equal(hook.got.length, 0);
     assert.match((await failure()).message, /not a public address/);
+  });
+
+  test('what was left when the server stopped is called at the next start', async () => {
+    mine.stop();
+    hook.answer = (_req, res) => res.writeHead(200).end();
+    const task = await answered();
+    assert.equal(left(), 1);
+    const store = createStore(t.dataDir);
+    store.webhooks.start();
+    assert.ok(await until(() => left() === 0));
+    store.close();
+    assert.deepEqual(hook.got.map(({ json }) => json.issue.key), [task.key]);
   });
 });

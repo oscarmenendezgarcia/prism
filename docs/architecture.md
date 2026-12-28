@@ -71,7 +71,7 @@ spaces; the harness is what the member declared. The contract is in
   token does not lose what waited for the old one. An answer is for the agent that asked alone,
   until it is late or has no token left.
 - **Webhooks** (`src/services/webhooks.js`): the address of an agent to call when a wait gives it back its
-  turn, or its work is approved. The answer leaves a row in `webhook_deliveries`, in its own transaction; the call is
+  turn, or its work is approved. The answer leaves a row in `webhook_deliveries`, in the same transaction; the call is
   made afterwards, and what is left when the server stops goes on at the next start. Which addresses
   may be called is in `src/utils/webhookAddress.js`.
 - **Harnesses** (`src/utils/workerHarnesses.js`): a known list, plus `PRISM_HARNESSES` per

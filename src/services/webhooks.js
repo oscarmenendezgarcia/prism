@@ -6,7 +6,7 @@
  * The call only says what happened and where to look. What was written stays in Prism, where the
  * agent reads it with its own token (GET /waiting): the call may cross services of others.
  *
- * It never holds back an answer. The answer leaves a row in webhook_deliveries, in its own
+ * It never holds back an answer. The answer leaves a row in webhook_deliveries, in the same
  * transaction, and the call is made afterwards. When there is no good answer it is tried again, a
  * few times (RETRY_AFTER_MS), and then left: what it was about still waits in Prism, and its member
  * is told when the agent is late (waits.js). It is not made if by then the agent already picked it
@@ -88,14 +88,15 @@ function headersOf({ id, key }, body) {
 /**
  * Make a call. Only the status of the answer is read, and a redirect is not followed.
  *
+ * @param {AbortSignal} stop - When the server stops.
  * @returns {Promise<{ failure?: string, again?: boolean }>} Why it did not go well, and whether to try again.
  */
-function call(delivery, body, timeoutMs) {
+function call(delivery, body, timeoutMs, stop) {
   const { url, lookup, problem } = callable(delivery.url);
   if (problem) return Promise.resolve({ failure: problem });
   return new Promise((resolve) => {
     const { request } = url.protocol === 'https:' ? https : http;
-    const req = request(url, { method: 'POST', headers: headersOf(delivery, body), lookup, agent: false, signal: AbortSignal.timeout(timeoutMs) }, (res) => {
+    const req = request(url, { method: 'POST', headers: headersOf(delivery, body), lookup, agent: false, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]) }, (res) => {
       res.destroy();
       const { statusCode } = res;
       if (statusCode >= 200 && statusCode < 300) resolve({});
@@ -125,7 +126,7 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
     drop:   db.prepare(`DELETE FROM agent_webhooks WHERE ${OF_AGENT}`),
     dropKeyless: db.prepare(`DELETE FROM agent_webhooks AS w WHERE NOT EXISTS (SELECT 1 FROM api_tokens k
       WHERE k.kind = 'agent' AND k.user_id = w.user_id AND k.harness = w.harness AND k.label IS NULLIF(w.label, ''))`),
-    result: db.prepare(`UPDATE agent_webhooks SET failed_at = @failedAt, failure = @failure WHERE ${OF_AGENT}`),
+    result: db.prepare(`UPDATE agent_webhooks SET failed_at = @failedAt, failure = @failure WHERE ${OF_AGENT} AND url = @url`),
     add:    db.prepare(`INSERT INTO webhook_deliveries (id, user_id, harness, label, task_id, kind, by_name, created_at, next_at)
       SELECT @id, user_id, harness, label, @taskId, @kind, @by, @at, @at FROM agent_webhooks WHERE ${OF_AGENT}`),
     // Out of date: the agent picked it up, or can no longer see the issue.
@@ -138,12 +139,14 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
       WHERE d.next_at <= ? ORDER BY d.next_at, d.rowid`),
     next:   db.prepare('SELECT MIN(next_at) AS at FROM webhook_deliveries WHERE next_at > ?'),
     tried:  db.prepare('UPDATE webhook_deliveries SET tries = tries + 1, next_at = ? WHERE id = ?'),
+    wait:   db.prepare('UPDATE webhook_deliveries SET next_at = ? WHERE id = ?'),
     done:   db.prepare('DELETE FROM webhook_deliveries WHERE id = ?'),
   };
   /** The agents being called now: one call at a time to each, so a slow one only delays its own. */
   const calling = new Set();
   let timer = null;
   let closed = false;
+  const stopping = new AbortController();
 
   const agentKey = (userId, { harness, label }) => ({ userId, harness, label: label ?? '' });
 
@@ -157,14 +160,16 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
 
   async function send(delivery) {
     const { id, tries } = delivery;
-    // Before the call: if the server stops in the middle, it waits its turn like any other.
     const wait = retryAfterMs[tries];
-    stmts.tried.run(new Date(Date.now() + (wait ?? 0) + timeoutMs).toISOString(), id);
-    const { failure = null, again = false } = await call(delivery, bodyOf(delivery), timeoutMs);
+    const inMs = (ms) => new Date(Date.now() + ms).toISOString();
+    // Before the call: if the server stops in the middle, this try counts and the next one waits.
+    stmts.tried.run(inMs((wait ?? 0) + timeoutMs), id);
+    const { failure = null, again = false } = await call(delivery, bodyOf(delivery), timeoutMs, stopping.signal);
     if (closed) return;
     const failedAt = failure && new Date().toISOString();
-    stmts.result.run({ ...agentKey(delivery.user_id, delivery), failure, failedAt });
-    if (!again || wait === undefined) stmts.done.run(id);
+    stmts.result.run({ ...agentKey(delivery.user_id, delivery), url: delivery.url, failure, failedAt });
+    if (again && wait !== undefined) stmts.wait.run(inMs(wait), id);
+    else stmts.done.run(id);
   }
 
   /** Make the calls that are due, and come back for the next ones. */
@@ -204,12 +209,12 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
      */
     tell(taskId, { kind, to, by, at = new Date().toISOString() }) {
       if (!to.agent) return;
-      const { changes } = stmts.add.run({ ...agentKey(to.id, to.agent), id: crypto.randomUUID(), taskId, kind, by, at });
+      const { changes } = stmts.add.run({ ...agentKey(to.id, to.agent), id: crypto.randomUUID(), taskId, kind, by: by ?? 'Someone', at });
       if (changes > 0) setImmediate(work);
     },
     /** Make the calls the last server left. */
     start: work,
-    stop() { closed = true; clearTimeout(timer); },
+    stop() { closed = true; clearTimeout(timer); stopping.abort(); },
   };
 }
 
