@@ -459,7 +459,6 @@ function createApp(spaceId, store) {
    */
   function handleGetBoard(req, res) {
     try {
-      store.expireClaims();
       const qs = new URL(req.url, 'http://x').searchParams;
       if (qs.get('totals') === '1') return sendJSON(res, 200, { totals: store.getColumnTotals(spaceId) });
       // Keyed by what users name their statuses, which can be "constructor" or "__proto__".
@@ -504,7 +503,6 @@ function createApp(spaceId, store) {
    */
   function handleGetIssues(req, res) {
     try {
-      store.expireClaims();
       const qs = new URL(req.url, 'http://x').searchParams;
       const parsed = parseFilters(qs);
       if (parsed.error) return sendError(res, 400, 'VALIDATION_ERROR', parsed.error);
@@ -1173,7 +1171,6 @@ function createApp(spaceId, store) {
 
   function handleGetTask(req, res, taskId) {
     try {
-      store.expireClaims();
       // For the detail panel, which asks again while it is open.
       if (new URL(req.url, 'http://x').searchParams.get('view') === 'panel') {
         const issue = store.getTaskForPanel(spaceId, taskId);

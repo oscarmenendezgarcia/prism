@@ -43,8 +43,6 @@ function call(port, method, url, { body, cookie, token, headers = {} } = {}) {
   });
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** A server with an admin, two members and a viewer, and two spaces. */
 async function team() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-agents-'));
@@ -176,25 +174,22 @@ describe('the typed actor of the history', () => {
 describe('what cannot pass as another', () => {
   let t;
   before(async () => { t = await team(); });
-  after(async () => { delete process.env.PRISM_CLAIM_LEASE_MS; await t.close(); });
+  after(() => t.close());
 
   test('nobody can be called Prism, and only Prism itself is system', async () => {
     const invite = await t.api('POST', '/api/v1/invites', { cookie: t.admin.cookie, body: { email: 'prism@example.com', role: 'member' } });
     const joined = await t.api('POST', `/api/v1/auth/links/${invite.json.path.split('/').pop()}`, { body: { name: 'prism', password: PASSWORD } });
     assert.equal(joined.status, 400);
 
-    process.env.PRISM_CLAIM_LEASE_MS = '50';
-    const task = await t.issue('Lapses');
+    const task = await t.issue('Its agent loses its key');
     const codex = await t.agentFor(t.bea, { harness: 'codex' });
     assert.equal((await codex.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
-    await sleep(80);
-    // A member's request sets the expiry off: what expires is still Prism's.
-    await t.api('GET', `/api/v1/spaces/${t.space.id}/issues`, { cookie: t.bea.cookie });
-    delete process.env.PRISM_CLAIM_LEASE_MS;
+    // A member's request ends the claim: that is still Prism's doing.
+    await t.api('DELETE', `/api/v1/tokens/${codex.id}`, { cookie: t.bea.cookie });
     const rows = await history(t, task);
-    const expired = rows.find((e) => e.field === 'expired');
-    assert.ok(expired, JSON.stringify(rows.map((e) => e.field)));
-    assert.equal(expired.actorKind, 'system');
+    const ended = rows.find((e) => e.field === 'released');
+    assert.ok(ended, JSON.stringify(rows.map((e) => e.field)));
+    assert.equal(ended.actorKind, 'system');
     assert.ok(rows.filter((e) => e.actor === 'Prism').every((e) => e.actorKind === 'system'));
   });
 

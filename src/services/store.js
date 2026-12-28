@@ -19,6 +19,7 @@ const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
 const { addColumns } = require('../utils/addColumns');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
+const { isQuiet } = require('../utils/lease');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
@@ -297,7 +298,7 @@ function rowToRun(row) {
 const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, tc.member_name AS c_member_name,
   tc.harness AS c_harness, tc.label AS c_label, tc.model AS c_model, tc.branch AS c_branch, tc.client AS c_client,
   tc.state AS c_state, tc.block_reason AS c_block_reason, tc.claimed_at AS c_claimed_at,
-  tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at,
+  tc.last_seen_at AS c_last_seen_at, tc.expires_at AS c_expires_at, tc.taken_from AS c_taken_from,
   tc.last_progress_text AS c_last_progress_text, tc.last_progress_at AS c_last_progress_at,
   sa.name AS source_name, sa.mime AS source_mime, sa.size AS source_size, sa.version AS source_version,
   sn.id AS source_newest_id, sn.name AS source_newest_name, sn.version AS source_newest_version,
@@ -308,16 +309,26 @@ const CLAIM_COLUMNS = `tc.token_id AS c_token_id, tc.member_id AS c_member_id, t
 const ARTIFACTS_JOIN = `LEFT JOIN artifacts sa ON sa.id = t.source_artifact_id ${joinNewest('sn', 'sa')} ${COVER_JOIN} ${CARD_WAVE_JOIN}`;
 const CLAIM_JOIN = `LEFT JOIN task_claims tc ON tc.task_id = t.id ${WAIT_JOIN} ${ARTIFACTS_JOIN}`;
 
-/** Who is working on a task, if the claim is still alive: one that went quiet is nobody's, a blocked one never goes quiet. */
+/** The agent that had a task and lost it to the one that has it: the last of claims.taken_from. */
+function lastLoserOf(row) {
+  const last = JSON.parse(row.c_taken_from ?? '[]').at(-1);
+  if (!last) return null;
+  const { memberId, name, harness, label, branch, lastSeenAt } = last;
+  return { harness, harnessLabel: harnessLabel(harness), member: { id: memberId, name }, label, branch, lastSeenAt };
+}
+
+/** Who is working on a task. `quiet` when its agent gave no sign for the lease, and another may take it. */
 function workerOf(row) {
-  if (row.c_token_id == null || (row.c_state !== 'blocked' && Date.parse(row.c_expires_at) <= Date.now())) return null;
+  if (row.c_token_id == null) return null;
   return {
     harness: row.c_harness, harnessLabel: harnessLabel(row.c_harness),
     member: { id: row.c_member_id, name: row.c_member_name },
-    model: row.c_model ?? null, label: row.c_label ?? null, state: row.c_state,
+    model: row.c_model ?? null, label: row.c_label ?? null,
+    state: isQuiet({ state: row.c_state, expires_at: row.c_expires_at }) ? 'quiet' : row.c_state,
     blockReason: row.c_block_reason ?? null, branch: row.c_branch ?? null,
     claimedAt: row.c_claimed_at, lastSeenAt: row.c_last_seen_at, expiresAt: row.c_expires_at,
     lastProgress: row.c_last_progress_at == null ? null : { text: row.c_last_progress_text, at: row.c_last_progress_at },
+    takenFrom: lastLoserOf(row),
   };
 }
 
@@ -485,13 +496,15 @@ function addAgentSchema(db) {
       expires_at   TEXT NOT NULL,
       auto_assigned      INTEGER NOT NULL DEFAULT 0,
       last_progress_text TEXT,
-      last_progress_at   TEXT
+      last_progress_at   TEXT,
+      taken_from         TEXT
     );
-    CREATE INDEX IF NOT EXISTS idx_task_claims_expires ON task_claims(expires_at);
     CREATE INDEX IF NOT EXISTS idx_task_claims_token ON task_claims(token_id);
   `);
-  // Claims made before these columns: whether the claim assigned the issue, and its last note.
-  addColumns(db, 'task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT' });
+  // Claims made before these columns: whether the claim assigned the issue, its last note, and which agents lost the issue to it (JSON).
+  addColumns(db, 'task_claims', { auto_assigned: 'INTEGER NOT NULL DEFAULT 0', last_progress_text: 'TEXT', last_progress_at: 'TEXT', taken_from: 'TEXT' });
+  // An older version could leave one on an issue already done.
+  db.exec("DELETE FROM task_claims WHERE task_id IN (SELECT id FROM tasks WHERE column = 'done')");
 }
 
 /** What the ⌘K bar's model made of each phrase, and what the person did with it. */
@@ -557,7 +570,7 @@ function createStore(dataDir) {
   addCommandBarSchema(db);
   // Last, so that what has it is whole. A database of a newer version keeps its own.
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
-  const accounts = createAccounts(db);
+  const accounts = createAccounts(db, { onKeysDeleted: () => claims.endKeylessClaims() });
 
   console.log(`[store] open — WAL mode confirmed, schema ready (${dbPath})`);
 
@@ -2247,7 +2260,7 @@ function createStore(dataDir) {
     askReview: claims.askReview,
     releaseClaim: claims.release,
     renewClaims: claims.renewClaims,
-    expireClaims: claims.expireClaims,
+    listLostClaims: claims.listLost,
     // Whom an issue waits for
     answerWait: waits.answer,
     approvalProblem: waits.approvalProblem,

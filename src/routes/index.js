@@ -130,7 +130,6 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
       if (method !== 'GET') {
         return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
       }
-      store.expireClaims();
       const found = store.getTaskByKey(issueMatch[1]);
       if (!found || !spaceIsInReach(req.user, found.spaceId)) return sendError(res, 404, 'TASK_NOT_FOUND', `Issue '${issueMatch[1]}' not found`);
       return sendJSON(res, 200, { ...found.task, spaceId: found.spaceId });

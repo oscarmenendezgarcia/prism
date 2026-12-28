@@ -5,7 +5,7 @@
  */
 
 import { useId, useState } from 'react';
-import type { Task } from '@/types';
+import type { Task, Worker } from '@/types';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { Modal, ModalBody } from '@/components/shared/Modal';
@@ -43,6 +43,13 @@ function ReleaseDialog({ onConfirm, onClose, busy }: { onConfirm: () => void; on
       </ModalBody>
     </Modal>
   );
+}
+
+/** For how long nobody else can take the issue. */
+function claimText({ state, expiresAt }: Worker, now: number) {
+  if (state === 'blocked') return 'Kept until the agent resumes';
+  if (state === 'quiet') return 'Others can take it';
+  return `Others can take it ${formatTimeUntil(expiresAt, now)} if it's quiet`;
 }
 
 interface WorkerPanelProps {
@@ -106,9 +113,7 @@ export function WorkerPanel({ task, spaceId, canEdit, onChanged }: WorkerPanelPr
         {live.model && <Fact term="Model">{live.model}</Fact>}
         <Fact term="Since"><time dateTime={live.claimedAt} title={formatTimestamp(live.claimedAt)}>{formatRelativeTime(live.claimedAt, now)}</time></Fact>
         <Fact term="Claim">
-          {live.state === 'blocked'
-            ? <span data-testid="worker-expires">Kept until the agent resumes</span>
-            : <span data-testid="worker-expires" title={formatTimestamp(live.expiresAt)}>{`Ends ${formatTimeUntil(live.expiresAt, now)} if the agent stays quiet`}</span>}
+          <span data-testid="worker-expires" title={live.state === 'working' ? formatTimestamp(live.expiresAt) : undefined}>{claimText(live, now)}</span>
         </Fact>
         {live.branch && <Fact term="Branch"><span className="font-mono">{live.branch}</span></Fact>}
       </dl>

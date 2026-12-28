@@ -93,16 +93,15 @@ describe('issues without activity', () => {
     assert.equal((await on(card, 'PUT', '', { priority: 'low' })).lastActivityAt, iso(5));
   });
 
-  test('neither its place in the column nor what Prism does on its own is activity', async () => {
-    const card = await create('Dropped by its agent');
+  test('neither its place in the column nor an agent that went quiet is activity', async () => {
+    const card = await create('Left by its agent');
     const other = await create('Other');
     await on(card, 'POST', '/claim', { harness: 'codex', label: 'laptop' });
-    // Its claim ends now that someone looks, days after the agent went quiet.
+    // Quiet for days, with its agent: that is being idle too.
     at(6);
-    assert.deepEqual(await idle(5), ['Dropped by its agent', 'Other']);
-    const released = await get(card);
-    assert.equal(released.category, 'todo');
-    assert.equal(released.lastActivityAt, iso(0));
+    assert.deepEqual(await idle(5), ['Left by its agent', 'Other']);
+    const left = await get(card);
+    assert.deepEqual([left.category, left.worker.state, left.lastActivityAt], ['in-progress', 'quiet', iso(0)]);
     await on(other, 'PATCH', '/rank', { rank: 1 });
     assert.equal((await get(other)).lastActivityAt, iso(0));
   });

@@ -144,8 +144,9 @@ const publicUser = (row) => ({
 
 /**
  * @param {import('better-sqlite3').Database} db
+ * @param {{ onKeysDeleted?: () => void }} [on] - Called after deleting keys, to end what only they could go on with.
  */
-function createAccounts(db) {
+function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
   const stmts = {
     countUsers:   db.prepare('SELECT COUNT(*) AS n FROM users'),
     listUsers:    db.prepare('SELECT * FROM users ORDER BY active DESC, name COLLATE NOCASE'),
@@ -165,16 +166,11 @@ function createAccounts(db) {
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
     dropToken:    db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?'),
     dropTokens:   db.prepare('DELETE FROM api_tokens WHERE user_id = ?'),
-    // What the agent waits for does not depend on the key it asked with.
+    // What the agent has does not depend on the key it took it with.
     passOnClaims: db.prepare(`UPDATE task_claims AS c SET token_id = COALESCE((
         ${keysOfAgent({ member: 'c.member_id', harness: 'c.harness', label: 'c.label', space: 'c.space_id' })}
         AND k.id != @id ORDER BY k.created_at DESC LIMIT 1), token_id)
-      WHERE token_id = (SELECT id FROM api_tokens WHERE id = @id AND user_id = @userId) AND state = 'blocked'`),
-    // A claim whose token is gone ends: even a blocked one, as nothing can answer for it any more.
-    expireTokenClaims: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, expires_at = ?
-      WHERE token_id IN (SELECT id FROM api_tokens WHERE id = ? AND user_id = ?)`),
-    expireUserClaims: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, expires_at = ?
-      WHERE token_id IN (SELECT id FROM api_tokens WHERE user_id = ?)`),
+      WHERE token_id = (SELECT id FROM api_tokens WHERE id = @id AND user_id = @userId)`),
     insertRunToken: db.prepare(`
       INSERT OR REPLACE INTO run_tokens (run_id, token_hash, space_id, task_id, task_key, agent, started_by_id, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -378,21 +374,22 @@ function createAccounts(db) {
   }
 
   /**
-   * Delete a token of a user. The issues its agent holds expire on the next request, except the
-   * blocked ones if the agent has another key: it goes on with them.
+   * Delete a token of a user. If its agent has another key, it goes on with the issues it holds;
+   * if not, it cannot come back, and its claims end.
    */
   function deleteApiToken(id, userId) {
     return db.transaction(() => {
       stmts.passOnClaims.run({ id, userId });
-      stmts.expireTokenClaims.run(new Date().toISOString(), id, userId);
-      return stmts.dropToken.run(id, userId).changes > 0;
+      const deleted = stmts.dropToken.run(id, userId).changes > 0;
+      onKeysDeleted();
+      return deleted;
     })();
   }
 
-  /** Delete every token of a user, and let the issues their agents hold expire. */
+  /** Delete every token of a user, and with them the claims of their agents. */
   function dropTokensOf(userId) {
-    stmts.expireUserClaims.run(new Date().toISOString(), userId);
     stmts.dropTokens.run(userId);
+    onKeysDeleted();
   }
 
   /**

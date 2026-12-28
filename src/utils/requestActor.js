@@ -16,7 +16,7 @@ const ACTOR_KINDS = ['member', 'agent', 'command_bar', 'system'];
 
 const requests = new AsyncLocalStorage();
 
-/** What Prism does on its own: a claim that lapses, a status that goes. */
+/** What Prism does on its own: ending the claim of an agent without a key, a status that goes. */
 const SYSTEM_ACTOR = Object.freeze({ kind: 'system', memberId: null, harness: null, requestId: null, trusted: true });
 
 const ON_ITS_OWN = Object.freeze({ system: true });
@@ -36,7 +36,7 @@ const actForCommandBar = (req, proposal) => { proposals.set(req, proposal); };
 const withRequest = (req, fn) => requests.run(req, fn);
 
 /**
- * Run fn as Prism itself, even inside a request that set it off (a list that expires claims).
+ * Run fn as Prism itself, even inside a request that set it off (deleting the key of an agent).
  * The only way to be system: a name, such as a person called «Prism», is never enough.
  */
 const asSystem = (fn) => requests.run(ON_ITS_OWN, fn);

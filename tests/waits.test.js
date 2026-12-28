@@ -623,13 +623,13 @@ describe('what waits does not come loose', () => {
     assert.deepEqual((await t.iris.waiting()).map((w) => w.kind), ['answered']);
   });
 
-  test('a claim that ends takes its question with it', async () => {
+  test('an agent that goes on and goes quiet leaves no question', async () => {
     const card = await t.taken('Went on and went quiet');
     await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Which?', waitsFor: 'Hefesto' });
     await t.iris.ok('POST', t.at(card, '/progress'), { text: 'Never mind' });
     await new Promise((resolve) => setTimeout(resolve, 120));
     const seen = await t.see(card);
-    assert.deepEqual([seen.category, seen.waitingFor], ['todo', undefined]);
+    assert.deepEqual([seen.category, seen.worker.state, seen.waitingFor], ['in-progress', 'quiet', undefined]);
   });
 
   test('what waits for someone by name is not idle; what was sent back to do or waits for a process is', async () => {

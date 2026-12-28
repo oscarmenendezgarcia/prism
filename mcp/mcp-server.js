@@ -128,7 +128,8 @@ function takeUntold(waiting) {
 
 /**
  * Ends a good answer with a line when something waits for the agent that it was not told yet in this
- * session: Prism cannot call it, so this is the soonest it can know. Each thing is said once. Nothing
+ * session, and with one for each issue another agent took from it while it was quiet: Prism cannot
+ * call it, so this is the soonest it can know. Each thing is said once. Nothing
  * is said when Prism does not answer or does not know of this (an older one).
  */
 async function withWaiting(response) {
@@ -139,11 +140,13 @@ async function withWaiting(response) {
     return response;
   }
   const isFirst = told.size === 0;
+  const untold = takeUntold(waiting);
+  // Not something to look at later: whoever goes on with a lost issue does the work of another agent.
+  const lines = untold.filter(({ kind }) => kind === 'lost').map(({ key, text }) => `${key}: ${text}`);
   // An issue with several questions is one.
-  const { size } = new Set(takeUntold(waiting).map(({ id }) => id));
-  if (!size) return response;
-  const text = `${size}${isFirst ? '' : ' more'} ${size === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`;
-  return { ...response, content: [...response.content, { type: 'text', text }] };
+  const { size } = new Set(untold.filter(({ kind }) => kind !== 'lost').map(({ id }) => id));
+  if (size) lines.push(`${size}${isFirst ? '' : ' more'} ${size === 1 ? 'issue waits' : 'issues wait'} for you in Prism: call kanban_waiting_for_me.`);
+  return { ...response, content: [...response.content, ...lines.map((text) => ({ type: 'text', text }))] };
 }
 
 /**
@@ -452,7 +455,7 @@ registerTool(
 // Working an issue. The loop of an agent, from any harness:
 //   find (kanban_find_issues claimable) -> claim -> report progress -> block when it waits
 //   for someone -> submit, with the pull request or a summary, and who reviews it if someone
-//   has to. Any of these calls keeps the claim for 30 minutes more; a blocked one does not expire.
+//   has to. Any of these calls keeps the claim for it alone 30 minutes more; a blocked one, until it goes on.
 // ---------------------------------------------------------------------------
 
 registerTool(
@@ -483,6 +486,7 @@ const NEXT_STEP = {
   answered: 'What you asked, in question, has its answer, in text. If you hold the issue, go on and call kanban_report_progress; if not, leave it.',
   allAnswered: 'All you asked has its answer, in answers. If you hold the issue, go on and call kanban_report_progress; if not, leave it.',
   returned: 'Your work was sent back, with the reason in text: kanban_claim_task, read all its comments, fix it and submit it again.',
+  lost:     'Another agent has it now: stop working on it. If you had changes, say where they are with kanban_add_comment.',
 };
 
 /** What an agent reads of something that waits for it. Several questions come with all their answers. */

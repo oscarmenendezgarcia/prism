@@ -2,11 +2,14 @@
  * Prism — who is working on an issue: the claim an external agent holds, as a lease.
  *
  * One claim per issue, working or blocked. Any request of the agent that holds it renews it,
- * whatever the request is about, and one that went quiet for the lease is nobody's: it is
- * removed the next time someone looks, the issue is to do again, and the history says so.
- * Nothing runs on a timer. A blocked claim does not expire: what the agent waits for, someone or
- * something, may take hours; a person can still release it. Its next progress note puts it back to work,
- * also with another key: an agent is its member, its harness and its name (accounts.js), not its token.
+ * whatever the request is about. One that nobody renewed for the lease is quiet: the issue stays where
+ * it is and is still its agent's, which goes on with its next request, but another agent may take it.
+ * Whoever lost it that way is told while someone else has the issue (listLost), and on its next call
+ * about it. Nothing runs on a timer: quiet is read from the dates. A blocked claim is never quiet: what
+ * the agent waits for, someone or something, may take hours; a person can still release it. Its next
+ * progress note puts it back to work. A quiet or blocked claim also goes on with another key: an agent
+ * is its member, its harness and its name (accounts.js), not its token. With no key left it ends, and
+ * the issue is to do again.
  * Whom it waits for, and whom a review waits for, is in waits.js.
  *
  * Moving the issue to done ends the claim too: by its agent, the work is handed in, with a pull
@@ -21,9 +24,9 @@
 const { workerSnapshot, harnessLabel } = require('../utils/workerHarnesses');
 const { harnessOfIssue } = require('../utils/agents');
 const { asSystem } = require('../utils/requestActor');
-const { leaseMs } = require('../utils/lease');
+const { leaseMs, isQuiet } = require('../utils/lease');
 const { PROCESS } = require('../utils/teammates');
-const { asSide, short } = require('./waits');
+const { agentParams, asSide, short } = require('./waits');
 
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
 
@@ -46,13 +49,14 @@ function pullRequestOf(url) {
 function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits }) {
   const stmts = {
     get:      db.prepare('SELECT * FROM task_claims WHERE task_id = ?'),
-    expired:  db.prepare("SELECT * FROM task_claims WHERE expires_at <= ? AND state != 'blocked'"),
+    // Without accounts there are no keys: those claims are of nobody known.
+    keyless:  db.prepare("SELECT * FROM task_claims WHERE token_id NOT LIKE 'local:%' AND token_id NOT IN (SELECT id FROM api_tokens)"),
     insert:   db.prepare(`
-      INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned)
-      VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned)`),
+      INSERT INTO task_claims (task_id, space_id, token_id, member_id, member_name, harness, label, model, branch, client, state, claimed_at, last_seen_at, expires_at, auto_assigned, taken_from)
+      VALUES (@taskId, @spaceId, @tokenId, @memberId, @memberName, @harness, @label, @model, @branch, @client, 'working', @now, @now, @expiresAt, @autoAssigned, @takenFrom)`),
     setToken: db.prepare('UPDATE task_claims SET token_id = ? WHERE task_id = ?'),
     drop:     db.prepare('DELETE FROM task_claims WHERE task_id = ?'),
-    renew:    db.prepare("UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE token_id = ? AND (expires_at > ? OR state = 'blocked')"),
+    renew:    db.prepare('UPDATE task_claims SET last_seen_at = ?, expires_at = ? WHERE token_id = ?'),
     details:  db.prepare('UPDATE task_claims SET model = COALESCE(?, model), branch = COALESCE(?, branch), last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     setState: db.prepare('UPDATE task_claims SET state = ?, block_reason = ?, last_seen_at = ?, expires_at = ? WHERE task_id = ?'),
     progressed: db.prepare(`UPDATE task_claims SET state = 'working', block_reason = NULL, last_progress_text = ?, last_progress_at = ?,
@@ -60,6 +64,12 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     openDeps: db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE column != 'done' AND id IN (SELECT value FROM json_each(?))`),
     setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = COALESCE(?, pr_url), updated_at = ? WHERE id = ?'),
     inSpace:  db.prepare('SELECT 1 FROM tasks WHERE space_id = ? AND id = ?'),
+    lost:     db.prepare(`
+      SELECT tc.*, t.title, t.number, s.key AS space_key, s.name AS space_name
+      FROM task_claims tc JOIN tasks t ON t.id = tc.task_id JOIN spaces s ON s.id = tc.space_id
+      WHERE tc.space_id IN (SELECT value FROM json_each(@spaceIds)) AND EXISTS (SELECT 1 FROM json_each(tc.taken_from) p
+        WHERE p.value ->> 'memberId' = @memberId AND p.value ->> 'harness' = @harness AND p.value ->> 'label' IS @label)
+      ORDER BY tc.claimed_at`),
   };
 
   /** What a call on an issue answers when the issue is not in the space of its address. */
@@ -81,21 +91,30 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     harness: claim.harness, member: { id: claim.member_id, name: claim.member_name }, model: claim.model, label: claim.label,
   });
 
-  /** Whether a claim is still held: a blocked one is, however long it waits. */
-  const isAlive = (claim) => claim.state === 'blocked' || Date.parse(claim.expires_at) > Date.now();
+  /** The agent of a claim, as the other side of what waits is told (waits.js). */
+  const agentNamed = ({ harness, label }) => ({ harness, harnessLabel: harnessLabel(harness), label, name: harnessLabel(harness) });
 
-  /** Whether a claim is of this agent: taken with this key or, while it waits, with another of its own. */
-  const isOf = (claim, worker) => claim.token_id === worker.tokenId || (claim.state === 'blocked'
-    && claim.member_id === worker.member.id && claim.harness === worker.harness && claim.label === (worker.label ?? null));
+  /** «Codex · Pam», of a claim. */
+  const nameOfClaim = (claim) => `${harnessLabel(claim.harness)} · ${claim.member_name}`;
 
-  /** The claim of an issue, if it is alive. A dead one is removed, and the history says so. */
-  function liveClaim(taskId) {
-    const claim = stmts.get.get(taskId);
-    if (!claim) return null;
-    if (isAlive(claim)) return claim;
-    expire(claim);
-    return null;
-  }
+  /** Who holds a claim, by what makes it the same agent with any key. */
+  const agentOf = (claim) => ({ memberId: claim.member_id, harness: claim.harness, label: claim.label });
+  const isSameAgent = (agent, worker) => agent.memberId === worker.member.id && agent.harness === worker.harness && agent.label === (worker.label ?? null);
+
+  /** Whether a claim is of this agent: taken with this key or, while it waits or is quiet, with another of its own. */
+  const isOf = (claim, worker) => claim.token_id === worker.tokenId
+    || ((claim.state === 'blocked' || isQuiet(claim)) && isSameAgent(agentOf(claim), worker));
+
+  /** The agents that lost an issue while they were quiet, to whoever has it now: the last one, last. */
+  const losersOf = (claim) => JSON.parse(claim.taken_from ?? '[]');
+
+  /** Those, when this worker takes a quiet claim over. It is not one of them any more if it was. */
+  const losersTo = (worker, quiet) => [
+    ...losersOf(quiet), { ...agentOf(quiet), name: quiet.member_name, branch: quiet.branch, lastSeenAt: quiet.last_seen_at },
+  ].filter((agent) => !isSameAgent(agent, worker));
+
+  /** What an agent that lost an issue is told. */
+  const lostText = (claim) => `${nameOfClaim(claim)} took this issue while you were quiet: it is not yours any more. Stop working on it, and leave a comment with what they need to know, such as where your changes are.`;
 
   /** Back to the first to do status of its space, as an issue nobody works on. What is done stays done. */
   function returnToTodo(spaceId, task, by) {
@@ -103,33 +122,27 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     if (todo && task.category === 'in-progress') moveTask(spaceId, task.id, todo.id, by);
   }
 
-  /**
-   * A claim that went quiet ends: the issue is to do again, and unassigned if the claim had
-   * assigned it and nobody changed that. One already done or in review waits for no agent: it
-   * stays as it is.
-   */
-  function expire(claim) {
-    asSystem(() => expireNow(claim));
-  }
+  /** Whether an issue is assigned to a member only because their agent claimed it. */
+  const assignedByClaim = (claim, task) => claim.auto_assigned === 1 && task.assigned === claim.member_name;
 
-  function expireNow(claim) {
-    if (!drop(claim.task_id)) return;
-    recordHistory(claim.task_id, 'Prism', 'expired', `${harnessLabel(claim.harness)} · ${claim.member_name}`, null, workerOfClaim(claim));
+  /**
+   * The key of an agent is gone and it has no other: it cannot come back, so its claim ends. The
+   * issue is to do again, and unassigned if the claim had assigned it and nobody changed that. One
+   * already done or in review waits for no agent: it stays as it is.
+   */
+  function endKeyless(claim) {
+    drop(claim.task_id);
+    recordHistory(claim.task_id, 'Prism', 'released', nameOfClaim(claim), 'no-token', workerOfClaim(claim));
     const task = getTask(claim.space_id, claim.task_id);
-    if (!task || isWorkOver(task, getStatuses(claim.space_id))) return;
-    if (claim.auto_assigned === 1 && task.assigned === claim.member_name) {
+    if (isWorkOver(task, getStatuses(claim.space_id))) return;
+    if (assignedByClaim(claim, task)) {
       updateTask(claim.space_id, claim.task_id, { assigned: undefined, updatedAt: new Date().toISOString() }, { actor: 'Prism' });
     }
     returnToTodo(claim.space_id, task, { actor: 'Prism' });
   }
 
-  /** Remove every claim that went quiet. Cheap enough to run before a list is read. */
-  function expireClaims() {
-    const dead = stmts.expired.all(new Date().toISOString());
-    if (dead.length === 0) return 0;
-    db.transaction(() => dead.forEach((claim) => expire(claim)))();
-    return dead.length;
-  }
+  /** End every claim whose key was deleted. For whoever deletes keys (accounts.js). */
+  const endKeylessClaims = () => asSystem(() => stmts.keyless.all().forEach(endKeyless));
 
   /**
    * The issue was moved to done or to do. Whoever moved it decided it is finished, or not to be
@@ -142,34 +155,31 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     if (category !== 'done' && category !== 'todo') return;
     const held = stmts.get.get(taskId);
     if (!held) return;
-    if (!isAlive(held)) {
-      expire(held);
-      return;
-    }
     if (actorMeta && isOf(held, actorMeta)) {
       if (category === 'done') handIn(held, { actor, meta: withMeta(held, actorMeta) });
       return;
     }
     drop(taskId);
-    recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, 'moved', actorMeta);
+    recordHistory(taskId, actor, 'released', nameOfClaim(held), 'moved', actorMeta);
   }
 
   /**
    * Any request of an agent keeps every issue it holds: an agent busy compiling or reviewing
-   * for one issue is still alive for the others. One that already expired stays expired.
+   * for one issue is still alive for the others. One that was quiet is not any more.
    * Answers how many claims it renewed.
    */
   function renewClaims(tokenId) {
     const { now, expiresAt } = times();
-    return stmts.renew.run(now, expiresAt, tokenId, now).changes;
+    return stmts.renew.run(now, expiresAt, tokenId).changes;
   }
 
   /** The claim of the worker, or what to answer if there is none for it. It goes on under the key the worker calls with. */
   function ownClaim(taskId, worker) {
-    const claim = liveClaim(taskId);
-    if (!claim) return { error: fail('NOT_CLAIMED', 'Nobody has this issue. Claim it first: a claim ends when the issue is handed in or moved to done, or for lack of signs of life.').error };
+    const claim = stmts.get.get(taskId);
+    if (!claim) return fail('NOT_CLAIMED', 'Nobody has this issue. If it was yours, a person released or moved it, or another agent took it while you were quiet and has finished: read it before you go on. To work on it, claim it first.');
     if (!isOf(claim, worker)) {
-      return { error: fail('CLAIMED', `${harnessLabel(claim.harness)} · ${claim.member_name} has this issue.`, { worker: workerOfClaim(claim) }).error };
+      const wasTheirs = losersOf(claim).some((agent) => isSameAgent(agent, worker));
+      return fail('CLAIMED', wasTheirs ? lostText(claim) : `${nameOfClaim(claim)} has this issue.`, { worker: workerOfClaim(claim) });
     }
     stmts.setToken.run(worker.tokenId, taskId);
     return { claim };
@@ -199,7 +209,8 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
   }
 
   /**
-   * Take an issue. The same agent taking it again renews it.
+   * Take an issue. The same agent taking it again renews it. From an agent that went quiet, it is
+   * taken over, and that agent is told.
    *
    * @param {{ model?: string, branch?: string, client?: string }} details
    */
@@ -207,10 +218,11 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
-      const held = liveClaim(taskId);
+      const held = stmts.get.get(taskId);
       const task = getTask(spaceId, taskId);
       const { now, expiresAt } = times();
-      if (held) {
+      const quiet = held && !isOf(held, worker) && isQuiet(held) ? held : null;
+      if (held && !quiet) {
         const own = ownClaim(taskId, worker);
         if (own.error) return { error: own.error };
         stmts.details.run(model ?? null, branch ?? null, now, expiresAt, taskId);
@@ -220,18 +232,20 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       const problem = claimProblem(task, statuses, worker);
       if (problem) return fail('NOT_CLAIMABLE', problem);
 
+      if (quiet) drop(taskId);
+      const assigns = !task.assigned || (quiet && assignedByClaim(quiet, task));
       stmts.insert.run({
         taskId, spaceId, tokenId: worker.tokenId, memberId: worker.member.id, memberName: worker.member.name,
         harness: worker.harness, label: worker.label ?? null, model: model ?? null, branch: branch ?? null, client: client ?? null,
-        now, expiresAt, autoAssigned: task.assigned ? 0 : 1,
+        now, expiresAt, autoAssigned: assigns ? 1 : 0, takenFrom: quiet && JSON.stringify(losersTo(worker, quiet)),
       });
       const actor = worker.member.name;
       const meta = workerSnapshot({ ...worker, model });
-      recordHistory(taskId, actor, 'claimed', null, `${harnessLabel(worker.harness)} · ${actor}`, meta);
+      recordHistory(taskId, actor, 'claimed', quiet && nameOfClaim(quiet), `${harnessLabel(worker.harness)} · ${actor}`, meta);
       waits.endOnClaim(taskId);
       const working = workingStatusOf(statuses);
       if (working && task.category !== 'in-progress') moveTask(spaceId, taskId, working.id, { actor, actorMeta: meta });
-      if (!task.assigned) updateTask(spaceId, taskId, { assigned: actor, updatedAt: now }, { actor, actorMeta: meta });
+      if (assigns && task.assigned !== actor) updateTask(spaceId, taskId, { assigned: actor, updatedAt: now }, { actor, actorMeta: meta });
       return { task: getTask(spaceId, taskId) };
     })();
   }
@@ -329,9 +343,10 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
   }
 
   /**
-   * A person asks for the review of an issue no agent holds. One that already waits for a review
-   * is only given to someone else by who asked for it or by who may approve it. The
-   * work is of whoever delivered it, the agent if it was one, if it was in review, and of who asks if not.
+   * A person asks for the review of an issue no agent holds, or whose agent is quiet, which loses
+   * it. One that already waits for a review is only given to someone else by who asked for it or by
+   * who may approve it. The work is of whoever delivered it, the agent if it was one, if it was in
+   * review, and of who asks if not.
    *
    * @param {{ member: { id: string, name: string }, reviewer: { id: string, name: string }, summary?: string }} work
    */
@@ -339,14 +354,18 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
-      const held = liveClaim(taskId);
-      if (held) return fail('CLAIMED', `${harnessLabel(held.harness)} · ${held.member_name} has this issue, and hands it in.`, { worker: workerOfClaim(held) });
+      const held = stmts.get.get(taskId);
+      if (held && !isQuiet(held)) return fail('CLAIMED', `${nameOfClaim(held)} has this issue, and hands it in.`, { worker: workerOfClaim(held) });
       const task = getTask(spaceId, taskId);
       if (task.type === 'epic' || task.category === 'done') return fail('NOT_REVIEWABLE', task.type === 'epic' ? 'An epic is not reviewed: its issues are.' : 'This issue is already done.');
       const { waitingFor, lastWorker } = task;
       const problem = waitingFor?.from.id !== member.id && waits.approvalProblem(taskId, member);
       if (problem) return fail(problem.code, problem.message);
       const delivered = isWorkOver(task, getStatuses(spaceId)) ? waitingFor?.from ?? (lastWorker && asSide(lastWorker.member, lastWorker)) : null;
+      if (held) {
+        drop(taskId);
+        recordHistory(taskId, member.name, 'released', nameOfClaim(held), null);
+      }
       if (summary) waits.comment(spaceId, taskId, member, summary);
       return putInReview(spaceId, taskId, { reviewer, from: delivered ?? asSide(member), text: summary ?? waitingFor?.text, actor: member.name });
     })();
@@ -361,7 +380,7 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     return db.transaction(() => {
       const missing = notInSpace(spaceId, taskId);
       if (missing) return missing;
-      let held = liveClaim(taskId);
+      let held = stmts.get.get(taskId);
       if (worker) {
         const own = ownClaim(taskId, worker);
         if (own.error) return { error: own.error };
@@ -374,13 +393,27 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       }
       const meta = worker ? withMeta(held, worker) : null;
       drop(taskId);
-      recordHistory(taskId, actor, 'released', `${harnessLabel(held.harness)} · ${held.member_name}`, reason && short(reason), meta);
+      recordHistory(taskId, actor, 'released', nameOfClaim(held), reason && short(reason), meta);
       returnToTodo(spaceId, getTask(spaceId, taskId), { actor, actorMeta: meta });
       return { task: getTask(spaceId, taskId) };
     })();
   }
 
-  return { claim, progress, block, submit, askReview, release, renewClaims, expireClaims, endClaimOnMove };
+  /**
+   * The issues an agent lost while it was quiet, to one that has them now. Like what waits for
+   * it (waits.listFor), because it has to know as soon as it calls: two would do the same work.
+   *
+   * @param {{ worker: object, spaceIds: string[] }} who
+   */
+  const listLost = ({ worker, spaceIds }) => stmts.lost
+    .all({ ...agentParams(worker), spaceIds: JSON.stringify(spaceIds) })
+    .map((claim) => ({
+      id: claim.task_id, key: `${claim.space_key}-${claim.number}`, title: claim.title, spaceId: claim.space_id, spaceName: claim.space_name,
+      kind: 'lost', member: asSide(worker.member, worker), from: { id: claim.member_id, name: claim.member_name, agent: agentNamed(claim) },
+      text: lostText(claim), since: claim.claimed_at,
+    }));
+
+  return { claim, progress, block, submit, askReview, release, renewClaims, endKeylessClaims, endClaimOnMove, listLost };
 }
 
 module.exports = { createClaims, pullRequestOf };

@@ -16,6 +16,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const { startServer } = require('../server');
+const { createStore } = require('../src/services/store');
 const { baseInstructions } = require('../src/utils/agentInstructions');
 
 const PASSWORD = 'correct horse battery';
@@ -609,123 +610,156 @@ describe('the loop of an agent', () => {
     const agent = await t.agentFor(t.bea);
     await agent.call('POST', t.url(task, '/claim'), { body: {} });
     assert.equal((await t.api('DELETE', t.url(task), { cookie: t.bea.cookie })).status, 200);
-    assert.equal(t.server._store.expireClaims(), 0);
+    assert.ok(!(await agent.call('GET', `/api/v1/spaces/${t.space.id}/issues?harness=codex`)).json.tasks.some((x) => x.id === task.id));
   });
 });
 
-describe('the lease', () => {
+describe('an agent that goes quiet', () => {
   let t;
   const LEASE_MS = 400;
   before(async () => { t = await team(); process.env.PRISM_CLAIM_LEASE_MS = String(LEASE_MS); });
   after(async () => { delete process.env.PRISM_CLAIM_LEASE_MS; await t.close(); });
 
-  test('any call of the agent on the issue keeps it, and it is free after a silence', async () => {
-    const task = await t.issue('Lease');
+  const quiet = () => sleep(LEASE_MS * 1.5);
+  const seenBy = async (who, task) => (await t.api('GET', t.url(task), { cookie: who.cookie })).json;
+  const historyOf = async (task) => (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
+  const waitingFor = async (agent) => (await agent.call('GET', '/api/v1/waiting')).json;
+  const claimed = async (agent, title, extra) => {
+    const task = await t.issue(title, extra);
+    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: { branch: 'fix/it' } })).status, 200);
+    return task;
+  };
+
+  test('after a silence the issue stays where it is, with its agent, quiet; its next call wakes it', async () => {
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
     const other = await t.agentFor(t.bea, { harness: 'gemini' });
-    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
+    const task = await claimed(agent, 'Lease');
 
     // Past the lease in all, but never quiet for as long as it.
     for (let i = 0; i < 4; i += 1) {
       await sleep(LEASE_MS / 2.5);
       const read = await agent.call('GET', t.url(task));
-      assert.equal(read.json.worker?.harness, 'codex', `still held after ${i + 1} reads`);
+      assert.equal(read.json.worker.state, 'working', `still working after ${i + 1} reads`);
     }
-    assert.equal((await other.call('POST', t.url(task, '/claim'), { body: {} })).status, 409);
+    assert.equal((await other.call('POST', t.url(task, '/claim'), { body: {} })).json.error.code, 'CLAIMED');
 
-    // A request of someone else does not keep it.
-    await sleep(LEASE_MS * 1.5);
-    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
-    assert.equal(seen.worker, null);
-    assert.equal(seen.statusId, 'todo', 'it is to do again');
-    assert.ok(!seen.assigned, 'the claim had assigned it, so it is unassigned');
-    const claimable = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?claimable=1`, { cookie: t.bea.cookie })).json;
-    assert.ok(claimable.tasks.some((x) => x.id === task.id), 'and an agent may take it');
-    const list = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?harness=codex`, { cookie: t.bea.cookie })).json;
-    assert.equal(list.total, 0, 'a claim that expired is nobody\'s');
+    // A request of someone else does not wake it.
+    await quiet();
+    const seen = await seenBy(t.bea, task);
+    assert.deepEqual([seen.worker.harness, seen.worker.state, seen.statusId, seen.assigned], ['codex', 'quiet', 'in-progress', 'Bea']);
+    const find = async (query) => (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?${query}`, { cookie: t.bea.cookie })).json.tasks.map((x) => x.id);
+    assert.ok(!(await find('claimable=1')).includes(task.id), 'it is not offered as work nobody has');
+    assert.ok((await find('harness=codex')).includes(task.id), 'it is still its agent\'s');
+    assert.ok((await find(`workingFor=${t.bea.id}`)).includes(task.id));
+    assert.deepEqual((await historyOf(task)).map((h) => h.field).filter((field) => ['expired', 'released'].includes(field)), []);
 
-    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
-    const expired = history.find((h) => h.field === 'expired');
-    assert.ok(expired, 'the history says it expired');
-    assert.equal(expired.actorMeta.harness, 'codex');
-    assert.equal(history.filter((h) => h.field === 'expired').length, 1);
-
-    // Late, the agent is told, and anyone may take it.
-    assert.equal((await agent.call('POST', t.url(task, '/progress'), { body: { text: 'late' } })).json.error.code, 'NOT_CLAIMED');
-    const taken = await other.call('POST', t.url(task, '/claim'), { body: {} });
-    assert.equal(taken.status, 200);
-    assert.equal(taken.json.worker.harness, 'gemini');
+    // Any call of its agent, on something else.
+    await agent.call('GET', '/api/v1/spaces');
+    assert.equal((await seenBy(t.bea, task)).worker.state, 'working');
+    assert.equal((await other.call('POST', t.url(task, '/claim'), { body: {} })).json.error.code, 'CLAIMED');
+    assert.equal((await agent.call('POST', t.url(task, '/submit'), { body: { summary: 'Late, and done' } })).json.statusId, 'done');
   });
 
-  test('an expired claim keeps an assignee it did not set', async () => {
-    const task = await t.issue('Assigned before', { assigned: 'Ana López' });
-    const agent = await t.agentFor(t.bea, { harness: 'codex' });
-    assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).json.assigned, 'Ana López');
-    await sleep(LEASE_MS * 1.5);
-    t.server._store.expireClaims();
-    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
-    assert.equal(seen.statusId, 'todo');
-    assert.equal(seen.assigned, 'Ana López');
-    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
-    assert.equal(history.filter((h) => h.field === 'expired').length, 1);
+  test('another agent may take a quiet issue, and the first one is told that it lost it', async () => {
+    const first = await t.agentFor(t.bea, { harness: 'codex', label: 'Laptop' });
+    const second = await t.agentFor(t.bea, { harness: 'gemini' });
+    const third = await t.agentFor(await t.join('Fran', 'member'), { harness: 'pi' });
+    const task = await claimed(first, 'Taken over');
+    await quiet();
+    const taken = (await second.call('POST', t.url(task, '/claim'), { body: {} })).json;
+    assert.deepEqual([taken.worker.harness, taken.worker.state, taken.statusId, taken.assigned], ['gemini', 'working', 'in-progress', 'Bea']);
+    assert.deepEqual([taken.worker.takenFrom.harness, taken.worker.takenFrom.label, taken.worker.takenFrom.branch], ['codex', 'Laptop', 'fix/it']);
+    const [event] = (await historyOf(task)).filter((h) => h.field === 'claimed');
+    assert.deepEqual([event.oldValue, event.newValue, event.actorMeta.harness], ['Codex · Bea', 'Gemini CLI · Bea', 'gemini']);
+
+    // Told on any call, and refused, with the reason, on those about the issue. It does not get it back.
+    const told = await waitingFor(first);
+    assert.deepEqual([told.total, told.waiting[0].kind, told.waiting[0].key, told.waiting[0].from.agent.name], [1, 'lost', task.key, 'Gemini CLI']);
+    assert.match(told.waiting[0].text, /Gemini CLI · Bea took this issue.*not yours any more/);
+    for (const [method, rest, body] of [['POST', '/progress', { text: 'Going on' }], ['POST', '/submit', { summary: 'Done' }], ['POST', '/block', { reason: 'Which?' }], ['POST', '/claim', {}], ['DELETE', '/claim', {}]]) {
+      const refused = await first.call(method, t.url(task, rest), { body });
+      assert.deepEqual([refused.status, refused.json.error.code], [409, 'CLAIMED'], rest);
+      assert.match(refused.json.error.message, /not yours any more/);
+    }
+    assert.equal((await waitingFor(second)).total, 0);
+    assert.equal((await t.api('GET', '/api/v1/waiting', { cookie: t.bea.cookie })).json.total, 0, 'people have nothing to do about it');
+
+    // Lost by one after another, both are told, until whoever has it ends.
+    await quiet();
+    assert.equal((await third.call('POST', t.url(task, '/claim'), { body: {} })).json.assigned, 'Fran', 'only the claim had assigned it');
+    for (const agent of [first, second]) assert.match((await waitingFor(agent)).waiting[0].text, /^pi · Fran took/);
+    await third.call('POST', t.url(task, '/submit'), { body: { summary: 'Done' } });
+    for (const agent of [first, second]) assert.equal((await waitingFor(agent)).total, 0);
+    assert.equal((await first.call('POST', t.url(task, '/progress'), { body: { text: 'Late' } })).json.error.code, 'NOT_CLAIMED');
   });
 
-  /** Whether the issue is where it was left and still Bea's, once its claim is over. */
-  async function staysIn(statusId, task) {
-    const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
-    assert.equal(seen.worker, null, task.title);
-    assert.equal(seen.statusId, statusId, task.title);
-    assert.equal(seen.assigned, 'Bea', task.title);
-  }
-
-  test('an issue done or in review stays there, and assigned, when its agent goes quiet', async () => {
-    const agent = await t.agentFor(t.bea, { harness: 'codex' });
-    const moveTo = (task, to) => agent.call('PUT', t.url(task, '/move'), { body: { to } });
-    const [done, review, late] = [await t.issue('Done, then quiet'), await t.issue('In review, then quiet'), await t.issue('Done after its lease')];
-    for (const task of [done, review, late]) await agent.call('POST', t.url(task, '/claim'), { body: {} });
-    await moveTo(done, 'done');
-    await moveTo(review, 'in-review');
-    await sleep(LEASE_MS * 1.5);
-    await moveTo(late, 'done');
-    t.server._store.expireClaims();
-    await staysIn('done', done);
-    await staysIn('in-review', review);
-    await staysIn('done', late);
+  test('an agent may take back what it lost once the other one is quiet', async () => {
+    const [first, second] = [await t.agentFor(t.bea, { harness: 'codex' }), await t.agentFor(t.bea, { harness: 'gemini' })];
+    const task = await claimed(first, 'Back and forth');
+    await quiet();
+    await second.call('POST', t.url(task, '/claim'), { body: {} });
+    await quiet();
+    assert.equal((await first.call('POST', t.url(task, '/claim'), { body: {} })).json.worker.takenFrom.harness, 'gemini');
+    assert.equal((await waitingFor(first)).total, 0);
+    assert.equal((await waitingFor(second)).waiting[0].kind, 'lost');
   });
 
-  test('a claim left on a done issue by an older Prism ends without moving it', async () => {
+  test('a quiet issue is taken under the same conditions as any other', async () => {
+    const [codex, gemini] = [await t.agentFor(t.bea, { harness: 'codex' }), await t.agentFor(t.bea, { harness: 'gemini' })];
+    const forCodex = await claimed(codex, 'For Codex', { assigned: 'Codex' });
+    const inReview = await claimed(codex, 'In review, not handed in');
+    await codex.call('PUT', t.url(inReview, '/move'), { body: { to: 'in-review' } });
+    const forAna = await claimed(codex, 'Assigned before', { assigned: 'Ana López' });
+    await quiet();
+    for (const task of [forCodex, inReview]) {
+      assert.equal((await gemini.call('POST', t.url(task, '/claim'), { body: {} })).json.error.code, 'NOT_CLAIMABLE', task.title);
+      assert.equal((await seenBy(t.bea, task)).worker.harness, 'codex', task.title);
+    }
+    assert.equal((await gemini.call('POST', t.url(forAna, '/claim'), { body: {} })).json.assigned, 'Ana López');
+  });
+
+  test('a person releases, moves or asks for the review of a quiet issue', async () => {
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
-    const [quiet, released] = [await t.issue('Left, quiet'), await t.issue('Left, released')];
+    const [released, moved, reviewed] = [await claimed(agent, 'Released'), await claimed(agent, 'Moved'), await claimed(agent, 'Reviewed')];
+    await quiet();
+    const asBea = (method, task, rest, body) => t.api(method, t.url(task, rest), { cookie: t.bea.cookie, body });
+    const seen = [
+      await asBea('DELETE', released, '/claim', {}),
+      await asBea('PUT', moved, '/move', { to: 'done' }),
+      await asBea('POST', reviewed, '/submit', { reviewer: 'Ana López' }),
+    ].map(({ json }) => json.task ?? json).map((task) => [task.statusId, task.worker]);
+    assert.deepEqual(seen, [['todo', null], ['done', null], ['in-review', null]]);
+    for (const task of [released, moved, reviewed]) {
+      const [event] = (await historyOf(task)).filter((h) => h.field === 'released');
+      assert.deepEqual([event.actor, event.oldValue], ['Bea', 'Codex · Bea'], task.title);
+    }
+  });
+
+  test('a claim left on a done issue by an older Prism is gone at the next start', async () => {
+    const agent = await t.agentFor(t.bea, { harness: 'codex' });
+    const task = await claimed(agent, 'Left');
     const db = new Database(path.join(t.dataDir, 'prism-2.db'));
-    try {
-      for (const task of [quiet, released]) {
-        await agent.call('POST', t.url(task, '/claim'), { body: {} });
-        db.prepare("UPDATE tasks SET status_id = 'done', \"column\" = 'done' WHERE id = ?").run(task.id);
-      }
-    } finally {
-      db.close();
-    }
-    assert.equal((await agent.call('DELETE', t.url(released, '/claim'), { body: {} })).status, 200);
-    await sleep(LEASE_MS * 1.5);
-    await staysIn('done', released);
-    await staysIn('done', quiet);
+    db.prepare("UPDATE tasks SET status_id = 'done', \"column\" = 'done' WHERE id = ?").run(task.id);
+    db.close();
+    createStore(t.dataDir).close();
+    const seen = await seenBy(t.bea, task);
+    assert.deepEqual([seen.worker, seen.statusId, seen.assigned], [null, 'done', 'Bea']);
   });
 
-  test('a blocked claim does not expire, and a person can still release it', async () => {
+  test('a blocked claim is never quiet nor taken, and a person can still release it', async () => {
     const task = await t.issue('Blocked for long');
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
     await agent.call('POST', t.url(task, '/claim'), { body: {} });
     await agent.call('POST', t.url(task, '/block'), { body: { reason: 'Which database?' } });
-    await sleep(LEASE_MS * 1.5);
-    assert.equal(t.server._store.expireClaims(), 0);
+    await quiet();
+    const other = await t.agentFor(t.bea, { harness: 'gemini' });
+    assert.equal((await other.call('POST', t.url(task, '/claim'), { body: {} })).json.error.code, 'CLAIMED');
     const seen = (await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json;
     assert.equal(seen.worker.state, 'blocked');
     assert.equal(seen.worker.blockReason, 'Which database?');
     assert.equal(seen.statusId, 'in-progress');
     const waiting = (await t.api('GET', `/api/v1/spaces/${t.space.id}/issues?waiting=1`, { cookie: t.bea.cookie })).json;
     assert.deepEqual(waiting.tasks.map((x) => x.id), [task.id]);
-    const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
-    assert.equal(history.filter((h) => h.field === 'expired').length, 0);
 
     // Answered in its harness, it reports again and has a lease once more.
     const again = await agent.call('POST', t.url(task, '/progress'), { body: { text: 'Postgres, then' } });
@@ -740,7 +774,7 @@ describe('the lease', () => {
     assert.equal(released.json.statusId, 'todo');
   });
 
-  test('a blocked claim expires once its token is deleted, or its member deactivated', async () => {
+  test('a claim ends once its token is deleted, or its member deactivated, if its agent has no other', async () => {
     const task = await t.issue('Blocked, token gone');
     const agent = await t.agentFor(t.bea, { harness: 'codex', label: 'With no other key' });
     await agent.call('POST', t.url(task, '/claim'), { body: {} });
@@ -751,7 +785,15 @@ describe('the lease', () => {
     assert.equal(seen.statusId, 'todo');
     assert.ok(!seen.assigned, 'the claim had assigned it, so it is unassigned');
     const history = (await t.api('GET', t.url(task, '/history'), { cookie: t.bea.cookie })).json.history;
-    assert.equal(history.filter((h) => h.field === 'expired').length, 1);
+    const [ended, ...more] = history.filter((h) => h.field === 'released');
+    assert.deepEqual([ended.actor, ended.actorKind, ended.newValue, more.length], ['Prism', 'system', 'no-token', 0]);
+
+    // With another key, the agent goes on, whether it was working or quiet.
+    const [old, renewed] = [await t.agentFor(t.bea, { harness: 'pi', label: 'Renewed' }), await t.agentFor(t.bea, { harness: 'pi', label: 'Renewed' })];
+    const kept = await claimed(old, 'Key renewed');
+    assert.equal((await t.api('DELETE', `/api/v1/tokens/${old.id}`, { cookie: t.bea.cookie })).status, 200);
+    assert.equal((await seenBy(t.bea, kept)).statusId, 'in-progress');
+    assert.equal((await renewed.call('POST', t.url(kept, '/progress'), { body: { text: 'Same agent' } })).status, 200);
 
     const elena = await t.join('Elena', 'member');
     const hers = await t.issue('Blocked, member gone');
@@ -786,9 +828,6 @@ describe('the lease', () => {
     const one = await t.issue('Held while busy, one');
     const two = await t.issue('Held while busy, two');
     const agent = await t.agentFor(t.bea, { harness: 'codex' });
-    const late = await t.issue('Let go before');
-    assert.equal((await agent.call('POST', t.url(late, '/claim'), { body: {} })).status, 200);
-    await sleep(LEASE_MS * 1.5);
     for (const task of [one, two]) assert.equal((await agent.call('POST', t.url(task, '/claim'), { body: {} })).status, 200);
     for (let i = 0; i < 5; i += 1) {
       await sleep(LEASE_MS / 2.5);
@@ -797,8 +836,6 @@ describe('the lease', () => {
     for (const task of [one, two]) {
       assert.equal((await t.api('GET', t.url(task), { cookie: t.bea.cookie })).json.worker?.harness, 'codex', task.title);
     }
-    const lost = (await t.api('GET', t.url(late), { cookie: t.bea.cookie })).json;
-    assert.equal(lost.worker, null, 'a claim that had already expired is not brought back');
   });
 
   test('commenting and editing a comment keep it', async () => {

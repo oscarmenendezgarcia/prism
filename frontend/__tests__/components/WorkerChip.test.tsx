@@ -52,6 +52,7 @@ describe('workerView', () => {
   it('should_be_stale_only_when_working_and_quiet_for_ten_minutes', () => {
     expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:55:00Z' }, undefined, now)).toBe('working');
     expect(workerView({ state: 'working', lastSeenAt: '2026-01-01T11:40:00Z' }, undefined, now)).toBe('stale');
+    expect(workerView({ state: 'quiet', lastSeenAt: '2026-01-01T11:20:00Z' }, undefined, now)).toBe('stale');
     expect(workerView({ state: 'blocked', lastSeenAt: '2026-01-01T11:00:00Z' }, undefined, now)).toBe('blocked');
   });
 
