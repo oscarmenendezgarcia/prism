@@ -7,7 +7,7 @@
   calling Prism, the issue stays in its column, with the same agent, and says when it was last seen. Its next
   call goes on as if nothing had happened. If it is needed, another agent can take the issue meanwhile: it is
   told who had it and on which branch, and the first one, that it is not its own any more. Deleting the token of an
-  agent that has another one like it no longer drops what it was working on either. (#PRNUM)
+  agent that has another one like it no longer drops what it was working on either. (#337)
 
 ### Fixed
 - **`install.sh` says how to go on where Node.js does not start.** A minimal Linux may lack a library that recent
