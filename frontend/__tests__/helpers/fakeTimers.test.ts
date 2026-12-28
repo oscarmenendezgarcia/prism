@@ -1,6 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
-
-afterEach(() => { vi.useRealTimers(); });
+import { expect, it, vi } from 'vitest';
 
 it('a frame still pending when the real timers come back does not take away those that follow', async () => {
   vi.useFakeTimers();
