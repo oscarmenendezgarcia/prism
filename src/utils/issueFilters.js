@@ -137,8 +137,8 @@ const FILTER_JOINS = `LEFT JOIN tasks p ON p.id = t.parent_id LEFT JOIN tasks g 
 /**
  * When something last happened to an issue: the last thing a person or an agent did that its
  * history keeps (creating it, a change, a claim, progress, a block, a delivery), or its last
- * comment. Not what Prism does on its own, such as ending a claim that went quiet, which it only
- * does when someone looks; nor its place in the column.
+ * comment. Not what Prism does on its own, such as ending the claim of an agent whose key was
+ * deleted; nor its place in the column.
  */
 const LAST_ACTIVITY = `MAX(t.created_at,
   COALESCE((SELECT MAX(h.created_at) FROM task_history h WHERE h.task_id = t.id AND h.actor_kind != 'system'), ''),
@@ -180,17 +180,14 @@ function issueConditions(filters = {}, spaceKey = null) {
     params.fLabel = JSON.stringify(filters.label);
     conditions.push(`EXISTS (SELECT 1 FROM json_each(t.labels) l WHERE l.value IN (SELECT value FROM json_each(@fLabel)))`);
   }
-  // A claim that went quiet is nobody's, whether or not it was removed yet. A blocked one never goes quiet.
-  const live = "tc.task_id IS NOT NULL AND (tc.expires_at > @fNow OR tc.state = 'blocked')";
-  if (filters.harness || filters.workingFor || filters.claimable) params.fNow = new Date().toISOString();
   if (filters.harness) {
     params.fHarness = JSON.stringify(filters.harness);
-    conditions.push(`((${live} AND tc.harness IN (SELECT value FROM json_each(@fHarness)))
+    conditions.push(`(tc.harness IN (SELECT value FROM json_each(@fHarness))
       OR json_extract(t.last_worker, '$.harness') IN (SELECT value FROM json_each(@fHarness)))`);
   }
   if (filters.workingFor) {
     params.fWorkingFor = JSON.stringify(filters.workingFor);
-    conditions.push(`(${live} AND tc.member_id IN (SELECT value FROM json_each(@fWorkingFor)))`);
+    conditions.push('tc.member_id IN (SELECT value FROM json_each(@fWorkingFor))');
   }
   if (filters.waiting) conditions.push(WAITS_FOR_ANSWER);
   if (filters.claimable) {
@@ -207,8 +204,10 @@ function issueConditions(filters = {}, spaceKey = null) {
       Object.assign(params, agentParams(filters.claimableBy));
       conditions.push(`NOT ${SENT_BACK_TO_ANOTHER}`);
     }
+    // One in progress whose agent went quiet may be taken too, but is not offered: it often comes back.
+    params.fNow = new Date().toISOString();
     conditions.push(`(t.column = 'todo' AND t.type != 'epic' AND t.agents_allowed != 0
-      AND NOT (${live})
+      AND (tc.task_id IS NULL OR (tc.state != 'blocked' AND tc.expires_at <= @fNow))
       AND NOT EXISTS (SELECT 1 FROM json_each(t.depends_on) d JOIN tasks dt ON dt.id = d.value WHERE dt.column != 'done'))`);
   }
   if (filters.due === 'none') {

@@ -119,7 +119,6 @@ function createClaimHandlers({ store, spaceId, present }) {
     if (!asked) return;
     const { body, worker } = asked;
     const client = String(req.headers['x-prism-client'] ?? '').trim().slice(0, SHORT_MAX) || undefined;
-    store.expireClaims();
     reply(res, store.claimTask(spaceId, taskId, worker, { model: body.model?.trim(), branch: body.branch?.trim(), client }));
   }
 

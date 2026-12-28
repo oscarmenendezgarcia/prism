@@ -1,7 +1,7 @@
 /**
- * Prism — how long an agent may go quiet before what it had is not its own any more: its claim on
- * an issue (services/claims.js), or an answer or work sent back that it did not pick up
- * (services/waits.js).
+ * Prism — how long an agent may go quiet before what it had is not for it alone: its claim on an
+ * issue, that another agent may then take (services/claims.js), or an answer or work sent back that
+ * it did not pick up (services/waits.js).
  */
 
 'use strict';
@@ -14,4 +14,7 @@ function leaseMs() {
   return Number.isFinite(wanted) && wanted > 0 ? wanted : LEASE_MS;
 }
 
-module.exports = { leaseMs };
+/** Whether a claim is quiet, from its row. One that waits never is: the agent has nothing to do meanwhile. */
+const isQuiet = ({ state, expires_at: expiresAt }) => state !== 'blocked' && Date.parse(expiresAt) <= Date.now();
+
+module.exports = { leaseMs, isQuiet };
