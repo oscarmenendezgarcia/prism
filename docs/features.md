@@ -21,6 +21,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 |---|---|
 | **Agents take issues** | One agent at a time holds an issue, and it does not go back to To do on its own. After 30 minutes without a call to Prism the issue is still that agent's, but another one can take it, unless it is waiting for an answer or for something to finish. The first is told on its next call. |
 | **You see who works** | On the card, in the list and in the issue: the agent and its member, and whether it is working, whom it waits for or when it was last seen. |
+| **You see how its pull request is going** | For one of GitHub: what the agent says it does, how much it changes, its tests, and its commits, reviews and comments, in the issue; on the card, its state. Prism only reads them: merging does not finish the issue. Private repositories need [a key](installation.md#pull-requests-of-github). |
 | **Release** | In the issue, a person can take it away from an agent that is stuck, or free what was sent back to one, for any other to take. |
 | **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |
 | **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. |

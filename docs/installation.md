@@ -198,11 +198,30 @@ Environment variables of the server. The flag of `prism start`, if there is one,
 | `PRISM_TRUST_PROXY` | off | Behind a reverse proxy that sets `X-Forwarded-For`: failed sign-ins count per client |
 | `PRISM_HARNESSES` | none | More harnesses for agent tokens and assignment, as `id:Label` pairs: `aider:Aider,goose:Goose` |
 | `PRISM_NO_UPDATE_CHECK` | off, on in the Docker image | Any value skips the check for a new version, which the `prism` command makes once a day at most (`--no-update-check`) |
+| `PRISM_GITHUB_TOKEN` | none | A GitHub key to [read pull requests](#pull-requests-of-github) of private repositories |
 | `PRISM_ARTIFACTS_SPACE_MB` | `2000` | How much the documents, videos and audio of a space may take, in MB |
 | `PRISM_ARTIFACTS_SPACE_COUNT` | `2000` | How many documents a space may have |
 | `PRISM_COMMAND_BAR_MODEL_URL` | none | Experimental. The address of an OpenAI-compatible API, such as `http://127.0.0.1:4000/v1`, for ⌘K to do what you say; what you ask it to do is sent there. Without it, ⌘K only searches |
 | `PRISM_COMMAND_BAR_MODEL` | `prism-2b` | The name of that model. `PRISM_COMMAND_BAR_API_KEY`, if it asks for a key |
 | `PRISM_EXECUTOR` | off | `1` turns on the legacy agent executor (Prism launching agent CLIs itself). Out of the UI; removed in 2.1 |
+
+### Pull requests of GitHub
+
+An issue handed in with a pull request of github.com says how it is going there. Prism only reads, and only
+from `https://api.github.com`. Public repositories need no key, but GitHub answers 60 requests an hour
+without one, to everything that asks from your address. Prism keeps what it reads and asks again only when
+someone looks: an open pull request, at most every 15 minutes, or every 3 while its tests run.
+
+For private repositories, or to see changes sooner (2 minutes, and 30 seconds while the tests run), make a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new) with access only to the
+repositories of this Prism, and only to **read**: *Pull requests*, *Contents*, *Actions* and *Commit
+statuses*. Start the server with it as `PRISM_GITHUB_TOKEN`.
+
+- **Who sees what it reads:** anyone who can hand in an issue here can see the state, commit titles and first
+  lines of the comments of any pull request that key can read. Give it no other repository.
+- Prism takes the key out of its own environment when it starts, and no answer or log carries it.
+- The tests of a private repository are told by workflow, and not one by one: GitHub does not let a
+  fine-grained token read them.
 
 The MCP server, which runs next to each agent, reads its own:
 
