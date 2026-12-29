@@ -24,6 +24,8 @@
 - **`install.sh` says how to go on where Node.js does not start.** A minimal Linux may lack a library that recent
   versions need, `libatomic`: it stopped with an error of the system, and the second time with none. Now it says
   which one, with the command that installs it on Debian, Fedora and openSUSE. (#335)
+- **In dark, cards, menus and dialogs have an edge again.** They were drawn with the shadow of the light theme, which
+  does not show on a dark background. (#PRNUM)
 
 ## [2.0.0-beta.3] — 2026-12-28
 
