@@ -162,7 +162,8 @@ function Writing({ label, action, text, onChange, onSend, onCancel, autoFocus, d
         />
       </label>
       <div className="flex gap-2">
-        <Button type="submit" variant="tonal" size="sm" className={ACTION} disabled={!answer}>{action}</Button>
+        {/* Off while there is nothing to send, and still read: it says what the field is for. */}
+        <Button type="submit" variant="tonal" size="sm" className={`${ACTION} disabled:opacity-100 disabled:text-text-tertiary`} disabled={!answer}>{action}</Button>
         {onCancel && <Button type="button" variant="ghost" size="sm" className={`${ACTION} text-text-secondary`} onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
