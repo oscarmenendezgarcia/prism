@@ -32,26 +32,48 @@ function Lines({ additions, deletions }: Pick<PullRequestChanges, 'additions' | 
   );
 }
 
-/** How much changes of each kind, each against the largest. */
-function Changes({ groups }: { groups: PullRequestChanges[] }) {
-  const largest = Math.max(1, ...groups.map(({ additions, deletions }) => additions + deletions));
-  const percent = (lines: number) => `${(lines / largest) * 100}%`;
-  const captionId = useId();
+type Read = PullRequestFacts & { number: number | null };
+
+const share = (lines: number, of: number) => `${(lines / of) * 100}%`;
+const AMOUNT = 'text-right font-semibold tabular-nums';
+
+/** How much changes of each kind, each against the largest. No track behind: a full green bar on one looks like something finished. */
+function Kinds({ groups }: { groups: PullRequestChanges[] }) {
+  const size = ({ additions, deletions }: PullRequestChanges) => Math.max(1, additions + deletions);
+  const largest = Math.max(...groups.map(size));
   return (
-    <div className="flex flex-col gap-2">
-      <p id={captionId} className="text-[13px] text-text-secondary">Lines changed</p>
-      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2" aria-labelledby={captionId} data-testid="pull-request-changes">
-        {groups.map(({ name, files, additions, deletions }) => (
-          <li key={name} className="contents">
-            <span className="text-[13.5px] text-text-primary">{GROUP_NAMES[name]}</span>
-            <svg className="block w-full h-2 rounded-full bg-surface-variant" aria-hidden="true">
-              <rect width={percent(additions)} height="100%" className="fill-success-dot" />
-              <rect x={percent(additions)} width={percent(deletions)} height="100%" className="fill-error" />
-            </svg>
-            <span className="text-[13px] text-text-secondary whitespace-nowrap"><Lines additions={additions} deletions={deletions} /> · {filesText(files)}</span>
-          </li>
-        ))}
-      </ul>
+    <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 gap-y-2 pt-2.5 text-[13px]">
+      {groups.map((group) => (
+        <li key={group.name} className="contents">
+          <span className="text-text-primary">{GROUP_NAMES[group.name]}</span>
+          <svg width={share(size(group), largest)} className="block h-2 min-w-1 rounded-full" aria-hidden="true">
+            <rect width={share(group.additions, size(group))} height="100%" className="fill-success-dot" />
+            <rect x={share(group.additions, size(group))} width={share(group.deletions, size(group))} height="100%" className="fill-error" />
+          </svg>
+          <span className={`${AMOUNT} text-success`}>{group.additions > 0 && `+${group.additions}`}</span>
+          <span className={`${AMOUNT} text-error`}>{group.deletions > 0 && `−${group.deletions}`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How much it changes and, when asked, of what. With one kind there is nothing more to tell. */
+function Changes({ pullRequest }: { pullRequest: Read }) {
+  const { groups, files } = pullRequest;
+  const [isOpen, setIsOpen] = useState(false);
+  const kindsId = useId();
+  const total = <span><Lines {...pullRequest} /> in {filesText(files)}</span>;
+  if (!groups || groups.length < 2) return <p className="text-[13.5px] text-text-secondary">{total}</p>;
+  return (
+    <div data-testid="pull-request-changes">
+      <button type="button" aria-expanded={isOpen} aria-controls={kindsId} onClick={() => setIsOpen(!isOpen)} className="flex items-center gap-1 max-sm:touch-hit rounded-xs text-[13.5px] text-text-secondary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
+        {total}
+        <span className={`material-symbols-outlined text-[18px] leading-none transition-transform ease-out ${isOpen ? 'rotate-180 duration-base' : 'duration-exit'}`} aria-hidden="true">expand_more</span>
+      </button>
+      <div id={kindsId} className={`grid transition-[grid-template-rows,opacity,visibility] ease-out ${isOpen ? 'grid-rows-[1fr] duration-base' : 'grid-rows-[0fr] opacity-0 invisible duration-exit'}`}>
+        <div className="min-h-0 overflow-hidden"><Kinds groups={groups} /></div>
+      </div>
     </div>
   );
 }
@@ -69,8 +91,6 @@ const CHECK_ICONS = { running: 'schedule', passed: 'check', failed: 'close' };
 const strong = (text: string | number | null | undefined) => <b className="font-semibold">{text}</b>;
 
 interface EventLook { icon: string; tone?: keyof typeof TONES; text: React.ReactNode; detail?: React.ReactNode }
-
-type Read = PullRequestFacts & { number: number | null };
 
 function lookOf(event: PullRequestEvent, { number, base, branch, hasChecks }: Read): EventLook {
   const who = strong(event.who ?? 'Someone');
@@ -128,10 +148,10 @@ function Activity({ pullRequest, now }: { pullRequest: Read; now: number }) {
 
 /** What GitHub says of it: how much it changes, and what happened to it. */
 function Facts({ pullRequest, now }: { pullRequest: Read; now: number }) {
-  const { status, groups, files, hasChecks } = pullRequest;
+  const { status, hasChecks } = pullRequest;
   return (
     <>
-      {groups ? <Changes groups={groups} /> : <Note><Lines {...pullRequest} /> in {filesText(files)}</Note>}
+      <Changes pullRequest={pullRequest} />
       {hasChecks === false && status === 'open' && <Note>Nothing tests it on GitHub.</Note>}
       {hasChecks === null && <Note>Prism could not read all its tests.</Note>}
       <Activity pullRequest={pullRequest} now={now} />
