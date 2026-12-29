@@ -9,9 +9,10 @@
   [agent webhooks](docs/endpoints.md#agent-webhooks). Addresses of your own machine or network have to be allowed first,
   in `PRISM_WEBHOOK_HOSTS`. (#339)
 - **An issue says how its pull request is going.** For one of GitHub: what the agent wrote when it handed it in,
-  how much it changes, whether its tests pass, and its commits, reviews and comments. On the board, its state in a
-  word. Prism only reads from GitHub, and a merge does not finish the issue. Public repositories need nothing; for
-  private ones, `PRISM_GITHUB_TOKEN`, a key that can only read. (#338)
+  how much it changes and, if you ask, how much of it is code, tests and docs; whether its checks pass, and its
+  commits, reviews and comments. On the board, its state in a word. Prism only reads from GitHub, and a merge does
+  not finish the issue. Public repositories need nothing; for private ones, `PRISM_GITHUB_TOKEN`, a key that can
+  only read. (#338, #341)
 - **Answer from the bell.** It opens **For you**, with a line for each agent that waits, in any space, and one of them
   open: answer its question, or approve its work or send it back, right there, and the next one opens. For a few
   seconds you can undo it, and only then is it sent; closing the list, or Prism, sends it at once. What could not
