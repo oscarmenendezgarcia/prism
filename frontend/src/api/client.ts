@@ -174,9 +174,9 @@ export const askReview = (spaceId: string, taskId: string, reviewer: string): Pr
 /** What someone answers: a review, approved or not and why, or a question, with which one it is. */
 export interface WaitAnswer { approved?: boolean; text?: string; questionId?: string }
 
-/** Answer what an issue waits for: its review, approved or not, or a question, with a text, and which one. */
+/** Answer what an issue waits for: its review, approved or not, or a question, with a text, and which one. It arrives though Prism is closed meanwhile. */
 export const answerWait = (spaceId: string, taskId: string, answer: WaitAnswer): Promise<Task> =>
-  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) });
+  apiFetch<Task>(`/spaces/${spaceId}/tasks/${taskId}/answer`, { method: 'POST', keepalive: true, body: JSON.stringify(answer) });
 
 /** All that waits for whoever is signed in, the longest wait first. */
 export const getWaiting = (): Promise<{ total: number; waiting: WaitingIssue[] }> => apiFetch('/waiting');
