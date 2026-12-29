@@ -526,6 +526,27 @@ describe('waiting for an answer', () => {
     }
   });
 
+  test('a question may bring the answers its agent proposes, to pick one or write another', async () => {
+    const card = await t.taken('Which case?');
+    const ask = (more) => t.iris.call('POST', t.at(card, '/block'), { reason: 'Which case?', waitsFor: 'Bea', ...more });
+    for (const [options, why] of [['Dome', /list of up to 6/], [['Dome', ' '], /non-empty/], [Array(7).fill('Dome'), /up to 6/], [['x'.repeat(101)], /100 characters/]]) {
+      const { status, json } = await ask({ options });
+      assert.equal(status, 400);
+      assert.match(json.error.message, why);
+    }
+    assert.match((await ask({ options: ['Dome'], waitsFor: 'process' })).json.error.message, /nobody answers a process/);
+    assert.equal((await t.see(card)).worker.state, 'working', 'none of those asked');
+
+    assert.equal((await ask({ options: [' Dome ', 'Rugged', 'Dome'] })).status, 200);
+    assert.deepEqual((await t.see(card)).waitingFor.questions.map((q) => q.options), [['Dome', 'Rugged']]);
+    assert.deepEqual((await t.bea.waiting()).map((w) => w.options), [['Dome', 'Rugged']]);
+    await ask({});
+    assert.deepEqual((await t.bea.waiting()).map((w) => w.options), [undefined], 'asked again, with those of now');
+    await t.bea.ok('POST', t.at(card, '/answer'), { text: 'Neither: the thin one' });
+    assert.equal((await t.iris.waiting())[0].text, 'Neither: the thin one');
+    await t.iris.ok('DELETE', t.at(card, '/claim'), {});
+  });
+
   test('without a name it waits for any person, not for agents', async () => {
     const card = await t.taken('For whoever');
     const blocked = await t.iris.ok('POST', t.at(card, '/block'), { reason: 'Blue or green?' });

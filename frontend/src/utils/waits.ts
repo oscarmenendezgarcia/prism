@@ -2,7 +2,7 @@
  * How it reads that an issue waits for someone, and for whom of those who may be looking.
  */
 
-import type { IssueWait, User, WaitSide } from '@/types';
+import type { IssueWait, User, WaitingIssue, WaitSide } from '@/types';
 import { plainText } from '@/utils/plainText';
 
 type Me = Pick<User, 'id' | 'role'> | null | undefined;
@@ -13,12 +13,15 @@ export const sideName = ({ name, agent }: WaitSide) => (agent ? `${agent.name} Â
 /** Who did something, as the start of a sentence. */
 const doer = (side: WaitSide, me: Me) => (!side.agent && side.id === me?.id ? 'You' : sideName(side));
 
+/** Which one it is of what waits for whoever is signed in: an issue has one for each question, and asked or handed in again it is another. */
+export const waitKey = ({ id, questionId, since }: WaitingIssue) => `${questionId ?? id} ${since}`;
+
 /** A wait as one question at a time, for each that has no answer yet: with one, itself. */
 export function openQuestions(wait: IssueWait): IssueWait[] {
   if (wait.kind !== 'question') return [];
   const { questions, ...rest } = wait;
   if (!questions) return [wait];
-  return questions.filter((q) => !q.answer).map(({ id, member, text, since }) => ({ ...rest, member, text, since, questionId: id }));
+  return questions.filter((q) => !q.answer).map(({ id, member, text, since, options }) => ({ ...rest, member, text, since, options, questionId: id }));
 }
 
 /** Whether it waits for whoever is looking: by name, or for any person. What is for an agent of theirs waits for the agent, and for them once it is late. */

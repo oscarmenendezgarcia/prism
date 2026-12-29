@@ -35,13 +35,31 @@ const showFacts = (facts: Partial<PullRequestFacts> = {}, task = TASK) => show({
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe('PullRequestPanel', () => {
-  it('should_say_how_it_is_going_and_how_much_it_changes_by_kind', async () => {
+  it('should_say_how_it_is_going_and_how_much_it_changes', async () => {
     showFacts();
-    expect(await screen.findByTestId('pull-request-pill')).toHaveTextContent('Ready to review');
+    expect(await screen.findByTestId('pull-request-pill')).toHaveTextContent('Checks passed');
     expect(screen.getByRole('link', { name: '#7 on GitHub' })).toHaveAttribute('href', URL_7);
-    const [code, tests] = within(screen.getByTestId('pull-request-changes')).getAllByRole('listitem');
-    expect(code).toHaveTextContent('Code+55 −14 · 1 file');
-    expect(tests).toHaveTextContent('Tests+125 · 1 file');
+    expect(screen.getByTestId('pull-request-changes')).toHaveTextContent('+191 −16 in 6 files');
+  });
+
+  it('should_say_how_much_it_changes_of_each_kind_when_asked', async () => {
+    showFacts();
+    const total = await screen.findByRole('button', { name: '+191 −16 in 6 files' });
+    const kinds = document.getElementById(total.getAttribute('aria-controls')!)!;
+    expect(total).toHaveAttribute('aria-expanded', 'false');
+    expect(kinds).toHaveClass('invisible');
+    fireEvent.click(total);
+    expect(total).toHaveAttribute('aria-expanded', 'true');
+    expect(kinds).not.toHaveClass('invisible');
+    expect(within(kinds).getAllByRole('listitem').map((kind) => kind.textContent)).toEqual(['Code+55−14', 'Tests+125']);
+    fireEvent.click(total);
+    expect(kinds).toHaveClass('invisible');
+  });
+
+  it('should_only_give_the_total_when_it_is_all_of_one_kind', async () => {
+    showFacts({ groups: [FACTS.groups![0]], files: 1, additions: 55, deletions: 14 });
+    expect(await screen.findByText(/in 1 file/)).toHaveTextContent('+55 −14 in 1 file');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('should_give_the_total_when_the_files_are_not_all_known', async () => {
@@ -128,7 +146,7 @@ describe('PullRequestPanel', () => {
       expect(await screen.findByText('What you see is from 40 min ago.')).toBeInTheDocument();
       // Not where a screen reader would say it again every minute.
       expect(screen.getByRole('status')).toHaveTextContent(/^GitHub is not answering. Prism will try again.$/);
-      expect(screen.getByTestId('pull-request-pill')).toHaveTextContent('Ready to review');
+      expect(screen.getByTestId('pull-request-pill')).toHaveTextContent('Checks passed');
     });
 
     it.each([[false, 'Nothing tests it on GitHub.'], [null, 'Prism could not read all its tests.']])('should_tell_no_tests_from_unknown_ones_%s', async (hasChecks, text) => {

@@ -144,12 +144,12 @@ describe('two bots', () => {
     const iris = await session('Iris');
     const { data: { key: id } } = await iris('kanban_create_task', { title: 'Two doubts', type: 'chore', spaceId });
     await iris('kanban_claim_task', { id, spaceId });
-    for (const reason of ['Which port?', 'Which host?']) await iris('kanban_block_task', { id, spaceId, reason, waitsFor: 'Hefesto' });
+    for (const [reason, options] of [['Which port?', ['8901', '8902']], ['Which host?']]) await iris('kanban_block_task', { id, spaceId, reason, waitsFor: 'Hefesto', options });
 
     const hefesto = await session('Hefesto');
     assert.deepEqual((await hefesto('kanban_list_spaces')).also, ['1 issue waits for you in Prism: call kanban_waiting_for_me.'], 'one issue');
     const { waiting } = (await hefesto('kanban_waiting_for_me')).data;
-    assert.deepEqual(waiting.map((w) => [w.key, w.text]), [[id, 'Which port?'], [id, 'Which host?']]);
+    assert.deepEqual(waiting.map((w) => [w.key, w.text, w.options]), [[id, 'Which port?', ['8901', '8902']], [id, 'Which host?', undefined]]);
     assert.match((await hefesto('kanban_answer_task', { id, spaceId, text: '8901' })).error, /WHICH_QUESTION/);
     await hefesto('kanban_answer_task', { id, spaceId, text: 'spark', questionId: waiting[1].questionId });
     assert.deepEqual((await iris('kanban_list_spaces')).also, [], 'one is missing');
