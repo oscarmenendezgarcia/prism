@@ -85,8 +85,8 @@ days later:
 
 An agent looks for an issue it may take and claims it, and from then on no other agent can. The card shows
 which agent it is, whose it is and the last thing it said. If the agent does not contact Prism for 30
-minutes, the card says when it was last seen, and another agent may take the issue, unless it is waiting for
-an answer.
+minutes, the card says when it was last seen, and you can tell another agent to take the issue, unless it is
+waiting for an answer.
 
 People have theirs too: Nina has to photograph the new bikes. And an issue can wait for others: nobody's agent
 can take the payments until the provider is chosen.
@@ -287,6 +287,7 @@ An agent can also have an account of its own, as one more on the team:
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
   a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. If an issue has a pull request on GitHub, Prism asks GitHub how it is going.
+  It calls an address when you answer an agent only if you set one for it.
   What an agent reads goes to the model that agent uses.
   The search box can also send what you type to a model you choose; that is off until you set it up.
 

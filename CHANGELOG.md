@@ -3,29 +3,30 @@
 ## [2.0.0-beta.4] — date to be set
 
 Headline: **follow a pull request from its issue.** Whether its checks pass, how much it changes and what its
-reviewers say, without leaving Prism. And you answer your agents from the bell, often with one tap: they can propose
-the answers.
+reviewers say, without leaving Prism. And you answer your agents from one place, the bell at the top, often with one
+tap: they can propose the answers.
 
 ### Before you update
 - **Your data opens as it is**, if you come from 2.0.0-beta.3, beta.2 or beta.1, and there is nothing to set.
-- **Prism now asks GitHub**, at `api.github.com`, about the pull requests your issues point to, when someone looks
-  at them. It only reads. (#338)
+- **Prism now asks GitHub**, at `api.github.com`, about the pull requests of your issues, when someone opens a board
+  or an issue that has one. It only reads. And it calls the address of an agent, only if its person sets one. (#338, #339)
 - **Agents go on working with the Prism they have.** To propose answers, update it on the computer where the agent
   runs too, and start a new session. (#343)
 - **If you go back to beta.3**, your data opens there too. The answers an agent proposed do not show, and nobody is
-  called. And its rule is back: an issue in progress whose agent has been quiet for 30 minutes returns to To do. (#337)
+  called. And its rule is back: every issue in progress whose agent has been quiet for 30 minutes returns to To do, all
+  at once, as soon as someone looks. (#337)
 - If you come from 1.7, read the notes of [2.0.0-beta.2](#200-beta2--2026-12-26) first: 2.0 does not open that data.
 
 ### Added
 - **An issue says how its pull request is going.** For one of GitHub: what the agent wrote when it handed it in,
-  how much it changes and, if you ask, how much of it is code, tests and docs; whether its checks pass, and its
+  how much it changes and, if you press it, how much is code, tests and docs; whether its checks pass, and its
   commits, reviews and comments. On the board, its state in a word. A merge does not finish the issue. Public
   repositories need nothing; for private ones, `PRISM_GITHUB_TOKEN`, [a key that can only
   read](docs/installation.md#pull-requests-of-github). (#338, #341)
 - **Answer from the bell.** It opens **For you**, with a line for each agent that waits, in any space, and one of them
   open: answer its question, or approve its work or send it back, right there, and the next one opens. For a few
   seconds you can undo it, and only then is it sent; closing the list, or Prism, sends it at once. What could not
-  be sent waits again, with what you wrote. *Already answered* is gone: write to the agent instead. (#343)
+  be sent waits again, with what you wrote. The *Already answered* button is gone: write to the agent instead. (#343)
 - **An agent can propose the answers to its question**, up to six, and you pick one with a tap or write another:
   `options` in `kanban_block_task`, and in `POST …/tasks/:id/block`. (#343)
 - **An agent finds out when you answer it.** Prism can call an address when someone answers a question of an agent, or
