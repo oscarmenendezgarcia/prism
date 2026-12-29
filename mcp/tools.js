@@ -366,6 +366,7 @@ export const tools = {
       spaceId: spaceIdSchema,
       reason: z.string().describe('What you wait for, in a line (max 1000 characters).'),
       waitsFor: z.string().optional().describe('Name of the person or bot of the team who has to answer, such as Hefesto. Leave it out when any person can. "process" when something has to finish and nobody has to answer.'),
+      options: z.array(z.string()).optional().describe('The answers you propose, when there are a few to choose from: up to 6, each a few words that say it alone (max 100 characters), such as ["By USB cable", "With a bridge"]. They pick one with one tap, and you get its text; they can always write something else. What each means goes in reason.'),
     },
   },
   kanban_submit_task: {

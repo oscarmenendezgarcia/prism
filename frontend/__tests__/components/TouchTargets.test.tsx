@@ -167,7 +167,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   const FILES = [
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
-    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
@@ -228,7 +228,6 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
     ['components/layout/SavedFilters.tsx', 'data-testid="save-filter"'],
     ['components/board/DependsOnSection.tsx', 'data-testid="search-result-item"'],
-    ['components/layout/NotificationRow.tsx', 'data-testid="notification"'],
   ];
   const isRow = (file: string, attrs: string) => ROWS.some(([f, marker]) => f === file && attrs.includes(marker));
 

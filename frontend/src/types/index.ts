@@ -150,6 +150,8 @@ export interface AskedQuestion {
   member: WaitSide | null;
   text: string;
   since: string;
+  /** The answers the agent proposes. */
+  options?: string[];
   answer: { text: string; by: string } | null;
 }
 
@@ -168,6 +170,8 @@ export interface IssueWait {
   since: string;
   /** The comment that asks, of a question and of its answer. */
   questionId?: string;
+  /** Of one question: the answers its agent proposes. */
+  options?: string[];
   /** What was asked, with its answer. */
   question?: string;
   /** All the agent asked since it last went on. The wait is a question while any has no answer, and shows the first. */

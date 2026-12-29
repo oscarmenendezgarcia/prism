@@ -471,7 +471,7 @@ registerTool(
 
 registerTool(
   'kanban_block_task',
-  withTiming('kanban_block_task', async ({ id, spaceId, reason, waitsFor }) => blockTask({ id, spaceId, reason, waitsFor }))
+  withTiming('kanban_block_task', async ({ id, spaceId, reason, waitsFor, options }) => blockTask({ id, spaceId, reason, waitsFor, options }))
 );
 
 registerTool(
@@ -490,13 +490,13 @@ const NEXT_STEP = {
 };
 
 /** What an agent reads of something that waits for it. Several questions come with all their answers. */
-function waitForAgent({ key, title, spaceId, spaceName, kind, from, question, questions = [], questionId, text, since }) {
+function waitForAgent({ key, title, spaceId, spaceName, kind, from, question, questions = [], questionId, text, options, since }) {
   const issue = { key, title, spaceId, spaceName, kind, from: from.name, fromAgent: from.agent?.name };
   if (kind === 'answered' && questions.length > 1) {
     const answers = questions.map((asked) => ({ question: asked.text, answer: asked.answer.text, from: asked.answer.by }));
     return { ...issue, answers, since, next: NEXT_STEP.allAnswered };
   }
-  return { ...issue, ...(kind === 'question' && { questionId }), question, text, since, next: NEXT_STEP[kind] };
+  return { ...issue, ...(kind === 'question' && { questionId }), question, text, options, since, next: NEXT_STEP[kind] };
 }
 
 registerTool(
