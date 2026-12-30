@@ -14,8 +14,10 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 
 - **PB-116, la campana «For you».** Oscar dio el sí el 29/12 y está en la beta; falta que la pruebe en el iPhone y la apruebe en Prism.
 - **PB-118, notas sobre imágenes y documentos.** Prototipo listo. Dos preguntas: cómo se señala (1A, tocar y escribir, o 1B, botón «Note») y dónde se ven las notas de la versión anterior (2A, en la lista, o 2B, también encima). Recomendación: 1A y 2A.
-- **PB-95, el clip «prism for code».** Guion e imágenes listos. Dos preguntas: 16,4 o 10,3 segundos, y «Follow your PR from the task.» o «See your PR on the task.». Recomendación: 16,4 y «Follow». Publicarlo pide antes una beta nueva en npm.
-- **Disco de la Spark: 18 GB libres (98 % ocupado).** Recomendación: quedarse con las 3 últimas copias de seguridad de la beta. No se borra sin su OK.
+- **PB-123, despertar a Claude Code o Codex cuando les contestas.** Pregunta: si Iris prepara una propuesta sencilla. Recomendación: sí.
+- **PB-80, subtítulos en los vídeos.** Construido y probado en la PR #346, sin fusionar. Falta que Oscar apruebe la pantalla (imagen en la tarjeta).
+- **Publicar la 2.0.0-beta.4.** Preparada en la PR #345, con las pruebas en verde. Antes, que pruebe la campana (PB-116), que va dentro. Recomendación: publicarla.
+- **Publicar en X el clip «prism for code» (PB-95).** Vídeo hecho y a Oscar le gusta; falta su OK al texto. Va después de la beta.4.
 
 **2.0.0-beta.1 publicada (20/12)**: npm `next` (latest sigue 1.7.1), tag `v2.0.0-beta.1` (4e82136), imagen GHCR `:next`/`:2.0.0-beta.1`.
 
@@ -29,6 +31,7 @@ Tamaño: S (horas) · M (1-2 días) · L (varios días). Nada llega a `main`, np
 - 27/12: PB-106 (#331) hecha y en la beta `v2-84c93a2`. PB-49 (#332), aprobada por Oscar, hecha y en la beta `v2-4fc4496`. Sin bugs que bloqueen a ningún bot: 7 días seguidos (21–27/12). Abiertas sin decisión de Oscar: PB-52 (media), PB-10 y PB-80 (baja). Después, y con diseño antes: PB-95, PB-96 y PB-100.
 - 28/12: sin tarjetas nuevas de los bots. PB-52, lo que faltaba (documentación), en la PR #334, a la espera de que salga la beta.3 para fusionarla. PB-107, aprobada por Oscar el 27/12. Sin bugs que bloqueen a ningún bot: 8 días seguidos (21–28/12). Sigue: el prototipo de PB-96 (la actividad de la PR en la tarjeta).
 - 29/12: sin tarjetas nuevas de los bots. PB-121 (#344), sombras en oscuro, hecha y en la beta `v2-f79ceec`. PB-114 sigue en To do, cancelada: Prism solo deja cerrarla a Oscar, que es su revisor. Sin bugs que bloqueen a ningún bot: 9 días seguidos (21–29/12). Abiertas sin decisión de Oscar: PB-80 (baja). Para más adelante: PB-100 y PB-119.
+- 30/12: PB-80 (subtítulos, PR #346) construida, en revisión de Oscar y fuera de la beta. PB-124 cerrada: no era de Prism, sino de Hermes, y la lleva Dédalo en REL-17. La beta sigue en `v2-f79ceec`. Sin bugs que bloqueen a ningún bot: 10 días seguidos (21–30/12). Para más adelante: PB-100 y PB-119.
 - 25/12: **PB-63, el README de la 2.0, fusionado en `v2`** (#292 → ea18b45). Oscar aprobó el texto el 25/12 (PB-78): se quedan la tienda de bicis y que un agente pueda aprobar por su persona, avisado en el texto. Frase principal, elegida por él: «One board for people and agents, from the plan to the result.» Cuenta ya los vídeos como artifacts (#297) y que la página de un documento se actualiza sola (#296). PB-63 sigue abierta por el vídeo y la imagen para redes.
   - **Enfoque** (Óscar, 25/12): Prism es para equipos, cada persona con sus agentes, y los artifacts son lo que lo distingue. El README lo cuenta así; una persona sola es una línea y la cuenta propia de un bot, el caso avanzado.
   - **Probado en un equipo** (tres cuentas, seis agentes, MCP), otra vez tras PB-72 (#293, 25/12): preguntar, revisar, devolver, versiones, dependencias y Release funcionan, y los avisos nombran al agente. README, docs y capturas, al día con eso. Queda, sin prisa: la página de un plan dice la persona de cada tarjeta, no el agente; al aprobar, la tarjeta pierde quién la revisó (queda en el historial).
