@@ -7,7 +7,7 @@ Prometeo lee este archivo; Iris lo mantiene.
 > `version` servida: **`35cb59d5007c`**, la misma que en la rama: lo que v2 trajo al MCP
 > (`kanban_agent_rules`, los artifacts, `sourceArtifactId`, el recordatorio de las reglas) queda
 > fuera del contrato. sha256 de `mcp/tools.schema.json`:
-> `e2934e6d7e3c4b3aa104a35ec5a1ba4c22d1944b8fc3926ff50112d4e5811d96` (cambia con cualquier
+> `23a2d2e8c575b87a42cf0abd09299788c986cedff0774fbaa296871002037fea` (cambia con cualquier
 > herramienta del MCP; la que dice si regenerar es `version`).
 > Si cambia la `version`, lo pondré aquí.
 

@@ -16,6 +16,7 @@ const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifac
 const { PICTURES_SQL, createArtifactPictures, pictureColumns, pictureOf } = require('./artifactPictures');
 const { WAVES_SQL, createArtifactWaves, waveColumns, waveOf } = require('./artifactWaves');
 const { audioType } = require('../utils/audioType');
+const { subtitlesType } = require('../utils/subtitlesType');
 const { videoType } = require('../utils/videoType');
 const { waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 
@@ -54,6 +55,7 @@ const TYPES = {
   txt:      { mime: 'text/plain',       view: 'text' },
   json:     { mime: 'application/json', view: 'text' },
   csv:      { mime: 'text/csv',         view: 'text' },
+  vtt:      { mime: 'text/vtt',         view: 'text', holds: ['text/vtt'] },
   svg:      { mime: 'image/svg+xml',    view: 'image' },
   png:      { mime: 'image/png',        view: 'image' },
   jpg:      { mime: 'image/jpeg',       view: 'image' },
@@ -73,6 +75,7 @@ const TYPES = {
 const LOOKS = {
   video: { typeOf: videoType, refusal: 'is not a whole video of the kind its name says. Prism keeps .mp4, .mov and .webm.' },
   audio: { typeOf: audioType, refusal: 'is not an audio of the kind its name says. Prism keeps .mp3, .m4a and .wav.' },
+  text:  { typeOf: subtitlesType, refusal: 'is not WebVTT: subtitles begin with a line that says WEBVTT.' },
 };
 
 const EXTENSIONS = Object.keys(TYPES);
@@ -325,7 +328,7 @@ function createArtifacts({ db, getTask, recordHistory }) {
   function add(upload, { createdBy, taskId, as, replaces, actorMeta }) {
     const { spaceId, name, type, size, incoming } = upload;
     if (size === 0) return fail('VALIDATION_ERROR', 'The file is empty.');
-    const look = LOOKS[type.view];
+    const look = type.holds && LOOKS[type.view];
     const mime = look ? look.typeOf(incoming.readAt, size) : type.mime;
     if (look && !type.holds.includes(mime)) return fail('UNSUPPORTED_TYPE', `'${name}' ${look.refusal}`);
     if (taskId && !['source', 'result'].includes(as)) return fail('VALIDATION_ERROR', "With a task, say how it relates to it: as 'source' or 'result'.");

@@ -10,7 +10,7 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 const VIEWS: Record<string, ArtifactView> = {
   html: 'html', htm: 'html',
   md: 'markdown', markdown: 'markdown',
-  txt: 'text', json: 'text', csv: 'text',
+  txt: 'text', json: 'text', csv: 'text', vtt: 'text',
   svg: 'image', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image',
   pdf: 'download',
   mp4: 'video', mov: 'video', webm: 'video',
@@ -43,6 +43,12 @@ export function artifactDisplayName(name: string): string {
   return match && Object.hasOwn(VIEWS, match[2].toLowerCase()) && match[1].trim() ? match[1] : name;
 }
 
+/** The subtitles of a video among what its issue made: the .vtt with its name, as launch.vtt is of launch.mp4. */
+export function subtitlesOf<T extends { name: string }>(video: string, results: T[]): T | undefined {
+  const wanted = `${artifactDisplayName(video)}.vtt`.toLowerCase();
+  return results.find(({ name }) => name.toLowerCase() === wanted);
+}
+
 export function artifactIcon(name: string): string {
   switch (viewOf(name)) {
     case 'html': return 'web';
@@ -62,7 +68,7 @@ export function formatBytes(size: number): string {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Text', json: 'JSON', csv: 'CSV',
+  html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Text', json: 'JSON', csv: 'CSV', vtt: 'Subtitles',
   svg: 'SVG', png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', gif: 'GIF', webp: 'WebP', pdf: 'PDF',
   mp4: 'MP4 video', mov: 'MOV video', webm: 'WebM video',
   mp3: 'MP3 audio', m4a: 'M4A audio', wav: 'WAV audio',

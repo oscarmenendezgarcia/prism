@@ -308,6 +308,23 @@ describe('videos as artifacts', () => {
     assert.equal((await get(outsider, other.id)).status, 404, 'nor by naming a space it does reach');
   });
 
+  test('its subtitles are WebVTT, with their type, and an agent can read them', async () => {
+    const vtt = 'WEBVTT\n\n00:00.000 --> 00:02.000\nHola\n';
+    for (const [name, body] of [['clip.vtt', vtt], ['con-marca.VTT', `\uFEFF${vtt}`], ['con-titulo.vtt', vtt.replace('WEBVTT', 'WEBVTT - Lanzamiento')], ['vacio.vtt', 'WEBVTT']]) {
+      const { status, json } = await upload(name, Buffer.from(body));
+      assert.equal(status, 201, name);
+      const { headers, buffer } = await api('GET', `${A}/${json.artifact.id}/content`);
+      assert.equal(headers['content-type'], 'text/vtt; charset=utf-8');
+      assert.equal(buffer.toString(), body);
+      assert.match((await api('GET', `${A}/${json.artifact.id}/text`)).json.text, /^\uFEFF?WEBVTT/);
+    }
+    for (const body of ['1\n00:00:00,000 --> 00:00:02,000\nHola\n', 'WEBVTTX\n', ' WEBVTT\n']) {
+      const res = await upload('es-srt.vtt', Buffer.from(body));
+      assert.equal(res.status, 415, body);
+      assert.match(res.json.error.message, /begin with a line that says WEBVTT/);
+    }
+  });
+
   test('it has no text, and the refusal says where its bytes are', async () => {
     const { artifact } = (await upload('mudo.mp4', movie({ seed: 15 }))).json;
     const res = await api('GET', `${A}/${artifact.id}/text`);

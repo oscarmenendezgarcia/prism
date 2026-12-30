@@ -7,6 +7,7 @@ import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
 import { artifactContentUrl } from '@/api/client';
 import { DownloadLink, LoadFailed, Placeholder, RetryButton } from '@/components/artifacts/ArtifactViewer';
 import type { MediaOpening } from '@/hooks/useMediaProblem';
+import type { Subtitles } from '@/hooks/useSubtitles';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import type { ArtifactDetail } from '@/types';
 
@@ -24,6 +25,13 @@ const FIRST_FRAME_S = 0.001;
 const FITS = 'aspect-(--video-ratio) w-[min(100cqw,100cqh*var(--video-ratio))]';
 /** The same with a margin under it, for one that is tall and has walls at its sides. */
 const FITS_FRAMED = 'aspect-(--video-ratio) w-[min(100cqw,(100cqh_-_1.5rem)*var(--video-ratio))] rounded-[14px]';
+
+/** As far as what is on it reaches: lying down, a phone has the title and the rest in one line. */
+const SUBTITLES_ABOVE: Record<RoomShape, string> = {
+  beside: '[&::-webkit-media-text-track-container]:-translate-y-32',
+  below: '[&::-webkit-media-text-track-container]:-translate-y-32',
+  whole: '[&::-webkit-media-text-track-container]:-translate-y-56 landscape:[&::-webkit-media-text-track-container]:-translate-y-36',
+};
 
 function sizeOf(shape: RoomShape, tall: boolean): string {
   if (shape === 'whole') return 'w-full h-full';
@@ -61,13 +69,16 @@ interface VideoStageProps {
   /** There is no large button to play it under it. */
   marked: boolean;
   opening: MediaOpening;
+  subtitles: Subtitles | null;
+  /** Its controls are on it, in sight: the subtitles go above them. */
+  covered: boolean;
   /** Of the room, when it is on. */
   className: string;
   /** What goes on the video. */
   children: ReactNode;
 }
 
-export function VideoStage({ spaceId, artifact, player, stage, shape, marked, opening, className, children }: VideoStageProps) {
+export function VideoStage({ spaceId, artifact, player, stage, shape, marked, opening, subtitles, covered, className, children }: VideoStageProps) {
   const { id, name } = artifact;
   const { video, events, width, height, playing, stalled, toggle } = player;
   const { problem, from, onFail, onRetry } = opening;
@@ -95,8 +106,10 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, marked, op
         }}
         onError={(e) => { void onFail(e.currentTarget); }}
         onClick={toggle}
-        className="block w-full h-full object-contain"
-      />
+        className={`block w-full h-full object-contain ${covered ? SUBTITLES_ABOVE[shape] : ''}`}
+      >
+        {subtitles && <track key={subtitles.id} ref={subtitles.track} kind="subtitles" label="Subtitles" src={artifactContentUrl(spaceId, subtitles.id)} />}
+      </video>
       <Mark stalled={stalled} shown={!playing && marked} />
       {children}
     </div>

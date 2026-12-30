@@ -97,6 +97,57 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the subtitles of a video', () => {
+  const OF_IT = { id: 'art-subs', name: 'Launch.vtt' };
+  const madeWith = (...results: Array<{ id: string; name: string }>): ArtifactDetail => ({ ...MADE, producer: { ...MADE.producer!, results: [CLIP, ...results] } });
+  /** What a browser keeps of a <track>, which jsdom does not. */
+  let subtitles: { mode: string };
+  let textTracks: EventTarget;
+
+  beforeEach(() => {
+    subtitles = { mode: 'disabled' };
+    textTracks = new EventTarget();
+    Object.defineProperty(HTMLTrackElement.prototype, 'track', { configurable: true, get: () => subtitles });
+    vi.spyOn(HTMLMediaElement.prototype, 'textTracks', 'get').mockImplementation(() => textTracks as TextTrackList);
+  });
+  afterEach(() => { delete (HTMLTrackElement.prototype as { track?: unknown }).track; });
+
+  it.each([['a computer', WIDE], ['a phone', PHONE]])('are on from the start, and a button takes them away, on %s', async (_, screenIs) => {
+    const video = await start(madeWith({ id: 'art-other', name: 'story.vtt' }, OF_IT), { screenIs });
+    expect(video.querySelectorAll('track')).toHaveLength(1);
+    expect(video.querySelector('track')!.src).toMatch(/\/artifacts\/art-subs\/content$/);
+    expect(subtitles.mode).toBe('showing');
+    press('Hide subtitles');
+    expect(subtitles.mode).toBe('hidden');
+    press('Show subtitles');
+    expect(subtitles.mode).toBe('showing');
+  });
+
+  it('follow what the full screen of an iPhone does with them', async () => {
+    await start(madeWith(OF_IT));
+    subtitles.mode = 'disabled';
+    act(() => { textTracks.dispatchEvent(new Event('change')); });
+    expect(screen.getByRole('button', { name: 'Show subtitles' })).toBeInTheDocument();
+  });
+
+  it('stay away when they come in a new version', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const video = await start(madeWith(OF_IT));
+    press('Hide subtitles');
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(madeWith({ ...OF_IT, id: 'art-subs-2' }), '"two"'));
+    subtitles = { mode: 'disabled' };
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(video.querySelector('track')!.src).toMatch(/art-subs-2/);
+    expect(subtitles.mode).toBe('hidden');
+  });
+
+  it.each([['one with another name', madeWith({ id: 'art-other', name: 'story.vtt' })], ['no issue', LOOSE]])('are not there with %s, nor their button', async (_, detail) => {
+    const video = await start(detail);
+    expect(video.querySelector('track')).toBeNull();
+    expect(screen.queryByRole('button', { name: /subtitles/ })).toBeNull();
+  });
+});
+
 describe('a video in its page', () => {
   it('waits where it is, with controls of ours', async () => {
     const video = await start();
@@ -446,7 +497,7 @@ describe('uploading one', () => {
   it.each([
     ['launch.mp4', 200 * MB + 1, /A video can be 200 MB at most/],
     ['report.pdf', 5 * MB + 1, /An artifact can be 5 MB at most/],
-    ['old.avi', 10, /cannot keep old\.avi\. It takes documents .* videos \(\.mp4, \.mov, \.webm\) and audio \(\.mp3, \.m4a, \.wav\)/],
+    ['old.avi', 10, /cannot keep old\.avi\. It takes documents .* videos \(\.mp4, \.mov, \.webm\), their subtitles \(\.vtt\) and audio \(\.mp3, \.m4a, \.wav\)/],
   ])('%s of %i bytes is refused before it is sent', async (name, size, says) => {
     render(<IssueResults spaceId="space-1" task={ISSUE} canEdit onChanged={() => {}} onOpen={() => {}} />);
     pick(Object.defineProperty(new File(['x'], name), 'size', { value: size }));

@@ -19,6 +19,8 @@
   be sent waits again, with what you wrote. *Already answered* is gone: write to the agent instead. (PB-116)
 - **An agent can propose the answers to its question**, up to six, and you pick one with a tap or write another:
   `options` in `kanban_block_task`, and in `POST …/tasks/:id/block`. (PB-116)
+- **A video can have subtitles**: a .vtt file with its name, as another result of the same issue. They show from
+  the start, and a button hides them. (#PRNUM)
 
 ### Changed
 - **An issue in progress no longer goes back to To do on its own.** When its agent spends 30 minutes without
