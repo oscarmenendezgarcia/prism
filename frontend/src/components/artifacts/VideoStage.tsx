@@ -108,7 +108,7 @@ export function VideoStage({ spaceId, artifact, player, stage, shape, marked, op
         onClick={toggle}
         className={`block w-full h-full object-contain ${covered ? SUBTITLES_ABOVE[shape] : ''}`}
       >
-        {subtitles && <track key={subtitles.id} ref={subtitles.track} kind="subtitles" label="Subtitles" src={artifactContentUrl(spaceId, subtitles.id)} />}
+        {subtitles && <track key={subtitles.id} ref={subtitles.track} kind="captions" label="Subtitles" src={artifactContentUrl(spaceId, subtitles.id)} />}
       </video>
       <Mark stalled={stalled} shown={!playing && marked} />
       {children}
