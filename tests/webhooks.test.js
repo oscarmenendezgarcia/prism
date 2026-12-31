@@ -394,4 +394,14 @@ describe('when nobody answers there', () => {
     store.close();
     assert.deepEqual(hook.got.map(({ json }) => json.issue.key), [task.key]);
   });
+
+  test('a webhook left without a key by an older version is gone at the next start', () => {
+    const count = () => db.prepare('SELECT COUNT(*) AS n FROM agent_webhooks').get().n;
+    assert.equal(count(), 1);
+    db.prepare('DELETE FROM api_tokens WHERE id = ?').run(iris.id);
+    const store = createStore(t.dataDir);
+    store.webhooks.start();
+    store.close();
+    assert.equal(count(), 0);
+  });
 });

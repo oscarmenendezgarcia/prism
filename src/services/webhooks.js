@@ -212,8 +212,8 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
       const { changes } = stmts.add.run({ ...agentKey(to.id, to.agent), id: crypto.randomUUID(), taskId, kind, by: by ?? 'Someone', at });
       if (changes > 0) setImmediate(work);
     },
-    /** Make the calls the last server left. */
-    start: work,
+    /** Make the calls the last server left. An older version deletes the keys of an agent and not its webhook. */
+    start() { stmts.dropKeyless.run(); work(); },
     stop() { closed = true; clearTimeout(timer); stopping.abort(); },
   };
 }
