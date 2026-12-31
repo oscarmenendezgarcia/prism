@@ -65,10 +65,10 @@ describe('PhoneAlerts', () => {
     await onPhone();
     expect(api.setPhone).not.toHaveBeenCalled();
     fireEvent.click(bell());
-    expect(line()).toHaveTextContent('Get these on your');
+    expect(line()).toHaveTextContent('Get these on your phone with Prism closed.');
     await act(async () => fireEvent.click(turnOn()!));
     expect(api.setPhone).toHaveBeenCalledWith({ endpoint: `https://web.push.apple.com/${KEY}` });
-    expect(line()).toHaveTextContent('On. They will reach this');
+    expect(line()).toHaveTextContent('On. They will reach this phone with Prism closed.');
     expect(turnOn()).toBeNull();
     fireEvent.click(bell());
     fireEvent.click(bell());
@@ -88,7 +88,7 @@ describe('PhoneAlerts', () => {
     await onPhone();
     fireEvent.click(bell());
     await act(async () => fireEvent.click(turnOn()!));
-    expect(line()).toHaveTextContent('Settings › Notifications › Prism');
+    expect(line()).toHaveTextContent('Turn them on in your phone: Settings › Notifications › Prism');
     expect(turnOn()).toBeNull();
     expect(api.setPhone).not.toHaveBeenCalled();
   });
