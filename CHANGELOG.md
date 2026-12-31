@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **What waits for you reaches your iPhone with Prism closed.** Add Prism to the Home Screen, open it from there and
+  press *Turn on* under the bell: from then on, the questions of your agents and the work to review arrive as
+  notifications, and each opens its issue. It needs iOS 18.4 and [an `https`
+  address](docs/installation.md#notifications-on-an-iphone). The question travels
+  encrypted through Apple, and can be read on a locked phone unless you hide it in its settings. (PB-125)
+- **Prism opens from the Home Screen as an app**, without the bars of the browser.
+
 ## [2.0.0-beta.4] — 2026-12-31
 
 Headline: **follow a pull request from its issue.** Whether its checks pass, how much it changes and what its

@@ -25,6 +25,8 @@ const RULES = [
   // Where to call an agent of theirs. Only signed in: no token gets to this (ACCOUNT_ROUTES).
   ['PUT',            /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'member'],
   ['DELETE',         /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'viewer'],
+  // Their own phone, told what their bell says. Only signed in, as above: it belongs to that session.
+  ['PUT',            /^\/api\/v1\/push$/, 'viewer'],
   ['GET',            /^\/api\/v1\/runs\/[^/]+\/(diff|log)$/, 'member'],
   // What people corrected of agents, across every space.
   ['GET',            /^\/api\/v1\/history\/corrections$/, 'admin'],
@@ -126,7 +128,7 @@ function agentMayRequest(user, method, urlPath) {
 }
 
 /** With a token, nothing that gives more access: only someone signed in manages accounts. */
-const ACCOUNT_ROUTES = /^\/api\/v1\/(tokens|invites|assignees|users\/)/;
+const ACCOUNT_ROUTES = /^\/api\/v1\/(tokens|invites|assignees|users\/|push)/;
 
 /**
  * @param {string} method

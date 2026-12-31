@@ -472,4 +472,4 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
   };
 }
 
-module.exports = { ACCOUNTS_SQL, API_TOKENS_SQL, API_TOKEN_PREFIX, ROLES, createAccounts, keysOfAgent, normalizeEmail };
+module.exports = { ACCOUNTS_SQL, API_TOKENS_SQL, API_TOKEN_PREFIX, ROLES, createAccounts, hashToken, keysOfAgent, normalizeEmail };

@@ -20,6 +20,7 @@ const MIME_TYPES = {
   '.ico':  'image/x-icon',
   '.png':  'image/png',
   '.svg':  'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
 };
 
 // Vite build output — the only static root.

@@ -232,6 +232,17 @@ What was written is not in it, nor the title: the agent reads them in Prism, wit
 
 Any 2xx within 10 seconds is a good answer. After silence, a 5xx, 408, 425 or 429, Prism calls again 30 seconds, 2, 10 and 30 minutes later, and then leaves it; any other answer, a redirect too, is final. It does not call again if the agent already picked it up. The answer is saved before the first call and waits in `GET /waiting` whatever happens to it.
 
+## Notifications on an iPhone
+
+What waits for a person, told on their iPhone while Prism is closed. [How it is turned on](installation.md#notifications-on-an-iphone). Only with a session, and not with a token.
+
+| Method | Path | |
+|--------|------|---|
+| GET | `/api/v1/push` | `{ key }`: the `applicationServerKey` to subscribe with |
+| PUT | `/api/v1/push` | `{ endpoint, keys: { p256dh, auth } }`, as `PushSubscription.toJSON()` gives them: the phone of this session, in place of the one it had. 400 if the address is not of Apple. Answers `{ on: true }` |
+
+Every 15 seconds Prism looks at what waits for the person and tells the phone what was not there before. The phone goes with its session. It gets [declarative messages](https://webkit.org/blog/16535/meet-declarative-web-push/): iOS 18.4 or later, Prism opened over `https` and from the Home Screen.
+
 ## Legacy routes
 
 `/api/v1/tasks/*` → the only space, or the default one when there are several (backward compat shim). With several, `POST /tasks` and `DELETE /tasks` do nothing and answer 400 `SPACE_REQUIRED`, with the id of each space: use `/spaces/:spaceId/tasks`.

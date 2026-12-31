@@ -556,6 +556,6 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
 }
 
 module.exports = {
-  short, asSide, agentParams, createWaits, addWaitsSchema, waitOf,
+  short, sideName, asSide, agentParams, createWaits, addWaitsSchema, waitOf,
   SENT_BACK_TO_ANOTHER, WAIT_COLUMNS, WAIT_JOIN, WAITS_FOR_ANSWER, WAITS_FOR_SOMEONE,
 };

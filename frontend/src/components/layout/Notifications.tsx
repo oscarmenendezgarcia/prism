@@ -8,6 +8,7 @@ import type { WaitingIssue } from '@/types';
 import { useAnswers, type GivenAnswer } from '@/stores/useAnswers';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { usePhoneAlerts } from '@/stores/usePhoneAlerts';
 import { useWaitingStore } from '@/stores/useWaitingStore';
 import { useCardMotion } from '@/hooks/useCardMotion';
 import { useDismiss } from '@/hooks/useDismiss';
@@ -15,6 +16,7 @@ import { useNoStrayTaps } from '@/hooks/useNoStrayTaps';
 import { useNow } from '@/hooks/useNow';
 import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { NotificationRow } from './NotificationRow';
+import { PhoneAlerts } from './PhoneAlerts';
 import { PANEL } from '@/components/shared/panel';
 import { BAR_BUTTON, BAR_BUTTON_FILLED, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { waitKey } from '@/utils/waits';
@@ -125,6 +127,7 @@ export function Notifications() {
   const titleId = useId();
   useDismiss(open, () => setOpen(false), rootRef, buttonRef);
   useVisibleArea(panelRef, open);
+  useEffect(() => { void usePhoneAlerts.getState().resume(); }, []);
   useEffect(() => {
     if (!open) return undefined;
     panelRef.current?.focus();
@@ -184,6 +187,7 @@ export function Notifications() {
           <h2 id={titleId} className="px-2.5 pt-2 pb-1.5 text-sm font-semibold text-text-primary">For you</h2>
           <WaitingList panelRef={panelRef} onOpen={(issue, artifactId) => void show(issue, artifactId)} />
           {total > issues.length && <p className="px-2.5 py-2 text-xs text-text-secondary">And {total - issues.length} more.</p>}
+          <PhoneAlerts panelRef={panelRef} />
         </div>
       )}
     </div>

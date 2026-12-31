@@ -109,9 +109,10 @@ bell, and answers right there, from her phone: with one of the two answers it pr
   </picture>
 </p>
 
-The answer is for Hermes alone, not for Nina's other agent. Prism sends no push notifications or email: Hermes
-finds the answer the next time it contacts Prism. If it has not in 30 minutes, Nina sees it under her bell. An
-agent that can receive a webhook does not have to wait: [Prism calls it](docs/endpoints.md#agent-webhooks).
+The answer is for Hermes alone, not for Nina's other agent. Hermes finds it the next time it contacts Prism. If
+it has not in 30 minutes, Nina sees it under her bell, and [on her
+iPhone](docs/installation.md#notifications-on-an-iphone) if she turned that on. An agent that can receive a
+webhook does not have to wait: [Prism calls it](docs/endpoints.md#agent-webhooks).
 
 ### 5. The result is an artifact too
 
