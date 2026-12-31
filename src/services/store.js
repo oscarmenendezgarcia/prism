@@ -23,6 +23,7 @@ const { isQuiet } = require('../utils/lease');
 const { createClaims } = require('./claims');
 const { createWaits, addWaitsSchema, waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 const { createWebhooks, addWebhooksSchema } = require('./webhooks');
+const { createPush, addPushSchema } = require('./push');
 const { addArtifactSchema, createArtifacts, joinNewest } = require('./artifacts');
 const { COVER_COLUMNS, COVER_JOIN, coverOf } = require('./artifactPictures');
 const { CARD_WAVE_COLUMNS, CARD_WAVE_JOIN, cardWaveOf } = require('./artifactWaves');
@@ -572,6 +573,7 @@ function createStore(dataDir, { github = null } = {}) {
   addAgentSchema(db);
   addWaitsSchema(db);
   addWebhooksSchema(db);
+  addPushSchema(db);
   addArtifactSchema(db);
   addCommandBarSchema(db);
   addPullRequestSchema(db);
@@ -2190,12 +2192,18 @@ function createStore(dataDir, { github = null } = {}) {
 
   function close() {
     webhooks.stop();
+    push.stop();
     db.close();
   }
 
   const artifacts = createArtifacts({ db, getTask, recordHistory });
   const webhooks = createWebhooks({ db });
   const waits = createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory, tell: webhooks.tell });
+  const push = createPush({
+    db, dataDir,
+    // Without a limit (-1): what has just come is the last of the list.
+    bellOf: ({ id, name }) => waits.listFor({ member: { id, name, worker: null }, spaceIds: listSpaces().map((space) => space.id), limit: -1 }).waiting,
+  });
   const claims = createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHistory, waits });
   const pullRequests = createIssuePullRequests({ db, github });
 
@@ -2278,6 +2286,7 @@ function createStore(dataDir, { github = null } = {}) {
     sentBackProblem: waits.sentBackProblem,
     listWaitingFor: waits.listFor,
     webhooks,
+    push,
     // People
     accounts,
     assignees,

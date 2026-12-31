@@ -9,7 +9,8 @@
 
 const crypto = require('crypto');
 const { sendJSON, sendError, parseBody } = require('../utils/http');
-const { ROLES, normalizeEmail } = require('../services/accounts');
+const { ROLES, hashToken, normalizeEmail } = require('../services/accounts');
+const { phoneProblem } = require('../services/push');
 const { mayRequest, otherWritesAllowed } = require('../utils/permissions');
 const { isAgentId, isReservedName } = require('../utils/agents');
 const { addressProblem } = require('../utils/webhookAddress');
@@ -67,6 +68,9 @@ function sessionToken(req) {
 
 /** Whether the browser came over https, to this server or to the proxy before it. */
 const isHttps = (req) => req.socket.encrypted || String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https';
+
+/** Where whoever asks finds this Prism. */
+const addressOf = (req) => `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`;
 
 function setSessionCookie(req, res, token) {
   const secure = isHttps(req) ? '; Secure' : '';
@@ -415,8 +419,18 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     }
     const problem = typeof body.url === 'string' ? await addressProblem(body.url) : 'url is required.';
     if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
-    store.webhooks.set(req.user.id, token, { url: body.url, key: body.key, prismUrl: `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}` });
+    store.webhooks.set(req.user.id, token, { url: body.url, key: body.key, prismUrl: addressOf(req) });
     sendJSON(res, 200, store.webhooks.of(req.user.id, token));
+  }
+
+  /** PUT { endpoint, keys } — the phone this session is on, as its browser gives it, to be told there what waits (services/push.js). */
+  async function handleSetPhone(req, res) {
+    const body = await readBody(req, res);
+    if (!body) return;
+    const problem = phoneProblem(body);
+    if (problem) return sendError(res, 400, 'VALIDATION_ERROR', problem);
+    store.push.put({ sessionHash: hashToken(sessionToken(req)), person: req.user, prismUrl: addressOf(req), endpoint: body.endpoint, keys: body.keys });
+    sendJSON(res, 200, { on: true });
   }
 
   async function handleUpdateUser(req, res, userId) {
@@ -489,6 +503,9 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
 
     const webhook = WEBHOOK_ROUTE.exec(urlPath);
     if (webhook && ['PUT', 'DELETE'].includes(method)) { await handleWebhook(req, res, webhook[1]); return true; }
+
+    if (urlPath === '/api/v1/push' && method === 'GET') { sendJSON(res, 200, { key: store.push.publicKey() }); return true; }
+    if (urlPath === '/api/v1/push' && method === 'PUT') { await handleSetPhone(req, res); return true; }
 
     if (urlPath === '/api/v1/assignees/unlinked' && method === 'GET') {
       if (requireAdmin(req, res)) sendJSON(res, 200, unlinkedAssignees());

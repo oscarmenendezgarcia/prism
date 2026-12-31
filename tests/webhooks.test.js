@@ -18,6 +18,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const { startServer } = require('../server');
+const { until } = require('./helpers/until');
 const { createStore } = require('../src/services/store');
 const { createWebhooks } = require('../src/services/webhooks');
 const { addressProblem, callable, isPublicIp } = require('../src/utils/webhookAddress');
@@ -26,10 +27,6 @@ const PASSWORD = 'correct horse battery';
 const KEY = 'key-of-the-receiver-0123456789';
 const ANSWER = 'Postgres, and nobody else may read this';
 
-const until = async (what, ms = 3000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 5))) if (await what()) return true;
-  return false;
-};
 /** Long enough for a call that should not be made to have been. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 

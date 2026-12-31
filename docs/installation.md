@@ -89,6 +89,9 @@ While Prism runs, make it with SQLite, which also takes what is still in `prism-
 (`PRISM_ARTIFACTS_SPACE_MB`), and every copy weighs as much as they do. Deleting them does not make the
 file smaller: what comes next uses the room.
 
+Next to it, `push-key` signs the notifications to iPhones. Leave it out of a copy you mean to open somewhere else:
+without it, that Prism tells no phone of this one. If it is lost, notifications have to be turned on again.
+
 ---
 
 ## `prism init`
