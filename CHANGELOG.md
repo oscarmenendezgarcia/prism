@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0-beta.4] — date to be set
+## [2.0.0-beta.4] — 2026-12-31
 
 Headline: **follow a pull request from its issue.** Whether its checks pass, how much it changes and what its
 reviewers say, without leaving Prism. And you answer your agents from one place, the bell at the top, often with one
