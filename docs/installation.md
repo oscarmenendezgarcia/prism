@@ -90,7 +90,8 @@ While Prism runs, make it with SQLite, which also takes what is still in `prism-
 file smaller: what comes next uses the room.
 
 Next to it, `push-key` signs the notifications to iPhones. Leave it out of a copy you mean to open somewhere else:
-without it, that Prism tells no phone of this one. If it is lost, notifications have to be turned on again.
+without it, that Prism tells no phone of this one. If it is lost, Prism makes another, and each phone gets it the
+next time Prism is opened there.
 
 ---
 
@@ -169,6 +170,42 @@ the address you are using, and one with `localhost` only works on your computer.
 
 An agent on another machine needs that address too:
 `prism init --harness <h> --token-file <path> --url http://<address>:3000`.
+
+---
+
+## Notifications on an iPhone
+
+What waits for you can reach your iPhone or iPad with Prism closed: the questions of your agents, and the work to
+review. It needs iOS 18.4 or later, and each person turns it on in their own phone:
+
+1. **Open Prism at an `https` address.** iOS allows it nowhere else. How to get one is below.
+2. **Add it to the Home Screen:** in Safari, *Share › Add to Home Screen*. If it offers *Open as Web App*, leave it on.
+3. **Open it from its icon** and sign in. Under the bell, press **Turn on**, and allow it.
+
+An icon you already had works if it opens Prism without the bars of the browser, at that same address. If not, remove
+it and add it again.
+
+**An `https` address.** Prism does not make one: put something in front of it that does.
+
+- Only for your own devices, with [Tailscale](https://tailscale.com/docs/features/tailscale-serve):
+  `tailscale serve --bg --https=443 http://127.0.0.1:3000` gives `https://<computer>.<tailnet>.ts.net`.
+  It opens only in your tailnet, though the name is written in the public list of certificates. Set
+  `ALLOWED_HOSTS` to it. `tailscale serve --https=443 off` takes it away.
+- For a team, a [reverse proxy](#behind-a-reverse-proxy) with a certificate. It has to pass on the `Host`, and set
+  `X-Forwarded-Proto` to `https`: a notification opens the address you turned it on from.
+
+The first time you open Prism at its new address you sign in once more, and choose the theme again.
+
+**What goes through Apple.** The computer that runs Prism calls `*.push.apple.com`, so it needs a way out to the
+internet. A notification says who asks and what: the question, or the title of the issue. It travels encrypted for
+that phone, and Apple cannot read it.
+
+**Who can read it.** Whoever sees the phone, if it shows it while locked. To hide the text until you unlock it:
+*Settings › Notifications › Prism › Show Previews › When Unlocked*.
+
+On a phone where they were allowed, whoever signs in to Prism gets their own, without pressing anything.
+
+**To stop them,** turn them off in *Settings › Notifications › Prism*, sign out, or delete the icon.
 
 ---
 

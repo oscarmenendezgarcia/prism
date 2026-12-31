@@ -35,7 +35,7 @@ const QUOTE_MAX = 60;
 const quote = (text: string) => `“${text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text}”`;
 
 /** A small button, which a finger gets a little larger. */
-const ACTION = 'pointer-coarse:h-control pointer-coarse:px-4 pointer-coarse:text-[13px] pointer-coarse:touch-hit';
+export const ACTION = 'pointer-coarse:h-control pointer-coarse:px-4 pointer-coarse:text-[13px] pointer-coarse:touch-hit';
 /** Its zone grows away from the text over it, and under what comes next: text there is `relative`. */
 const LINK = 'inline-flex items-center gap-1.5 min-w-0 max-w-full pointer-coarse:touch-hit pointer-coarse:touch-hit-down rounded-xs hover:text-text-primary hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 const ANSWER = 'flex flex-col gap-2 mt-2';

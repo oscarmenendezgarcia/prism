@@ -234,7 +234,7 @@ Any 2xx within 10 seconds is a good answer. After silence, a 5xx, 408, 425 or 42
 
 ## Notifications on an iPhone
 
-What waits for a person, told on their iPhone while Prism is closed. For now there is no button for it in Prism: only these routes, with a session.
+What waits for a person, told on their iPhone while Prism is closed. [How it is turned on](installation.md#notifications-on-an-iphone). Only with a session, and not with a token.
 
 | Method | Path | |
 |--------|------|---|

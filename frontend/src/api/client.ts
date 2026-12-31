@@ -181,6 +181,13 @@ export const answerWait = (spaceId: string, taskId: string, answer: WaitAnswer):
 /** All that waits for whoever is signed in, the longest wait first. */
 export const getWaiting = (): Promise<{ total: number; waiting: WaitingIssue[] }> => apiFetch('/waiting');
 
+/** What a browser subscribes with, to be told what waits for whoever is signed in. */
+export const getPushKey = (): Promise<{ key: string }> => apiFetch('/push');
+
+/** The phone of this session, as its browser gives it. */
+export const setPhone = (phone: PushSubscriptionJSON): Promise<{ on: true }> =>
+  apiFetch('/push', { method: 'PUT', body: JSON.stringify(phone) });
+
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
