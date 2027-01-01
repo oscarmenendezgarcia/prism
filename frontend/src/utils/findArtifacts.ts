@@ -18,9 +18,13 @@ export function findArtifacts(artifacts: ArtifactListItem[], words: string[]): A
   return [...found.filter(isNamed), ...found.filter((a) => !isNamed(a))];
 }
 
+/** What NFD sets apart from a letter: its accents, or the rest of a Korean syllable. */
+const REST = '[\\p{M}\\u1160-\\u11ff]*';
+
 /** A text in pieces: the odd ones are the words, as they are written in it. */
 export function splitAtWords(text: string, words: string[]): string[] {
   if (words.length === 0) return [text];
-  const anyAccent = (word: string) => [...word].map((c) => `${c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')}\\p{M}*`).join('');
-  return text.normalize('NFD').split(new RegExp(`(${words.map(anyAccent).join('|')})`, 'giu')).map((piece) => piece.normalize('NFC'));
+  const asWritten = (word: string) => [...word].map((c) => c.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&') + REST).join('');
+  const longestFirst = [...words].sort((a, b) => b.length - a.length);
+  return text.normalize('NFD').split(new RegExp(`(${longestFirst.map(asWritten).join('|')})`, 'giu')).map((piece) => piece.normalize('NFC'));
 }

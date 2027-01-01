@@ -81,6 +81,11 @@ describe('the library', () => {
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 1, quota: 1 }));
     fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
     await waitFor(() => expect(names()).toEqual([PLAN.name, REPORT.name]));
+
+    // Another image comes in: the list stays as it is being read.
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT, WIREFRAME], used: 1, quota: 1 }));
+    fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
+    await waitFor(() => expect(rows()).toHaveLength(3));
   });
 
   it('opens the page of a file, from the library, by a click on its row or its name', async () => {
@@ -170,6 +175,8 @@ describe('finding one', () => {
     expect(field()).toHaveFocus();
     expect(rows()).toHaveLength(3);
     look('espacio');
+    fireEvent.keyDown(field(), { key: 'Escape', isComposing: true });
+    expect(rows()).toHaveLength(1);
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(rows()).toHaveLength(3);
   });
@@ -188,9 +195,9 @@ describe('finding one', () => {
     fireEvent.click(screen.getByTestId('artifacts-filter-images'));
     look('espacio');
     expect(screen.getByTestId('artifacts-none')).toHaveTextContent('No images with “espacio”.');
-    fireEvent.click(screen.getByRole('button', { name: 'Show 1 of other types' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 of other kinds' }));
     expect(names()).toEqual([REPORT.name]);
-    expect(screen.getByRole('region', { name: 'Artifacts' })).toHaveFocus();
+    expect(screen.getByTestId('artifacts-filter-all')).toHaveFocus();
   });
 
   it('does not let it seem that it looked in those the list left out', async () => {

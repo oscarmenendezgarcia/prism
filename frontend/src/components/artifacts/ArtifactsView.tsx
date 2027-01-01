@@ -90,6 +90,7 @@ export function ArtifactsView() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const allKinds = useRef<HTMLButtonElement>(null);
 
   // The page of one covers it. Again on coming back: issues may have been made from it, or moved on.
   const { data: shown, failed, refresh } = usePolled(spaceId, (etag) => api.listArtifacts(spaceId, undefined, etag), { paused: pageOpen });
@@ -106,6 +107,7 @@ export function ArtifactsView() {
   };
 
   const artifacts = shown?.artifacts ?? [];
+  const isEmpty = shown?.artifacts.length === 0;
   const someToDelete = artifacts.some((a) => a.canDelete);
   // Where there are videos or audio every icon takes the room of a picture, so that the names stay in line.
   const tile = artifacts.some((a) => a.view === 'video' || a.view === 'audio') ? ROW_STILL : undefined;
@@ -114,8 +116,9 @@ export function ArtifactsView() {
   const words = wordsOf(lookedFor);
   const found = findArtifacts(artifacts, words);
   const offered = FILTERS.filter(({ matches }) => artifacts.some(matches));
-  // The last one of a kind may go away while only that kind is shown.
   const filter = offered.find(({ id }) => id === chosen) ?? FILTERS[0];
+  // The last one of the kind shown went away: when there is another, it does not come back to it.
+  if (shown && filter.id !== chosen) setChosen(filter.id);
   const visible = found.filter(filter.matches);
   useKeepPlace(root, visible.map((a) => a.id).join(','));
   // What is looked for starts at its top, whatever place was kept.
@@ -124,14 +127,15 @@ export function ArtifactsView() {
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
 
   return (
-    // The page's margin on the scroller; the content keeps its width on a wide screen.
-    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto scroll-pt-24 md:scroll-pt-14 px-page focus:outline-hidden" data-testid="artifacts-view">
+    // The page's margin on the scroller; the content keeps its width on a wide screen. What the keyboard
+    // goes to stops below the row that stays in sight.
+    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto [scrollbar-gutter:stable] tall:scroll-pt-24 tall:md:scroll-pt-14 px-page focus:outline-hidden" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* Finding one, how much there is, and adding one: in sight however far down the list is. */}
-        <div className="sticky top-0 z-10 flex items-center gap-x-3 gap-y-2.5 flex-wrap -mx-page px-page -my-2 py-2 bg-background">
-          {!failed && shown?.artifacts.length !== 0 && (
-            <div className="relative flex-1 min-w-0 md:min-w-[170px] md:max-w-[300px]">
+        <div className="tall:sticky top-0 z-10 flex items-center gap-x-3 gap-y-2.5 max-md:flex-wrap -mx-page px-page -my-2 py-2 bg-background">
+          {!failed && !isEmpty && (
+            <div className="relative flex-1 min-w-0 md:max-w-[300px]">
               <label className="block max-sm:touch-hit pointer-coarse:touch-hit" onMouseDown={keepFieldFocus}>
                 <span className={`${BAR_ICON} absolute left-3 inset-y-0 flex items-center text-text-secondary pointer-events-none`} aria-hidden="true">search</span>
                 <input
@@ -140,17 +144,19 @@ export function ArtifactsView() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;
                     if (e.key === 'Escape') setQuery('');
                     // On a phone, the keyboard gets out of the way of what was found.
                     if (e.key === 'Enter' && isTouch()) e.currentTarget.blur();
                   }}
                   placeholder="Find…"
                   aria-label="Find an artifact by its name, its issue or who added it"
+                  maxLength={200}
                   autoComplete="off"
                   spellCheck={false}
                   enterKeyHint="search"
                   data-testid="artifacts-search"
-                  className="w-full h-control px-9 rounded-full bg-surface-variant text-field text-text-primary placeholder:text-text-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-search-cancel-button]:hidden"
+                  className="w-full h-control px-9 rounded-full bg-surface-variant text-field text-text-primary placeholder:text-text-tertiary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-search-cancel-button]:hidden"
                 />
               </label>
               {query && (
@@ -159,7 +165,7 @@ export function ArtifactsView() {
                     type="button"
                     aria-label="Clear"
                     onClick={clear}
-                    className="grid place-items-center size-6 max-sm:touch-hit pointer-coarse:touch-hit rounded-full text-text-secondary hover:bg-border hover:text-text-primary press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="grid place-items-center size-6 max-sm:touch-hit pointer-coarse:touch-hit rounded-full text-text-secondary hover:bg-border hover:text-text-primary press focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <span className={BAR_ICON} aria-hidden="true">close</span>
                   </button>
@@ -167,26 +173,27 @@ export function ArtifactsView() {
               )}
             </div>
           )}
-          {/* On a phone, a row of its own that goes from side to side; what does not fit fades. */}
+          {/* On a phone, a row of its own from side to side. What does not fit fades: hence the room after the last one. */}
           {offered.length > 2 && (
             <div
               role="group"
               aria-label="Show"
-              className="flex items-center gap-1 max-md:order-last max-md:w-full max-md:-my-1.5 max-md:py-1.5 max-md:overflow-x-auto [scrollbar-width:none] max-sm:w-[calc(100%+2*var(--spacing-page))] max-sm:-mx-page max-sm:pl-page max-sm:pr-10 max-sm:mask-r-from-[calc(100%-2.5rem)]"
+              className="flex items-center gap-1 max-md:order-last max-md:w-[calc(100%+2*var(--spacing-page))] max-md:-mx-page max-md:pl-page max-md:-my-1.5 max-md:py-1.5 max-md:overflow-x-auto [scrollbar-width:none] max-md:scroll-px-10 max-md:mask-r-from-[calc(100%-2.5rem)] max-md:after:shrink-0 max-md:after:w-9"
             >
               {offered.map(({ id, label, matches }) => (
                 <button
                   key={id}
+                  ref={id === 'all' ? allKinds : undefined}
                   type="button"
-                  onClick={() => setChosen(id)}
+                  onClick={(e) => { setChosen(id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}
                   aria-pressed={filter.id === id}
                   data-testid={`artifacts-filter-${id}`}
-                  className={`flex items-center gap-1.5 h-8 max-sm:touch-hit pointer-coarse:touch-hit px-3 rounded-full text-[13px] font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press ${
+                  className={`flex items-center gap-1.5 h-8 max-sm:touch-hit pointer-coarse:touch-hit px-3 rounded-full text-[13px] font-semibold whitespace-nowrap focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press ${
                     filter.id === id ? 'bg-surface-variant text-text-primary' : 'text-text-secondary hover:text-text-primary hover:bg-surface-variant'
                   }`}
                 >
                   {label}
-                  {/* On a phone there is only room for how many while looking, which is when it says something. */}
+                  {/* On a phone, how many only while looking: without it, all the kinds fit. */}
                   <span className={`text-xs font-bold text-text-tertiary tabular-nums ${words.length > 0 ? '' : 'max-sm:sr-only'}`}>{found.filter(matches).length}</span>
                 </button>
               ))}
@@ -221,7 +228,7 @@ export function ArtifactsView() {
           </div>
         ) : !shown ? (
           <div role="status" className="h-48 rounded-card bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading artifacts</span></div>
-        ) : artifacts.length === 0 ? (
+        ) : isEmpty ? (
           <div className="flex flex-col items-center gap-2 py-16 text-center" data-testid="artifacts-empty">
             <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">folder_open</span>
             <p className="text-sm font-medium text-text-primary">No artifacts in this space yet</p>
@@ -232,11 +239,15 @@ export function ArtifactsView() {
             <p className="text-sm text-text-secondary max-w-[40ch] text-pretty wrap-anywhere">
               {found.length > 0 ? `No ${filter.label.toLowerCase()} with` : `Nothing in ${spaceName} has`} “{lookedFor.trim()}”.
             </p>
-            {found.length > 0 ? (
-              <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={() => { setChosen('all'); root.current?.focus(); }}>Show {found.length} of other types</Button>
-            ) : (
-              <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={clear}>Clear search</Button>
-            )}
+            {/* The button goes away with the press, and the keyboard goes to what it has changed. */}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="max-sm:touch-hit pointer-coarse:touch-hit"
+              onClick={found.length > 0 ? () => { setChosen('all'); allKinds.current?.focus(); } : clear}
+            >
+              {found.length > 0 ? `Show ${found.length} of other kinds` : 'Clear search'}
+            </Button>
           </div>
         ) : (
           <>
@@ -307,7 +318,7 @@ export function ArtifactsView() {
                     type="button"
                     onClick={() => open(artifact)}
                     data-testid="artifact-item"
-                    className="w-full max-sm:touch-hit flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-fast"
+                    className="w-full max-sm:touch-hit flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui active:scale-[0.99] motion-reduce:active:scale-100"
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
                       <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
@@ -325,7 +336,7 @@ export function ArtifactsView() {
             </ul>
           </>
         )}
-        {shown?.truncated && <p className="text-xs text-text-tertiary text-center">{words.length > 0 ? `Only the newest ${artifacts.length} were searched` : `The newest ${artifacts.length}`}. Older ones are not listed.</p>}
+        {shown?.truncated && <p className="text-xs text-text-tertiary text-center text-balance">{words.length > 0 ? `Only the newest ${artifacts.length} were searched` : `The newest ${artifacts.length}`}. Older ones are not listed.</p>}
         {doomed && (
           <DeleteArtifactDialog
             key={doomed.id}

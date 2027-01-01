@@ -48,6 +48,11 @@ describe('splitAtWords', () => {
     expect(splitAtWords(text, [])).toEqual([text]);
   });
 
+  it('marks the longest word there is, and whole Korean syllables', () => {
+    expect(marked('planificar', 'plan planificar')).toEqual(['planificar']);
+    expect(splitAtWords('한글.md', wordsOf('하'))).toEqual(['', '한', '글.md']);
+  });
+
   it('marks it every time, and takes what is written as it is', () => {
     expect(marked('a.b a.b axb', 'a.b')).toEqual(['a.b', 'a.b']);
     expect(marked('plan (v2) [final].md', '(v2) [final]')).toEqual(['(v2)', '[final]']);

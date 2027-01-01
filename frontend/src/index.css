@@ -8,6 +8,9 @@
 ───────────────────────────────────────────────────────────────────────────── */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Room for a row that stays in sight: a phone on its side, or a page at 400 %, has none to give it. */
+@custom-variant tall (@media (height >= 26rem));
+
 /* ─────────────────────────────────────────────────────────────────────────────
    THEME — CSS-first token declaration (Tailwind v4)
    «B · Papel» (decided by Oscar, 22/12/2026): white and airy, colour only where
