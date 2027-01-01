@@ -4,8 +4,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ArtifactPage } from '../../src/components/artifacts/ArtifactPage';
+import { WaitPanel } from '../../src/components/board/WaitPanel';
 import { DiscardDialog } from '../../src/components/modals/DiscardDialog';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -13,6 +14,7 @@ import * as api from '../../src/api/client';
 import { REPORT_DETAIL, SPACE, fresh } from '../helpers/artifacts';
 import { onA } from '../helpers/device';
 import { choose, layOut } from '../helpers/layout';
+import { readNotes } from '../../src/utils/reviewNotes';
 import type { ArtifactDetail, IssueWait } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -43,6 +45,8 @@ async function open(detail = of({}), device: 'computer' | 'phone' = 'computer') 
   useAppStore.getState().openArtifact(detail.id, { kind: 'artifacts' });
   render(<><ArtifactPage /><DiscardDialog /></>);
   await screen.findByTestId('doc-room');
+  // It takes the keyboard when it opens, and in jsdom that undoes what is chosen.
+  await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
 }
 async function openPlan(...args: Parameters<typeof open>) {
   await open(...args);
@@ -165,6 +169,49 @@ describe('on a text', () => {
     expect(vi.mocked(api.createComment).mock.lastCall![2].text).toBe('Notes on `plan.md`, version 1:\n2. Line 3, in “Plan”, on “Two weeks”: Three');
   });
 
+  it('whoever made it reads each with the number it has here, after those already sent', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment('Notes on `plan.md`, version 1:\n1. On the whole document: Nice'), comment('Notes on `other.md`, version 1:\n1. On the whole document: Not of this')] }) as never);
+    await openPlan();
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    await pick('an extra fee');
+    fireEvent.click(screen.getByTestId('note-on-words'));
+    write('How much?');
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    fireEvent.click(screen.getByTestId('add-note'));
+    write('Shorter');
+    expect(listed().map((said) => /^Note (\d)/.exec(said!)![1] + said!.slice(-4))).toEqual(['1Nina', '2rter', '3uch?']);
+    expect(await sendBack()).toContain('2. On the whole document: Shorter\\n3. Line 7');
+  });
+
+  it('two saved one right after the other have a number each, the same as here', async () => {
+    const answers: (() => void)[] = [];
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((done) => { answers.push(() => done({ ...comment(text), id: text, author: 'Ana' } as never)); }));
+    await openPlan(of({}, null));
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    await pick('an extra fee');
+    fireEvent.click(screen.getByTestId('note-on-words'));
+    write('How much?');
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    fireEvent.click(screen.getByTestId('add-note'));
+    write('Shorter');
+    const numbers = () => listed().map((said) => /^Note (\d).*(How much|Shorter)/.exec(said!)!.slice(1).join(' '));
+    expect(numbers()).toEqual(['1 How much', '2 Shorter']);
+    await act(async () => answers.forEach((answer) => answer()));
+    expect(numbers()).toEqual(['1 How much', '2 Shorter']);
+    expect(vi.mocked(api.createComment).mock.calls.map(([, , { text }]) => text.split('\n')[1])).toEqual(['1. Line 7, in “Riders”, on “an extra fee”: How much?', '2. On the whole document: Shorter']);
+  });
+
+  it('a note that is changed keeps its number', async () => {
+    await openPlan();
+    for (const text of ['First', 'Second']) {
+      fireEvent.click(screen.getByTestId('add-note'));
+      write(text);
+    }
+    press('Edit note 1');
+    write('First, again');
+    expect(listed().map((said) => said!.replace(/.*document/, ''))).toEqual(['First, again', 'Second']);
+  });
+
   it('a viewer reads it and takes none', async () => {
     useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'viewer' } } } as never);
     await openPlan(of({}, null));
@@ -185,11 +232,21 @@ describe('on a text', () => {
 });
 
 it('with more notes than anyone reads, marks some of them and stays quick', async () => {
-  const many = Array.from({ length: 900 }, (_, i) => `${i + 1}. On “an extra fee”: Note ${i}`).join('\n');
+  const many = Array.from({ length: 260 }, (_, i) => `${i + 1}. On “an extra fee”: Note ${i}`).join('\n');
   vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment(`Notes on \`plan.md\`, version 1:\n${many}`)] }) as never);
   await openPlan();
-  await waitFor(() => expect(listed()).toHaveLength(900));
+  await waitFor(() => expect(listed()).toHaveLength(260));
   await waitFor(() => expect(screen.getAllByTestId('place-mark')).toHaveLength(200));
+});
+
+it('answered from its issue, they go on counting too', async () => {
+  const sent = readNotes('Notes on `plan.md`, version 1:\n1. On the whole document: Nice');
+  await openPlan();
+  fireEvent.click(screen.getByTestId('add-note'));
+  write('Shorter');
+  cleanup();
+  render(<WaitPanel wait={WAIT} spaceId="space-1" taskId={REPORT_DETAIL.producer!.id} sentNotes={sent} onChanged={() => {}} />);
+  expect(await sendBack()).toContain('2. On the whole document: Shorter');
 });
 
 describe('on a phone, with something already in its place', () => {

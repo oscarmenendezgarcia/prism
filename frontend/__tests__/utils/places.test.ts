@@ -58,7 +58,8 @@ describe('the notes on a document', () => {
   });
 
   it('go on counting after those already sent', () => {
-    expect(notesText([noteOn(SAID[1][1], 1)], 4)).toContain('\n4. On the whole document: ');
+    const said = readNotes('Notes on `plan `b`.md`, version 3:\n1. On the whole document: a\n2. On “b”: c\n\nNotes on `plan `b`.md`, version 2:\n1. On the whole document: of another\n\nNotes on `plan `b`.md`, version 3:\n1. On “d”: e');
+    expect(notesText([noteOn(SAID[1][1], 1), { ...noteOn(SAID[1][1], 1), artifactId: 'home', name: 'home.md' }], said)).toMatch(/^.*version 3:\n4\. On the whole document: .*\n\n.*home.*\n1\. On the whole/);
   });
 
   it('go beside those on a video of the same issue, each as its own', () => {

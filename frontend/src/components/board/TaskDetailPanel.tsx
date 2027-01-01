@@ -50,6 +50,7 @@ import { duration, ease, prefersReducedMotion } from '@/utils/motion';
 import * as api from '@/api/client';
 import type { Comment, Priority, Task, TaskType, UpdateTaskPayload } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
+import { readNotes } from '@/utils/reviewNotes';
 import { closeAsking, savesOnLeaving } from '@/utils/unsent';
 import { openQuestions } from '@/utils/waits';
 
@@ -966,6 +967,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <WaitPanel
                   key={`${issue.id}-${detailTask.waitingFor.kind}`}
                   wait={detailTask.waitingFor}
+                  sentNotes={detailTask.comments?.flatMap(({ text }) => readNotes(text))}
                   spaceId={activeSpaceId}
                   taskId={issue.id}
                   // What had the focus goes with it.

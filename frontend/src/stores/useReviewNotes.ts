@@ -1,13 +1,13 @@
 /**
- * The notes on videos, images and documents that are not sent yet, by issue. They stay on this device, for whoever wrote
- * them, until they are sent or deleted: closing the page or reloading it takes none away, nor does it
+ * The notes on what an issue made that are not sent yet, by issue. They stay on this device, for whoever
+ * wrote them, until they are sent or deleted: closing the page or reloading it takes none away, nor does it
  * that the issue is approved or sent back somewhere else.
  */
 
 import { create } from 'zustand';
 import { answerWait, createComment, type WaitAnswer } from '@/api/client';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { notesText, type VideoNote } from '@/utils/reviewNotes';
+import { asSent, notesText, type SentNotes, type VideoNote } from '@/utils/reviewNotes';
 import { safeStorage } from '@/utils/safeStorage';
 import type { Comment } from '@/types';
 
@@ -58,8 +58,8 @@ function change(taskId: string, to: (notes: VideoNote[]) => VideoNote[]): void {
   useNotes.setState({ all, isKept: safeStorage.getItem(KEPT_AS) === text });
 }
 
-/** Adds a note, or changes the one that has its id. */
-export const keepNote = (taskId: string, note: VideoNote) => change(taskId, (notes) => [...notes.filter(({ id }) => id !== note.id), note]);
+/** Adds a note, or changes the one that has its id, which keeps its turn. */
+export const keepNote = (taskId: string, note: VideoNote) => change(taskId, (notes) => (notes.some(({ id }) => id === note.id) ? notes.map((one) => (one.id === note.id ? note : one)) : [...notes, note]));
 export const dropNote = (taskId: string, noteId: string) => change(taskId, (notes) => notes.filter(({ id }) => id !== noteId));
 /** They are not wanted, or were sent: not what was written since, or changed. */
 export const dropNotes = (taskId: string, gone: VideoNote[]) => change(taskId, (notes) => notes.filter(({ id, text }) => !gone.some((one) => one.id === id && one.text === text)));
@@ -72,14 +72,14 @@ export async function answerReview(spaceId: string, taskId: string, answer: Wait
 
 /**
  * Saves notes as comments on their issue, one for each. The one that fails stays, with those after it.
- * @param first - The number of the first one on a place, after those already sent.
+ * @param sent - What the issue has already, for their numbers.
  */
-export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], onSaved: (note: VideoNote, comment: Comment) => void, first = 1): Promise<void> {
+export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], sent: SentNotes[], onSaved: (note: VideoNote, comment: Comment) => void): Promise<void> {
   const ids = notes.map(({ id }) => id);
   useNotes.setState(({ sending }) => ({ sending: [...sending, ...ids] }));
   try {
     for (const [i, note] of notes.entries()) {
-      onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note], first + i), type: 'note' }));
+      onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note], [...sent, ...notes.slice(0, i).map(asSent)]), type: 'note' }));
       dropNotes(taskId, [note]);
     }
   } finally {

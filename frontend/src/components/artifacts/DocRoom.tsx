@@ -192,6 +192,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
       spaceId={spaceId}
       taskId={review.issue.id}
       results={review.issue.results.length}
+      sent={review.sentOnAll}
       wide={!beside}
       onChanged={() => {
         review.settle();

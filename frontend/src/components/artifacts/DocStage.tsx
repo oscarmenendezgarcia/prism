@@ -60,9 +60,9 @@ export function DocStage(props: DocStageProps) {
   return content ? <Loaded {...props} content={content} /> : <Loading />;
 }
 
-// ── The turn of a note: those sent have the first, then what is on no words, and then as they are read ──
-const WHOLE: Placed = { second: 1000, place: { kind: 'whole' } };
-const placedAt = ({ place, turn }: Found): Placed => ({ second: 1001 + turn, place });
+// ── The turn of a note: those sent are under zero, then what is on no words, and then as they are read ──
+const WHOLE: Placed = { second: 0, place: { kind: 'whole' } };
+const placedAt = ({ place, turn }: Found): Placed => ({ second: 1 + turn, place });
 
 const NOTHING: Seen = { corner: { x: 0, y: 0 }, boxes: {}, picked: null, isChoosing: false };
 const at = ({ x, y, w = 0, h = 0 }: Partial<Box> & { x: number; y: number }) => ({ '--x': `${x}px`, '--y': `${y}px`, '--w': `${w}px`, '--h': `${h}px` }) as CSSProperties;

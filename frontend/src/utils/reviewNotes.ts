@@ -41,7 +41,7 @@ export interface SentNote {
 /** One with a mark on what moves along its video. */
 export type MarkedNote = SentNote & Pick<VideoNote, 'id'>;
 
-/** What was sent of one video. */
+/** What was sent of one video, image or document. */
 export interface SentNotes {
   name: string;
   version: number;
@@ -62,19 +62,23 @@ export const countNotes = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
 /** What is said before approving with notes that nobody has. */
 export const notesWouldBeLost = (n: number) => `Your ${countNotes(n)} ${n === 1 ? 'is' : 'are'} not sent, and approving deletes ${n === 1 ? 'it' : 'them'}.`;
 
-/** @param first - The number of the first one on a place. */
-export function notesText(notes: VideoNote[], first = 1): string {
+/** One that is on its way, among those already sent. */
+export const asSent = ({ name, version, ...note }: VideoNote): SentNotes => ({ name, version, notes: [note] });
+
+/** @param sent - What its issue has already: the notes on a place go on from its last number, as they do on screen. */
+export function notesText(notes: VideoNote[], sent: SentNotes[] = []): string {
   const said = notes.filter(({ text }) => text.trim() !== '').sort(bySecond);
   const videos = [...new Set(said.map(({ artifactId }) => artifactId))].map((id) => said.filter(({ artifactId }) => artifactId === id));
+  const sentOn = ({ name, version }: VideoNote) => sent.filter((one) => one.name === name && one.version === version).flatMap((one) => one.notes).filter(({ place }) => place).length;
   return videos.map((ofVideo) => [
     `Notes on \`${ofVideo[0].name}\`, version ${ofVideo[0].version}:`,
-    ...ofVideo.map(({ second, place, text }, i) => `${place ? `${first + i}. ${placeText(place)}:` : `- ${clock(second)}`} ${text.trim().replace(/\s+/g, ' ')}`),
+    ...ofVideo.map(({ second, place, text }, i) => `${place ? `${sentOn(ofVideo[0]) + i + 1}. ${placeText(place)}:` : `- ${clock(second)}`} ${text.trim().replace(/\s+/g, ' ')}`),
   ].join('\n')).join('\n\n');
 }
 
 const secondsOf = (moment: string) => moment.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 
-/** The notes in a comment, by video: none in one that says something else. */
+/** The notes in a comment, by what they are on: none in one that says something else. */
 export function readNotes(text: string): SentNotes[] {
   const videos: SentNotes[] = [];
   for (const line of text.split('\n')) {

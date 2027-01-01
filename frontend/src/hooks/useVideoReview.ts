@@ -1,9 +1,9 @@
 /**
  * Going over a video, an audio, an image or a document: the notes someone takes on it, each at its second or
- * on its place, and those others left. A note is kept on this device from its first letter, so whatever happens to the page, what was
- * written is there. In a review it waits for the answer, which takes all of them: the review is of an
- * issue, which may have made several things. With no review to answer it is saved once it is written, as a
- * comment on the issue.
+ * on its place, and those others left. A note is kept on this device from its first letter, so whatever
+ * happens to the page, what was written is there. In a review it waits for the answer, which takes all of
+ * them: the review is of an issue, which may have made several things. With no review to answer it is saved
+ * once it is written, as a comment on the issue.
  */
 
 import { useState } from 'react';
@@ -15,7 +15,7 @@ import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { dropNote, keepNote, saveNotes, useReviewNotes, useSendingNotes } from '@/stores/useReviewNotes';
 import { clock } from '@/utils/clock';
 import { placeName } from '@/utils/places';
-import { bySecond, type VideoNote } from '@/utils/reviewNotes';
+import { asSent, bySecond, type SentNotes, type VideoNote } from '@/utils/reviewNotes';
 import { isYours, mayAnswer } from '@/utils/waits';
 import type { ArtifactDetail, IssueWait } from '@/types';
 
@@ -34,9 +34,9 @@ export interface VideoReview {
   /** Whether the notes, and what they are taken with, are in sight. In a review they are from the start. */
   shown: boolean;
   toggle: () => void;
-  /** Those nobody has yet, of all its videos. */
+  /** Those nobody has yet, on all that the issue made. */
   all: VideoNote[];
-  /** The same, of this video, by second. */
+  /** The same, on this one, by second. */
   notes: VideoNote[];
   /** Those of them on their way. */
   isSending: (note: VideoNote) => boolean;
@@ -45,6 +45,8 @@ export interface VideoReview {
   /** What everyone has: of this version, by second, and of those before it. */
   sent: LeftNote[];
   earlier: { version: number; notes: LeftNote[] }[];
+  /** The same, on all that the issue made: the numbers of the next go on from there. */
+  sentOnAll: SentNotes[];
   /** The one being written. */
   writing: Writing | null;
   /** Those just deleted, while there is a way back. */
@@ -69,6 +71,9 @@ export interface VideoReview {
 }
 
 const whereOf = ({ second, place }: Pick<VideoNote, 'second' | 'place'>) => (place ? placeName(place) : clock(second));
+
+/** Between those sent, which are under zero, and the rest. */
+const ON_ITS_WAY = -0.5;
 
 /** Over http a browser has no crypto.randomUUID. */
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
@@ -105,10 +110,10 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
 
   const save = async (notes: VideoNote[]) => {
     try {
-      await saveNotes(spaceId, issue.id, notes, (note, comment) => {
+      await saveNotes(spaceId, issue.id, notes, [...sent.all, ...all.filter(isSending).map(asSent)], (note, comment) => {
         sent.add(comment);
         setNews(`Note saved at ${whereOf(note)}`);
-      }, sent.here.length + 1);
+      });
     } catch (error) {
       setNews('');
       useAppStore.getState().showToast(`The note was not saved: ${error instanceof Error ? error.message : 'try again'}`, 'error');
@@ -147,11 +152,16 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
     // Back as it would be by itself, it is again as if nobody had said: a review that arrives shows them.
     toggle: () => setAsked(shown === (wait !== null) ? !shown : null),
     all,
-    notes: all.filter((note) => note.artifactId === artifactId).sort(bySecond),
+    notes: all
+      .filter((note) => note.artifactId === artifactId)
+      // On a place, one on its way is already after those sent, where it will be.
+      .map((note) => (note.place && isSending(note) ? { ...note, second: ON_ITS_WAY } : note))
+      .sort(bySecond),
     isSending,
-    stuck: wait ? [] : all.filter((note) => note.id !== writing?.id && !isSending(note)),
+    stuck: wait ? [] : all.filter((note) => note.id !== writing?.id && !isSending(note)).sort(bySecond),
     sent: sent.here,
     earlier: sent.earlier,
+    sentOnAll: sent.all,
     writing,
     removed,
     news,

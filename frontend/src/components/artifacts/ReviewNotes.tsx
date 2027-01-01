@@ -88,7 +88,7 @@ interface ReviewNotesProps {
   onOpenVideo: (id: string) => void;
 }
 
-export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes, isSending, stuck, sent, earlier, writing, removed, save, remove, undo }, artifactId, second, placed, field, onShow, onEdit, onOpenVideo }: ReviewNotesProps) {
+export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes, isSending, stuck, sent, earlier, sentOnAll, writing, removed, save, remove, undo }, artifactId, second, placed, field, onShow, onEdit, onOpenVideo }: ReviewNotesProps) {
   const elsewhere = [...new Map(all.filter((note) => note.artifactId !== artifactId).map((note) => [note.artifactId, note])).values()];
   // The one being written is in its field.
   const mine = notes.filter(({ id }) => id !== writing?.id);
@@ -110,7 +110,7 @@ export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes
           <div className="flex gap-2">
             {mayWrite
               ? <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" onClick={() => void save(stuck)}>Save</Button>
-              : <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" onClick={() => void copyText(notesText(stuck))}>Copy</Button>}
+              : <Button variant="outlined" size="sm" className="pointer-coarse:touch-hit" onClick={() => void copyText(notesText(stuck, sentOnAll))}>Copy</Button>}
             <Button variant="ghost" size="sm" className="pointer-coarse:touch-hit" onClick={() => remove(stuck)}>Delete</Button>
           </div>
         </div>

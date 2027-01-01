@@ -128,6 +128,7 @@ export function useReviewParts({ spaceId, artifact, player, review, place, plays
       spaceId={spaceId}
       taskId={review.issue.id}
       results={review.issue.results.length}
+      sent={review.sentOnAll}
       wide={onPhone}
       onChanged={() => {
         review.settle();

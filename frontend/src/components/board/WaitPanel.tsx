@@ -20,7 +20,7 @@ import { useSend } from '@/hooks/useSend';
 import { useReviewNotes } from '@/stores/useReviewNotes';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
-import { countNotes, notesText } from '@/utils/reviewNotes';
+import { countNotes, notesText, type SentNotes } from '@/utils/reviewNotes';
 import { fixerOf, isOwnWork, isYours, mayAnswer, openQuestions, sideName, waitBoxTone, waitLead, waitLeadTone } from '@/utils/waits';
 
 interface WaitPanelProps {
@@ -31,6 +31,8 @@ interface WaitPanelProps {
   onChanged: () => void;
   /** Its review is answered somewhere else on the page, which has the notes too. */
   answeredBeside?: boolean;
+  /** The notes its issue has already. */
+  sentNotes?: SentNotes[];
 }
 
 const When = ({ since }: { since: string }) => {
@@ -82,13 +84,13 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
 }
 
 /** What whoever is looking wrote of its videos, as it would be sent. */
-function NotesToSend({ taskId }: { taskId: string }) {
+function NotesToSend({ taskId, sent }: { taskId: string; sent?: SentNotes[] }) {
   const notes = useReviewNotes(taskId);
   if (notes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-testid="notes-to-send">
       <p className="text-xs font-semibold">Your {countNotes(notes.length)}, not sent yet</p>
-      <MarkdownViewer content={notesText(notes)} variant="comment" />
+      <MarkdownViewer content={notesText(notes, sent)} variant="comment" />
     </div>
   );
 }
@@ -111,7 +113,7 @@ function Answered({ wait }: { wait: IssueWait }) {
 }
 
 export function WaitPanel(props: WaitPanelProps) {
-  const { wait, spaceId, taskId, onChanged, answeredBeside = false } = props;
+  const { wait, spaceId, taskId, onChanged, answeredBeside = false, sentNotes } = props;
   const me = useAuthStore((s) => s.status?.user);
   const { busy, send } = useSend(onChanged);
   const answer = useReviewAnswer();
@@ -149,8 +151,8 @@ export function WaitPanel(props: WaitPanelProps) {
 
       {wait.kind === 'review' && mayAnswer(wait, me) && !answeredBeside && (
         <>
-          <NotesToSend taskId={taskId} />
-          <ReviewActions state={answer} wait={wait} spaceId={spaceId} taskId={taskId} onChanged={onChanged}><ForSomeoneElse wait={wait} /></ReviewActions>
+          <NotesToSend taskId={taskId} sent={sentNotes} />
+          <ReviewActions state={answer} wait={wait} spaceId={spaceId} taskId={taskId} sent={sentNotes} onChanged={onChanged}><ForSomeoneElse wait={wait} /></ReviewActions>
         </>
       )}
 
