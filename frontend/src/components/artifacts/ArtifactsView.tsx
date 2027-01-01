@@ -1,15 +1,15 @@
 /**
- * The artifacts of a space, next to its board and its list: every document, what kind it is,
- * who added it and when, and how it is linked to the issues — how the issues that came from it
- * are going, the issue that made it, or nothing. They are found by their words and by their kind.
- * Each opens its page. It follows what others do while it is on screen.
+ * The artifacts of a space, next to its board and its list: every document under the issue that
+ * made it, what kind it is, who added it and when, and how the issues that came from it are going.
+ * They are found by their words and by their kind. Each opens its page. It follows what others do
+ * while it is on screen.
  */
 
 import React, { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
-import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { ArtifactTile, ROW_STILL } from '@/components/artifacts/VideoStill';
 import { Marked } from '@/components/artifacts/Marked';
 import { UploadButton } from '@/components/artifacts/UploadButton';
@@ -19,14 +19,15 @@ import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
-import { artifactKind, formatBytes } from '@/utils/artifacts';
+import { artifactKind, formatBytes, statusOf } from '@/utils/artifacts';
 import { findArtifacts, wordsOf } from '@/utils/findArtifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
+import { groupArtifacts } from '@/utils/groupArtifacts';
 import { getGradient, getInitial } from '@/utils/avatar';
 import { isTouch } from '@/utils/platform';
 import { keepFieldFocus } from '@/utils/touch';
-import type { ArtifactListItem } from '@/types';
+import type { ArtifactIssue, ArtifactListItem } from '@/types';
 
 type Filter = 'all' | 'documents' | 'videos' | 'images' | 'audio';
 
@@ -38,32 +39,9 @@ const FILTERS: { id: Filter; label: string; matches: (a: ArtifactListItem) => bo
   { id: 'audio', label: 'Audio', matches: (a) => a.view === 'audio' },
 ];
 
-/** How a document is linked, in the words of its row. While looking, first the issue that made it: it may be why it was found. */
-export function LinkSummary({ artifact, words }: { artifact: ArtifactListItem; words: string[] }) {
-  const isSearching = words.length > 0;
-  if (artifact.cards.total > 0 && !(isSearching && artifact.producer)) {
-    return (
-      <span className="flex items-center gap-2.5 min-w-0" data-testid="link-summary">
-        <ProgressBar counts={artifact.cards.statuses} />
-        <span className="text-xs text-text-secondary whitespace-nowrap">{doneLabel(artifact.cards.done, artifact.cards.total)}</span>
-      </span>
-    );
-  }
-  if (artifact.producer) {
-    const { producer } = artifact;
-    return (
-      <span className="flex items-center gap-2 min-w-0" data-testid="link-summary">
-        <span className="text-xs text-text-secondary whitespace-nowrap">Result of</span>
-        <span className={`inline-flex gap-1.5 min-w-0 px-2.5 bg-surface-variant text-xs font-semibold text-text-primary ${isSearching ? 'items-baseline py-1 rounded-note' : 'items-center h-6 rounded-full'}`}>
-          <StatusDot statusId={producer.statusId} category={producer.category} className="w-1.5 h-1.5" />
-          {producer.key && <span className="tabular-nums text-text-secondary flex-shrink-0"><Marked text={producer.key} words={words} /></span>}
-          <span className={isSearching ? 'line-clamp-2' : 'truncate'}><Marked text={producer.title} words={words} /></span>
-        </span>
-      </span>
-    );
-  }
-  return <span className="text-xs text-text-tertiary" data-testid="link-summary">Not linked</span>;
-}
+/** What kind it is, and how the issues that came from it are going. */
+const kindAndProgress = (artifact: ArtifactListItem) =>
+  (artifact.cards.total > 0 ? `${artifactKind(artifact)} · ${doneLabel(artifact.cards.done, artifact.cards.total)}` : artifactKind(artifact));
 
 function AddedBy({ name, words }: { name: string; words: string[] }) {
   return (
@@ -76,12 +54,25 @@ function AddedBy({ name, words }: { name: string; words: string[] }) {
   );
 }
 
+/** On a phone: the name of a file, and under it what it is, who added it and when. */
+function ItemText({ artifact, about, words, className }: { artifact: ArtifactListItem; about: string; words: string[]; className: string }) {
+  return (
+    <span className="min-w-0">
+      <span className={`block font-bold text-text-primary truncate ${className}`}><Marked text={artifact.name} words={words} /></span>
+      <span className="block text-[11px] text-text-tertiary truncate">
+        {about} · <Marked text={artifact.createdBy} words={words} />, {formatRelativeTime(artifact.createdAt)}
+      </span>
+    </span>
+  );
+}
+
 export function ArtifactsView() {
   const spaceId = useAppStore((s) => s.activeSpaceId);
   const pageOpen = useAppStore((s) => s.artifactPage !== null);
   const openArtifact = useAppStore((s) => s.openArtifact);
   const searchEverySpace = useAppStore((s) => s.searchEverySpace);
   const canEdit = useCanEdit();
+  const statuses = useSpaceStatuses();
   const spaceName = useAppStore((s) => s.spaces.find((space) => space.id === s.activeSpaceId)?.name);
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Filter>('all');
@@ -123,7 +114,11 @@ export function ArtifactsView() {
   // The last one of the kind shown went away: when there is another, it does not come back to it.
   if (shown && filter.id !== chosen) setChosen(filter.id);
   const visible = found.filter(filter.matches);
-  useKeepPlace(root, visible.map((a) => a.id).join(','));
+  // Each goes by its first artifact: when a new one takes its issue to the top, it is made anew there,
+  // and what stays where it was is what keeps the place.
+  const groups = groupArtifacts(visible);
+  const statusName = ({ statusId, category }: ArtifactIssue) => <span className="sr-only">, {statusOf(statusId, category, statuses).name}</span>;
+  useKeepPlace(root, groups.map(({ issue, artifacts: files }) => [issue?.id, ...files.map((a) => a.id)].join(',')).join(';'));
   // What is looked for starts at its top, whatever place was kept.
   useLayoutEffect(() => { if (root.current) root.current.scrollTop = 0; }, [lookedFor, filter.id]);
   const clear = () => { setQuery(''); field.current?.focus(); };
@@ -131,7 +126,7 @@ export function ArtifactsView() {
 
   return (
     // The page's margin on the scroller; the content keeps its width on a wide screen.
-    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto [scrollbar-gutter:stable] px-page focus:outline-hidden" data-testid="artifacts-view">
+    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="relative h-full overflow-y-auto [scrollbar-gutter:stable] px-page focus:outline-hidden" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* Finding one, how much there is, and adding one: in sight however far down the list is. What the
@@ -259,63 +254,104 @@ export function ArtifactsView() {
               <table className="w-full table-fixed text-left">
                 <thead>
                   <tr className={`border-b border-border ${SECTION_LABEL}`}>
+                    {/* On a tablet the names of the files need the room more. */}
+                    <th scope="col" className="w-[26%] lg:w-[34%] px-4 py-3 font-semibold">Issue</th>
                     <th scope="col" className="px-4 py-3 font-semibold">File</th>
-                    <th scope="col" className="w-[34%] px-4 py-3 font-semibold">Linked issues</th>
                     <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Added by</th>
                     <th scope="col" className="w-[13%] px-4 py-3 font-semibold">Added</th>
                     {someToDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
-                <tbody>
-                  {visible.map((artifact) => (
-                    <tr
-                      key={artifact.id}
-                      data-id={artifact.id}
-                      onClick={() => open(artifact)}
-                      data-testid="artifact-row"
-                      className="group border-b border-border-subtle last:border-b-0 cursor-pointer hover:bg-surface-sunken transition-colors duration-fast"
-                    >
-                      <td className="px-4 py-3">
-                        <span className="flex items-center gap-3 min-w-0">
-                          <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
-                          <span className="min-w-0">
-                            {/* The row opens on a click anywhere; the keyboard opens it from its name. */}
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); open(artifact); }}
-                              className="block max-w-full tall:scroll-mt-14 text-[13.5px] font-bold text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-                            >
-                              <Marked text={artifact.name} words={words} />
-                            </button>
-                            <span className="block text-[11px] text-text-tertiary">{artifactKind(artifact)}</span>
+                {groups.map(({ issue, artifacts: files }) => (
+                  <tbody key={files[0].id} className="border-b border-border last:border-b-0">
+                    {files.map((artifact, i) => (
+                      <tr
+                        key={artifact.id}
+                        data-id={artifact.id}
+                        onClick={() => open(artifact)}
+                        data-testid="artifact-row"
+                        className="group cursor-pointer hover:[&:has(td:hover)>td]:bg-surface-sunken"
+                      >
+                        {/* In the row of its first file, but of all of them: it opens none, nor lights up that row. */}
+                        {i === 0 && (
+                          <th scope="rowgroup" rowSpan={files.length} onClick={(e) => e.stopPropagation()} className="px-4 py-3 align-top font-normal cursor-default">
+                            {issue ? (
+                              <span className="flex flex-col gap-0.5">
+                                <span className="text-[13.5px] font-bold text-text-primary line-clamp-2"><Marked text={issue.title} words={words} /></span>
+                                <span className="flex items-center gap-1.5 text-[11px] text-text-tertiary tabular-nums">
+                                  <StatusDot statusId={issue.statusId} category={issue.category} className="w-1.5 h-1.5" />
+                                  {issue.key && <Marked text={issue.key} words={words} />}
+                                  {statusName(issue)}
+                                </span>
+                              </span>
+                            ) : <span className="text-xs text-text-tertiary">No issue</span>}
+                          </th>
+                        )}
+                        <td className="px-4 py-2">
+                          <span className="flex items-center gap-3 min-w-0">
+                            <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
+                            <span className="min-w-0">
+                              {/* The row opens on a click anywhere; the keyboard opens it from its name. */}
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); open(artifact); }}
+                                className="block max-w-full tall:scroll-mt-14 text-[13.5px] font-bold text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <Marked text={artifact.name} words={words} />
+                              </button>
+                              <span className="block text-[11px] text-text-tertiary">{kindAndProgress(artifact)}</span>
+                            </span>
                           </span>
-                        </span>
-                      </td>
-                      <td className="px-4 py-3"><LinkSummary artifact={artifact} words={words} /></td>
-                      <td className="px-4 py-3"><AddedBy name={artifact.createdBy} words={words} /></td>
-                      <td className="px-4 py-3 text-xs text-text-secondary whitespace-nowrap">
-                        <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>{formatRelativeTime(artifact.createdAt)}</time>
-                      </td>
-                      {someToDelete && (
-                        <td className="pr-3">
-                          {artifact.canDelete && (
-                            <DeleteArtifactButton
-                              name={artifact.name}
-                              onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
-                              className="ml-auto tall:scroll-mt-14 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                            />
-                          )}
                         </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
+                        <td className="px-4 py-2"><AddedBy name={artifact.createdBy} words={words} /></td>
+                        <td className="px-4 py-2 text-xs text-text-secondary whitespace-nowrap">
+                          <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>{formatRelativeTime(artifact.createdAt)}</time>
+                        </td>
+                        {someToDelete && (
+                          <td className="pr-3">
+                            {artifact.canDelete && (
+                              <DeleteArtifactButton
+                                name={artifact.name}
+                                onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
+                                className="ml-auto tall:scroll-mt-14 opacity-0 group-has-[td:hover]:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                              />
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
               </table>
             </div>
 
             {/* Phone: a list */}
             <ul className="md:hidden flex flex-col gap-card-stack" aria-label="Artifacts">
-              {visible.map((artifact) => (
+              {groups.map(({ issue, artifacts: files }) => (issue ? (
+                <li key={files[0].id} className="pt-3.5 pb-2 rounded-card bg-surface shadow-card">
+                  <h2 className="flex items-baseline gap-1.5 px-card-x pb-1 text-[14.5px] leading-snug font-bold tracking-[-0.01em] text-text-primary">
+                    <StatusDot statusId={issue.statusId} category={issue.category} className="w-1.5 h-1.5 -translate-y-0.5" />
+                    <span className="flex-1 min-w-0 line-clamp-2"><Marked text={issue.title} words={words} /></span>
+                    {issue.key && <span className="text-[11px] font-normal tracking-normal text-text-tertiary tabular-nums"><Marked text={issue.key} words={words} /></span>}
+                    {statusName(issue)}
+                  </h2>
+                  <ul className="px-2">
+                    {files.map((artifact) => (
+                      <li key={artifact.id} data-id={artifact.id}>
+                        <button
+                          type="button"
+                          onClick={() => open(artifact)}
+                          data-testid="artifact-item"
+                          className="w-full max-sm:touch-hit tall:scroll-mt-24 flex items-center gap-3 px-3 py-2 rounded-note text-left hover:bg-surface-sunken active:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
+                          <ItemText artifact={artifact} about={kindAndProgress(artifact)} words={words} className="text-[13.5px]" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ) : files.map((artifact) => (
                 <li key={artifact.id} data-id={artifact.id}>
                   <button
                     type="button"
@@ -325,17 +361,17 @@ export function ArtifactsView() {
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
                       <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />
-                      <span className="min-w-0">
-                        <span className="block text-[14.5px] font-bold tracking-[-0.01em] text-text-primary truncate"><Marked text={artifact.name} words={words} /></span>
-                        <span className="block text-[11px] text-text-tertiary truncate">
-                          {artifactKind(artifact)} · <Marked text={artifact.createdBy} words={words} />, {formatRelativeTime(artifact.createdAt)}
-                        </span>
-                      </span>
+                      <ItemText artifact={artifact} about={artifactKind(artifact)} words={words} className="text-[14.5px] tracking-[-0.01em]" />
                     </span>
-                    <LinkSummary artifact={artifact} words={words} />
+                    {artifact.cards.total > 0 ? (
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <ProgressBar counts={artifact.cards.statuses} />
+                        <span className="text-xs text-text-secondary whitespace-nowrap">{doneLabel(artifact.cards.done, artifact.cards.total)}</span>
+                      </span>
+                    ) : <span className="text-xs text-text-tertiary">Not linked</span>}
                   </button>
                 </li>
-              ))}
+              ))))}
             </ul>
           </>
         )}
