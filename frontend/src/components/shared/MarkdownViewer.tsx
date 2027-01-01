@@ -15,7 +15,7 @@ import React, { Component, createContext, memo, useContext } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
-import { keepLines, onlyWrittenCells } from '@/utils/markdownPlugins';
+import { keepLines, onlyWrittenCells, tellLines } from '@/utils/markdownPlugins';
 
 interface MarkdownViewerProps {
   /** The raw markdown string to render. */
@@ -36,6 +36,8 @@ interface MarkdownViewerProps {
    * make the reader's browser request any address.
    */
   allowImages?: boolean;
+  /** Each piece of text says its line in `data-line`. */
+  withLines?: boolean;
 }
 
 const LINK_CLASS = 'text-primary underline underline-offset-2 hover:text-primary-hover transition-colors duration-fast';
@@ -369,7 +371,7 @@ class ReadBoundary extends Component<{ fallback: React.ReactNode; children: Reac
 }
 
 /** Reading Markdown takes a while, and an issue has up to 200 comments: only what changes is read again. */
-export const MarkdownViewer = memo(function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true }: MarkdownViewerProps) {
+export const MarkdownViewer = memo(function MarkdownViewer({ content, className = '', variant = 'default', allowImages = true, withLines = false }: MarkdownViewerProps) {
   const isComment = variant === 'comment';
   const resolvedComponents = allowImages ? VARIANTS[variant] : { ...VARIANTS[variant], img: ImageAsLink };
   const asWritten = <p className="whitespace-pre-wrap break-words">{content}</p>;
@@ -379,6 +381,7 @@ export const MarkdownViewer = memo(function MarkdownViewer({ content, className 
         <ReadBoundary key={content} fallback={asWritten}>
           <ReactMarkdown
             remarkPlugins={isComment ? [remarkGfm, onlyWrittenCells, keepLines] : [remarkGfm, onlyWrittenCells]}
+            rehypePlugins={withLines ? [tellLines] : []}
             components={resolvedComponents}
           >
             {content}
