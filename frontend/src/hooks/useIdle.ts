@@ -30,7 +30,11 @@ export function useIdle(on: boolean, held: () => boolean) {
   }, [wake]);
 
   const firstTouch = {
-    onPointerDownCapture: (e: PointerEvent) => { onlyWakes.current = idle && e.pointerType !== 'mouse'; },
+    onPointerDownCapture: (e: PointerEvent) => {
+      onlyWakes.current = idle && e.pointerType !== 'mouse';
+      // Or the mouse that a browser makes up after a touch would move the slider that has just come back.
+      if (onlyWakes.current) e.preventDefault();
+    },
     onClickCapture: (e: MouseEvent) => {
       // With no pointer it comes from the keyboard or a screen reader, which know what they press.
       if (!onlyWakes.current || e.detail === 0) return;

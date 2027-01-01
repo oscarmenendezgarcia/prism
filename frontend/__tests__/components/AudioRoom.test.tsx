@@ -78,13 +78,23 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('heard', () => {
+  it('has the volume of a video, and starts as loud as the last', async () => {
+    localStorage.setItem('prism-volume', '0.7');
+    await open();
+    localStorage.clear();
+    fireEvent.loadStart(audio);
+    expect(audio.volume).toBe(0.7);
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.4' } });
+    expect(audio.volume).toBe(0.4);
+  });
+
   it('plays from its button and from Space, and its wave moves it', async () => {
     await open();
     await act(async () => press('Play'));
     expect(audio.paused).toBe(false);
     fireEvent.keyDown(document.body, { key: ' ' });
     expect(audio.paused).toBe(true);
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '21' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Position' }), { target: { value: '21' } });
     expect(audio.currentTime).toBe(21);
     expect(screen.getByTestId('wave-head')).toBeInTheDocument();
   });
@@ -179,7 +189,7 @@ describe('its wave', () => {
   it('when there is none, leaves a line that moves it all the same', async () => {
     await open(song({ wave: null }));
     await waitFor(() => expect(screen.queryByTestId('wave-head')).toBeNull());
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Position' }), { target: { value: '7' } });
     expect(audio.currentTime).toBe(7);
   });
 
