@@ -18,6 +18,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const { startServer } = require('../server');
+const { until } = require('./helpers/until');
 const { createStore } = require('../src/services/store');
 const { createWebhooks } = require('../src/services/webhooks');
 const { addressProblem, callable, isPublicIp } = require('../src/utils/webhookAddress');
@@ -26,10 +27,6 @@ const PASSWORD = 'correct horse battery';
 const KEY = 'key-of-the-receiver-0123456789';
 const ANSWER = 'Postgres, and nobody else may read this';
 
-const until = async (what, ms = 3000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 5))) if (await what()) return true;
-  return false;
-};
 /** Long enough for a call that should not be made to have been. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
@@ -393,5 +390,15 @@ describe('when nobody answers there', () => {
     assert.ok(await until(() => left() === 0));
     store.close();
     assert.deepEqual(hook.got.map(({ json }) => json.issue.key), [task.key]);
+  });
+
+  test('a webhook left without a key by an older version is gone at the next start', () => {
+    const count = () => db.prepare('SELECT COUNT(*) AS n FROM agent_webhooks').get().n;
+    assert.equal(count(), 1);
+    db.prepare('DELETE FROM api_tokens WHERE id = ?').run(iris.id);
+    const store = createStore(t.dataDir);
+    store.webhooks.start();
+    store.close();
+    assert.equal(count(), 0);
   });
 });

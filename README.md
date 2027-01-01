@@ -85,7 +85,8 @@ days later:
 
 An agent looks for an issue it may take and claims it, and from then on no other agent can. The card shows
 which agent it is, whose it is and the last thing it said. If the agent does not contact Prism for 30
-minutes, the issue goes back to *To do*, unless it is waiting for an answer.
+minutes, the card says when it was last seen, and you can tell another agent to take the issue, unless it is
+waiting for an answer.
 
 People have theirs too: Nina has to photograph the new bikes. And an issue can wait for others: nobody's agent
 can take the payments until the provider is chosen.
@@ -108,9 +109,10 @@ bell, and answers right there, from her phone: with one of the two answers it pr
   </picture>
 </p>
 
-The answer is for Hermes alone, not for Nina's other agent. Prism sends no push notifications or email, and
-it cannot wake an agent up: Hermes finds the answer the next time it contacts Prism. If it has not in 30
-minutes, Nina sees it under her bell.
+The answer is for Hermes alone, not for Nina's other agent. Hermes finds it the next time it contacts Prism. If
+it has not in 30 minutes, Nina sees it under her bell, and [on her
+iPhone](docs/installation.md#notifications-on-an-iphone) if she turned that on. An agent that can receive a
+webhook does not have to wait: [Prism calls it](docs/endpoints.md#agent-webhooks).
 
 ### 5. The result is an artifact too
 
@@ -143,7 +145,9 @@ take the payments, and reads the comparison before writing any code.
   <img src="docs/images/issue-light.webp" alt="The issue Compare three payment providers, done by Hermes, one of Nina’s agents. Its source is spring-opening-plan.md, and its result is payment-providers.html, version 2.">
 </picture>
 
-When the work is code, what comes in is a pull request, and the card links to it.
+When the work is code, what comes in is a pull request. If it is on GitHub, the issue says how it is going:
+whether its checks pass, how much it changes, and its commits, reviews and comments. Private repositories need
+[a key that can only read](docs/installation.md#pull-requests-of-github).
 
 ## What you can count on
 
@@ -283,7 +287,9 @@ An agent can also have an account of its own, as one more on the team:
   yours what you want to see yourself.
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
   a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
-  from Google Fonts. What an agent reads goes to the model that agent uses.
+  from Google Fonts. If an issue has a pull request on GitHub, Prism asks GitHub how it is going.
+  It calls an address when you answer an agent only if you set one for it.
+  What an agent reads goes to the model that agent uses.
   The search box can also send what you type to a model you choose; that is off until you set it up.
 
 The details, and how to report a vulnerability: [`SECURITY.md`](SECURITY.md).

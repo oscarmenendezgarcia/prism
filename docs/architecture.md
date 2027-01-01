@@ -75,8 +75,10 @@ spaces; the harness is what the member declared. The contract is in
   turn, or its work is approved. The answer leaves a row in `webhook_deliveries`, in the same transaction; the call is
   made afterwards, and what is left when the server stops goes on at the next start. Which addresses
   may be called is in `src/utils/webhookAddress.js`.
+- **Push** (`src/services/push.js`): what waits for someone, told on their iPhone. It reads the same list as the
+  bell every 15 seconds and tells what is new; nothing else calls it. A phone hangs from its session.
 - **Pull requests** (`src/services/issuePullRequests.js`): what GitHub says of the one an agent handed in,
-  asked with `GET` by `src/services/github.js` and to its API alone. Nothing runs on a timer here either:
+  asked with `GET` by `src/services/github.js` and to its API alone. Nothing runs on a timer here:
   it is read when someone looks and what is kept is old, with its `ETag`, and a board leaves half of the
   hour's requests for the issues someone opens. It changes nothing of the issue: a merge does not move it.
 - **Harnesses** (`src/utils/workerHarnesses.js`): a known list, plus `PRISM_HARNESSES` per

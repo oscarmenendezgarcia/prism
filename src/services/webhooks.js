@@ -20,9 +20,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const http = require('node:http');
-const https = require('node:https');
-const { callable } = require('../utils/webhookAddress');
+const { post } = require('../utils/webhookAddress');
 const { keysOfAgent } = require('./accounts');
 
 const TIMEOUT_MS = 10_000;
@@ -79,35 +77,26 @@ function headersOf({ id, key }, body) {
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = crypto.createHmac('sha256', signingKey(key)).update(`${id}.${timestamp}.${body}`).digest('base64');
   return {
-    'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Prism',
+    'Content-Type': 'application/json', 'User-Agent': 'Prism',
     Authorization: `Bearer ${key}`, 'Idempotency-Key': id,
     'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': `v1,${signature}`,
   };
 }
 
 /**
- * Make a call. Only the status of the answer is read, and a redirect is not followed.
- *
  * @param {AbortSignal} stop - When the server stops.
  * @returns {Promise<{ failure?: string, again?: boolean }>} Why it did not go well, and whether to try again.
  */
-function call(delivery, body, timeoutMs, stop) {
-  const { url, lookup, problem } = callable(delivery.url);
-  if (problem) return Promise.resolve({ failure: problem });
-  return new Promise((resolve) => {
-    const { request } = url.protocol === 'https:' ? https : http;
-    const req = request(url, { method: 'POST', headers: headersOf(delivery, body), lookup, agent: false, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]) }, (res) => {
-      res.destroy();
-      const { statusCode } = res;
-      if (statusCode >= 200 && statusCode < 300) resolve({});
-      else resolve({ failure: `It answered ${statusCode}.`, again: statusCode >= 500 || TRY_LATER.has(statusCode) });
-    });
-    req.on('error', (err) => {
-      if (err.code === 'ADDRESS_REFUSED') resolve({ failure: err.message });
-      else resolve({ failure: err.name === 'TimeoutError' || err.name === 'AbortError' ? `No answer in ${timeoutMs / 1000} seconds.` : `It could not be reached (${err.code ?? err.message}).`, again: true });
-    });
-    req.end(body);
-  });
+async function call(delivery, body, timeoutMs, stop) {
+  try {
+    const status = await post(delivery.url, { headers: headersOf(delivery, body), body, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]) });
+    if (status >= 200 && status < 300) return {};
+    return { failure: `It answered ${status}.`, again: status >= 500 || TRY_LATER.has(status) };
+  } catch (err) {
+    if (err.code === 'ADDRESS_REFUSED') return { failure: err.message };
+    const isSilent = err.name === 'TimeoutError' || err.name === 'AbortError';
+    return { failure: isSilent ? `No answer in ${timeoutMs / 1000} seconds.` : `It could not be reached (${err.code ?? err.message}).`, again: true };
+  }
 }
 
 /**
@@ -212,8 +201,8 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
       const { changes } = stmts.add.run({ ...agentKey(to.id, to.agent), id: crypto.randomUUID(), taskId, kind, by: by ?? 'Someone', at });
       if (changes > 0) setImmediate(work);
     },
-    /** Make the calls the last server left. */
-    start: work,
+    /** Make the calls the last server left. An older version deletes the keys of an agent and not its webhook. */
+    start() { stmts.dropKeyless.run(); work(); },
     stop() { closed = true; clearTimeout(timer); stopping.abort(); },
   };
 }

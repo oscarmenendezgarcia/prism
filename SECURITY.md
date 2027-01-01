@@ -50,12 +50,21 @@ tokens (`agentMayRequest`). A viewer's agent token only reads. They expire (30, 
 and stop working when their member's account is turned off.
 
 **Calls to agents.** A member can have Prism call an address when someone answers an agent of theirs
-([webhooks](docs/endpoints.md#agent-webhooks)). Only signed in, never with a token. So that it does not
-reach what they cannot, Prism calls only public `https` addresses, checked again on every call, follows no redirect, and
-shows of the answer just its status. Whoever runs the server can add hosts of its own network in
-`PRISM_WEBHOOK_HOSTS`: any member can then have Prism call them. A call carries the key of the issue, the name of the
-space and who answered, not what was written. The key it signs with is kept as it is in the database, since it has
-to be sent; it opens nothing in Prism.
+([webhooks](docs/endpoints.md#agent-webhooks)). Only signed in, never with a token. So that it does not reach
+what they cannot, Prism calls only public `https` addresses, checked again on every call, follows no redirect,
+and shows of the answer just its status. A public address of its own machine is as public as any other.
+Whoever runs the server can add hosts of its own network in `PRISM_WEBHOOK_HOSTS`: any member can then have
+Prism call them. A call carries the key of the issue, the name of the space and who answered, not what was
+written. The key it signs with is kept as it is in the database, since it has to be sent; it opens nothing in
+Prism.
+
+**Notifications.** Prism tells the iPhone of a person what waits for them, if they turn it on there. It calls
+only addresses of Apple (`*.push.apple.com`), under the same rules as the calls to agents. The question, or the
+title of the issue, travels encrypted for that phone: Apple cannot read it. The phone may show it while locked:
+its settings can hide it. A phone goes with its session, and whoever signs in next on one where they were
+allowed gets their own. The key that signs is in `<dataDir>/push-key`, readable only by the user that runs
+Prism, and not in the database: a copy of the database cannot write to anyone's phone. A copy of the whole
+directory can.
 
 **The harness is declared, not verified.** An agent token says which harness it is for because
 its member said so. The member is what the token guarantees; the harness and the model shown on

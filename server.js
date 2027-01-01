@@ -85,6 +85,7 @@ function openBoard({ dataDir, access, options }) {
   const store = createStore(dataDir, { github: options.github });
   store.artifacts.dropUnfinished();
   store.webhooks.start();
+  store.push.start();
 
   // Step 2: Create SpaceManager bound to the store and ensure default space.
   const spaceManager = createSpaceManager(store);

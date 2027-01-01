@@ -11,6 +11,8 @@
 'use strict';
 
 const dns = require('node:dns');
+const http = require('node:http');
+const https = require('node:https');
 const net = require('node:net');
 const { splitList } = require('./access');
 
@@ -37,6 +39,8 @@ const isListed = (url, env) => splitList(env.PRISM_WEBHOOK_HOSTS).some((host) =>
 
 const REFUSED = 'is not a public address. Whoever runs this Prism can allow it in PRISM_WEBHOOK_HOSTS';
 
+const refusal = (message) => Object.assign(new Error(message), { code: 'ADDRESS_REFUSED' });
+
 /** What the DNS says of a name that leads nowhere. Any other error is of the DNS itself. */
 const LEADS_NOWHERE = new Set(['ENOTFOUND', 'ENODATA']);
 
@@ -60,7 +64,7 @@ async function addressesOf(hostname) {
 function publicLookup(hostname, options, callback) {
   addressesOf(hostname).then((addresses) => {
     if (!addresses.length || !addresses.every(({ address }) => isPublicIp(address))) {
-      return callback(Object.assign(new Error(`${hostname} ${REFUSED}.`), { code: 'ADDRESS_REFUSED' }));
+      return callback(refusal(`${hostname} ${REFUSED}.`));
     }
     return options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
   }, callback);
@@ -104,4 +108,25 @@ async function addressProblem(address, env = process.env) {
   });
 }
 
-module.exports = { addressProblem, callable, isPublicIp };
+/**
+ * Make a call. Only the status of the answer is read, and a redirect is not followed.
+ *
+ * @param {string} address
+ * @param {{ headers: object, body: string|Buffer, signal: AbortSignal }} options
+ * @returns {Promise<number>} Fails without an answer: with ADDRESS_REFUSED if Prism does not call there.
+ */
+async function post(address, { headers, body, signal }) {
+  const { url, lookup, problem } = callable(address);
+  if (problem) throw refusal(problem);
+  const { request } = url.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = request(url, { method: 'POST', headers, lookup, agent: false, signal }, (res) => {
+      res.destroy();
+      resolve(res.statusCode);
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+module.exports = { addressProblem, callable, isPublicIp, post };
