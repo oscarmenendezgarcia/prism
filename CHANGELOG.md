@@ -15,6 +15,11 @@
   that made them or in who added them, and marks where it is. Accents and capitals do not matter. (PB-130)
 - **⌘K finds artifacts too**, in every space and by the same words, next to the issues. When the library has nothing with
   what you look for, a button looks for it in every space. (PB-133)
+- **Notes on the words of a document.** Select what has to change in a text, a Markdown file or an HTML page, press
+  *Note* and write it: the words stay marked. On an image, press the place. Whoever made it receives the words, the
+  heading they are under and, in a text, the line of the file, in your answer or as a comment of the issue. The next
+  version lists the notes of the last one, says whether their words are still there and, when you press one, shows
+  it in its place. (PB-137)
 
 ### Changed
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
