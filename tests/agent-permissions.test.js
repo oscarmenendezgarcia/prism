@@ -98,9 +98,11 @@ describe('agentMayRequest', () => {
     assert.equal(agentMayRequest(user, 'POST', `${T}/claim`), true);
     assert.equal(agentMayRequest(user, 'GET', '/api/v1/spaces/ops/board'), false);
     assert.equal(agentMayRequest(user, 'POST', '/api/v1/spaces/ops/tasks/abc/claim'), false);
-    // The search answers with what is in them (tests/agent-claims.test.js).
-    assert.equal(agentMayRequest(user, 'GET', '/api/v1/tasks/search'), true);
-    assert.equal(agentMayRequest(user, 'POST', '/api/v1/tasks/search'), false);
+    // Both searches answer with what is in them (tests/agent-claims.test.js).
+    for (const search of ['/api/v1/tasks/search', '/api/v1/artifacts/search']) {
+      assert.equal(agentMayRequest(user, 'GET', search), true, search);
+      assert.equal(agentMayRequest(user, 'POST', search), false, search);
+    }
     assert.equal(agentMayRequest(user, 'GET', '/api/v1/spaces/ops/tasks/search'), false);
   });
 

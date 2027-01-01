@@ -16,6 +16,7 @@ const { IN_ROW_MAX_BYTES, PIECES_SQL, createArtifactBytes } = require('./artifac
 const { PICTURES_SQL, createArtifactPictures, pictureColumns, pictureOf } = require('./artifactPictures');
 const { WAVES_SQL, createArtifactWaves, waveColumns, waveOf } = require('./artifactWaves');
 const { audioType } = require('../utils/audioType');
+const { findArtifacts, wordsOf } = require('../utils/findArtifacts');
 const { videoType } = require('../utils/videoType');
 const { waitOf, WAIT_COLUMNS, WAIT_JOIN } = require('./waits');
 
@@ -188,6 +189,9 @@ function taskOfRow(row) {
   };
 }
 
+/** The task that produced an artifact, of a row of the artifact with it. */
+const producerOfRow = (row) => (row.task_id ? taskOfRow({ ...row, id: row.task_id }) : null);
+
 const fail = (code, message, extra) => ({ error: { code, message, ...extra } });
 const DISK_FULL = fail('QUOTA_EXCEEDED', 'The disk of this Prism has no room for it.');
 const NO_ROOM = fail('QUOTA_EXCEEDED', 'This space has no room for more artifacts. Delete the ones nothing uses.');
@@ -212,6 +216,11 @@ function createArtifacts({ db, getTask, recordHistory }) {
     // The last version of each document.
     list: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND n.id IS NULL ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
     listOfTask: db.prepare(`${SELECT_META} WHERE a.space_id = ? AND a.task_id = ? AND ${LAST_OF_ITS_TASK} ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`),
+    // What a search looks at: the last version of each document of some spaces, by the index that has both, as in uploadedByOthers.
+    searchable: db.prepare(`SELECT a.id, a.space_id, a.name, a.created_by, a.created_at, a.task_id, t.number, t.title, t.column AS category, t.status_id, s.key AS space_key
+      FROM artifacts a INDEXED BY idx_artifacts_doc LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN spaces s ON s.id = t.space_id
+      WHERE a.space_id IN (SELECT value FROM json_each(?)) AND a.version = (SELECT MAX(version) FROM artifacts WHERE doc_id = a.doc_id)
+      ORDER BY a.created_at DESC, a.rowid DESC`),
     used: db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM artifacts WHERE space_id = ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM artifacts WHERE space_id = ?'),
     countDocuments: db.prepare('SELECT COUNT(DISTINCT doc_id) AS n FROM artifacts WHERE space_id = ?'),
@@ -503,6 +512,21 @@ function createArtifacts({ db, getTask, recordHistory }) {
   }
 
   /**
+   * The documents of some spaces that have every word, newest first: those that have them in
+   * their name, and then the rest.
+   *
+   * @param {string} query
+   * @param {{ limit: number, spaceIds: string[] }} opts
+   * @returns {Array<{ id: string, spaceId: string, name: string, createdBy: string, createdAt: string, producer: object|null }>}
+   */
+  function search(query, { limit, spaceIds }) {
+    const artifacts = stmts.searchable.all(JSON.stringify(spaceIds)).map((row) => ({
+      id: row.id, spaceId: row.space_id, name: row.name, createdBy: row.created_by, createdAt: row.created_at, producer: producerOfRow(row),
+    }));
+    return findArtifacts(artifacts, wordsOf(query)).slice(0, limit);
+  }
+
+  /**
    * Delete an artifact that no task comes from, or its whole document. Each task that produced
    * some of what goes keeps in its history that it was deleted, also when it made other versions.
    *
@@ -558,12 +582,13 @@ function createArtifacts({ db, getTask, recordHistory }) {
     /** Every version of the document of an artifact, the last one first, with the task that produced each. */
     versionsOf: ({ documentId }) => stmts.versions.all(documentId).map((row) => ({
       id: row.id, name: row.name, version: row.version, createdBy: row.created_by, createdAt: row.created_at,
-      producer: row.task_id ? taskOfRow({ ...row, id: row.task_id }) : null,
+      producer: producerOfRow(row),
     })),
     cardsFrom,
     producerOf,
     resultsOf,
     withLinks,
+    search,
     uploadedByOthers,
     remove,
     list: (spaceId, { taskId } = {}) => (taskId ? stmts.listOfTask.all(spaceId, taskId, LIST_LIMIT) : stmts.list.all(spaceId, LIST_LIMIT)).map(rowToArtifact),

@@ -18,6 +18,7 @@ const Database = require('better-sqlite3');
 const { startServer } = require('../server');
 const { createStore } = require('../src/services/store');
 const { baseInstructions } = require('../src/utils/agentInstructions');
+const { addArtifact } = require('./helpers/artifacts');
 
 const PASSWORD = 'correct horse battery';
 
@@ -216,6 +217,36 @@ describe('agent tokens', () => {
     // A token for every space, and a person, find both.
     assert.deepEqual(await search((await t.agentFor(t.bea)).call, 'zeppelin'), [theirs.id, mine.id]);
     assert.deepEqual(await search(byBea, theirs.key), [theirs.id]);
+  });
+
+  test('a token for some spaces finds the documents of them, and nothing of the others (PB-133)', async () => {
+    const agent = await t.agentFor(t.bea, { harness: 'pi', spaceIds: [t.space.id] });
+    const task = (space, title) => t.api('POST', `/api/v1/spaces/${space.id}/tasks`, { cookie: t.bea.cookie, body: { title, type: 'chore' } }).then((res) => res.json);
+    const add = (space, name, more = {}) => addArtifact(t.server._store, { spaceId: space.id, name, bytes: Buffer.from(name), createdBy: 'Bea', ...more }).artifact.id;
+    const mine = add(t.space, 'zeppelin-web.md');
+    // The ones of the other space would come first: by their name, by their issue, by who added them.
+    const theirs = [
+      add(t.ops, 'zeppelin.md'),
+      add(t.ops, 'notes.md', { taskId: (await task(t.ops, 'Zeppelin hangar')).id, as: 'result' }),
+      add(t.ops, 'list.md', { createdBy: 'Zeppelin' }),
+    ];
+    const search = async (caller, q, limit = 20) => {
+      const res = await caller('GET', `/api/v1/artifacts/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+      assert.equal(res.status, 200, JSON.stringify(res.json));
+      assert.equal(res.json.count, res.json.results.length);
+      assert.ok(caller !== agent.call || !/hangar|Ops|OPS/.test(JSON.stringify(res.json.results)), 'nothing says there is another space');
+      return res.json.results.map(({ artifact }) => artifact.id);
+    };
+    assert.deepEqual(await search(agent.call, 'zeppelin'), [mine]);
+    assert.deepEqual(await search(agent.call, 'zeppelin', 1), [mine]);
+    for (const q of ['hangar', 'OPS-', 'notes.md']) assert.deepEqual(await search(agent.call, q), [], q);
+
+    // A token for every space, and a person, a viewer too, find them all.
+    const everything = [mine, ...theirs].sort();
+    for (const caller of [(await t.agentFor(t.bea)).call, ...[t.bea, t.carlos].map(({ cookie }) => (method, url) => t.api(method, url, { cookie }))]) {
+      assert.deepEqual((await search(caller, 'zeppelin')).sort(), everything);
+    }
+    assert.equal((await t.api('GET', '/api/v1/artifacts/search?q=zeppelin')).status, 401);
   });
 
   test('the token of a viewer reads and cannot claim', async () => {
