@@ -1,10 +1,10 @@
 /**
- * The library of a space: its artifacts with how each is linked, filtered by that, uploaded to,
- * and each opening its page. And the view that holds it, next to Board and List.
+ * The library of a space: its artifacts with how each is linked, found by their words and by their
+ * kind, uploaded to, and each opening its page. And the view that holds it, next to Board and List.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { ArtifactsView } from '../../src/components/artifacts/ArtifactsView';
 import { FilterBar } from '../../src/components/layout/FilterBar';
 import { useAppStore } from '../../src/stores/useAppStore';
@@ -31,6 +31,9 @@ beforeEach(() => {
 
 const table = () => screen.getByRole('table');
 const rows = () => within(table()).getAllByTestId('artifact-row');
+const names = () => rows().map((row) => within(row).getAllByRole('button')[0].textContent);
+const field = () => screen.getByRole('searchbox');
+const look = (query: string) => fireEvent.change(field(), { target: { value: query } });
 
 describe('the library', () => {
   it('lists each file with its kind and size, how it is linked, who added it and when', async () => {
@@ -47,19 +50,37 @@ describe('the library', () => {
     expect(screen.getByTestId('artifacts-total')).toHaveTextContent('3 files · 164 KB');
   });
 
-  it('filters by how they are linked, each chip saying how many', async () => {
+  it('shows one kind at a time, each chip saying how many there are', async () => {
     render(<ArtifactsView />);
     await waitFor(() => expect(rows()).toHaveLength(3));
     const chips = screen.getByRole('group', { name: 'Show' });
-    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['All3', 'Sources1', 'Results1', 'Not linked1']);
+    // Of the kinds there are: here, neither videos nor audio.
+    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['All3', 'Documents2', 'Images1']);
 
-    fireEvent.click(screen.getByTestId('artifacts-filter-sources'));
-    expect(screen.getByTestId('artifacts-filter-sources')).toHaveAttribute('aria-pressed', 'true');
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining(PLAN.name)]);
-    fireEvent.click(screen.getByTestId('artifacts-filter-results'));
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining(REPORT.name)]);
-    fireEvent.click(screen.getByTestId('artifacts-filter-unlinked'));
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining(WIREFRAME.name)]);
+    fireEvent.click(screen.getByTestId('artifacts-filter-images'));
+    expect(screen.getByTestId('artifacts-filter-images')).toHaveAttribute('aria-pressed', 'true');
+    expect(names()).toEqual([WIREFRAME.name]);
+    expect(screen.getByText('1 of 3 artifacts')).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByTestId('artifacts-filter-documents'));
+    expect(names()).toEqual([PLAN.name, REPORT.name]);
+  });
+
+  it('has no chips when all are of a kind', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 1, quota: 1 }));
+    render(<ArtifactsView />);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument();
+  });
+
+  it('goes back to all of them when the last one of the kind goes away', async () => {
+    render(<ArtifactsView />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(screen.getByTestId('artifacts-filter-images'));
+    // Uploading asks for the list again, and someone has deleted the image since.
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: REPORT, created: true, sameName: [] });
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 1, quota: 1 }));
+    fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
+    await waitFor(() => expect(names()).toEqual([PLAN.name, REPORT.name]));
   });
 
   it('opens the page of a file, from the library, by a click on its row or its name', async () => {
@@ -114,6 +135,95 @@ describe('the library', () => {
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [], used: 0, quota: 1 }));
     render(<ArtifactsView />);
     expect(await screen.findByTestId('artifacts-empty')).toHaveTextContent('No artifacts in this space yet');
+  });
+});
+
+describe('finding one', () => {
+  const show = async () => {
+    render(<ArtifactsView />);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+  };
+
+  it('leaves the ones that have the words, marked where they are, and says how many', async () => {
+    await show();
+    look('espacio');
+    expect(names()).toEqual([REPORT.name]);
+    expect(within(rows()[0]).getByText('espacio').tagName).toBe('MARK');
+    expect(screen.getByText('1 of 3 artifacts')).toHaveAttribute('role', 'status');
+    expect(within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All1', 'Documents1', 'Images0']);
+  });
+
+  it('shows the issue that made a document before those that came from it, only while looking', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [{ ...PLAN, producer: REPORT.producer }, REPORT, WIREFRAME], used: 1, quota: 1 }));
+    await show();
+    expect(within(rows()[0]).getByTestId('link-summary')).toHaveTextContent('1 of 4 done');
+    look('base');
+    expect(within(rows()[0]).getByTestId('link-summary')).toHaveTextContent('Result of');
+  });
+
+  it('is cleared with its button, which leaves the keyboard in the field, or with Escape', async () => {
+    await show();
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+    look('espacio');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveFocus();
+    expect(rows()).toHaveLength(3);
+    look('espacio');
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(rows()).toHaveLength(3);
+  });
+
+  it('with none, says where it looked and clears the search', async () => {
+    await show();
+    look(' zzz ');
+    expect(screen.getByTestId('artifacts-none')).toHaveTextContent(`Nothing in ${SPACE.name} has “zzz”.`);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(rows()).toHaveLength(3);
+    expect(field()).toHaveFocus();
+  });
+
+  it('with none of the kind shown, offers the others', async () => {
+    await show();
+    fireEvent.click(screen.getByTestId('artifacts-filter-images'));
+    look('espacio');
+    expect(screen.getByTestId('artifacts-none')).toHaveTextContent('No images with “espacio”.');
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 of other types' }));
+    expect(names()).toEqual([REPORT.name]);
+    expect(screen.getByRole('region', { name: 'Artifacts' })).toHaveFocus();
+  });
+
+  it('does not let it seem that it looked in those the list left out', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT, WIREFRAME], used: 1, quota: 1, truncated: true }));
+    await show();
+    expect(screen.getByTestId('artifacts-total')).toHaveTextContent('3+ files');
+    expect(screen.getByText('The newest 3. Older ones are not listed.')).toBeInTheDocument();
+    look('zzz');
+    expect(screen.getByText('Only the newest 3 were searched. Older ones are not listed.')).toBeInTheDocument();
+  });
+
+  it('starts at the top of the list', async () => {
+    await show();
+    const root = screen.getByTestId('artifacts-view');
+    root.scrollTop = 500;
+    look('a');
+    expect(root.scrollTop).toBe(0);
+  });
+
+  it('starts over in another space', async () => {
+    await show();
+    look('espacio');
+    fireEvent.click(screen.getByTestId('artifacts-filter-documents'));
+    act(() => useAppStore.setState({ activeSpaceId: 'space-2' }));
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(field()).toHaveValue('');
+  });
+
+  it('is not offered where there is nothing to find', async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [], used: 0, quota: 1 }));
+    render(<ArtifactsView />);
+    await screen.findByTestId('artifacts-empty');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 });
 
