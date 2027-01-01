@@ -1,6 +1,6 @@
 /**
  * The answer to a review: the work is approved, with one press, or sent back with what has to change.
- * That is the notes someone took on its videos, when there are any, and otherwise what they write here.
+ * That is the notes someone took on what it made, when there are any, and otherwise what they write here.
  * Approving with notes not sent asks first: they would go nowhere.
  */
 

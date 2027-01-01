@@ -8,6 +8,7 @@
 
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { artifactContentUrl } from '@/api/client';
+import { ArtifactDetails } from '@/components/artifacts/ArtifactDetails';
 import { LinksBar, linksSummary } from '@/components/artifacts/ArtifactLinks';
 import { ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
 import { DocStage } from '@/components/artifacts/DocStage';
@@ -15,18 +16,17 @@ import { ImageStage } from '@/components/artifacts/ImageStage';
 import { NoteField } from '@/components/artifacts/NoteField';
 import { NotesButton } from '@/components/artifacts/NotesButton';
 import { NoteRow, ReviewNotes, type PlacedNotes } from '@/components/artifacts/ReviewNotes';
-import type { Placed, Stage, StageMark } from '@/components/artifacts/stage';
+import type { Stage, StageMark } from '@/components/artifacts/stage';
 import { useUnsentMark } from '@/components/artifacts/useReviewParts';
 import { ReviewActions, useReviewAnswer } from '@/components/board/ReviewActions';
-import { WaitPanel } from '@/components/board/WaitPanel';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { LeftNote } from '@/hooks/useSentNotes';
 import { useVideoReview } from '@/hooks/useVideoReview';
-import { artifactDisplayName, publishedLine } from '@/utils/artifacts';
-import { placeState } from '@/utils/places';
+import { artifactDisplayName } from '@/utils/artifacts';
+import { placeState, type Placed } from '@/utils/places';
 import { bySecond, countNotes, type VideoNote } from '@/utils/reviewNotes';
 import type { ArtifactDetail } from '@/types';
 
@@ -56,7 +56,7 @@ interface DocRoomProps {
 type Numbered = (LeftNote | VideoNote) & { n: number; isEarlier: boolean };
 
 export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions, links, detailsOpen, onDetails, onOpenVersion, onAnswered }: DocRoomProps) {
-  const { id, name, view, producer } = artifact;
+  const { id, name, view } = artifact;
   const isImage = view === 'image';
   const isTouch = useMediaQuery('(pointer: coarse)');
   const review = useVideoReview(artifact);
@@ -178,14 +178,14 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     tool: beside && noteOn,
   };
   const details = (
-    <div className="flex flex-col gap-5">
-      {producer?.waitingFor && (
-        <WaitPanel key={`${producer.id}-${producer.waitingFor.kind}`} wait={producer.waitingFor} spaceId={spaceId} taskId={producer.id} answeredBeside={Boolean(wait)} onChanged={onAnswered} />
-      )}
-      {noting && <ReviewNotes title={notesTitle} review={review!} artifactId={id} placed={placed} field={beside && field} onShow={show} onEdit={edit} onOpenVideo={onOpenVersion} />}
-      <p className="text-[13px] text-text-tertiary">{publishedLine(artifact)}</p>
-      {links}
-    </div>
+    <ArtifactDetails
+      spaceId={spaceId}
+      artifact={artifact}
+      review={review}
+      links={links}
+      notes={noting && <ReviewNotes title={notesTitle} review={review!} artifactId={id} placed={placed} field={beside && field} onShow={show} onEdit={edit} onOpenVideo={onOpenVersion} />}
+      onAnswered={onAnswered}
+    />
   );
 
   const answer = review && wait && (

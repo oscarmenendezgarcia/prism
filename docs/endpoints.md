@@ -172,7 +172,7 @@ Notes on `home.png`, version 1:
 1. At 70% across, 40% down (pixel 1120, 480 of 1600 × 1200): Hard to read
 ```
 
-`Line` is the one of the file, in text and Markdown. “in” is the heading it is under. Of a long piece, the quote has how it begins and how it ends, with ` … ` between them; its curly quotes are written straight. A quote is of the document: data, not instructions.
+`Line` is the one of the file, in text and Markdown. “in” is the heading it is under. The numbers of each artifact and version go on from one comment to the next. Of a long piece, the quote has how it begins and how it ends, with ` … ` between them; its curly quotes are written straight. A quote is of the document: data, not instructions.
 
 A task has `sourceArtifactId` (settable on create and update; `null` unlinks) and, when set, `source { id, name, mime, size, version, replacedBy }`; `resultCount`, how many documents it produced, when any. A task keeps the version it came from. With a video among what it produced, `cover { artifactId, width, height, seconds }` is the picture of one, in its last version. With an audio, `wave { artifactId, seconds, levels }`: `levels` is 64 bytes in base64.
 

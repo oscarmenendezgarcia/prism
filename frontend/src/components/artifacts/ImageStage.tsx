@@ -7,9 +7,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type Ref } from 'react';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { PlaceMark } from '@/components/artifacts/PlaceMark';
-import type { Placed, StageProps } from '@/components/artifacts/stage';
+import type { StageProps } from '@/components/artifacts/stage';
 import { BAR_ICON } from '@/components/shared/barButton';
-import type { Spot } from '@/utils/places';
+import type { Placed, Spot } from '@/utils/places';
 
 const MOST = 6;
 const STEP = 1.6;
@@ -217,7 +217,6 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
       onPointerCancel={up}
       onClick={(e) => press(pointOf(e))}
       data-testid="image-stage"
-      data-zoom={now.k.toFixed(2)}
       className={`relative h-full overflow-clip touch-none select-none ${onPoint ? 'cursor-crosshair' : isLarger ? 'cursor-grab' : ''}`}
     >
       {failed ? <LoadFailed onRetry={() => setFailed(false)} /> : (

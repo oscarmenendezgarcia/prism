@@ -51,7 +51,7 @@ function wrapLines(node: DrawnNode, line?: number): void {
     const at = node.tagName === 'pre' ? line : child.position?.start.line ?? line;
     wrapLines(child, child.tagName === 'pre' ? firstLineOf(child) : at);
     // The title of the footnotes is in no line.
-    if (at === undefined || child.type !== 'text' || !child.value?.trim()) return child;
+    if (at === undefined || (child.type !== 'text' && child.type !== 'raw') || !child.value?.trim()) return child;
     return { type: 'element', tagName: 'span', properties: { dataLine: at }, children: [child] };
   });
 }

@@ -8,13 +8,14 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { getArtifactHtml, getArtifactText, TEXT_RENDER_LIMIT } from '@/api/client';
 import { DownloadLink, LoadFailed, Loading } from '@/components/artifacts/ArtifactViewer';
 import { NoteNumber } from '@/components/artifacts/PlaceMark';
-import type { Placed, StageMark, StageProps } from '@/components/artifacts/stage';
+import type { StageMark, StageProps } from '@/components/artifacts/stage';
 import { Button } from '@/components/shared/Button';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { formatBytes } from '@/utils/artifacts';
 import { onFramedReader } from '@/utils/framedReader';
 import { isolatedDocument } from '@/utils/isolatedDocument';
+import type { Placed } from '@/utils/places';
 import { readDocument, type Box, type Found, type Mark, type Reader, type Seen, type Told } from '@/utils/readDocument';
 import type { ArtifactDetail } from '@/types';
 
@@ -227,7 +228,7 @@ function Page({ html, name, corner, told, onReader, children }: SheetProps & { h
     setOpening(opening + 1);
   };
   return (
-    <div data-testid="page-stage" className="relative h-full overflow-clip bg-surface">
+    <div className="relative h-full overflow-clip bg-surface">
       {loads === 0 && <div className="absolute inset-0"><Loading /></div>}
       <iframe
         key={opening}

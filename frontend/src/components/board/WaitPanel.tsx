@@ -83,7 +83,7 @@ function ToAnswer({ wait, isOneOfSeveral, namesWhom, ...panel }: ToAnswerProps) 
   );
 }
 
-/** What whoever is looking wrote of its videos, as it would be sent. */
+/** What whoever is looking wrote of what it made, as it would be sent. */
 function NotesToSend({ taskId, sent }: { taskId: string; sent?: SentNotes[] }) {
   const notes = useReviewNotes(taskId);
   if (notes.length === 0) return null;

@@ -28,6 +28,9 @@ export interface Whole { kind: 'whole' }
 
 export type Place = Spot | Words | Whole;
 
+/** A place, and its turn among the notes of a document, which go as they are read. Those of an image go as they are written. */
+export interface Placed { place: Place; second?: number }
+
 /** What became of the words of a note in a later version. Of a long one only how it begins and ends is known. */
 export function placeState(place: Place | undefined, isThere: boolean): string {
   if (!isThere) return 'These words changed';

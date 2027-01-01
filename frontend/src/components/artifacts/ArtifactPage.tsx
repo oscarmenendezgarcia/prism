@@ -1,9 +1,8 @@
 /**
- * The page of an artifact: the document across the screen, and beside it the issues it is linked
- * to. On a phone the document takes the whole screen, and the issues are in a sheet that a bar at
- * the bottom opens. Its back button goes where it was opened from: the library, the board, or the
- * issue whose detail opened it. What can be seen here has a page of its own, with the same in it and the
- * notes on it: VideoRoom, AudioRoom and DocRoom.
+ * The page of an artifact. What can be seen here has one of its own, with the notes on it: VideoRoom,
+ * AudioRoom and DocRoom. Here is what they share, and the page of one that loads, is gone or is only
+ * downloaded, with its issues beside it, or on a phone in a sheet that a bar at the bottom opens. Its back
+ * button goes where it was opened from: the library, the board, or the issue whose detail opened it.
  *
  * While it is open, its issues, their progress and its versions follow what others do. The
  * document stays as it was opened: a new version is announced, and opened by whoever wants it.
@@ -32,10 +31,7 @@ import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
 import { publishedLine, taskOfCard } from '@/utils/artifacts';
 import { closeAsking, goAsking } from '@/utils/unsent';
-import type { ArtifactCard, ArtifactOrigin, ArtifactView } from '@/types';
-
-/** What is read or looked at, and stays still. */
-const DOCUMENTS: ArtifactView[] = ['image', 'markdown', 'text', 'html'];
+import type { ArtifactCard, ArtifactOrigin } from '@/types';
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -72,9 +68,10 @@ export function ArtifactPage(): React.ReactElement | null {
 
   const isVideo = shown?.view === 'video';
   const isAudio = shown?.view === 'audio';
-  const isDocument = shown != null && DOCUMENTS.includes(shown.view);
+  /** It can be seen here, so it has a page of its own. */
+  const hasRoom = shown != null && shown.view !== 'download';
   // With room, the details are beside it, and not in a sheet.
-  const beside = useMediaQuery(WIDE_LAYOUT) && (isVideo || isDocument);
+  const beside = useMediaQuery(WIDE_LAYOUT) && hasRoom && !isAudio;
   // Deleted by someone, there is nothing for the sheet to show.
   const sheetOpen = sheetAsked && shown !== null && !beside;
 
@@ -110,7 +107,7 @@ export function ArtifactPage(): React.ReactElement | null {
 
   useFocusTrap(container, open && !sheetOpen);
   // A note is written under what it is about: both fit in what the keyboard leaves.
-  useVisibleArea(container, open && (isVideo || isAudio || isDocument));
+  useVisibleArea(container, open && hasRoom);
 
   // Escape goes back, unless something on top of the page — a sheet, a modal — is the one to close.
   useEffect(() => {
@@ -218,7 +215,7 @@ export function ArtifactPage(): React.ReactElement | null {
       {/* The key, their own: the dialog that deletes it, beside them, goes by the id. */}
       {isAudio && room ? <AudioRoom key={`audio-${shown.id}`} {...room} /> : isVideo && room ? (
         <VideoRoom key={`video-${shown.id}`} {...room} beside={beside} detailsOpen={sheetAsked} onDetails={setSheetAsked} />
-      ) : isDocument && room ? (
+      ) : hasRoom && room ? (
         <DocRoom key={`document-${shown.id}`} {...room} beside={beside} detailsOpen={sheetAsked} onDetails={setSheetAsked} />
       ) : (
         <>

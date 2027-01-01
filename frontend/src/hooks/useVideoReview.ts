@@ -7,14 +7,13 @@
  */
 
 import { useState } from 'react';
-import type { Placed } from '@/components/artifacts/stage';
 import { useSentNotes, type LeftNote } from '@/hooks/useSentNotes';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { dropNote, keepNote, saveNotes, useReviewNotes, useSendingNotes } from '@/stores/useReviewNotes';
 import { clock } from '@/utils/clock';
-import { placeName } from '@/utils/places';
+import { placeName, type Placed } from '@/utils/places';
 import { asSent, bySecond, type SentNotes, type VideoNote } from '@/utils/reviewNotes';
 import { isYours, mayAnswer } from '@/utils/waits';
 import type { ArtifactDetail, IssueWait } from '@/types';

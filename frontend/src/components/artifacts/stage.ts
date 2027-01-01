@@ -1,7 +1,7 @@
 /** What the page of an image or a document asks of what shows it, whatever it is. */
 
 import type { Ref } from 'react';
-import type { Place } from '@/utils/places';
+import type { Place, Placed } from '@/utils/places';
 import type { Arrow } from '@/utils/readDocument';
 
 export interface StageMark {
@@ -15,9 +15,6 @@ export interface StageMark {
   /** One of a version before is only looked for, until it is asked for: what it was about may have moved. */
   isDrawn: boolean;
 }
-
-/** A place, and its turn among the notes of a document, which go as they are read. Those of an image go as they are written. */
-export interface Placed { place: Place; second?: number }
 
 export interface Stage {
   /**
