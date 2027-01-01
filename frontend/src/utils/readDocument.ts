@@ -245,7 +245,12 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   const choose = () => {
     // Said at once. With none left it goes on being so: a press on a button of Prism takes them away.
     if (isChoosing) soon();
-    else if (chosenRange()) { isChoosing = true; look(); }
+    else if (chosenRange()) {
+      isChoosing = true;
+      // Whoever looks at others is not taken back to those of the note that is open.
+      kept = null;
+      look();
+    }
     follow();
   };
   const hold = (e: Event) => {

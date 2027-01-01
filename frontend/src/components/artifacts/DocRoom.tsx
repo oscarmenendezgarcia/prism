@@ -27,7 +27,7 @@ import type { LeftNote } from '@/hooks/useSentNotes';
 import { useVideoReview } from '@/hooks/useVideoReview';
 import { artifactDisplayName } from '@/utils/artifacts';
 import { placeState, type Placed } from '@/utils/places';
-import { bySecond, countNotes, type VideoNote } from '@/utils/reviewNotes';
+import { bySecond, countNotes, notesDeleted, type VideoNote } from '@/utils/reviewNotes';
 import type { ArtifactDetail } from '@/types';
 
 interface DocRoomProps {
@@ -80,12 +80,15 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
   const mayWrite = noting && review!.mayWrite && (beside || answerState.step === 'choose');
 
   // ── The notes, with their numbers and their places ──
-  const here = review ? [...review.sent, ...review.notes.filter((note) => note.id !== writing?.id), ...(writing ? [{ ...writing, artifactId: id, name, version: artifact.version }] : [])].sort(bySecond) : [];
+  const here = review ? [...review.sent, ...review.notes.map((note) => (note.id === writing?.id ? { ...note, text: writing.text } : note))].sort(bySecond) : [];
+  // With nothing written it is not sent: it has the number it would have, and the rest keep theirs.
+  const blank = writing && !here.some((note) => note.id === writing.id) ? { ...writing, artifactId: id, name, version: artifact.version } : null;
   const numbered: Numbered[] = [
     ...(review?.earlier ?? []).flatMap(({ notes }) => notes.map((note, i) => ({ ...note, n: i + 1, isEarlier: true }))),
     ...here.map((note, i) => ({ ...note, n: i + 1, isEarlier: false })),
+    ...(blank ? [{ ...blank, n: here.filter(({ second }) => second <= blank.second).length + 1, isEarlier: false }] : []),
   ];
-  const numberOf = (noteId: string) => here.findIndex((note) => note.id === noteId) + 1;
+  const numberOf = (noteId: string) => numbered.find((note) => note.id === noteId)?.n ?? 0;
   const stateOf = (noteId: string) => (noteId in found ? placeState(numbered.find((note) => note.id === noteId)?.place, found[noteId]) : null);
   const marks = noting ? numbered.flatMap(({ place, isEarlier, ...note }): StageMark[] => (place ? [{ id: note.id, n: note.n, text: note.text, place, isEarlier, isDrawn: !isEarlier || note.id === selected }] : [])) : [];
 
@@ -156,7 +159,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
       ref={noteButton}
       variant="tonal"
       // The same place with words chosen and without: it does not move under the finger.
-      className="pointer-coarse:touch-hit min-w-0 flex-shrink ml-auto"
+      className="pointer-coarse:touch-hit min-w-0 max-w-full flex-shrink ml-auto"
       // The words stay chosen until it is pressed.
       onMouseDown={(e) => e.preventDefault()}
       disabled={!isReady}
@@ -210,7 +213,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
   const line = () => {
     if (picked && mayWrite) return noteOn;
     const chosen = numbered.find((note) => note.id === selected);
-    const mine = chosen && review!.notes.find((note) => note.id === chosen.id);
+    const mine = chosen && review!.notes.find((note) => note.id === chosen.id && !review!.isSending(note));
     if (chosen) {
       return (
         <div data-testid="chosen-note" className="flex-1 min-w-0 my-1 flex items-start rounded-[12px] bg-surface-variant max-h-32 overflow-y-auto">
@@ -230,7 +233,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     if (review!.removed.length > 0) {
       return (
         <>
-          <p className="flex-1 min-w-0 flex items-center gap-1 text-[13px] text-text-secondary">Note deleted<Button autoFocus={!detailsOpen} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label="Note deleted. Undo" onClick={leaves(review!.undo)}>Undo</Button></p>
+          <p className="flex-1 min-w-0 flex items-center gap-1 text-[13px] text-text-secondary">{notesDeleted(review!.removed.length)}<Button autoFocus={!detailsOpen} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(review!.removed.length)}. Undo`} onClick={leaves(review!.undo)}>Undo</Button></p>
           {noteOn}
         </>
       );

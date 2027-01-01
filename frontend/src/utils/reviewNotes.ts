@@ -59,6 +59,9 @@ export const isAt = ({ second }: SentNote, now: number) => now >= Math.floor(sec
 /** «1 note», «2 notes». */
 export const countNotes = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
 
+/** What is said beside the way back. */
+export const notesDeleted = (n: number) => (n === 1 ? 'Note deleted' : `${countNotes(n)} deleted`);
+
 /** What is said before approving with notes that nobody has. */
 export const notesWouldBeLost = (n: number) => `Your ${countNotes(n)} ${n === 1 ? 'is' : 'are'} not sent, and approving deletes ${n === 1 ? 'it' : 'them'}.`;
 

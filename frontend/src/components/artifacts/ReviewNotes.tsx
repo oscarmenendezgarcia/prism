@@ -14,11 +14,11 @@ import { artifactDisplayName } from '@/utils/artifacts';
 import { clock } from '@/utils/clock';
 import { placeLabel, placeName } from '@/utils/places';
 import { copyText } from '@/utils/clipboard';
-import { bySecond, countNotes, isAt, notesText, type SentNote, type VideoNote } from '@/utils/reviewNotes';
+import { bySecond, countNotes, isAt, notesDeleted, notesText, type SentNote, type VideoNote } from '@/utils/reviewNotes';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 const ROW = 'flex items-start rounded-[12px] hover:bg-surface-variant transition-colors duration-base ease-default';
-const ICON = `grid place-items-center size-9 pointer-coarse:size-11 flex-shrink-0 rounded-full text-text-tertiary hover:text-text-primary hover:bg-surface-variant press ${FOCUS}`;
+const ICON = `grid place-items-center size-9 pointer-coarse:size-11 flex-shrink-0 rounded-full text-text-tertiary hover:text-text-primary hover:bg-border press ${FOCUS}`;
 
 interface NoteRowProps {
   note: SentNote & Partial<LeftNote>;
@@ -134,9 +134,9 @@ export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes
       )}
       {removed.length > 0 && (
         <p data-testid="notes-removed" className="flex items-center justify-between gap-2 text-[13px] text-text-secondary">
-          {removed.length === 1 ? 'Note deleted' : `${countNotes(removed.length)} deleted`}
+          {notesDeleted(removed.length)}
           {/* In the place of what was pressed, which went with the note. */}
-          <Button key={removed.length} autoFocus variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={removed.length === 1 ? 'Note deleted. Undo' : `${countNotes(removed.length)} deleted. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
+          <Button key={removed.length} autoFocus variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(removed.length)}. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
         </p>
       )}
       {field}

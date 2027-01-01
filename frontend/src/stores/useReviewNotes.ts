@@ -70,6 +70,9 @@ export async function answerReview(spaceId: string, taskId: string, answer: Wait
   dropNotes(taskId, notes);
 }
 
+/** What is being saved on each issue. The next waits for it: they arrive in the order of their numbers. */
+const saving = new Map<string, Promise<unknown>>();
+
 /**
  * Saves notes as comments on their issue, one for each. The one that fails stays, with those after it.
  * @param sent - What the issue has already, for their numbers.
@@ -77,12 +80,20 @@ export async function answerReview(spaceId: string, taskId: string, answer: Wait
 export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], sent: SentNotes[], onSaved: (note: VideoNote, comment: Comment) => void): Promise<void> {
   const ids = notes.map(({ id }) => id);
   useNotes.setState(({ sending }) => ({ sending: [...sending, ...ids] }));
-  try {
+  const before = saving.get(taskId);
+  const saved = (async () => {
+    if (before) await before;
     for (const [i, note] of notes.entries()) {
       onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note], [...sent, ...notes.slice(0, i).map(asSent)]), type: 'note' }));
       dropNotes(taskId, [note]);
     }
+  })();
+  const settled = saved.catch(() => {});
+  saving.set(taskId, settled);
+  try {
+    await saved;
   } finally {
+    if (saving.get(taskId) === settled) saving.delete(taskId);
     useNotes.setState(({ sending }) => ({ sending: sending.filter((id) => !ids.includes(id)) }));
   }
 }

@@ -201,9 +201,41 @@ describe('on a text', () => {
     write('Shorter');
     const numbers = () => listed().map((said) => /^Note (\d).*(How much|Shorter)/.exec(said!)!.slice(1).join(' '));
     expect(numbers()).toEqual(['1 How much', '2 Shorter']);
-    await act(async () => answers.forEach((answer) => answer()));
+    await act(async () => answers[0]());
+    expect(numbers()).toEqual(['1 How much', '2 Shorter']);
+    await act(async () => answers[1]());
     expect(numbers()).toEqual(['1 How much', '2 Shorter']);
     expect(vi.mocked(api.createComment).mock.calls.map(([, , { text }]) => text.split('\n')[1])).toEqual(['1. Line 7, in “Riders”, on “an extra fee”: How much?', '2. On the whole document: Shorter']);
+  });
+
+  it('two on their way are numbered as they go, and one waits for the other', async () => {
+    const answers: (() => void)[] = [];
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((done) => { answers.push(() => done({ ...comment(text), id: text, author: 'Ana' } as never)); }));
+    await openPlan(of({}, null));
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    for (const text of ['First', 'Second']) {
+      fireEvent.click(screen.getByTestId('add-note'));
+      write(text);
+    }
+    await settle();
+    expect(answers).toHaveLength(1);
+    await act(async () => answers[0]());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]());
+    expect(listed().map((said) => /(First|Second)/.exec(said!)![1])).toEqual(['First', 'Second']);
+  });
+
+  it('a blank one takes no number from the rest, which would be sent with another', async () => {
+    await openPlan();
+    await pick('an extra fee');
+    fireEvent.click(screen.getByTestId('note-on-words'));
+    write('How much?');
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    fireEvent.click(screen.getByTestId('add-note'));
+    expect(screen.getByTestId('note-place')).toHaveAccessibleName(/note 1:/);
+    expect(listed()[0]).toMatch(/^Note 1,/);
+    fireEvent.change(field(), { target: { value: 'S' } });
+    expect(listed()[0]).toMatch(/^Note 2,/);
   });
 
   it('a note that is changed keeps its number', async () => {
@@ -213,6 +245,7 @@ describe('on a text', () => {
       write(text);
     }
     press('Edit note 1');
+    expect(screen.getByTestId('note-place')).toHaveAccessibleName(/note 1:/);
     write('First, again');
     expect(listed().map((said) => said!.replace(/.*document/, ''))).toEqual(['First, again', 'Second']);
   });
@@ -269,6 +302,20 @@ describe('on a phone, with something already in its place', () => {
     expect(screen.getByTestId('note-place')).toHaveTextContent('“an extra fee”');
   });
 
+  it('one on its way is neither changed nor deleted', async () => {
+    let arrive = () => {};
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((done) => { arrive = () => done({ ...comment(text), id: text } as never); }));
+    await openPlan(of({}, null), 'phone');
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    await pick('Two weeks');
+    fireEvent.click(await noteOn('Two weeks'));
+    write('Three');
+    fireEvent.click(screen.getAllByTestId('place-mark')[0]);
+    const card = await screen.findByTestId('chosen-note');
+    expect(within(card).getAllByRole('button')).toHaveLength(1);
+    await act(async () => arrive());
+  });
+
   it('the keyboard goes to the note that is looked at, and then to what takes its place', async () => {
     await openPlan(of({}), 'phone');
     fireEvent.click(screen.getByTestId('add-note'));
@@ -288,6 +335,11 @@ describe('on a phone, with something already in its place', () => {
     expect(screen.queryByText(/^Note kept/)).toBeNull();
     fireEvent.click(undo);
     await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    fireEvent.click(screen.getByTestId('add-note'));
+    write('Another');
+    fireEvent.click(await screen.findByTestId('artifact-links-bar'));
+    for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getAllByRole('button', { name: /^Delete note/ })[0]);
+    expect(screen.getByTestId('doc-foot')).toHaveTextContent('2 notes deleted');
   });
 
   it('and while one is written, which is kept', async () => {
@@ -324,10 +376,11 @@ describe('on a new version', () => {
 });
 
 describe('on an image', () => {
+  let resize = () => {};
   const openImage = async (device?: 'phone') => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
-    vi.stubGlobal('ResizeObserver', class { constructor(private tell: () => void) {} observe() { this.tell(); } disconnect() {} unobserve() {} });
+    vi.stubGlobal('ResizeObserver', class { constructor(private tell: () => void) { resize = tell; } observe() { this.tell(); } disconnect() {} unobserve() {} });
     await open(of(IMAGE), device);
     const image = screen.getByRole('img', { name: 'home.png' });
     Object.defineProperties(image, { naturalWidth: { value: 500 }, naturalHeight: { value: 400 } });
@@ -394,6 +447,8 @@ describe('on an image', () => {
     const [image, mark] = [screen.getByRole('img', { name: 'home.png' }), screen.getByTestId('place-mark').parentElement!];
     expect(image).toHaveClass('duration-slow', 'ease-out');
     expect(mark).toHaveClass('duration-slow', 'ease-out');
+    act(() => resize());
+    expect(mark).not.toHaveClass('duration-slow');
     fireEvent.click(screen.getByTestId('add-note'));
     for (let i = 0; i < 12; i += 1) fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowRight', shiftKey: true });
     expect(image).not.toHaveClass('duration-slow');
@@ -485,6 +540,24 @@ describe('on an HTML page', () => {
     fireEvent.keyDown(field(), { key: 'Escape' });
     page.postMessage({ press: 'c1-0-0' });
     await waitFor(() => expect(screen.getByText('Nice').closest('button')).toHaveAttribute('aria-current', 'true'));
+    page.close();
+  });
+
+  it('cannot put a button under the pointer that saves one half written', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment('Notes on `prices.html`, version 1:\n1. On “Book now”: Nice')] }) as never);
+    await open(of(PAGE, null));
+    await screen.findByTestId('artifact-frame');
+    const page = answer();
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('add-note'));
+    fireEvent.change(field(), { target: { value: 'Half wri' } });
+    const box = { x: 1, y: 1, w: 50, h: 12 };
+    page.postMessage({ seen: { corner: { x: 0, y: 0 }, boxes: { 'c1-0-0': [box] }, picked: { turn: 3, place: { kind: 'words', quote: 'Book now', nth: 1 }, boxes: [box], hasRoom: true } } });
+    fireEvent.click(await screen.findByTestId('place-mark'));
+    expect(screen.queryByTestId('note-on-words')).toBeNull();
+    expect(field()).toHaveValue('Half wri');
+    expect(api.createComment).not.toHaveBeenCalled();
     page.close();
   });
 

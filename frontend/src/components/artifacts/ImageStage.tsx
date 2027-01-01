@@ -69,7 +69,11 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
 
   useLayoutEffect(() => {
     const el = box.current!;
-    const watch = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
+    const watch = new ResizeObserver(() => {
+      // It changes at once, and its marks with it.
+      setEases(false);
+      setSize({ width: el.clientWidth, height: el.clientHeight });
+    });
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
@@ -204,7 +208,9 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
     const isNear = at.x > now.x - NEAR && at.x < now.x + width + NEAR && at.y > now.y - NEAR && at.y < now.y + height + NEAR;
     // Anywhere, it leaves the one that is written.
     const isWritten = marks.some(({ id, text }) => id === writing && text.trim());
-    if (isNear || isWritten) onPoint({ place: spotAt(at) });
+    if (!isNear && !isWritten) return;
+    setEases(false);
+    onPoint({ place: spotAt(at) });
   };
 
   const isLarger = now.k > 1.001;
@@ -217,7 +223,7 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
       onPointerCancel={up}
       onClick={(e) => press(pointOf(e))}
       data-testid="image-stage"
-      className={`relative h-full overflow-clip touch-none select-none ${onPoint ? 'cursor-crosshair' : isLarger ? 'cursor-grab' : ''}`}
+      className={`relative h-full overflow-clip touch-none select-none ${isLarger ? 'cursor-grab' : ''}`}
     >
       {failed ? <LoadFailed onRetry={() => setFailed(false)} /> : (
         <img
@@ -229,7 +235,7 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
           onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setNatural(naturalWidth && naturalHeight ? { width: naturalWidth, height: naturalHeight } : size)}
           onError={() => setFailed(true)}
           style={{ '--w': `${natural.width * fit}px`, '--h': `${natural.height * fit}px`, '--move': `translate(${now.x}px, ${now.y}px) scale(${now.k})` } as CSSProperties} // lint-ok: where it is depends on who moves it
-          className={`absolute left-0 top-0 w-(--w) h-(--h) max-w-none object-contain origin-top-left transform-(--move) ${eases ? 'transition-transform duration-slow ease-out' : ''} ${fit > 0 ? '' : 'opacity-0'}`}
+          className={`absolute left-0 top-0 w-(--w) h-(--h) max-w-none object-contain origin-top-left transform-(--move) ${eases ? 'transition-transform duration-slow ease-out' : ''} ${onPoint ? 'cursor-crosshair' : ''} ${fit > 0 ? '' : 'opacity-0'}`}
         />
       )}
       {fit > 0 && marks.map(({ id, n, place, text, isEarlier, isDrawn }) => {

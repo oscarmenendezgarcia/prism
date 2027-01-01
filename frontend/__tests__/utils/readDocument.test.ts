@@ -153,6 +153,25 @@ describe('the words of a note', () => {
   });
 });
 
+it('does not go back to the words of the note that is open once others are chosen, when there is less room', async () => {
+  let resized = () => {};
+  vi.stubGlobal('ResizeObserver', class { constructor(tell: () => void) { resized = tell; } observe() {} disconnect() {} unobserve() {} });
+  await read('<p>One two</p>');
+  vi.unstubAllGlobals();
+  const scrolled = vi.spyOn(Element.prototype, 'scrollBy');
+  reader.keep({ kind: 'words', quote: 'One', nth: 1, section: null, line: null });
+  scrolled.mockClear();
+  resized();
+  expect(scrolled).toHaveBeenCalled();
+  await pick('two');
+  scrolled.mockClear();
+  resized();
+  document.getSelection()!.removeAllRanges();
+  await settle();
+  resized();
+  expect(scrolled).not.toHaveBeenCalled();
+});
+
 describe('with the arrows', () => {
   it('goes at once: what a key does is not waited for', async () => {
     await read('<p>One two three</p>');

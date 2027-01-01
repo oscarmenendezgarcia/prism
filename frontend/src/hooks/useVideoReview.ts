@@ -71,8 +71,9 @@ export interface VideoReview {
 
 const whereOf = ({ second, place }: Pick<VideoNote, 'second' | 'place'>) => (place ? placeName(place) : clock(second));
 
-/** Between those sent, which are under zero, and the rest. */
+/** Between those sent, which are under zero, and the rest; and a step so small that any number of them fit. */
 const ON_ITS_WAY = -0.5;
+const NEXT_ON_ITS_WAY = 1e-6;
 
 /** Over http a browser has no crypto.randomUUID. */
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
@@ -155,7 +156,7 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
     notes: all
       .filter((note) => note.artifactId === artifactId)
       // On a place, one on its way is already after those sent, where it will be.
-      .map((note) => (note.place && isSending(note) ? { ...note, second: ON_ITS_WAY } : note))
+      .map((note) => (note.place && isSending(note) ? { ...note, second: ON_ITS_WAY + sending.indexOf(note.id) * NEXT_ON_ITS_WAY } : note))
       .sort(bySecond),
     isSending,
     stuck: wait ? [] : all.filter((note) => note.id !== writing?.id && !isSending(note)).sort(bySecond),

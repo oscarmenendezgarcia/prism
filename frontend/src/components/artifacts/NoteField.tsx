@@ -84,7 +84,7 @@ export function NoteField({ second, placed, text, savedOn, eases, onWrite, onDon
       }}
       data-escape-local
       // Its line is of the words; each of its buttons has its own.
-      className={`flex flex-wrap items-end gap-x-1 w-full rounded-[14px] bg-surface forced-colors:outline shadow-[inset_0_0_0_1px_var(--color-border)] has-[textarea:focus]:shadow-[inset_0_0_0_2px_var(--color-primary)] pl-3 pr-1 py-1 ${comesIn ? 'animate-fade-in-up' : ''}`}
+      className={`flex flex-wrap items-end gap-x-1 w-full rounded-[14px] bg-surface forced-colors:outline forced-colors:has-[textarea:focus]:outline-2 shadow-[inset_0_0_0_1px_var(--color-border)] has-[textarea:focus]:shadow-[inset_0_0_0_2px_var(--color-primary)] pl-3 pr-1 py-1 ${comesIn ? 'animate-fade-in-up' : ''}`}
     >
       {placed && <WhereItIs {...placed} />}
       <label className="pointer-coarse:touch-hit flex-1 min-w-0 flex items-start gap-2.5 cursor-text">

@@ -92,11 +92,13 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
   const marks = all.slice(-MOST_MARKS);
 
   // What it tells arrives whenever it likes: it is for who listens now.
-  // A page says by itself that a note was pressed, and leaving the one that is written may save it: not then.
-  const ignoresPress = artifact.view === 'html' && writing !== null;
-  const now = useRef({ onMove, onSelect, ignoresPress });
-  now.current = { onMove, onSelect, ignoresPress };
-  const [told] = useState<Told>(() => ({ onSeen: setSeen, onPress: (id) => { if (!now.current.ignoresPress) now.current.onSelect(id); }, onStep: (found) => now.current.onMove(placedAt(found)) }));
+  // A page may say by itself that a note was pressed, or put what Prism draws on it under the pointer. Leaving
+  // a note may save it: while one is half written, nothing on the page does.
+  const isHeld = artifact.view === 'html' && marks.some(({ id, text: said }) => id === writing && said.trim() !== '');
+  const select = (id: string) => { if (!isHeld && id !== writing) onSelect(id); };
+  const now = useRef({ onMove, select });
+  now.current = { onMove, select };
+  const [told] = useState<Told>(() => ({ onSeen: setSeen, onPress: (id) => now.current.select(id), onStep: (found) => now.current.onMove(placedAt(found)) }));
 
   // As text: it is told only of what changes, and not each time that this is drawn.
   const asked = JSON.stringify(marks.flatMap(({ id, place, isDrawn }): Mark[] => (place.kind === 'words' ? [{ id, quote: place.quote, nth: place.nth, isDrawn }] : [])));
@@ -150,7 +152,7 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
           tabIndex={-1}
           aria-hidden="true"
           title={said}
-          onClick={() => { if (id !== writing) onSelect(id); }}
+          onClick={() => select(id)}
           data-testid="place-mark"
           style={at(numbers[i])}
           className={`absolute left-(--x) top-(--y) -translate-1/2 rounded-full bg-background after:absolute after:-inset-[4.5px] press ${isOn(id) ? 'z-[2]' : 'z-[1]'}`}
@@ -158,7 +160,7 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
           <NoteNumber n={n} isEarlier={isEarlier} isSmall />
         </button>
       ))}
-      {picked && end && onNote && hasMouse && (
+      {picked && end && onNote && hasMouse && !isHeld && (
         <span style={at({ x: Math.max(end.x + end.w, 88), y: picked.hasRoom ? end.y + end.h + 6 : end.y - 38 })} className="absolute z-[3] left-(--x) top-(--y) -translate-x-full">
           {/* The words stay chosen until it is pressed. */}
           <Button size="sm" className={`shadow-md animate-pop-in ${picked.hasRoom ? 'origin-top-right' : 'origin-bottom-right'}`} onMouseDown={(e) => e.preventDefault()} onClick={onNote} data-testid="note-on-words">
