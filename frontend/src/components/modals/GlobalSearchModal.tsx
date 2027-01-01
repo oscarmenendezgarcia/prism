@@ -487,40 +487,40 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
       )}
 
       {/* Results list */}
-      {showList && <ul
-        ref={listRef}
-        id={listboxId}
-        role="listbox"
-        aria-label="Search results"
-        className="overflow-y-auto max-h-[360px]"
-      >
-        {canAsk && (
-          <AskItem id={`${listboxId}-item-0`} phrase={phrase} spaceName={openSpace?.name} selected={selectedIndex === 0} onSelect={() => askPrism()} />
+      {showList && <div className="overflow-y-auto max-h-[360px]">
+        <ul
+          ref={listRef}
+          id={listboxId}
+          role="listbox"
+          aria-label="Search results"
+        >
+          {canAsk && (
+            <AskItem id={`${listboxId}-item-0`} phrase={phrase} spaceName={openSpace?.name} selected={selectedIndex === 0} onSelect={() => askPrism()} />
+          )}
+
+          {found.map((result, i) => ('artifact' in result ? (
+            <ArtifactItem
+              key={result.artifact.id}
+              id={`${listboxId}-item-${firstResult + i}`}
+              result={result}
+              words={words}
+              selected={firstResult + i === selectedIndex}
+              onSelect={() => activateResult(result)}
+            />
+          ) : (
+            <ResultItem
+              key={result.task.id}
+              id={`${listboxId}-item-${firstResult + i}`}
+              result={result}
+              selected={firstResult + i === selectedIndex}
+              onSelect={() => activateResult(result)}
+            />
+          )))}
+        </ul>
+        {found.length < ofKind.length && showResults && (
+          <p className="px-4 py-3 border-t border-border/50 text-xs text-text-secondary">The first {MOST_SHOWN}. Add a word to find the others.</p>
         )}
-
-        {found.map((result, i) => ('artifact' in result ? (
-          <ArtifactItem
-            key={result.artifact.id}
-            id={`${listboxId}-item-${firstResult + i}`}
-            result={result}
-            words={words}
-            selected={firstResult + i === selectedIndex}
-            onSelect={() => activateResult(result)}
-          />
-        ) : (
-          <ResultItem
-            key={result.task.id}
-            id={`${listboxId}-item-${firstResult + i}`}
-            result={result}
-            selected={firstResult + i === selectedIndex}
-            onSelect={() => activateResult(result)}
-          />
-        )))}
-      </ul>}
-
-      {found.length < ofKind.length && showResults && (
-        <p className="px-4 py-2 border-t border-border text-xs text-text-secondary">The first {MOST_SHOWN}. Add a word to find the others.</p>
-      )}
+      </div>}
 
       {showNoMatch && (
         <p className="px-4 py-8 text-center text-sm text-text-secondary">
@@ -541,9 +541,9 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
         </p>
       )}
 
-      {/* Footer hint */}
+      {/* Footer hint, where there is room for it and the list */}
       {(showResults || canAsk) && (
-        <div className="pointer-coarse:hidden flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-tertiary">
+        <div className="pointer-coarse:hidden not-tall:hidden flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-text-tertiary">
           <span><kbd className="font-mono">↑↓</kbd> navigate</span>
           <span><kbd className="font-mono">↵</kbd> {canAsk && selectedIndex === 0 ? 'ask' : 'open'}</span>
           {canAsk && <span><kbd className="font-mono">{IS_MAC ? '⌘↵' : 'Ctrl ↵'}</kbd> ask Prism</span>}
