@@ -158,10 +158,13 @@ describe('a video in its page', () => {
     const slider = () => screen.getByRole('slider', { name: 'Volume' });
     /** As the mouse and the arrows do: through these, to the last. */
     const drag = (...through: number[]) => {
-      for (const to of through) fireEvent.change(slider(), { target: { value: String(to) } });
+      for (const to of through) {
+        fireEvent.change(slider(), { target: { value: String(to) } });
+        act(() => { vi.advanceTimersByTime(200); });
+      }
     };
     /** Long enough to be the one chosen. */
-    const leave = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    const leave = () => act(async () => { await vi.advanceTimersByTimeAsync(500); });
     beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
     const says = () => [slider().getAttribute('aria-valuetext'), screen.getByRole('button', { name: /mute$/i }).getAttribute('aria-label')];
 
@@ -221,7 +224,26 @@ describe('a video in its page', () => {
 
     it.each(['5', '-1', '0', 'null', '"loud"', 'loud'])('is whole when what was kept is %s', async (kept) => {
       localStorage.setItem('prism-volume', kept);
-      expect((await start()).volume).toBe(1);
+      const video = await show();
+      expect(says()).toEqual(['100%', 'Mute']);
+      fireEvent.loadStart(video);
+      expect(video.volume).toBe(1);
+    });
+
+    it('stays in sight while it is held, still, to listen', async () => {
+      await start(LOOSE, { screenIs: WIDE });
+      press('Play');
+      // jsdom does not know :active.
+      const query = Element.prototype.querySelector;
+      let held = true;
+      vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (this: Element, selector: string) {
+        return held && selector.includes('[name=volume]:active') ? query.call(this, '[name=volume]') : query.call(this, selector);
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      held = false;
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(slider()).toHaveClass('pointer-events-none');
     });
 
     it('is not moved by a finger while it is out of sight', async () => {

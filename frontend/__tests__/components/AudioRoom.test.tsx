@@ -78,8 +78,12 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('heard', () => {
-  it('has the volume of a video', async () => {
+  it('has the volume of a video, and starts as loud as the last', async () => {
+    localStorage.setItem('prism-volume', '0.7');
     await open();
+    localStorage.clear();
+    fireEvent.loadStart(audio);
+    expect(audio.volume).toBe(0.7);
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.4' } });
     expect(audio.volume).toBe(0.4);
   });

@@ -40,14 +40,15 @@ interface SoundProps {
 }
 
 /**
- * Only with a mouse: a phone and a tablet have buttons for it, and on an iPhone a page cannot change it.
+ * Not on a touch screen: a phone and a tablet have buttons for it, and on an iPhone a page cannot change it.
  * It takes what its row leaves, and goes when that is too little to hit.
  */
 function Volume({ player: { volume, setVolume }, idle }: SoundProps) {
   return (
-    <div className="hidden pointer-fine:block @container w-22 min-w-0 pl-2">
+    <div className="pointer-coarse:hidden @container w-22 min-w-0 pl-2">
       <input
         type="range"
+        name="volume"
         min={0}
         max={1}
         step={0.05}
@@ -56,7 +57,7 @@ function Volume({ player: { volume, setVolume }, idle }: SoundProps) {
         aria-label="Volume"
         aria-valuetext={`${Math.round(volume * 100)}%`}
         style={{ '--played': volume } as CSSProperties} // lint-ok: how full it is depends on the volume
-        className={`hidden @min-[48px]:block seek-bar [--thumb:13px] w-full h-control rounded-full cursor-pointer forced-color-adjust-none forced-colors:text-[CanvasText] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${idle ? 'pointer-events-none' : ''}`}
+        className={`hidden @min-[48px]:block seek-bar [--thumb:13px] w-full h-control rounded-full cursor-pointer forced-color-adjust-none forced-colors:text-[CanvasText] forced-colors:bg-[Canvas] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${idle ? 'pointer-events-none' : ''}`}
       />
     </div>
   );

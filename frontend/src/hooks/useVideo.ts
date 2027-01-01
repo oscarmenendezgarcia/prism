@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 
 interface VideoState {
@@ -22,13 +23,13 @@ interface VideoState {
 }
 
 const EVENTS = [
-  'onLoadStart', 'onLoadedMetadata', 'onDurationChange', 'onTimeUpdate', 'onSeeked', 'onVolumeChange', 'onPlay', 'onPlaying', 'onWaiting', 'onPause', 'onEnded',
+  'onLoadedMetadata', 'onDurationChange', 'onTimeUpdate', 'onSeeked', 'onVolumeChange', 'onPlay', 'onPlaying', 'onWaiting', 'onPause', 'onEnded',
 ] as const;
 
 const START: Omit<VideoState, 'volume'> = { width: 0, height: 0, duration: null, second: 0, playing: false, stalled: false };
 
 /** Still for this long, a volume is the one chosen, and not one on the way to another. */
-const SETTLED_MS = 1000;
+const SETTLED_MS = 500;
 
 /** What it was last left at, here or on another one: never 0, which is to mute it. */
 function useKeptVolume(): [number, (volume: number) => void] {
@@ -53,7 +54,7 @@ function stateOf(video: HTMLVideoElement): VideoState {
 export interface VideoPlayer extends VideoState {
   video: RefObject<HTMLVideoElement | null>;
   /** For the <video>. */
-  events: Record<(typeof EVENTS)[number], () => void>;
+  events: Record<(typeof EVENTS)[number] | 'onLoadStart', () => void>;
   toggle: () => void;
   /** For when it cannot go on: it is known at once, and not from an event of a <video> that is about to go. */
   stop: () => void;
@@ -67,12 +68,8 @@ export function useVideo(): VideoPlayer {
   const [keptVolume, keepVolume] = useKeptVolume();
   const [state, setState] = useState<VideoState>({ ...START, volume: keptVolume });
   const { volume } = state;
-
-  useEffect(() => {
-    if (volume === 0) return undefined;
-    const settled = window.setTimeout(() => keepVolume(volume), SETTLED_MS);
-    return () => window.clearTimeout(settled);
-  }, [volume, keepVolume]);
+  const settled = useDebounce(volume, SETTLED_MS);
+  useEffect(() => { if (settled > 0) keepVolume(settled); }, [settled, keepVolume]);
 
   const read = () => {
     if (!video.current) return;
@@ -118,6 +115,7 @@ export function useVideo(): VideoPlayer {
       // At 0 it is muted, and its volume is the one to come back to.
       el.muted = to === 0;
       el.volume = to || keptVolume;
+      // At once: the event comes later, and until then the slider would go back.
       read();
     },
   };
