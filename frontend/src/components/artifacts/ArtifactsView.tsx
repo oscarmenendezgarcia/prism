@@ -80,6 +80,7 @@ export function ArtifactsView() {
   const spaceId = useAppStore((s) => s.activeSpaceId);
   const pageOpen = useAppStore((s) => s.artifactPage !== null);
   const openArtifact = useAppStore((s) => s.openArtifact);
+  const searchEverySpace = useAppStore((s) => s.searchEverySpace);
   const canEdit = useCanEdit();
   const spaceName = useAppStore((s) => s.spaces.find((space) => space.id === s.activeSpaceId)?.name);
   const [query, setQuery] = useState('');
@@ -241,14 +242,14 @@ export function ArtifactsView() {
             <p className="text-sm text-text-secondary max-w-[40ch] text-pretty wrap-anywhere">
               {found.length > 0 ? `No ${filter.label.toLowerCase()} with` : `Nothing in ${spaceName} has`} “{lookedFor.trim()}”.
             </p>
-            {/* The button goes away with the press, and the keyboard goes to what it has changed. */}
             <Button
               variant="secondary"
               size="sm"
               className="max-sm:touch-hit pointer-coarse:touch-hit"
-              onClick={found.length > 0 ? () => { setChosen('all'); allKinds.current?.focus(); } : clear}
+              // The first goes away with the press, and the keyboard goes to what it has changed.
+              onClick={found.length > 0 ? () => { setChosen('all'); allKinds.current?.focus(); } : () => searchEverySpace(query.trim())}
             >
-              {found.length > 0 ? `Show ${found.length} of other kinds` : 'Clear search'}
+              {found.length > 0 ? `Show ${found.length} of other kinds` : 'Search every space'}
             </Button>
           </div>
         ) : (

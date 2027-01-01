@@ -19,7 +19,7 @@ import { waitLine } from '../../src/utils/waits';
 import type { Comment, HistoryEntry, IssueWait, SearchResult, Task, Worker } from '../../src/types';
 import { MARKDOWN_COMMENT, SYMBOLS } from '../helpers/markdownComment';
 
-vi.mock('../../src/api/client', () => ({ getTaskHistory: vi.fn(), searchTasks: vi.fn(), getCommandBar: vi.fn() }));
+vi.mock('../../src/api/client', () => ({ getTaskHistory: vi.fn(), searchTasks: vi.fn(), searchArtifacts: vi.fn().mockResolvedValue({ results: [] }), getCommandBar: vi.fn() }));
 
 const now = new Date().toISOString();
 const IRIS = { id: 'iris', name: 'Iris' };

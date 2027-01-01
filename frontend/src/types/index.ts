@@ -748,6 +748,13 @@ export interface SearchResponse {
   results: SearchResult[];
 }
 
+/** A document found in any space: what the line of a result says of it. */
+export interface ArtifactFound {
+  artifact:  Pick<ArtifactListItem, 'id' | 'name' | 'createdBy' | 'createdAt' | 'producer'>;
+  spaceId:   string;
+  spaceName: string;
+}
+
 // -------------------------------------------------------------------------
 // Working directory check
 // -------------------------------------------------------------------------

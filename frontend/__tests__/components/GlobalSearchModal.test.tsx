@@ -17,11 +17,12 @@ import { useAppStore } from '../../src/stores/useAppStore';
 // Mock useGlobalSearch so we control results without real fetch calls.
 vi.mock('../../src/hooks/useGlobalSearch', () => ({
   useGlobalSearch: vi.fn(),
+  MOST_SHOWN: 20,
 }));
 
 import { useGlobalSearch } from '../../src/hooks/useGlobalSearch';
 import type { GlobalSearchState } from '../../src/hooks/useGlobalSearch';
-import type { SearchResult } from '../../src/types';
+import type { ArtifactFound, SearchResult } from '../../src/types';
 
 const mockUseGlobalSearch = vi.mocked(useGlobalSearch as () => GlobalSearchState);
 
@@ -59,9 +60,11 @@ function idleState(overrides: Partial<GlobalSearchState> = {}): GlobalSearchStat
     query:    '',
     setQuery: vi.fn(),
     results:  [],
+    artifacts: [],
     status:   'idle',
     error:    null,
     settled:  true,
+    searched: overrides.query ?? '',
     ...overrides,
   };
 }
@@ -76,6 +79,9 @@ beforeEach(() => {
     tasks: { todo: [], 'in-progress': [], done: [] },
     detailTask: null,
     isGlobalSearchOpen: false,
+    globalSearchStart: '',
+    view: 'board',
+    artifactPage: null,
   });
   mockUseGlobalSearch.mockReturnValue(idleState());
 });
@@ -254,5 +260,103 @@ describe('GlobalSearchModal — footer hint', () => {
     render(<GlobalSearchModal open={true} onClose={onClose} />);
     expect(document.body.textContent).toContain('navigate');
     expect(document.body.textContent).toContain('open');
+  });
+});
+
+describe('GlobalSearchModal — documents', () => {
+  const PRODUCER = { id: 'task-1', key: 'PHO-7', title: 'Elegir la música', category: 'done' as const, statusId: 'done' };
+  const found = (id: string, name: string, producer: typeof PRODUCER | null = null): ArtifactFound => ({
+    artifact: { id, name, createdBy: 'Iris', createdAt: new Date().toISOString(), producer }, spaceId: 'space-pho', spaceName: 'Photo studio',
+  });
+  const SONG = found('a1', 'canción.mp3', PRODUCER);
+  const PLAN = found('a2', 'plan.md');
+  const shows = (state: Partial<GlobalSearchState>) => {
+    mockUseGlobalSearch.mockReturnValue(idleState({ query: 'musica', ...state }));
+    return render(<GlobalSearchModal open onClose={onClose} />);
+  };
+  const options = () => screen.queryAllByRole('option').map((option) => option.textContent);
+  const kind = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('with no documents, is as it was', () => {
+    shows({ results: [makeResult('t1', 'Musica', 'Alpha')] });
+    expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument();
+  });
+
+  it('shows one kind at a time, with how many there are of each, and goes on from the field', () => {
+    shows({ results: [makeResult('t1', 'Musica', 'Alpha')], artifacts: [SONG, PLAN] });
+    expect(kind(/Issues 1/)).toHaveAttribute('aria-pressed', 'true');
+    expect(options()).toHaveLength(1);
+    fireEvent.click(kind(/Artifacts 2/));
+    expect(kind(/Artifacts 2/)).toHaveAttribute('aria-pressed', 'true');
+    expect(options()).toHaveLength(2);
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
+  it('says what each is, the issue that made it, who added it and its space, and marks why it is there', () => {
+    shows({ artifacts: [SONG, PLAN] });
+    expect(options()).toEqual([
+      expect.stringMatching(/canción\.mp3PHO-7 Elegir la música · Iris, .+Photo studio$/),
+      expect.stringMatching(/plan\.mdMarkdown · Iris, .+Photo studio$/),
+    ]);
+    expect([...document.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['música']);
+  });
+
+  it('starts with the kind being looked at, unless there is none of it', () => {
+    useAppStore.setState({ view: 'artifacts' });
+    const { unmount } = shows({ results: [makeResult('t1', 'Musica', 'Alpha')], artifacts: [PLAN] });
+    expect(kind(/Artifacts/)).toHaveAttribute('aria-pressed', 'true');
+    unmount();
+    shows({ results: [makeResult('t1', 'Musica', 'Alpha')] });
+    expect(options()).toEqual([expect.stringContaining('Musica')]);
+  });
+
+  it('once issues are chosen and there are none, says that it is issues there are none of', () => {
+    shows({ artifacts: [PLAN] });
+    fireEvent.click(kind(/Issues 0/));
+    expect(options()).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent('No issues match “musica”');
+  });
+
+  it('opens the page of the document, over the library of its space', async () => {
+    const loadBoard = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ ...useAppStore.getInitialState(), loadBoard });
+    shows({ artifacts: [SONG, PLAN] });
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+    await act(async () => { fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' }); });
+    expect(onClose).toHaveBeenCalled();
+    const { activeSpaceId, view, artifactPage } = useAppStore.getState();
+    expect({ activeSpaceId, view, artifactPage }).toEqual({ activeSpaceId: 'space-pho', view: 'artifacts', artifactPage: { id: 'a2', origin: { kind: 'artifacts' } } });
+    expect(loadBoard).toHaveBeenCalled();
+  });
+
+  it('says it when it shows only the first', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => found(`a${i}`, `${i}.md`));
+    const { unmount } = shows({ artifacts: many(20) });
+    expect(kind(/Artifacts 20$/)).toBeInTheDocument();
+    expect(screen.queryByText(/The first 20/)).not.toBeInTheDocument();
+    unmount();
+    shows({ artifacts: many(21) });
+    expect(kind(/Artifacts 20\+$/)).toBeInTheDocument();
+    expect(options()).toHaveLength(20);
+    expect(screen.getByText('The first 20. Add a word to find the others.')).toBeInTheDocument();
+  });
+
+  it('says there is nothing only of what it has looked for', () => {
+    const { unmount } = shows({ searched: '', settled: false });
+    expect(screen.queryByText(/No matches/)).not.toBeInTheDocument();
+    unmount();
+    shows({ query: 'musicas', searched: 'musica', settled: false, status: 'loading' });
+    expect(screen.getByRole('status')).toHaveTextContent('No matches for “musica”');
+  });
+
+  it('opens with what was looked for in one space, and empties when it closes', () => {
+    const setQuery = vi.fn();
+    act(() => useAppStore.getState().searchEverySpace('musica'));
+    const { rerender } = shows({ setQuery });
+    expect(setQuery.mock.calls).toEqual([['musica']]);
+    rerender(<GlobalSearchModal open={false} onClose={onClose} />);
+    expect(setQuery).toHaveBeenLastCalledWith('');
+    act(() => useAppStore.getState().openGlobalSearch());
+    expect(useAppStore.getState().globalSearchStart).toBe('');
   });
 });

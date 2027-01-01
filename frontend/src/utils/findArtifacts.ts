@@ -1,6 +1,7 @@
 /**
  * Finding an artifact in the list of its space by the words of its name, of the issue that made it
- * or of who added it. Neither accents nor capitals count.
+ * or of who added it. Neither accents nor capitals count. ⌘K finds them in every space by the same
+ * rule, in src/utils/findArtifacts.js: the tests of this one are for both.
  */
 
 import type { ArtifactListItem } from '@/types';

@@ -1,5 +1,5 @@
 /**
- * useGlobalSearch — cross-space task search hook.
+ * useGlobalSearch — cross-space search hook, of issues and documents.
  *
  * Owns query state, applies 250 ms debounce, aborts stale in-flight requests
  * via AbortController, and exposes typed results + status.
@@ -10,8 +10,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useDebounce } from '@/hooks/useDebounce';
-import { searchTasks } from '@/api/client';
-import type { SearchResult } from '@/types';
+import { searchArtifacts, searchTasks } from '@/api/client';
+import type { ArtifactFound, SearchResult } from '@/types';
 
 export type SearchStatus = 'idle' | 'loading' | 'error';
 
@@ -20,17 +20,24 @@ export interface GlobalSearchState {
   query:    string;
   /** Update the search query. */
   setQuery: (q: string) => void;
-  /** Ranked results from the latest completed request. */
+  /** Ranked issues from the latest completed search: one over MOST_SHOWN when there are more. */
   results:  SearchResult[];
+  /** The documents of that same search, as many at most. */
+  artifacts: ArtifactFound[];
   /** Current request lifecycle status. */
   status:   SearchStatus;
   /** Non-null when status === 'error'. */
   error:    Error | null;
-  /** The results, or the error, are of the current query: nothing is on its way. */
+  /** The query the results, or the error, are of. Empty: none yet. */
+  searched: string;
+  /** They are of the current query: nothing is on its way. */
   settled:  boolean;
 }
 
 const DEBOUNCE_MS = 250;
+
+/** How many of each kind are shown. One more is asked for, to know whether there are. */
+export const MOST_SHOWN = 20;
 
 /**
  * Global search hook with debouncing and in-flight cancellation.
@@ -40,9 +47,9 @@ const DEBOUNCE_MS = 250;
 export function useGlobalSearch(): GlobalSearchState {
   const [query,   setQuery]   = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [artifacts, setArtifacts] = useState<ArtifactFound[]>([]);
   const [status,  setStatus]  = useState<SearchStatus>('idle');
   const [error,   setError]   = useState<Error | null>(null);
-  /** The query the results are of. */
   const [searched, setSearched] = useState('');
 
   const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
@@ -58,6 +65,7 @@ export function useGlobalSearch(): GlobalSearchState {
       abortRef.current?.abort();
       abortRef.current = null;
       setResults([]);
+      setArtifacts([]);
       setSearched('');
       setStatus('idle');
       setError(null);
@@ -72,9 +80,14 @@ export function useGlobalSearch(): GlobalSearchState {
     setStatus('loading');
     setError(null);
 
-    searchTasks(trimmed, 20, controller.signal)
-      .then((res) => {
-        setResults(res.results);
+    // Both at once on the screen: what is under a finger or the arrows does not move a moment later.
+    Promise.all([
+      searchTasks(trimmed, MOST_SHOWN + 1, controller.signal),
+      searchArtifacts(trimmed, MOST_SHOWN + 1, controller.signal),
+    ])
+      .then(([issues, documents]) => {
+        setResults(issues.results);
+        setArtifacts(documents.results);
         setSearched(trimmed);
         setStatus('idle');
       })
@@ -85,6 +98,7 @@ export function useGlobalSearch(): GlobalSearchState {
         console.error('[useGlobalSearch] fetch error:', wrapped.message);
         // The ones on screen were of another query.
         setResults([]);
+        setArtifacts([]);
         setError(wrapped);
         setSearched(trimmed);
         setStatus('error');
@@ -102,5 +116,5 @@ export function useGlobalSearch(): GlobalSearchState {
     };
   }, []);
 
-  return { query, setQuery, results, status, error, settled: searched === query.trim() };
+  return { query, setQuery, results, artifacts, status, error, searched, settled: searched === query.trim() };
 }

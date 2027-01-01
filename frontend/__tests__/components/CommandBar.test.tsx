@@ -14,7 +14,7 @@ import type { BarAction, BarAnswer, BarIssue, SearchResult, Space, User } from '
 vi.mock('../../src/api/client', async (original) => ({
   ApiError: (await original<typeof import('../../src/api/client')>()).ApiError,
   getCommandBar: vi.fn(), interpretPhrase: vi.fn(), acceptSuggestion: vi.fn(), rejectSuggestion: vi.fn(),
-  searchTasks: vi.fn(), getUsers: vi.fn().mockResolvedValue([]), getSpaces: vi.fn(),
+  searchTasks: vi.fn(), searchArtifacts: vi.fn().mockResolvedValue({ results: [] }), getUsers: vi.fn().mockResolvedValue([]), getSpaces: vi.fn(),
   getBoard: vi.fn().mockResolvedValue(null), getTaskForPanel: vi.fn().mockResolvedValue(null),
   getWorkerHarnesses: vi.fn().mockResolvedValue({ harnesses: [{ id: 'codex', label: 'Codex' }], executor: false }),
 }));
@@ -78,7 +78,7 @@ describe('asking', () => {
     vi.mocked(api.getCommandBar).mockResolvedValue({ model: false });
     const view = await type('move web-1 to done');
     expect(askOption()).toBeNull();
-    expect(field()).toHaveAttribute('placeholder', 'Search issues…');
+    expect(field()).toHaveAttribute('placeholder', 'Search issues and artifacts…');
     view.unmount();
     vi.mocked(api.getCommandBar).mockResolvedValue({ model: true });
     as('viewer');

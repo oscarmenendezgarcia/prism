@@ -1,13 +1,19 @@
-/** Finding an artifact by its words, and where they are in a text. */
+/** Finding an artifact by its words, in the library and in the search of the server, and where they are in a text. */
 
 import { describe, it, expect } from 'vitest';
 import { findArtifacts, splitAtWords, wordsOf } from '../../src/utils/findArtifacts';
+import * as server from '../../../src/utils/findArtifacts.js';
 import { PLAN, REPORT, WIREFRAME } from '../helpers/artifacts';
 
 const ALL = [PLAN, REPORT, WIREFRAME];
-const find = (query: string, among = ALL) => findArtifacts(among, wordsOf(query)).map((a) => a.id);
 
-describe('findArtifacts', () => {
+// One rule in two places: ⌘K must find what the library finds.
+describe.each([
+  ['the library', { findArtifacts, wordsOf }],
+  ['the server', server as unknown as { findArtifacts: typeof findArtifacts; wordsOf: typeof wordsOf }],
+])('findArtifacts of %s', (_, rule) => {
+  const find = (query: string, among = ALL) => rule.findArtifacts(among, rule.wordsOf(query)).map((a) => a.id);
+
   it('looks in the name, in the issue that made it and in who added it', () => {
     expect(find('wireframe')).toEqual([WIREFRAME.id]);
     expect(find('ART-1')).toEqual([REPORT.id]);
