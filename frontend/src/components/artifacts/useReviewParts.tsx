@@ -46,6 +46,16 @@ interface ReviewPartsProps {
   strip?: (notes: MarkedNote[], onNote: (note: SentNote) => void) => ReactNode;
 }
 
+/**
+ * For the page: what it would lose.
+ * @param hidesDraft - An answer half written is not on screen, and its form cannot say it.
+ */
+export function useUnsentMark(review: VideoReview | null, hidesDraft: boolean) {
+  const notesAreKept = useNotesAreKept();
+  const isUnsent = hidesDraft || Boolean(review?.all.some((note) => !review.isSending(note)));
+  return hidesDraft || !notesAreKept ? unsent(isUnsent) : unsentButKept(isUnsent);
+}
+
 export function useReviewParts({ spaceId, artifact, player, review, place, plays, idle, page, onDetails, onOpenVideo, onAnswered, strip }: ReviewPartsProps) {
   const { width, height, second, duration } = player;
   const { wait, shown = false } = review ?? {};
@@ -60,13 +70,13 @@ export function useReviewParts({ spaceId, artifact, player, review, place, plays
   // Its room stays while the page is open, though there turns out to be no sound: nothing moves.
   const hasWaveRoom = useRef(false);
   if (levels !== null) hasWaveRoom.current = true;
-  const notesAreKept = useNotesAreKept();
   const noteButton = useRef<HTMLButtonElement>(null);
   const notesTitle = useRef<HTMLHeadingElement>(null);
   // The place where it was being written may go, as when a phone is turned, or was out of sight: the sheet has it.
   const writesInSheet = place === 'sheet' && shown && Boolean(review?.writing);
   useEffect(() => { if (writesInSheet) onDetails(true); }, [writesInSheet, onDetails]);
-  if (!review) return { notes: null, field: null, answer: null, tools: null, unsentMark: {} };
+  const unsentMark = useUnsentMark(review, Boolean(place === 'under' && shown && review?.writing && answerState.step === 'send-back' && answerState.draft.trim()));
+  if (!review) return { notes: null, field: null, answer: null, tools: null, unsentMark };
 
   const isAmongNotes = place === 'beside' || place === 'sheet';
   const onPhone = place === 'under' || place === 'sheet';
@@ -149,13 +159,6 @@ export function useReviewParts({ spaceId, artifact, player, review, place, plays
       </Button>
     ),
   } : null;
-
-  // Not on screen, the form cannot say that what is in it would be lost.
-  const hidesDraft = Boolean(place === 'under' && field && answerState.step === 'send-back' && answerState.draft.trim());
-
-  const isUnsent = hidesDraft || review.all.some((note) => !review.isSending(note));
-  /** For the page: what it would lose. */
-  const unsentMark = hidesDraft || !notesAreKept ? unsent(isUnsent) : unsentButKept(isUnsent);
 
   return { notes, field: !isAmongNotes && field, answer, tools, unsentMark };
 }

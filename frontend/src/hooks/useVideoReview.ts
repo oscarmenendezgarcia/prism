@@ -1,26 +1,25 @@
 /**
- * Going over a video or an audio: the notes someone takes on it, each at its second, and those others
- * left. A note is kept on this device from its first letter, so whatever happens to the page, what was
+ * Going over a video, an audio, an image or a document: the notes someone takes on it, each at its second or
+ * on its place, and those others left. A note is kept on this device from its first letter, so whatever happens to the page, what was
  * written is there. In a review it waits for the answer, which takes all of them: the review is of an
- * issue, which may have made several videos. With no review to answer it is saved once it is written, as a
+ * issue, which may have made several things. With no review to answer it is saved once it is written, as a
  * comment on the issue.
  */
 
 import { useState } from 'react';
+import type { Placed } from '@/components/artifacts/stage';
 import { useSentNotes, type LeftNote } from '@/hooks/useSentNotes';
 import type { VideoPlayer } from '@/hooks/useVideo';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { dropNote, keepNote, saveNotes, useReviewNotes, useSendingNotes } from '@/stores/useReviewNotes';
 import { clock } from '@/utils/clock';
+import { placeName } from '@/utils/places';
 import { bySecond, type VideoNote } from '@/utils/reviewNotes';
 import { isYours, mayAnswer } from '@/utils/waits';
 import type { ArtifactDetail, IssueWait } from '@/types';
 
-interface Writing {
-  id: string;
-  second: number;
-  text: string;
+interface Writing extends Pick<VideoNote, 'id' | 'second' | 'place' | 'text'> {
   /** As it was, of one that is being changed. */
   before?: VideoNote;
 }
@@ -52,8 +51,10 @@ export interface VideoReview {
   removed: VideoNote[];
   /** What a screen reader says of the last one written. */
   news: string;
-  /** Stops the video to write a note where it is. */
-  start: () => void;
+  /** Stops the video to write a note where it is, or writes one on a place. */
+  start: (at?: Placed) => void;
+  /** The one being written is about somewhere else. */
+  move: (at: Placed) => void;
   write: (text: string) => void;
   finish: () => void;
   /** Stops writing without saving it for others: it stays on this device. */
@@ -67,11 +68,16 @@ export interface VideoReview {
   settle: () => void;
 }
 
+const whereOf = ({ second, place }: Pick<VideoNote, 'second' | 'place'>) => (place ? placeName(place) : clock(second));
+
 /** Over http a browser has no crypto.randomUUID. */
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
-/** @returns Null when no issue made it, or whoever is looking may not write on it and left nothing. */
-export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: VideoPlayer): VideoReview | null {
+/**
+ * @param player - Of a video or an audio.
+ * @returns Null when no issue made it, or whoever is looking may not write on it and left nothing.
+ */
+export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): VideoReview | null {
   const { id: artifactId, spaceId, name, version, producer: issue } = artifact;
   const me = useAuthStore((s) => s.status?.user);
   const mayWrite = useCanEdit();
@@ -99,20 +105,21 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
 
   const save = async (notes: VideoNote[]) => {
     try {
-      await saveNotes(spaceId, issue.id, notes, ({ second }, comment) => {
+      await saveNotes(spaceId, issue.id, notes, (note, comment) => {
         sent.add(comment);
-        setNews(`Note saved at ${clock(second)}`);
-      });
+        setNews(`Note saved at ${whereOf(note)}`);
+      }, sent.here.length + 1);
     } catch (error) {
       setNews('');
       useAppStore.getState().showToast(`The note was not saved: ${error instanceof Error ? error.message : 'try again'}`, 'error');
     }
   };
 
+  const keep = ({ id, second, place, text }: Writing) => keepNote(issue.id, { id, second, place, text, artifactId, name, version });
   const leave = () => {
     if (!writing) return;
     setWriting(null);
-    if (writing.text.trim() !== '') setNews(`Note kept at ${clock(writing.second)}`);
+    if (writing.text.trim() !== '') setNews(`Note kept at ${whereOf(writing)}`);
     else if (writing.before) remove([writing.before]);
   };
   const finish = () => {
@@ -124,7 +131,7 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
   const open = (next: Writing) => {
     // In a review the one before waits with the rest.
     if (!wait) finish();
-    stop();
+    player?.stop();
     // Whatever happens to the review meanwhile, what is being written stays in sight.
     setAsked(true);
     setWriting(next);
@@ -148,12 +155,20 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
     writing,
     removed,
     news,
-    start: () => open({ id: newId(), second: video.current?.currentTime ?? 0, text: '' }),
+    // On an image they go as they are written.
+    start: (at) => open({ id: newId(), text: '', second: player ? player.video.current?.currentTime ?? 0 : Date.now(), ...at }),
+    move: (at) => {
+      if (!writing) return;
+      const moved = { ...writing, ...at };
+      setWriting(moved);
+      setNews(`Note at ${placeName(at.place)}`);
+      if (moved.text.trim() !== '') keep(moved);
+    },
     write: (text) => {
       if (!writing) return;
-      const { id, second, before } = writing;
+      const { id, before } = writing;
       setWriting({ ...writing, text });
-      if (text.trim() !== '') keepNote(issue.id, { id, second, artifactId, name, version, text });
+      if (text.trim() !== '') keep({ ...writing, text });
       // Emptied, one that was there is deleted on leaving it, with a way back.
       else if (before) keepNote(issue.id, before);
       else dropNote(issue.id, id);
@@ -161,8 +176,8 @@ export function useVideoReview(artifact: ArtifactDetail, { video, stop, seek }: 
     finish,
     leave,
     edit: (note) => {
-      seek(note.second);
-      open({ id: note.id, second: note.second, text: note.text, before: note });
+      player?.seek(note.second);
+      open({ id: note.id, second: note.second, place: note.place, text: note.text, before: note });
     },
     save,
     remove,

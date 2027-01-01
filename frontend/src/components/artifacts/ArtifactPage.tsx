@@ -2,8 +2,8 @@
  * The page of an artifact: the document across the screen, and beside it the issues it is linked
  * to. On a phone the document takes the whole screen, and the issues are in a sheet that a bar at
  * the bottom opens. Its back button goes where it was opened from: the library, the board, or the
- * issue whose detail opened it. A video and an audio have another shape, with the same in it: VideoRoom
- * and AudioRoom.
+ * issue whose detail opened it. What can be seen here has a page of its own, with the same in it and the
+ * notes on it: VideoRoom, AudioRoom and DocRoom.
  *
  * While it is open, its issues, their progress and its versions follow what others do. The
  * document stays as it was opened: a new version is announced, and opened by whoever wants it.
@@ -13,12 +13,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { ArtifactViewer } from '@/components/artifacts/ArtifactViewer';
-import { ArtifactLinks, linksSummary } from '@/components/artifacts/ArtifactLinks';
+import { ArtifactLinks, LinksBar } from '@/components/artifacts/ArtifactLinks';
 import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
 import { AudioRoom } from '@/components/artifacts/AudioRoom';
+import { DocRoom } from '@/components/artifacts/DocRoom';
 import { VideoRoom } from '@/components/artifacts/VideoRoom';
-import { ArtifactIconTile, ProgressBar, StatusDot } from '@/components/artifacts/ArtifactProgress';
+import { ArtifactIconTile } from '@/components/artifacts/ArtifactProgress';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { Button } from '@/components/shared/Button';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
@@ -29,9 +30,12 @@ import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
-import { countByStatus, publishedLine, taskOfCard } from '@/utils/artifacts';
+import { publishedLine, taskOfCard } from '@/utils/artifacts';
 import { closeAsking, goAsking } from '@/utils/unsent';
-import type { ArtifactCard, ArtifactOrigin } from '@/types';
+import type { ArtifactCard, ArtifactOrigin, ArtifactView } from '@/types';
+
+/** What is read or looked at, and stays still. */
+const DOCUMENTS: ArtifactView[] = ['image', 'markdown', 'text', 'html'];
 
 /** What the back button says. */
 function backLabel(origin: ArtifactOrigin): string {
@@ -61,7 +65,6 @@ export function ArtifactPage(): React.ReactElement | null {
   const [sheetAsked, setSheetAsked] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-  const main = useRef<HTMLDivElement>(null);
 
   const id = page?.id ?? null;
 
@@ -69,8 +72,9 @@ export function ArtifactPage(): React.ReactElement | null {
 
   const isVideo = shown?.view === 'video';
   const isAudio = shown?.view === 'audio';
-  // With room, the details of a video are beside it, and not in a sheet.
-  const beside = useMediaQuery(WIDE_LAYOUT) && isVideo;
+  const isDocument = shown != null && DOCUMENTS.includes(shown.view);
+  // With room, the details are beside it, and not in a sheet.
+  const beside = useMediaQuery(WIDE_LAYOUT) && (isVideo || isDocument);
   // Deleted by someone, there is nothing for the sheet to show.
   const sheetOpen = sheetAsked && shown !== null && !beside;
 
@@ -105,8 +109,8 @@ export function ArtifactPage(): React.ReactElement | null {
   useEffect(() => { setSheetAsked(false); setDeleteOpen(false); }, [id]);
 
   useFocusTrap(container, open && !sheetOpen);
-  // A note is written under its video: both fit in what the keyboard leaves.
-  useVisibleArea(container, open && (isVideo || isAudio));
+  // A note is written under what it is about: both fit in what the keyboard leaves.
+  useVisibleArea(container, open && (isVideo || isAudio || isDocument));
 
   // Escape goes back, unless something on top of the page — a sheet, a modal — is the one to close.
   useEffect(() => {
@@ -135,12 +139,6 @@ export function ArtifactPage(): React.ReactElement | null {
     setSheetAsked(false);
     openCreateFromArtifact(shown);
   };
-  const readDocument = () => {
-    // Until there is a frame, what is in its place: that it loads, or that it could not.
-    const frame = main.current?.querySelector<HTMLIFrameElement>('iframe[data-testid="artifact-frame"]');
-    (frame ?? main.current)?.focus();
-  };
-
   const onDeleted = () => {
     // Whoever left the page meanwhile is not moved from where they went.
     if (useAppStore.getState().artifactPage?.id === page.id) closeArtifact();
@@ -166,7 +164,6 @@ export function ArtifactPage(): React.ReactElement | null {
       New issue from this {isVideo ? 'video' : isAudio ? 'audio' : 'document'}
     </Button>
   );
-  const summary = shown && linksSummary(shown);
 
   const back = (
     <button
@@ -194,7 +191,7 @@ export function ArtifactPage(): React.ReactElement | null {
     </>
   );
 
-  /** What a video and an audio have alike. */
+  /** What they all have alike. */
   const room = shown && {
     spaceId,
     artifact: shown,
@@ -221,6 +218,8 @@ export function ArtifactPage(): React.ReactElement | null {
       {/* The key, their own: the dialog that deletes it, beside them, goes by the id. */}
       {isAudio && room ? <AudioRoom key={`audio-${shown.id}`} {...room} /> : isVideo && room ? (
         <VideoRoom key={`video-${shown.id}`} {...room} beside={beside} detailsOpen={sheetAsked} onDetails={setSheetAsked} />
+      ) : isDocument && room ? (
+        <DocRoom key={`document-${shown.id}`} {...room} beside={beside} detailsOpen={sheetAsked} onDetails={setSheetAsked} />
       ) : (
         <>
           {/* ── Top bar ── */}
@@ -232,17 +231,12 @@ export function ArtifactPage(): React.ReactElement | null {
               <h1 id="artifact-page-title" className="text-[14.5px] md:text-base font-extrabold tracking-[-0.015em] text-text-primary truncate">{shown?.name ?? 'Artifact'}</h1>
               {shown && <span className="hidden md:block text-xs text-text-tertiary truncate">{publishedLine(shown)}</span>}
             </div>
-            {shown?.view === 'html' && (
-              <button type="button" onClick={readDocument} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
-                <span className={BAR_ICON} aria-hidden="true">visibility</span>
-              </button>
-            )}
             {actions}
           </header>
 
           {/* ── The document, and the issues beside it ── */}
           <div className="flex-1 min-h-0 flex">
-            <div ref={main} tabIndex={-1} className="flex-1 min-w-0 min-h-0 flex flex-col outline-none">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
               {gone ? (
                 <div role="alert" className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center" data-testid="artifact-gone">
                   <span className="material-symbols-outlined text-[32px] leading-none text-text-tertiary" aria-hidden="true">delete</span>
@@ -275,24 +269,7 @@ export function ArtifactPage(): React.ReactElement | null {
           </div>
 
           {/* ── Phone: a bar that opens the issues ── */}
-          {shown && summary && (
-            <button
-              type="button"
-              onClick={() => setSheetAsked(true)}
-              aria-haspopup="dialog"
-              aria-expanded={sheetOpen}
-              data-testid="artifact-links-bar"
-              className="lg:hidden flex items-center gap-3 max-sm:touch-hit px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-            >
-              {shown.cards.total === 0 && shown.producer && <StatusDot statusId={shown.producer.statusId} category={shown.producer.category} />}
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-text-primary truncate">{summary.title}</span>
-                <span className="block text-[11px] text-text-tertiary truncate">{summary.detail}</span>
-              </span>
-              {shown.cards.total > 0 && <ProgressBar counts={countByStatus(shown.cards.tasks)} width="w-[72px]" />}
-              <span className="material-symbols-outlined text-[20px] leading-none text-text-secondary flex-shrink-0" aria-hidden="true">expand_less</span>
-            </button>
-          )}
+          {shown && <LinksBar artifact={shown} isOpen={sheetOpen} onOpen={() => setSheetAsked(true)} />}
 
           <BottomSheet open={sheetOpen} onClose={() => setSheetAsked(false)} label="Issues and versions">
             <div className="px-4 pt-2 pb-4">{links}</div>

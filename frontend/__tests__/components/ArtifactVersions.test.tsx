@@ -13,6 +13,7 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { DETAILS, ISSUE, PLAN, PLAN_V1_DETAIL, PLAN_V2, PLAN_V2_DETAIL, REPORT, SPACE, fresh } from '../helpers/artifacts';
+import { onA } from '../helpers/device';
 import type { Task } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -31,6 +32,7 @@ const FROM_V1: Task = { ...ISSUE, source: { ...ISSUE.source!, version: 1, replac
 
 beforeEach(() => {
   vi.clearAllMocks();
+  onA('computer');
   useAppStore.setState(useAppStore.getInitialState());
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
   signIn('member');
@@ -105,7 +107,7 @@ describe('the page of a document with versions', () => {
     const versions = await openPage(PLAN_V2.id);
     expect(versions.queryByRole('button', { name: /New version/ })).toBeNull();
     act(() => useAppStore.getState().openArtifact(REPORT.id, { kind: 'artifacts' }));
-    await screen.findByRole('heading', { name: REPORT.name });
+    await screen.findByRole('heading', { name: 'informe' });
     expect(screen.queryByTestId('artifact-versions')).toBeNull();
   });
 });

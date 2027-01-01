@@ -133,6 +133,30 @@ export function ArtifactLinks({ artifact, cameFrom, onOpenIssue, onOpenArtifact 
   );
 }
 
+/** On a phone, the bar at the bottom that opens the links in a sheet. */
+export function LinksBar({ artifact, isOpen, onOpen }: { artifact: ArtifactDetail; isOpen: boolean; onOpen: () => void }) {
+  const { cards, producer } = artifact;
+  const { title, detail } = linksSummary(artifact);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      data-testid="artifact-links-bar"
+      className="lg:hidden flex items-center gap-3 max-sm:touch-hit px-4 py-3 bg-surface shadow-sheet rounded-t-sheet text-left flex-shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+    >
+      {cards.total === 0 && producer && <StatusDot statusId={producer.statusId} category={producer.category} />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-text-primary truncate">{title}</span>
+        <span className="block text-[11px] text-text-tertiary truncate">{detail}</span>
+      </span>
+      {cards.total > 0 && <ProgressBar counts={countByStatus(cards.tasks)} width="w-[72px]" />}
+      <span className="material-symbols-outlined text-[20px] leading-none text-text-secondary flex-shrink-0" aria-hidden="true">expand_less</span>
+    </button>
+  );
+}
+
 /** What the bar at the bottom of a phone says of the links, before the sheet opens. */
 export function linksSummary(artifact: ArtifactDetail): { title: string; detail: string } {
   const { cards, producer } = artifact;

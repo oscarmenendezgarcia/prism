@@ -15,6 +15,7 @@ import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { isolatedDocument } from '../../src/utils/isolatedDocument';
 import { DETAILS, ISSUE, PLAN, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
+import { onA } from '../helpers/device';
 
 vi.mock('../../src/api/client', () => ({
   getUsers:           vi.fn().mockResolvedValue([]),
@@ -53,9 +54,10 @@ beforeEach(() => {
   vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }));
   vi.mocked(api.getArtifactHtml).mockResolvedValue(PLAN_HTML);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  onA('computer');
 });
 
-const column = () => screen.getByRole('complementary', { name: 'Issues and versions' });
+const column = () => screen.getByRole('complementary', { name: 'Details' });
 
 describe('the page of a source', () => {
   beforeEach(() => useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' }));
@@ -129,10 +131,11 @@ describe('the page of a source', () => {
 
   it('opened from the library, goes back to it, by its button or by Escape', async () => {
     render(<ArtifactPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back to Artifacts' }));
+    await screen.findByTestId('artifact-progress');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Artifacts' }));
     expect(useAppStore.getState().artifactPage).toBeNull();
 
-    useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' });
+    act(() => useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' }));
     await screen.findByRole('button', { name: 'Back to Artifacts' });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(useAppStore.getState().artifactPage).toBeNull();
@@ -165,16 +168,17 @@ describe('the page of a source', () => {
   });
 
   it('on a phone, a bar sums it up and opens the same list in a sheet', async () => {
+    onA('phone');
     render(<ArtifactPage />);
     const bar = await screen.findByTestId('artifact-links-bar');
     expect(bar).toHaveTextContent('1 of 4 done');
     expect(bar).toHaveTextContent('4 issues from this document');
     fireEvent.click(bar);
-    const sheet = screen.getByRole('dialog', { name: 'Issues and versions' });
+    const sheet = screen.getByRole('dialog', { name: 'Details' });
     expect(within(sheet).getAllByTestId('artifact-issue-group')).toHaveLength(4);
     // Escape closes the sheet, and only the sheet.
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Issues and versions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Details' })).not.toBeInTheDocument();
     expect(useAppStore.getState().artifactPage?.id).toBe(PLAN.id);
   });
 
@@ -219,7 +223,7 @@ describe('the page of a result', () => {
   it('says which issue made it, and the document that issue came from, which opens', async () => {
     useAppStore.getState().openArtifact(REPORT.id, { kind: 'issue', task: ISSUE });
     render(<ArtifactPage />);
-    const producer = await within(await screen.findByRole('complementary', { name: 'Issues and versions' })).findByRole('button', { name: /Base: artifacts del espacio/ });
+    const producer = await within(await screen.findByRole('complementary', { name: 'Details' })).findByRole('button', { name: /Base: artifacts del espacio/ });
     expect(screen.getByText('Result of')).toBeInTheDocument();
     expect(producer).toHaveTextContent('ART-1 · Done · Fable · made informe.md');
     expect(producer).toHaveTextContent('You came from here');
@@ -235,6 +239,7 @@ describe('the page of a result', () => {
   });
 
   it('on a phone, its bar says whose result it is', async () => {
+    onA('phone');
     useAppStore.getState().openArtifact(REPORT.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
     expect(await screen.findByTestId('artifact-links-bar')).toHaveTextContent('Result of ART-1');
@@ -245,11 +250,17 @@ describe('the page of an artifact nothing uses', () => {
   it('says no issue is linked, and offers one made from it', async () => {
     useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
-    expect(await within(await screen.findByRole('complementary', { name: 'Issues and versions' })).findByText(/no issue uses this file yet/i)).toBeInTheDocument();
+    expect(await within(await screen.findByRole('complementary', { name: 'Details' })).findByText(/no issue uses this file yet/i)).toBeInTheDocument();
     fireEvent.click(within(column()).getByRole('button', { name: /new issue from this document/i }));
     expect(useAppStore.getState().createModalOpen).toBe(true);
     expect(useAppStore.getState().createSource?.id).toBe(WIREFRAME.id);
-    expect(screen.getByTestId('artifact-links-bar')).toHaveTextContent('Not linked');
+  });
+
+  it('on a phone, its bar says so', async () => {
+    onA('phone');
+    useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
+    render(<ArtifactPage />);
+    expect(await screen.findByTestId('artifact-links-bar')).toHaveTextContent('Not linked');
   });
 });
 
