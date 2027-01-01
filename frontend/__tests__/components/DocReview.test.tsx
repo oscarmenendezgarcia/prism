@@ -147,6 +147,14 @@ describe('on a text', () => {
   });
 });
 
+it('with more notes than anyone reads, marks some of them and stays quick', async () => {
+  const many = Array.from({ length: 900 }, (_, i) => `${i + 1}. On “an extra fee”: Note ${i}`).join('\n');
+  vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment(`Notes on \`plan.md\`, version 1:\n${many}`)] }) as never);
+  await openPlan();
+  await waitFor(() => expect(listed()).toHaveLength(900));
+  await waitFor(() => expect(screen.getAllByTestId('place-mark')).toHaveLength(200));
+});
+
 describe('on a new version', () => {
   const second = of({ id: 'plan-2', version: 2, versions: [
     { id: 'plan-2', name: 'plan.md', version: 2, createdBy: 'Iris', createdAt: '', producer: null },
@@ -263,6 +271,32 @@ describe('on an HTML page', () => {
     fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowDown' });
     write('It is blank');
     expect(await sendBack()).toContain('1. On the whole document: It is blank');
+  });
+
+  it('cannot save a note half written by saying that another was pressed', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(fresh({ comments: [comment('Notes on `prices.html`, version 1:\n1. On “Book now”: Nice')] }) as never);
+    await open(of(PAGE, null));
+    await screen.findByTestId('artifact-frame');
+    const page = answer();
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('add-note'));
+    fireEvent.change(field(), { target: { value: 'Half wri' } });
+    page.postMessage({ press: 'c1-0-0' });
+    await settle();
+    expect(field()).toHaveValue('Half wri');
+    expect(api.createComment).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    page.postMessage({ press: 'c1-0-0' });
+    await waitFor(() => expect(screen.getByText('Nice').closest('button')).toHaveAttribute('aria-current', 'true'));
+    page.close();
+  });
+
+  it('one that leaves before it has loaded is covered too: its reader went with it', async () => {
+    await open(of(PAGE));
+    await screen.findByTestId('artifact-frame');
+    answer().close();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The document went to another page.');
   });
 
   it('one that takes its frame somewhere else is covered, and opens again', async () => {

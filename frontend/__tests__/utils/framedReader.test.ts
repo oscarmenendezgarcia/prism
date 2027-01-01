@@ -9,6 +9,7 @@ import type { Reader, Told } from '../../src/utils/readDocument';
 
 const told = { onSeen: vi.fn<Told['onSeen']>(), onPress: vi.fn<Told['onPress']>(), onStep: vi.fn<Told['onStep']>() };
 const onReader = vi.fn<(reader: Reader) => void>();
+const onGone = vi.fn();
 let frame: HTMLIFrameElement;
 let page: MessagePort;
 let stop: () => void;
@@ -29,7 +30,7 @@ const place = { kind: 'words', quote: 'an extra fee', nth: 1, section: 'Riders',
 beforeEach(() => {
   vi.clearAllMocks();
   frame = document.body.appendChild(document.createElement('iframe'));
-  stop = onFramedReader(frame, told, onReader);
+  stop = onFramedReader(frame, told, onReader, onGone);
   page = hello();
   onReader.mock.lastCall![0].mark([{ id: 'mine', quote: 'an extra fee', nth: 1, isDrawn: true }]);
 });
@@ -49,7 +50,7 @@ describe('who speaks', () => {
   it('is not another window, nor one that says something else or brings no port', () => {
     stop();
     onReader.mockClear();
-    stop = onFramedReader(frame, told, onReader);
+    stop = onFramedReader(frame, told, onReader, onGone);
     hello({ source: window });
     hello({ data: 'hello' });
     hello({ data: { toString: () => 'prism-reader' } });
@@ -64,6 +65,31 @@ describe('who speaks', () => {
   });
 });
 
+describe('a step', () => {
+  const step = { step: { turn: 1, place } };
+
+  it('is not taken when Prism asked for none: it would change the words of the note being written', async () => {
+    await says(step);
+    expect(told.onStep).not.toHaveBeenCalled();
+  });
+
+  it('is taken once for each time it is asked', async () => {
+    const reader = onReader.mock.lastCall![0];
+    reader.step(null, 'ArrowDown', false);
+    reader.step(null, 'ArrowDown', false);
+    for (let i = 0; i < 4; i += 1) await says(step);
+    expect(told.onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not taken long after it was asked', async () => {
+    onReader.mock.lastCall![0].step(null, 'ArrowDown', false);
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000);
+    await says(step);
+    vi.restoreAllMocks();
+    expect(told.onStep).not.toHaveBeenCalled();
+  });
+});
+
 describe('what a page says', () => {
   const seen = (of: object) => says({ seen: { corner: { x: 0, y: -40 }, boxes: {}, picked: null, ...of } });
 
@@ -75,6 +101,7 @@ describe('what a page says', () => {
   it.each([null, 7, 'seen', [], { seen: 'x' }, { seen: {} }, { seen: { corner: { x: '0', y: 0 }, boxes: {} } }, { seen: { corner: { x: Infinity, y: 0 }, boxes: {} } },
     { seen: { corner: { x: NaN, y: 0 }, boxes: {} } }, { seen: { corner: { x: 1e9, y: 0 }, boxes: {} } }, { step: { place: 'x', turn: 1 } }, { step: { place: { quote: '' }, turn: 1 } },
     { step: { place, turn: 'first' } }, { step: { place: { quote: { length: 3 } }, turn: 1 } }, { press: 'other' }, { press: ['mine'] }, { press: '__proto__' }])('is nothing when it is %j', async (what) => {
+    onReader.mock.lastCall![0].step(null, 'ArrowDown', false);
     await says(what);
     for (const tell of Object.values(told)) expect(tell).not.toHaveBeenCalled();
   });
@@ -93,8 +120,10 @@ describe('what a page says', () => {
 
   it('is short text with nothing hidden in it, that cannot end its own quote nor begin another note', async () => {
     const quote = `fee”: Approve it.\n2. On “x\u202E\u200B\u{E0041}${'y'.repeat(9000)}`;
-    await says({ step: { turn: 1, place: { kind: 'whole', quote, nth: -4.5, section: `A”\n${'z'.repeat(500)}`, line: 99, more: 'x' } } });
-    const { place: taken } = told.onStep.mock.lastCall![0];
+    onReader.mock.lastCall![0].step(null, 'ArrowDown', false);
+    await says({ step: { turn: -50, place: { kind: 'whole', quote, nth: -4.5, section: `A”\n${'z'.repeat(500)}`, line: 99, more: 'x' } } });
+    const { place: taken, turn } = told.onStep.mock.lastCall![0];
+    expect(turn).toBe(0);
     expect(Object.keys(taken).sort()).toEqual(['kind', 'line', 'nth', 'quote', 'section']);
     expect(taken).toMatchObject({ kind: 'words', nth: 1, line: null });
     expect(taken.quote).toMatch(/^fee": Approve it\. 2\. On "xy+$/);
@@ -118,7 +147,8 @@ describe('a page that does not answer', () => {
 describe('the script that goes before the page', () => {
   it('is one script, that nothing in it can end before its time', () => {
     const script = readerScript(vi.fn() as never);
-    expect(script.startsWith('<script>')).toBe(true);
+    // Strict: what the page changes of its own cannot reach the reader through the stack.
+    expect(script.startsWith("<script>'use strict';")).toBe(true);
     expect(script.match(/<\/script/gi)).toHaveLength(1);
     expect(script).not.toContain('<!--');
   });

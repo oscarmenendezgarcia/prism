@@ -4,14 +4,15 @@
  * is only numbers and short text, and whoever writes a note sees that text before sending it.
  */
 
-import type { Arrow, Box, Found, Mark, Reader, Seen, Told } from '@/utils/readDocument';
-import type { readDocument } from '@/utils/readDocument';
+import type { Arrow, Box, Found, Mark, Reader, readDocument, Seen, Told } from '@/utils/readDocument';
 import type { Words } from '@/utils/places';
 
 const HELLO = 'prism-reader';
 const MOST_BOXES = 200;
 /** Further than any document goes, and where a number still tells one pixel from the next. */
 const FURTHEST = 1e7;
+/** How long the page has to answer where an arrow took a note. */
+const ANSWERS_IN = 500;
 
 /** Runs in the frame, as text, and uses nothing from outside itself. */
 export function answerPrism(read: typeof readDocument, hello: string): void {
@@ -29,8 +30,11 @@ export function answerPrism(read: typeof readDocument, hello: string): void {
   parent.postMessage(hello, '*', [port2]);
 }
 
-/** The script that goes before the page. */
-export const readerScript = (read: typeof readDocument): string => `<script>(${answerPrism})(${read}, '${HELLO}')</script>`;
+/**
+ * The script that goes before the page. Strict: otherwise whatever it calls, which the page can change, could
+ * reach the reader through the stack.
+ */
+export const readerScript = (read: typeof readDocument): string => `<script>'use strict';(${answerPrism})(${read}, '${HELLO}')</script>`;
 
 // ── What comes out ──
 type Anything = Record<string, unknown>;
@@ -47,7 +51,7 @@ function foundIn(value: unknown): Found | null {
   const { quote, nth, section } = value.place;
   const said = textOf(quote, 200);
   if (!said) return null;
-  return { turn: value.turn, place: { kind: 'words', quote: said, nth: isNumber(nth) && nth > 1 ? Math.floor(nth) : 1, section: textOf(section, 70) || null, line: null } };
+  return { turn: Math.max(value.turn, 0), place: { kind: 'words', quote: said, nth: isNumber(nth) && nth > 1 ? Math.floor(nth) : 1, section: textOf(section, 70) || null, line: null } };
 }
 
 /** @param asked - The notes it was asked about: it says nothing of others. */
@@ -64,11 +68,18 @@ function seenIn(value: unknown, asked: string[]): Seen | null {
 
 /**
  * Waits for the reader of a frame. It speaks first, before the page has begun, and only once: whatever comes later is not it.
+ * @param onGone - The page took its frame somewhere else. Not every browser says so.
  * @returns What stops waiting.
  */
-export function onFramedReader(frame: HTMLIFrameElement, told: Told, onReader: (reader: Reader) => void): () => void {
+export function onFramedReader(frame: HTMLIFrameElement, told: Told, onReader: (reader: Reader) => void, onGone: () => void): () => void {
   let port: MessagePort | null = null;
   let asked: string[] = [];
+  /** Until when each step that was asked for may come. One that was not would change the words of a note once they were read. */
+  let steps: number[] = [];
+  const isStepDue = () => {
+    steps = steps.filter((until) => until >= performance.now());
+    return steps.shift() !== undefined;
+  };
   const listen = ({ data, source, ports }: MessageEvent) => {
     if (port || data !== HELLO || source !== frame.contentWindow || !ports[0]) return;
     port = ports[0];
@@ -76,20 +87,25 @@ export function onFramedReader(frame: HTMLIFrameElement, told: Told, onReader: (
       if (!isSome(said)) return;
       const [seen, step] = [seenIn(said.seen, asked), foundIn(said.step)];
       if (seen) told.onSeen(seen);
-      if (step) told.onStep(step);
+      if (step && isStepDue()) told.onStep(step);
       const press = asked.find((id) => id === said.press);
       if (press) told.onPress(press);
     };
+    port.addEventListener('close', onGone);
     const ask = (what: keyof Reader, ...args: unknown[]) => port!.postMessage({ ask: what, args });
     onReader({
       mark: (marks: Mark[]) => { asked = marks.map(({ id }) => id); ask('mark', marks); },
       show: (place: Words) => ask('show', place),
       keep: (place: Words | null) => ask('keep', place),
-      step: (place: Words | null, way: Arrow, atStart: boolean) => ask('step', place, way, atStart),
+      step: (place: Words | null, way: Arrow, atStart: boolean) => { steps.push(performance.now() + ANSWERS_IN); ask('step', place, way, atStart); },
       clear: () => ask('clear'),
       stop: () => ask('stop'),
     });
   };
   window.addEventListener('message', listen);
-  return () => { window.removeEventListener('message', listen); port?.close(); };
+  return () => {
+    window.removeEventListener('message', listen);
+    port?.removeEventListener('close', onGone);
+    port?.close();
+  };
 }

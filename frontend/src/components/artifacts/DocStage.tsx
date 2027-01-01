@@ -69,25 +69,33 @@ const at = ({ x, y, w = 0, h = 0 }: Partial<Box> & { x: number; y: number }) => 
 
 /** The size of a number, and how far the next one goes when two notes begin nearly at the same place. */
 const NUMBER = 17;
+/** More than anyone reads at once: the rest are in the list. */
+const MOST_MARKS = 200;
+const MOST_MOVES = 20;
 function numbersFor(firsts: Box[]): Array<{ x: number; y: number }> {
   const numbers: Array<{ x: number; y: number }> = [];
   for (const { x, y, w } of firsts) {
     const number = { x: x + w + 6, y: y - 2 };
-    while (numbers.some((other) => Math.abs(other.x - number.x) < NUMBER && Math.abs(other.y - number.y) < NUMBER)) number.x += 4;
+    const isTaken = () => numbers.some((other) => Math.abs(other.x - number.x) < NUMBER && Math.abs(other.y - number.y) < NUMBER);
+    for (let moves = 0; moves < MOST_MOVES && isTaken(); moves += 1) number.x += 4;
     numbers.push(number);
   }
   return numbers;
 }
 
-function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks, selected, writing, onMove, onSelect, onFound, onPick, onNote }: DocStageProps & { content: Content }) {
+function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: all, selected, writing, onMove, onSelect, onFound, onPick, onNote }: DocStageProps & { content: Content }) {
   const [reader, setReader] = useState<Reader | null>(null);
   const [{ corner, boxes, picked }, setSeen] = useState(NOTHING);
   const hasMouse = useMediaQuery('(hover: hover) and (pointer: fine)');
+  // The last are those of whoever is looking.
+  const marks = all.slice(-MOST_MARKS);
 
   // What it tells arrives whenever it likes: it is for who listens now.
-  const now = useRef({ onMove, onSelect });
-  now.current = { onMove, onSelect };
-  const [told] = useState<Told>(() => ({ onSeen: setSeen, onPress: (id) => now.current.onSelect(id), onStep: (found) => now.current.onMove(placedAt(found)) }));
+  // A page says by itself that a note was pressed, and leaving the one that is written may save it: not then.
+  const ignoresPress = artifact.view === 'html' && writing !== null;
+  const now = useRef({ onMove, onSelect, ignoresPress });
+  now.current = { onMove, onSelect, ignoresPress };
+  const [told] = useState<Told>(() => ({ onSeen: setSeen, onPress: (id) => { if (!now.current.ignoresPress) now.current.onSelect(id); }, onStep: (found) => now.current.onMove(placedAt(found)) }));
 
   // As text: it is told only of what changes, and not each time that this is drawn.
   const asked = JSON.stringify(marks.flatMap(({ id, place, isDrawn }): Mark[] => (place.kind === 'words' ? [{ id, quote: place.quote, nth: place.nth, isDrawn }] : [])));
@@ -204,15 +212,17 @@ function Text({ text, isMarkdown, told, onReader, over, children }: SheetProps &
 /** Its scripts run, but without Prism's origin: no cookies, no API, no top window (isolatedDocument.ts). */
 function Page({ html, name, corner, told, onReader, children }: SheetProps & { html: string; name: string; corner: Seen['corner'] }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  /** A page can take its own frame somewhere else, where there is nobody to ask: that loads once more. */
+  /** A page can take its own frame somewhere else, where there is nobody to ask: its reader goes, or it loads once more. */
   const [loads, setLoads] = useState(0);
+  const [isGone, setIsGone] = useState(false);
   const [opening, setOpening] = useState(0);
-  useLayoutEffect(() => onFramedReader(frame.current!, told, onReader), [opening, told, onReader]);
+  useLayoutEffect(() => onFramedReader(frame.current!, told, onReader, () => { setIsGone(true); told.onSeen(NOTHING); }), [opening, told, onReader]);
   const isolated = useMemo(() => isolatedDocument(html), [html]);
 
   const reopen = () => {
     told.onSeen(NOTHING);
     setLoads(0);
+    setIsGone(false);
     setOpening(opening + 1);
   };
   return (
@@ -231,7 +241,7 @@ function Page({ html, name, corner, told, onReader, children }: SheetProps & { h
         onLoad={() => setLoads((n) => n + 1)}
         className={`block w-full h-full border-0 bg-white transition-opacity duration-base ease-default ${loads > 0 ? 'opacity-100' : 'opacity-0'}`}
       />
-      {loads > 1 ? (
+      {isGone || loads > 1 ? (
         <div role="alert" className="absolute inset-0 z-[4] bg-background flex flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-sm text-text-secondary">The document went to another page.</p>
           <Button variant="secondary" size="sm" className="pointer-coarse:touch-hit" onClick={reopen}>Open the document again</Button>
