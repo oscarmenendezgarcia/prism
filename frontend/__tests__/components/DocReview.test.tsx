@@ -222,6 +222,9 @@ describe('on an image', () => {
     fireEvent.click(screen.getByTestId('add-note'));
     fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowRight' });
     expect(screen.getByTestId('note-place')).toHaveAccessibleName(/52% across, 50% down/);
+    fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'Escape' });
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(screen.getByTestId('artifact-page')).toBeInTheDocument();
   });
 });
 

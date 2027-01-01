@@ -76,6 +76,12 @@ export function NoteField({ second, placed, text, savedOn, eases, onWrite, onDon
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); onDone(); }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.key !== 'Escape') return;
+        e.preventDefault();
+        onLeave();
+      }}
+      data-escape-local
       // Its line is of the words; each of its buttons has its own.
       className={`flex flex-wrap items-end gap-x-1 w-full rounded-[14px] bg-surface shadow-[inset_0_0_0_1px_var(--color-border)] has-[textarea:focus]:shadow-[inset_0_0_0_2px_var(--color-primary)] pl-3 pr-1 py-1 ${comesIn ? 'animate-fade-in-up' : ''}`}
     >
@@ -98,12 +104,10 @@ export function NoteField({ second, placed, text, savedOn, eases, onWrite, onDon
             enterKeyHint="done"
             onChange={(e) => onWrite(e.target.value)}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || (e.key !== 'Escape' && e.key !== 'Enter')) return;
+              if (e.nativeEvent.isComposing || e.key !== 'Enter') return;
               e.preventDefault();
-              if (e.key === 'Enter') onDone();
-              else onLeave();
+              onDone();
             }}
-            data-escape-local
             data-testid="note-field"
             className={`${WORDS} w-full h-full resize-none overflow-hidden bg-transparent text-text-primary placeholder:text-text-tertiary focus:outline-none`}
           />
