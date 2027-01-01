@@ -206,7 +206,8 @@ that phone, and Apple cannot read it.
 On a phone where they were allowed, whoever signs in to Prism gets their own, without pressing anything.
 
 **To stop them,** turn them off in *Settings › Notifications › Prism*, sign out, or delete the icon.
-They also stop when Prism has not been opened on that phone for 30 days, which signs it out: open it and sign in again.
+They also stop when Prism has not been opened from its icon for 30 days, because its session ends: open it there and
+sign in again to get them back.
 
 ---
 
