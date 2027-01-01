@@ -88,9 +88,9 @@ function handleSearchTasks(req, res, store, spaces) {
   const toResult   = ({ task, spaceId, column }) => ({ task, spaceId, spaceName: spaceNames.get(spaceId), column });
 
   // Key or UUID shortcut. A key, such as WEB-142, is not a word FTS5 can look for.
-  //     If q is a full UUID, skip FTS5 and do a direct ID lookup.
-  //     FTS5 tokenises on word boundaries and does not index hyphenated hex runs,
-  //     so a UUID query against the FTS index always returns 0 results.
+  // If q is a full UUID, skip FTS5 and do a direct ID lookup.
+  // FTS5 tokenises on word boundaries and does not index hyphenated hex runs,
+  // so a UUID query against the FTS index always returns 0 results.
   const foundByKey = inReach(store.getTaskByKey(trimmedQ));
   if (foundByKey || UUID_PATTERN.test(trimmedQ)) {
     const found   = foundByKey ?? inReach(store.getTaskById(trimmedQ));

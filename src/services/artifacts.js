@@ -520,10 +520,13 @@ function createArtifacts({ db, getTask, recordHistory }) {
    * @returns {Array<{ id: string, spaceId: string, name: string, createdBy: string, createdAt: string, producer: object|null }>}
    */
   function search(query, { limit, spaceIds }) {
+    const words = wordsOf(query);
+    // Only accents, with no letter: everything would have them.
+    if (words.length === 0) return [];
     const artifacts = stmts.searchable.all(JSON.stringify(spaceIds)).map((row) => ({
       id: row.id, spaceId: row.space_id, name: row.name, createdBy: row.created_by, createdAt: row.created_at, producer: producerOfRow(row),
     }));
-    return findArtifacts(artifacts, wordsOf(query)).slice(0, limit);
+    return findArtifacts(artifacts, words).slice(0, limit);
   }
 
   /**

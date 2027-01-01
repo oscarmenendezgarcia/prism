@@ -66,6 +66,11 @@ describe('the search of documents', () => {
     assert.deepEqual(await names('draft'), []);
   });
 
+  test('finds nothing with an accent on its own, rather than everything', async () => {
+    add('Bikes', 'route.md');
+    assert.deepEqual(await names('\u0301'), []);
+  });
+
   test('refuses what the search of issues refuses', async () => {
     for (const [query, code] of [['', 'INVALID_QUERY'], ['q=%20', 'INVALID_QUERY'], [`q=${'a'.repeat(201)}`, 'INVALID_QUERY'], ['q=a&limit=51', 'INVALID_LIMIT'], ['q=a&limit=x', 'INVALID_LIMIT']]) {
       const res = await call('GET', `/artifacts/search?${query}`);
