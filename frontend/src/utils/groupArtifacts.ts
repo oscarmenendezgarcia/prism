@@ -3,7 +3,6 @@
 import type { ArtifactIssue, ArtifactListItem } from '@/types';
 
 export interface ArtifactGroup {
-  id: string;
   /** Null for an artifact that no issue made, which is on its own. */
   issue: ArtifactIssue | null;
   artifacts: ArtifactListItem[];
@@ -16,7 +15,7 @@ export function groupArtifacts(artifacts: ArtifactListItem[]): ArtifactGroup[] {
     const id = artifact.producer?.id ?? artifact.id;
     const group = groups.get(id);
     if (group) group.artifacts.push(artifact);
-    else groups.set(id, { id, issue: artifact.producer, artifacts: [artifact] });
+    else groups.set(id, { issue: artifact.producer, artifacts: [artifact] });
   }
   return [...groups.values()];
 }

@@ -18,7 +18,7 @@
 
 ### Changed
 - **The library puts each artifact under the issue that made it**: its title once, and its files together, also while you
-  look for something. Those of no issue stay among them. (PB-139)
+  look for something. One that no issue made stays on its own. (PB-139)
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
   are linked, which each row says already. (PB-130)
 

@@ -9,7 +9,7 @@ import React, { useDeferredValue, useEffect, useLayoutEffect, useRef, useState }
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
-import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel } from '@/components/artifacts/ArtifactProgress';
+import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { ArtifactTile, ROW_STILL } from '@/components/artifacts/VideoStill';
 import { Marked } from '@/components/artifacts/Marked';
 import { UploadButton } from '@/components/artifacts/UploadButton';
@@ -19,7 +19,7 @@ import { useKeepPlace } from '@/hooks/useKeepPlace';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
-import { artifactKind, formatBytes } from '@/utils/artifacts';
+import { artifactKind, formatBytes, statusOf } from '@/utils/artifacts';
 import { findArtifacts, wordsOf } from '@/utils/findArtifacts';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { formatTimestamp } from '@/utils/formatTimestamp';
@@ -27,7 +27,7 @@ import { groupArtifacts } from '@/utils/groupArtifacts';
 import { getGradient, getInitial } from '@/utils/avatar';
 import { isTouch } from '@/utils/platform';
 import { keepFieldFocus } from '@/utils/touch';
-import type { ArtifactListItem } from '@/types';
+import type { ArtifactIssue, ArtifactListItem } from '@/types';
 
 type Filter = 'all' | 'documents' | 'videos' | 'images' | 'audio';
 
@@ -41,7 +41,7 @@ const FILTERS: { id: Filter; label: string; matches: (a: ArtifactListItem) => bo
 
 /** What kind it is, and how the issues that came from it are going. */
 const kindAndProgress = (artifact: ArtifactListItem) =>
-  [artifactKind(artifact), artifact.cards.total > 0 && doneLabel(artifact.cards.done, artifact.cards.total)].filter(Boolean).join(' · ');
+  (artifact.cards.total > 0 ? `${artifactKind(artifact)} · ${doneLabel(artifact.cards.done, artifact.cards.total)}` : artifactKind(artifact));
 
 function AddedBy({ name, words }: { name: string; words: string[] }) {
   return (
@@ -72,6 +72,7 @@ export function ArtifactsView() {
   const openArtifact = useAppStore((s) => s.openArtifact);
   const searchEverySpace = useAppStore((s) => s.searchEverySpace);
   const canEdit = useCanEdit();
+  const statuses = useSpaceStatuses();
   const spaceName = useAppStore((s) => s.spaces.find((space) => space.id === s.activeSpaceId)?.name);
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Filter>('all');
@@ -113,7 +114,10 @@ export function ArtifactsView() {
   // The last one of the kind shown went away: when there is another, it does not come back to it.
   if (shown && filter.id !== chosen) setChosen(filter.id);
   const visible = found.filter(filter.matches);
+  // Each goes by its first artifact: when a new one takes its issue to the top, it is made anew there,
+  // and what stays where it was is what keeps the place.
   const groups = groupArtifacts(visible);
+  const statusName = ({ statusId, category }: ArtifactIssue) => <span className="sr-only">, {statusOf(statusId, category, statuses).name}</span>;
   useKeepPlace(root, groups.flatMap((group) => group.artifacts.map((a) => a.id)).join(','));
   // What is looked for starts at its top, whatever place was kept.
   useLayoutEffect(() => { if (root.current) root.current.scrollTop = 0; }, [lookedFor, filter.id]);
@@ -258,8 +262,8 @@ export function ArtifactsView() {
                     {someToDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
-                {groups.map(({ id, issue, artifacts: files }) => (
-                  <tbody key={id} className="border-b border-border last:border-b-0">
+                {groups.map(({ issue, artifacts: files }) => (
+                  <tbody key={files[0].id} className="border-b border-border last:border-b-0">
                     {files.map((artifact, i) => (
                       <tr
                         key={artifact.id}
@@ -268,7 +272,7 @@ export function ArtifactsView() {
                         data-testid="artifact-row"
                         className="group cursor-pointer hover:[&:has(td:hover)>td]:bg-surface-sunken"
                       >
-                        {/* In the row of its first file, but of all of them: pressing it opens none. */}
+                        {/* In the row of its first file, but of all of them: it opens none, nor lights up that row. */}
                         {i === 0 && (
                           <th scope="rowgroup" rowSpan={files.length} onClick={(e) => e.stopPropagation()} className="px-4 py-3 align-top font-normal cursor-default">
                             {issue ? (
@@ -277,6 +281,7 @@ export function ArtifactsView() {
                                 <span className="flex items-center gap-1.5 text-[11px] text-text-tertiary tabular-nums">
                                   <StatusDot statusId={issue.statusId} category={issue.category} className="w-1.5 h-1.5" />
                                   {issue.key && <Marked text={issue.key} words={words} />}
+                                  {statusName(issue)}
                                 </span>
                               </span>
                             ) : <span className="text-xs text-text-tertiary">No issue</span>}
@@ -322,14 +327,15 @@ export function ArtifactsView() {
 
             {/* Phone: a list */}
             <ul className="md:hidden flex flex-col gap-card-stack" aria-label="Artifacts">
-              {groups.map(({ id, issue, artifacts: files }) => (issue ? (
-                <li key={id} className="pt-3.5 pb-2 rounded-card bg-surface shadow-card">
+              {groups.map(({ issue, artifacts: files }) => (issue ? (
+                <li key={files[0].id} className="pt-3.5 pb-2 rounded-card bg-surface shadow-card">
                   <h2 className="flex items-baseline gap-1.5 px-card-x pb-1 text-[14.5px] leading-snug font-bold tracking-[-0.01em] text-text-primary">
                     <StatusDot statusId={issue.statusId} category={issue.category} className="w-1.5 h-1.5 -translate-y-0.5" />
                     <span className="flex-1 min-w-0 line-clamp-2"><Marked text={issue.title} words={words} /></span>
                     {issue.key && <span className="text-[11px] font-normal tracking-normal text-text-tertiary tabular-nums"><Marked text={issue.key} words={words} /></span>}
+                    {statusName(issue)}
                   </h2>
-                  <ul aria-label={issue.title} className="px-2">
+                  <ul className="px-2">
                     {files.map((artifact) => (
                       <li key={artifact.id} data-id={artifact.id}>
                         <button
