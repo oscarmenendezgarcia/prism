@@ -45,6 +45,8 @@ export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, order: stri
   useLayoutEffect(() => {
     const place = before.current;
     before.current = null;
+    // The same rows: the place is of a render that React left half done.
+    if (committed.current === order) return;
     committed.current = order;
     if (!place) return;
     const { focused, scroller, rows } = place;
@@ -54,5 +56,5 @@ export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, order: stri
     const control = rootRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused.id)}"] button`);
     if (document.activeElement === document.body) (control ?? rootRef.current)?.focus({ preventScroll: true });
     if (focused.inSight) control?.scrollIntoView({ block: 'nearest' });
-  }, [order, rootRef]);
+  });
 }
