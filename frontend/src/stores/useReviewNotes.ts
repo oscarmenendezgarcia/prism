@@ -1,5 +1,5 @@
 /**
- * The notes on videos and audio that are not sent yet, by issue. They stay on this device, for whoever wrote
+ * The notes on videos, images and documents that are not sent yet, by issue. They stay on this device, for whoever wrote
  * them, until they are sent or deleted: closing the page or reloading it takes none away, nor does it
  * that the issue is approved or sent back somewhere else.
  */
@@ -70,13 +70,16 @@ export async function answerReview(spaceId: string, taskId: string, answer: Wait
   dropNotes(taskId, notes);
 }
 
-/** Saves notes as comments on their issue, one for each. The one that fails stays, with those after it. */
-export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], onSaved: (note: VideoNote, comment: Comment) => void): Promise<void> {
+/**
+ * Saves notes as comments on their issue, one for each. The one that fails stays, with those after it.
+ * @param first - The number of the first one on a place, after those already sent.
+ */
+export async function saveNotes(spaceId: string, taskId: string, notes: VideoNote[], onSaved: (note: VideoNote, comment: Comment) => void, first = 1): Promise<void> {
   const ids = notes.map(({ id }) => id);
   useNotes.setState(({ sending }) => ({ sending: [...sending, ...ids] }));
   try {
-    for (const note of notes) {
-      onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note]), type: 'note' }));
+    for (const [i, note] of notes.entries()) {
+      onSaved(note, await createComment(spaceId, taskId, { author: 'user', text: notesText([note], first + i), type: 'note' }));
       dropNotes(taskId, [note]);
     }
   } finally {

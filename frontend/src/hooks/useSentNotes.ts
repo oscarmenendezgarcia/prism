@@ -1,5 +1,5 @@
 /**
- * The notes that people and agents left on a video or an audio, read from the comments of its issue: what
+ * The notes that people and agents left on a video, an image or a document, read from the comments of its issue: what
  * was asked for in a review, and what someone wrote with no review to answer. They follow what others write.
  */
 
@@ -31,6 +31,8 @@ export function useSentNotes({ spaceId, producer, name, version, versions }: Art
   const notesOf = (of: { name: string; version: number }) => sent
     .filter((one) => one.version === of.version && one.name === of.name)
     .flatMap(({ notes }) => notes)
+    // Those on a place go as they were said, in one comment or in several.
+    .map((note, i) => (note.place ? { ...note, second: i } : note))
     .sort(bySecond);
 
   return {
