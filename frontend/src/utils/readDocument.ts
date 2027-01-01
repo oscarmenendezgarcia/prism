@@ -205,10 +205,11 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     const picked = chosen && { ...chosen.found, boxes: on, hasRoom: end !== undefined && corner.y + end.y + end.h + 48 < sight(scroller).bottom };
     const seen: Seen = { corner: { x: corner.x, y: corner.y }, boxes, picked, isChoosing };
     const now = JSON.stringify(seen);
-    if (now !== last) { last = now; onSeen(seen); }
+    // While it changes it is said each time: whoever listens does not wait for one that went silent.
+    if (now !== last || isChoosing) { last = now; onSeen(seen); }
   };
-  // Kept from before the page, that could call it without end.
-  const nextFrame = requestAnimationFrame.bind(window);
+  // Kept from before the page, that could call it without end, or never.
+  const [nextFrame, later, forget] = [requestAnimationFrame.bind(window), setTimeout.bind(window), clearTimeout.bind(window)];
   const soon = () => { if (!due) { due = true; nextFrame(look); } };
 
   // ── What is chosen ──
@@ -240,10 +241,11 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   };
   /** With a mouse it is known when it ends: nothing comes up under a drag, nor late after it. */
   let isHeld = false;
-  const follow = () => { clearTimeout(settling); settling = isHeld ? 0 : window.setTimeout(pick, SETTLES); };
+  const follow = () => { forget(settling); settling = isHeld ? 0 : later(pick, SETTLES); };
   const choose = () => {
     // Said at once. With none left it goes on being so: a press on a button of Prism takes them away.
-    if (!isChoosing && chosenRange()) { isChoosing = true; look(); }
+    if (isChoosing) soon();
+    else if (chosenRange()) { isChoosing = true; look(); }
     follow();
   };
   const hold = (e: Event) => {
@@ -251,7 +253,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     // What Prism has over the document is no part of it: a press there keeps what is chosen.
     isHeld = button === 0 && !ctrlKey && (root.contains(target as Node) || !(target as Element).closest(CONTROLS));
     if (!isHeld) return;
-    clearTimeout(settling);
+    forget(settling);
     settling = 0;
     chosen = null;
     soon();
@@ -260,9 +262,9 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     // A scrollbar or a dragged piece may keep the end for itself: the next move says that it is over.
     if (!isHeld || (e.type === 'mousemove' && (e as MouseEvent).buttons & 1)) return;
     isHeld = false;
-    clearTimeout(settling);
+    forget(settling);
     // A press on what was chosen undoes it only after this.
-    settling = window.setTimeout(pick);
+    settling = later(pick);
   };
 
   let pressed: string | undefined;
@@ -360,7 +362,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     stop: () => {
       mutations.disconnect();
       sizes.disconnect();
-      clearTimeout(settling);
+      forget(settling);
       listens.forEach(([on, what, does]) => on.removeEventListener(what, does, { capture: true }));
     },
   };

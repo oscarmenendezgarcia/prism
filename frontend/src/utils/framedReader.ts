@@ -13,6 +13,8 @@ const MOST_BOXES = 200;
 const FURTHEST = 1e7;
 /** How long the page has to answer where an arrow took a note. */
 const ANSWERS_IN = 500;
+/** How long it may be silent while some words are being chosen. */
+const SETTLES_IN = 1000;
 
 /** Runs in the frame, as text, and uses nothing from outside itself. */
 export function answerPrism(read: typeof readDocument, hello: string): void {
@@ -81,13 +83,20 @@ export function onFramedReader(frame: HTMLIFrameElement, told: Told, onReader: (
     steps = steps.filter((until) => until >= performance.now());
     return steps.shift() !== undefined;
   };
+  let silent = 0;
+  const see = (seen: Seen) => {
+    clearTimeout(silent);
+    told.onSeen(seen);
+    // Or there would never be a note on a page that says no more: one on the whole of it can still be taken.
+    if (seen.isChoosing) silent = window.setTimeout(() => told.onSeen({ ...seen, picked: null, isChoosing: false }), SETTLES_IN);
+  };
   const listen = ({ data, source, ports }: MessageEvent) => {
     if (port || data !== HELLO || source !== frame.contentWindow || !ports[0]) return;
     port = ports[0];
     port.onmessage = ({ data: said }) => {
       if (!isSome(said)) return;
       const [seen, step] = [seenIn(said.seen, asked), foundIn(said.step)];
-      if (seen) told.onSeen(seen);
+      if (seen) see(seen);
       if (step && isStepDue()) told.onStep(step);
       const press = asked.find((id) => id === said.press);
       if (press) told.onPress(press);
@@ -106,6 +115,7 @@ export function onFramedReader(frame: HTMLIFrameElement, told: Told, onReader: (
   window.addEventListener('message', listen);
   return () => {
     window.removeEventListener('message', listen);
+    clearTimeout(silent);
     port?.removeEventListener('close', onGone);
     port?.close();
   };

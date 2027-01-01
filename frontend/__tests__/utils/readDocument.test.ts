@@ -78,6 +78,28 @@ describe('the words that are chosen', () => {
     expect([seen.isChoosing, seen.picked]).toEqual([false, null]);
   });
 
+  it('settle though the page has changed the clock since', async () => {
+    await read('<p>One two</p>');
+    const clock = vi.spyOn(window, 'setTimeout').mockReturnValue(0 as never);
+    choose(root, 'One');
+    // jsdom tells of it with that same clock.
+    document.dispatchEvent(new Event('selectionchange'));
+    await vi.advanceTimersByTimeAsync(400);
+    clock.mockRestore();
+    expect([seen.isChoosing, seen.picked?.place.quote]).toEqual([false, 'One']);
+  });
+
+  it('are said again each time they change: what is silent for long is waited for no more', async () => {
+    let said = 0;
+    told.onSeen = (now) => { seen = now; said += Number(now.isChoosing); };
+    await read('<p>One two</p>');
+    for (const words of ['One', 'One two', 'two']) {
+      choose(root, words);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(said).toBeGreaterThanOrEqual(3);
+  });
+
   it('are none when they are only spaces, or of something else on the page', async () => {
     await read('<p>One   two</p>');
     const aside = document.body.appendChild(document.createElement('p'));

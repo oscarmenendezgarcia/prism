@@ -134,6 +134,13 @@ describe('what a page says', () => {
 });
 
 describe('a page that does not answer', () => {
+  it('is not waited for long to say what is chosen, nor are the words before taken for it', async () => {
+    await says({ seen: { corner: { x: 0, y: 0 }, boxes: {}, picked: { turn: 4, place, boxes: [BOX] }, isChoosing: true } });
+    expect(told.onSeen.mock.lastCall![0].isChoosing).toBe(true);
+    await vi.waitFor(() => expect(told.onSeen.mock.lastCall![0]).toMatchObject({ isChoosing: false, picked: null }), { timeout: 2000 });
+    expect(told.onSeen).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves nothing waiting: what is asked goes, and nothing comes', async () => {
     const reader = onReader.mock.lastCall![0];
     reader.keep(place as never);
