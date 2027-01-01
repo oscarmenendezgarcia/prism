@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { placeLabel, placeName, placeText, readPlaced, type Place, type Words } from '../../src/utils/places';
+import { placeLabel, placeName, placeState, placeText, readPlaced, type Place, type Words } from '../../src/utils/places';
 import { notesText, readNotes, type VideoNote } from '../../src/utils/reviewNotes';
 
 const words = (of: Partial<Words>): Place => ({ kind: 'words', quote: 'x', nth: 1, section: null, line: null, ...of });
@@ -40,6 +40,12 @@ describe('a place', () => {
   it('is named for who reads the list and for who hears it', () => {
     expect([placeLabel(SAID[2][1]), placeLabel(SAID[1][1]), placeLabel(SAID[0][1])]).toEqual(['What changes: riders · “an extra fee”', 'The whole document', null]);
     expect(placeName(SAID[0][1])).toBe('50% across, 25% down');
+  });
+});
+
+describe('in a later version', () => {
+  it('says of some words whether they are there, and of a long piece only what it knows', () => {
+    expect([placeState(SAID[2][1], true), placeState(SAID[7][1], true), placeState(SAID[7][1], false)]).toEqual(['These words are the same', 'It begins and ends the same', 'These words changed']);
   });
 });
 

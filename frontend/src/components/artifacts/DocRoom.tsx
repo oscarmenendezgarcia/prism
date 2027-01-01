@@ -26,6 +26,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { LeftNote } from '@/hooks/useSentNotes';
 import { useVideoReview } from '@/hooks/useVideoReview';
 import { artifactDisplayName, publishedLine } from '@/utils/artifacts';
+import { placeState } from '@/utils/places';
 import { bySecond, countNotes, type VideoNote } from '@/utils/reviewNotes';
 import type { ArtifactDetail } from '@/types';
 
@@ -83,7 +84,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     ...here.map((note, i) => ({ ...note, n: i + 1, isEarlier: false })),
   ];
   const numberOf = (noteId: string) => here.findIndex((note) => note.id === noteId) + 1;
-  const stateOf = (noteId: string) => (noteId in found ? (found[noteId] ? 'These words are the same' : 'These words changed') : null);
+  const stateOf = (noteId: string) => (noteId in found ? placeState(numbered.find((note) => note.id === noteId)?.place, found[noteId]) : null);
   const marks = noting ? numbered.flatMap(({ place, isEarlier, ...note }): StageMark[] => (place ? [{ id: note.id, n: note.n, text: note.text, place, isEarlier, isDrawn: !isEarlier || note.id === selected }] : [])) : [];
 
   // ── Taking one ──

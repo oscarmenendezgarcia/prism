@@ -28,6 +28,12 @@ export interface Whole { kind: 'whole' }
 
 export type Place = Spot | Words | Whole;
 
+/** What became of the words of a note in a later version. Of a long one only how it begins and ends is known. */
+export function placeState(place: Place | undefined, isThere: boolean): string {
+  if (!isThere) return 'These words changed';
+  return place?.kind === 'words' && place.quote.includes(' … ') ? 'It begins and ends the same' : 'These words are the same';
+}
+
 const percent = (part: number) => `${Math.round(part * 100)}%`;
 const ordinal = (n: number) => `${n}${/1\d$/.test(`${n}`) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const WHOLE = 'On the whole document';
