@@ -4,7 +4,7 @@
  * turned on to do one or the other. The marks keep their size.
  */
 
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type Ref } from 'react';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { PlaceMark } from '@/components/artifacts/PlaceMark';
 import type { Placed, StageProps } from '@/components/artifacts/stage';
@@ -20,6 +20,8 @@ const NUDGE = 8;
 const LONG_NUDGE = 40;
 /** What a mark takes over its point. */
 const MARK = 36;
+/** A press further than this from the image was not for it. */
+const NEAR = 24;
 
 interface Point { x: number; y: number }
 /** How many times larger it is than what fits, and where its corner is. */
@@ -39,9 +41,18 @@ const clamp = (value: number, least: number, most: number) => Math.min(Math.max(
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function Tool({ icon, label, disabled, onClick }: { icon: string; label: string; disabled?: boolean; onClick: () => void }) {
+interface ToolProps {
+  ref?: Ref<HTMLButtonElement>;
+  icon: string;
+  label: string;
+  /** There is no more: it stays, with the keyboard if it had it. */
+  isAtEnd?: boolean;
+  onClick: () => void;
+}
+
+function Tool({ ref, icon, label, isAtEnd = false, onClick }: ToolProps) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} aria-label={label} title={label} className="grid place-items-center size-9 pointer-coarse:size-11 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-variant disabled:opacity-40 press focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    <button ref={ref} type="button" aria-disabled={isAtEnd || undefined} onClick={() => { if (!isAtEnd) onClick(); }} aria-label={label} title={label} className="grid place-items-center size-9 pointer-coarse:size-11 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-variant aria-disabled:opacity-40 press focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
       <span className={BAR_ICON} aria-hidden="true">{icon}</span>
     </button>
   );
@@ -49,6 +60,7 @@ function Tool({ icon, label, disabled, onClick }: { icon: string; label: string;
 
 export function ImageStage({ ref, src, name, marks, selected, writing, onReady, onPoint, onMove, onSelect }: ImageStageProps) {
   const box = useRef<HTMLDivElement>(null);
+  const zoomIn = useRef<HTMLButtonElement>(null);
   const [size, setSize] = useState(NO_SIZE);
   const [natural, setNatural] = useState(NO_SIZE);
   const [failed, setFailed] = useState(false);
@@ -97,10 +109,15 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
   const spotAt = ({ x, y }: Point): Spot => ({ kind: 'spot', x: clamp((x - latest.current.x) / width, 0, 1), y: clamp((y - latest.current.y) / height, 0, 1), size: natural });
   const pointAt = ({ x, y }: Spot): Point => ({ x: latest.current.x + x * width, y: latest.current.y + y * height });
   /** It only moves if that was out of sight, or nearly. */
-  const show = (spot: Spot) => {
+  const show = (spot: Spot, eased = true) => {
     const { x, y } = pointAt(spot);
     if (x > 40 && x < size.width - 40 && y > 56 && y < size.height - 24) return;
-    go({ k: latest.current.k, x: center.x - spot.x * width, y: center.y - spot.y * height }, true);
+    go({ k: latest.current.k, x: center.x - spot.x * width, y: center.y - spot.y * height }, eased);
+  };
+  /** With the finger, or the arrows: at once. */
+  const moveTo = (place: Spot) => {
+    setEases(false);
+    onMove({ place });
   };
 
   const isReady = width > 0 && !failed;
@@ -117,8 +134,8 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
       const by = (withShift ? LONG_NUDGE : NUDGE) * (way === 'ArrowLeft' || way === 'ArrowUp' ? -1 : 1);
       const { x, y } = pointAt(at);
       const next = spotAt(way === 'ArrowLeft' || way === 'ArrowRight' ? { x: x + by, y } : { x, y: y + by });
-      show(next);
-      onMove({ place: next });
+      show(next, false);
+      moveTo(next);
     },
     show: (at) => { if (at.kind === 'spot') show(at); },
   }));
@@ -179,7 +196,15 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
       grip.current = { x: point.x - at.x, y: point.y - at.y };
       e.currentTarget.setPointerCapture(e.pointerId);
     } else if (e.type !== 'pointermove') grip.current = null;
-    else if (grip.current) onMove({ place: spotAt({ x: at.x + grip.current.x, y: at.y + grip.current.y }) });
+    else if (grip.current) moveTo(spotAt({ x: at.x + grip.current.x, y: at.y + grip.current.y }));
+  };
+
+  const press = (at: Point) => {
+    if (!onPoint || isMoving.current || width === 0) return;
+    const isNear = at.x > now.x - NEAR && at.x < now.x + width + NEAR && at.y > now.y - NEAR && at.y < now.y + height + NEAR;
+    // Anywhere, it leaves the one that is written.
+    const isWritten = marks.some(({ id, text }) => id === writing && text.trim());
+    if (isNear || isWritten) onPoint({ place: spotAt(at) });
   };
 
   const isLarger = now.k > 1.001;
@@ -190,7 +215,7 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      onClick={(e) => { if (onPoint && !isMoving.current && width > 0) onPoint({ place: spotAt(pointOf(e)) }); }}
+      onClick={(e) => press(pointOf(e))}
       data-testid="image-stage"
       data-zoom={now.k.toFixed(2)}
       className={`relative h-full overflow-clip touch-none select-none ${onPoint ? 'cursor-crosshair' : isLarger ? 'cursor-grab' : ''}`}
@@ -204,8 +229,8 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
           // A drawing may have no size of its own.
           onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setNatural(naturalWidth && naturalHeight ? { width: naturalWidth, height: naturalHeight } : size)}
           onError={() => setFailed(true)}
-          style={{ '--w': `${natural.width * fit}px`, '--move': `translate(${now.x}px, ${now.y}px) scale(${now.k})` } as CSSProperties} // lint-ok: where it is depends on who moves it
-          className={`absolute left-0 top-0 w-(--w) max-w-none origin-top-left transform-(--move) ${eases ? 'transition-transform duration-slow ease-out' : ''} ${fit > 0 ? '' : 'opacity-0'}`}
+          style={{ '--w': `${natural.width * fit}px`, '--h': `${natural.height * fit}px`, '--move': `translate(${now.x}px, ${now.y}px) scale(${now.k})` } as CSSProperties} // lint-ok: where it is depends on who moves it
+          className={`absolute left-0 top-0 w-(--w) h-(--h) max-w-none object-contain origin-top-left transform-(--move) ${eases ? 'transition-transform duration-slow ease-out' : ''} ${fit > 0 ? '' : 'opacity-0'}`}
         />
       )}
       {fit > 0 && marks.map(({ id, n, place, text, isEarlier, isDrawn }) => {
@@ -219,6 +244,7 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
             top={y}
             pointsUp={y < MARK}
             isEarlier={isEarlier}
+            eases={eases}
             isOn={id === selected || id === writing}
             title={text}
             onPress={() => { if (id !== writing) onSelect(id); }}
@@ -232,9 +258,9 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onReady, 
         onPointerDown={(e) => e.stopPropagation()}
         className="absolute right-3 bottom-3 md:right-5 md:bottom-5 z-[3] flex [&[hidden]]:hidden items-center rounded-full bg-surface-elevated shadow-md p-0.5 cursor-default touch-manipulation"
       >
-        {isLarger && <Tool icon="fit_screen" label="Fit the image" onClick={() => go({ k: 1, x: 0, y: 0 }, true)} />}
-        <Tool icon="zoom_out" label="Zoom out" disabled={!isLarger} onClick={() => zoomAt(now.k / STEP, center, true)} />
-        <Tool icon="zoom_in" label="Zoom in" disabled={now.k >= MOST} onClick={() => zoomAt(now.k * STEP, center, true)} />
+        {isLarger && <Tool icon="fit_screen" label="Fit the image" onClick={() => { go({ k: 1, x: 0, y: 0 }, true); zoomIn.current?.focus(); }} />}
+        <Tool icon="zoom_out" label="Zoom out" isAtEnd={!isLarger} onClick={() => zoomAt(now.k / STEP, center, true)} />
+        <Tool ref={zoomIn} icon="zoom_in" label="Zoom in" isAtEnd={now.k >= MOST} onClick={() => zoomAt(now.k * STEP, center, true)} />
       </div>
     </div>
   );

@@ -44,6 +44,7 @@ export interface Reader {
 
 export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told & { root: Element; scroller: Element }): Reader {
   const LONGEST = 90;
+  const LONGEST_HEADING = 60;
   const CUT = ' … ';
   const HEADINGS = 'h1, h2, h3, h4, h5, h6';
   const CONTROLS = 'a, button, input, select, textarea, summary, label';
@@ -149,7 +150,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     let nth = 0;
     for (let i = text.indexOf(head); i >= 0 && i <= span[0]; i = text.indexOf(head, i + 1)) nth += 1;
     const heading = headingBefore(span[0]);
-    return { turn: span[0], place: { kind: 'words', quote, nth, section: (heading && said(heading.textContent!, 60)) || null, line: lineOf(span[0]) } };
+    return { turn: span[0], place: { kind: 'words', quote, nth, section: (heading && said(heading.textContent!, LONGEST_HEADING)) || null, line: lineOf(span[0]) } };
   };
 
   // ── Where it is drawn ──
@@ -279,13 +280,13 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   };
 
   // ── What is asked ──
-  const show = (place: Words) => {
+  /** @param isStill - At once. */
+  const reveal = (place: Words, isStill = matchMedia('(prefers-reduced-motion: reduce)').matches) => {
     const span = find(place);
     // Of what is not there any more, its heading.
-    const heading = span ? null : [...root.querySelectorAll(HEADINGS)].find((h) => said(h.textContent!, 60) === place.section);
+    const heading = span ? null : [...root.querySelectorAll(HEADINGS)].find((h) => said(h.textContent!, LONGEST_HEADING) === place.section);
     const on = span ? rangeOf(span) : heading;
     if (!on) return;
-    const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // From the inside out: where the words are in the document depends on where its own boxes have them.
     for (const el of [...holdersOf(span ? whereIs(span[0])[0] : heading!), scroller]) {
       const [at, view, air] = [on.getBoundingClientRect(), sight(el), el === scroller ? 24 : 0];
@@ -298,7 +299,12 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     }
   };
   let kept: Words | null = null;
-  const keep = (place: Words | null) => { kept = place; if (kept) show(kept); };
+  const keep = (place: Words | null) => {
+    const isMoved = kept !== null;
+    kept = place;
+    // Where it is taken is in sight already: it was chosen there, or the arrows have shown it.
+    if (kept && !isMoved) reveal(kept);
+  };
   const step: Reader['step'] = (place, way, atStart) => {
     const { text, blocks } = words();
     if (blocks.length === 0) return;
@@ -321,13 +327,14 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     // There is always one word left.
     if (next[0] >= next[1]) return;
     const found = foundAt(next);
-    show(found.place);
+    // What a key does is not waited for.
+    reveal(found.place, true);
     onStep(found);
   };
 
   // One that never stops changing, like a clock, does not put off what was just chosen.
   const changed = () => { known = null; if (chosen && !settling) follow(); soon(); };
-  const resized = () => { if (kept) show(kept); soon(); };
+  const resized = () => { if (kept) reveal(kept); soon(); };
   const mutations = new MutationObserver(changed);
   mutations.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
   const sizes = new ResizeObserver(resized);
@@ -339,7 +346,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
 
   return {
     mark: (next) => { marks = next; soon(); },
-    show,
+    show: (place) => reveal(place),
     keep,
     step,
     clear: () => {

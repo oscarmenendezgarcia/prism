@@ -16,8 +16,8 @@ import { placeLabel, placeName } from '@/utils/places';
 import { copyText } from '@/utils/clipboard';
 import { bySecond, countNotes, isAt, notesText, type SentNote, type VideoNote } from '@/utils/reviewNotes';
 
-const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
-const ROW = 'flex items-start rounded-[12px] transition-colors duration-base ease-default';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
+const ROW = 'flex items-start rounded-[12px] hover:bg-surface-variant transition-colors duration-base ease-default';
 const ICON = `grid place-items-center size-9 pointer-coarse:size-11 flex-shrink-0 rounded-full text-text-tertiary hover:text-text-primary hover:bg-surface-variant press ${FOCUS}`;
 
 interface NoteRowProps {

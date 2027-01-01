@@ -113,6 +113,11 @@ describe('on a text', () => {
     expect(await sendBack()).toContain(JSON.stringify('Notes on `plan.md`, version 1:\n1. Line 3, in “Plan”, on “Two weeks”: Three\n2. Line 7, in “Riders”, on “an extra fee”: How much?').slice(1, -1));
   });
 
+  it('can be gone through with the keys, which Safari does not do on its own', async () => {
+    await openPlan();
+    expect(screen.getByTestId('text-stage')).toHaveAttribute('tabindex', '0');
+  });
+
   it('pressed before it is known what is chosen, none is taken: it would be on something else', async () => {
     await openPlan();
     choose(screen.getByTestId('text-stage'), 'Two weeks');
@@ -264,6 +269,27 @@ describe('on a phone, with something already in its place', () => {
     expect(screen.getByTestId('note-place')).toHaveTextContent('“an extra fee”');
   });
 
+  it('the keyboard goes to the note that is looked at, and then to what takes its place', async () => {
+    await openPlan(of({}), 'phone');
+    fireEvent.click(screen.getByTestId('add-note'));
+    write('Shorter');
+    fireEvent.click(await screen.findByTestId('artifact-links-bar'));
+    fireEvent.click(within(screen.getByTestId('review-note')).getByTestId('note-moment'));
+    const card = () => screen.getByTestId('chosen-note');
+    await waitFor(() => expect(within(card()).getByTestId('note-moment')).toHaveFocus());
+    fireEvent.click(within(card()).getByTestId('note-moment'));
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    fireEvent.click(screen.getByTestId('artifact-links-bar'));
+    fireEvent.click(within(screen.getByTestId('review-note')).getByTestId('note-moment'));
+    fireEvent.click(within(card()).getByRole('button', { name: 'Delete note 1' }));
+    // jsdom lets the one of the closed sheet, which is not seen, have the keyboard.
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Note deleted. Undo'));
+    const undo = within(screen.getByTestId('doc-foot')).getByRole('button', { name: 'Note deleted. Undo' });
+    expect(screen.queryByText(/^Note kept/)).toBeNull();
+    fireEvent.click(undo);
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+  });
+
   it('and while one is written, which is kept', async () => {
     await openPlan(of({}), 'phone');
     await pick('Two weeks');
@@ -343,6 +369,45 @@ describe('on an image', () => {
     expect(screen.getByTestId('add-note')).toBeDisabled();
     fireEvent.click(screen.getByTestId('image-stage'));
     expect(screen.queryByTestId('note-field')).toBeNull();
+  });
+
+  it('a press far from it is none, but leaves the one that is written', async () => {
+    await openImage();
+    // It goes from 250, 200 to 750, 600.
+    tap(500, 700);
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    tap(400, 610);
+    expect(screen.getByTestId('note-place')).toHaveAccessibleName(/30% across, 100% down/);
+    tap(500, 750);
+    expect(screen.getByTestId('note-place')).toHaveAccessibleName(/30% across, 100% down/);
+    fireEvent.change(field(), { target: { value: 'Too close to the edge' } });
+    tap(500, 750);
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(listed()).toHaveLength(1);
+  });
+
+  it('its marks move as it does when it gets larger, and by themselves with an arrow', async () => {
+    await openImage();
+    tap(375, 300);
+    write('Here');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const [image, mark] = [screen.getByRole('img', { name: 'home.png' }), screen.getByTestId('place-mark').parentElement!];
+    expect(image).toHaveClass('duration-slow', 'ease-out');
+    expect(mark).toHaveClass('duration-slow', 'ease-out');
+    fireEvent.click(screen.getByTestId('add-note'));
+    for (let i = 0; i < 12; i += 1) fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowRight', shiftKey: true });
+    expect(image).not.toHaveClass('duration-slow');
+  });
+
+  it('the keyboard is not lost in what makes it larger', async () => {
+    await openImage();
+    const button = (name: string) => screen.getByRole('button', { name });
+    button('Zoom in').focus();
+    for (let i = 0; i < 9; i += 1) fireEvent.click(button('Zoom in'));
+    expect(button('Zoom in')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Zoom in')).toHaveFocus();
+    fireEvent.click(button('Fit the image'));
+    expect(button('Zoom in')).toHaveFocus();
   });
 
   it('moving it is not a press', async () => {

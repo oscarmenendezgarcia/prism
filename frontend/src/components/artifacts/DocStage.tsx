@@ -138,7 +138,7 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
           aria-hidden="true"
           data-testid="marked-words"
           style={at({ x: x - 2, y: y - 1, w: w + 4, h: h + 2 })}
-          className={`absolute left-(--x) top-(--y) w-(--w) h-(--h) rounded-[5px] pointer-events-none transition-colors duration-base ${mark.isEarlier ? 'ring-1 ring-inset ring-primary/60' : isOn(mark.id) ? 'bg-primary/30' : 'bg-primary/[0.14]'}`}
+          className={`absolute left-(--x) top-(--y) w-(--w) h-(--h) rounded-[5px] pointer-events-none forced-colors:outline transition-colors duration-base ${mark.isEarlier ? 'ring-1 ring-inset ring-primary' : isOn(mark.id) ? 'bg-primary/[0.22]' : 'bg-primary/[0.14]'}`}
         />
       )))}
       {/* Like the call of a footnote: for the eye and the finger, as the words are. The list has the same, with what was said. */}
@@ -152,7 +152,7 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
           onClick={() => { if (id !== writing) onSelect(id); }}
           data-testid="place-mark"
           style={at(numbers[i])}
-          className={`absolute left-(--x) top-(--y) -translate-1/2 rounded-full bg-background press ${isOn(id) ? 'z-[2]' : 'z-[1]'}`}
+          className={`absolute left-(--x) top-(--y) -translate-1/2 rounded-full bg-background after:absolute after:-inset-[4.5px] press ${isOn(id) ? 'z-[2]' : 'z-[1]'}`}
         >
           <NoteNumber n={n} isEarlier={isEarlier} isSmall />
         </button>
@@ -195,7 +195,8 @@ function Text({ text, isMarkdown, told, onReader, over, children }: SheetProps &
     return reader.stop;
   }, [told, onReader]);
   return (
-    <div ref={scroller} data-testid="text-stage" className="h-full overflow-y-auto overflow-x-hidden px-5 md:px-14 py-6">
+    // Safari does not take the keys to what scrolls on its own.
+    <div ref={scroller} tabIndex={0} data-testid="text-stage" className="h-full overflow-y-auto overflow-x-hidden px-5 md:px-14 py-6 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
       <div className="relative max-w-[72ch] mx-auto">
         <div ref={root}>
           {isMarkdown

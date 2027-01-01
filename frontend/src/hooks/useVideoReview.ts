@@ -105,6 +105,7 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
   const remove = (notes: VideoNote[]) => {
     notes.forEach(({ id }) => dropNote(issue.id, id));
     setRemoved((before) => [...before, ...notes]);
+    setNews('');
     if (notes.some(({ id }) => id === writing?.id)) setWriting(null);
   };
 

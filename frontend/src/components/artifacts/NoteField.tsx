@@ -20,6 +20,7 @@ interface PlacedField {
   onNudge: (way: Arrow, withShift: boolean) => void;
 }
 
+const DRAG = 'Drag the mark to move it';
 const BY_KEYS = {
   spot: 'The arrow keys move it.',
   words: 'Up and down: another paragraph. Left and right: fewer or more words; with Shift, at the beginning.',
@@ -31,7 +32,7 @@ function WhereItIs({ number, place, onNudge }: PlacedField) {
   return (
     <button
       type="button"
-      aria-label={`Place of note ${number}: ${placeName(place)}`}
+      aria-label={`Place of note ${number}: ${placeName(place)}${place.kind === 'spot' ? `. ${DRAG}` : ''}`}
       aria-describedby={arrowsId}
       onKeyDown={(e) => {
         if (!e.key.startsWith('Arrow')) return;
@@ -40,11 +41,11 @@ function WhereItIs({ number, place, onNudge }: PlacedField) {
         onNudge(e.key as Arrow, e.shiftKey);
       }}
       data-testid="note-place"
-      className="group flex items-start gap-2 min-w-0 basis-full -ml-1.5 mr-1.5 mt-0.5 pl-1.5 pr-2 py-1 text-left text-[12.5px] leading-5 text-text-secondary rounded-[10px] cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group flex items-start gap-2 min-w-0 basis-full -ml-1.5 mr-1.5 mt-0.5 pl-1.5 pr-2 py-1 text-left text-[12.5px] leading-5 text-text-secondary rounded-[10px] cursor-default focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       <NoteNumber n={number} />
       <span className="min-w-0 break-words">
-        {placeLabel(place) ?? 'Drag the mark to move it'}
+        {placeLabel(place) ?? DRAG}
         <span id={arrowsId} className="hidden group-focus-visible:block text-text-tertiary">{BY_KEYS[place.kind === 'spot' ? 'spot' : 'words']}</span>
       </span>
     </button>
@@ -83,7 +84,7 @@ export function NoteField({ second, placed, text, savedOn, eases, onWrite, onDon
       }}
       data-escape-local
       // Its line is of the words; each of its buttons has its own.
-      className={`flex flex-wrap items-end gap-x-1 w-full rounded-[14px] bg-surface shadow-[inset_0_0_0_1px_var(--color-border)] has-[textarea:focus]:shadow-[inset_0_0_0_2px_var(--color-primary)] pl-3 pr-1 py-1 ${comesIn ? 'animate-fade-in-up' : ''}`}
+      className={`flex flex-wrap items-end gap-x-1 w-full rounded-[14px] bg-surface forced-colors:outline shadow-[inset_0_0_0_1px_var(--color-border)] has-[textarea:focus]:shadow-[inset_0_0_0_2px_var(--color-primary)] pl-3 pr-1 py-1 ${comesIn ? 'animate-fade-in-up' : ''}`}
     >
       {placed && <WhereItIs {...placed} />}
       <label className="pointer-coarse:touch-hit flex-1 min-w-0 flex items-start gap-2.5 cursor-text">
@@ -113,7 +114,7 @@ export function NoteField({ second, placed, text, savedOn, eases, onWrite, onDon
           />
         </span>
       </label>
-      <button type="submit" aria-label={done} title={done} className="grid place-items-center size-9 flex-shrink-0 rounded-full text-on-primary-container hover:bg-surface-variant pointer-coarse:touch-hit focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press">
+      <button type="submit" aria-label={done} title={done} className="grid place-items-center size-9 flex-shrink-0 rounded-full text-on-primary-container hover:bg-surface-variant pointer-coarse:touch-hit focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press">
         <span className="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">{text ? 'check' : 'close'}</span>
       </button>
     </form>

@@ -132,6 +132,18 @@ describe('the words of a note', () => {
 });
 
 describe('with the arrows', () => {
+  it('goes at once: what a key does is not waited for', async () => {
+    await read('<p>One two three</p>');
+    const scrolled = vi.spyOn(Element.prototype, 'scrollBy');
+    reader.show({ kind: 'words', quote: 'two', nth: 1, section: null, line: null });
+    expect(scrolled).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'smooth' }));
+    reader.keep({ kind: 'words', quote: 'two', nth: 1, section: null, line: null });
+    scrolled.mockClear();
+    reader.step({ kind: 'words', quote: 'two', nth: 1, section: null, line: null }, 'ArrowRight', false);
+    reader.keep({ kind: 'words', quote: 'two three', nth: 1, section: null, line: null });
+    expect(scrolled.mock.calls.every(([to]) => (to as ScrollToOptions).behavior === 'instant')).toBe(true);
+  });
+
   const at = () => told.onStep.mock.lastCall![0].place;
   it('goes from one paragraph to another, and takes more or fewer words, with always one left', async () => {
     await read('<p>One two three</p><p>four five</p>');

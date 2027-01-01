@@ -114,17 +114,20 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     if (note.place) stage.current?.show(note.place);
     if (!beside) onDetails(false);
   };
-  // On a phone, Enter of its keyboard is not one of who moves with the keys: no ring.
+  /** Once what had the keyboard is gone. With a finger there is no ring, nor for Enter of the keyboard of a phone. */
+  const focusOn = (find: () => HTMLElement | null | undefined) => requestAnimationFrame(() => find()?.focus({ preventScroll: true, ...(isTouch && { focusVisible: false }) }));
   const leaves = (how: () => void) => () => {
     how();
-    requestAnimationFrame(() => noteButton.current?.focus({ preventScroll: true, ...(isTouch && { focusVisible: false }) }));
+    focusOn(() => noteButton.current);
   };
 
   // ── Looking at one ──
   const show = ({ id: noteId, place }: LeftNote | VideoNote) => {
     setSelected(noteId);
     if (place) stage.current?.show(place);
-    if (!beside) onDetails(false);
+    if (beside) return;
+    onDetails(false);
+    focusOn(() => page.current?.querySelector<HTMLElement>('[data-testid="chosen-note"] button'));
   };
   const select = (noteId: string) => {
     review?.finish();
@@ -217,7 +220,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
             isEarlier={chosen.isEarlier}
             isOn
             state={stateOf(chosen.id)}
-            onShow={() => setSelected(null)}
+            onShow={leaves(() => setSelected(null))}
             onEdit={mine && mayWrite ? (isKey) => edit(mine, isKey) : undefined}
             onRemove={mine && (() => { setSelected(null); review!.remove([mine]); })}
           />
@@ -227,7 +230,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     if (review!.removed.length > 0) {
       return (
         <>
-          <p className="flex-1 min-w-0 flex items-center gap-1 text-[13px] text-text-secondary">Note deleted<Button variant="ghost" size="sm" className="pointer-coarse:touch-hit" onClick={review!.undo}>Undo</Button></p>
+          <p className="flex-1 min-w-0 flex items-center gap-1 text-[13px] text-text-secondary">Note deleted<Button autoFocus={!detailsOpen} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label="Note deleted. Undo" onClick={leaves(review!.undo)}>Undo</Button></p>
           {noteOn}
         </>
       );
@@ -235,7 +238,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     return (
       <>
         {mayWrite && here.length === 0 && <p className="flex-1 min-w-0 text-[13px] leading-[1.35] text-text-secondary">{isImage ? 'Tap' : 'Select'} what has to change</p>}
-        <button type="button" onClick={() => onDetails(true)} aria-haspopup="dialog" aria-expanded={detailsOpen} data-testid="artifact-links-bar" className="mr-auto min-w-0 flex items-center gap-1 min-h-touch text-left text-[13px] font-bold rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <button type="button" onClick={() => onDetails(true)} aria-haspopup="dialog" aria-expanded={detailsOpen} data-testid="artifact-links-bar" className="mr-auto min-w-0 flex items-center gap-1 min-h-touch text-left text-[13px] font-bold rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
           <span className="min-w-0 truncate">{!noting ? linksSummary(artifact).title : here.length > 0 ? countNotes(here.length) : 'Details'}</span>
           <span className="material-symbols-outlined text-[18px] leading-none flex-shrink-0 text-text-secondary" aria-hidden="true">expand_less</span>
         </button>
@@ -261,8 +264,9 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
         <h1 id="artifact-page-title" className="min-w-0 flex-1 text-[14.5px] md:text-base font-extrabold tracking-[-0.015em] truncate">{artifactDisplayName(name)}</h1>
         {review && <NotesButton review={review} onPress={() => { setSelected(null); review.finish(); review.toggle(); }} short />}
         {view === 'html' && (
-          // Until there is a frame, what is in its place: that it loads, or that it could not.
-          <button type="button" onClick={() => (main.current?.querySelector('iframe') ?? main.current)?.focus()} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET}`}>
+          // Until there is a frame, what is in its place: that it loads, or that it could not. It is a step of the
+          // keyboard: on a phone it is there for one, and leaves its room to the title.
+          <button type="button" onClick={() => (main.current?.querySelector('iframe') ?? main.current)?.focus()} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET} pointer-coarse:max-sm:not-focus-visible:sr-only`}>
             <span className={BAR_ICON} aria-hidden="true">visibility</span>
           </button>
         )}
@@ -279,7 +283,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
           </div>
           {!wasOld && <ReplacedNotice artifact={artifact} arrived onOpen={onOpenVersion} />}
           {!beside && (noting || answer
-            ? <div className="flex flex-col flex-shrink-0 bg-background border-t border-border-subtle">{foot()}</div>
+            ? <div data-testid="doc-foot" className="flex flex-col flex-shrink-0 bg-background border-t border-border-subtle">{foot()}</div>
             : <LinksBar artifact={artifact} isOpen={detailsOpen} onOpen={() => onDetails(true)} />)}
         </div>
         {beside && (

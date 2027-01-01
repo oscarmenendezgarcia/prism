@@ -26,6 +26,8 @@ interface PlaceMarkProps {
   pointsUp: boolean;
   isEarlier: boolean;
   isOn: boolean;
+  /** It goes with the image, which moves by itself. */
+  eases: boolean;
   title: string;
   onPress: () => void;
   /** The one being written can be dragged. */
@@ -41,13 +43,14 @@ const DROP = {
 };
 
 /** For the eye and the finger, as those on a video. The list of the notes has the same, with its words. */
-export function PlaceMark({ n, left, top, pointsUp, isEarlier, isOn, title, onPress, onDrag }: PlaceMarkProps) {
+export function PlaceMark({ n, left, top, pointsUp, isEarlier, isOn, eases, title, onPress, onDrag }: PlaceMarkProps) {
   const { box, corner } = DROP[isEarlier ? 'ring' : pointsUp ? 'up' : 'down'];
-  const look = isEarlier ? 'bg-background text-on-primary-container ring-primary' : `bg-primary text-on-primary ring-background ${isOn ? 'scale-[1.15]' : ''}`;
+  const look = isEarlier ? 'bg-background ring-primary' : 'bg-primary ring-background';
   return (
     <span
       style={{ '--left': `${left}px`, '--top': `${top}px` } as CSSProperties} // lint-ok: where it is depends on the note
-      className={`absolute left-(--left) top-(--top) size-0 ${isOn ? 'z-[2]' : 'z-[1]'}`}
+      // It grows from its point, that stays on the place.
+      className={`absolute left-0 top-0 translate-x-(--left) translate-y-(--top) size-0 ease-out ${eases ? 'transition-[translate,scale] duration-slow' : 'transition-[scale] duration-base'} ${isOn ? 'z-[2]' : 'z-[1]'} ${isOn && !isEarlier ? 'scale-[1.15]' : ''}`}
     >
       {isEarlier && <span aria-hidden="true" className="absolute -left-5 -top-5 size-10 rounded-full border-2 border-primary shadow-[0_0_0_1.5px_var(--color-background)] pointer-events-none" />}
       <button
@@ -65,7 +68,7 @@ export function PlaceMark({ n, left, top, pointsUp, isEarlier, isOn, title, onPr
         data-testid="place-mark"
         className={`absolute grid place-items-center size-6 pointer-coarse:touch-hit press ${box} ${onDrag ? 'cursor-grab active:cursor-grabbing touch-none' : ''}`}
       >
-        <span className={`absolute inset-0 -rotate-45 rounded-full shadow-md ring-2 transition-[scale] duration-base ease-out ${corner} ${look}`} />
+        <span className={`absolute inset-0 -rotate-45 rounded-full shadow-md ring-2 ${corner} ${look}`} />
         <span className={`relative text-[12.5px] leading-none font-bold ${isEarlier ? 'text-on-primary-container' : 'text-on-primary'}`}>{n}</span>
       </button>
     </span>
