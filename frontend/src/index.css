@@ -628,7 +628,7 @@
   }
 }
 
-/* How far a video has got: a range whose track is full up to --played, from 0 to 1, which whoever
+/* How far a video has got, or how loud it is: a range whose track is full up to --played, from 0 to 1, which whoever
    moves it sets, with --thumb, its width. In the colour of the text around it. */
 @utility seek-bar {
   appearance: none;

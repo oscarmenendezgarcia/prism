@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ArtifactPage } from '../../src/components/artifacts/ArtifactPage';
 import { IssueResults } from '../../src/components/artifacts/IssueArtifacts';
 import { useAppStore } from '../../src/stores/useAppStore';
@@ -58,6 +58,7 @@ async function show(detail: ArtifactDetail = LOOSE, { size = [1920, 1080], scree
 }
 const start = async (...args: Parameters<typeof show>) => {
   const video = await show(...args);
+  fireEvent.loadStart(video);
   fireEvent.loadedMetadata(video);
   return video;
 };
@@ -82,6 +83,7 @@ beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
   useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'member' } } } as never);
+  localStorage.clear();
   // jsdom plays nothing: what a browser would say of it.
   const paused = new WeakMap<HTMLMediaElement, boolean>();
   vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) { return paused.get(this) ?? true; });
@@ -143,13 +145,119 @@ describe('a video in its page', () => {
 
   it('is moved with the bar and with the arrows, and never past its ends', async () => {
     const video = await start();
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '60' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Position' }), { target: { value: '60' } });
     expect(video.currentTime).toBe(60);
     key('ArrowRight');
     expect(video.currentTime).toBe(65);
     video.currentTime = 2;
     key('ArrowLeft');
     expect(video.currentTime).toBe(0);
+  });
+
+  describe('its volume', () => {
+    const slider = () => screen.getByRole('slider', { name: 'Volume' });
+    /** As the mouse and the arrows do: through these, to the last. */
+    const drag = (...through: number[]) => {
+      for (const to of through) {
+        fireEvent.change(slider(), { target: { value: String(to) } });
+        act(() => { vi.advanceTimersByTime(200); });
+      }
+    };
+    /** Long enough to be the one chosen. */
+    const leave = () => act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+    const says = () => [slider().getAttribute('aria-valuetext'), screen.getByRole('button', { name: /mute$/i }).getAttribute('aria-label')];
+
+    it('is moved beside the button that mutes it, and is back where it was after that', async () => {
+      const video = await start();
+      expect(says()).toEqual(['100%', 'Mute']);
+      drag(0.8, 0.3);
+      expect([video.volume, ...says()]).toEqual([0.3, '30%', 'Mute']);
+      press('Mute');
+      expect([video.muted, ...says()]).toEqual([true, '0%', 'Unmute']);
+      press('Unmute');
+      expect([video.muted, video.volume, ...says()]).toEqual([false, 0.3, '30%', 'Mute']);
+    });
+
+    it('at 0 is muted, and comes back to what it was before it was taken there', async () => {
+      const video = await start();
+      drag(0.6);
+      await leave();
+      drag(0.4, 0.05, 0);
+      expect([video.muted, ...says()]).toEqual([true, '0%', 'Unmute']);
+      press('Unmute');
+      expect([video.muted, video.volume, ...says()]).toEqual([false, 0.6, '60%', 'Mute']);
+    });
+
+    it('sounds again when it is moved while it is muted', async () => {
+      const video = await start();
+      press('Mute');
+      drag(0.5);
+      expect([video.muted, video.volume]).toEqual([false, 0.5]);
+    });
+
+    it('is that of the next one too, which is not muted for that', async () => {
+      await start();
+      drag(0.4);
+      await leave();
+      drag(0.2, 0);
+      await leave();
+      cleanup();
+      const next = await start();
+      expect([next.muted, next.volume, ...says()]).toEqual([false, 0.4, '40%', 'Mute']);
+    });
+
+    it('has the arrows for itself: they do not move the video', async () => {
+      const video = await start();
+      video.currentTime = 30;
+      key('ArrowRight', slider());
+      expect(video.currentTime).toBe(30);
+    });
+
+    it('comes back from a 0 that something else set', async () => {
+      const video = await start();
+      video.volume = 0;
+      fireEvent.volumeChange(video);
+      press('Unmute');
+      expect([video.muted, video.volume]).toEqual([false, 1]);
+    });
+
+    it.each(['5', '-1', '0', 'null', '"loud"', 'loud'])('is whole when what was kept is %s', async (kept) => {
+      localStorage.setItem('prism-volume', kept);
+      const video = await show();
+      expect(says()).toEqual(['100%', 'Mute']);
+      fireEvent.loadStart(video);
+      expect(video.volume).toBe(1);
+    });
+
+    it('stays in sight while it is held, still, to listen', async () => {
+      await start(LOOSE, { screenIs: WIDE });
+      press('Play');
+      // jsdom does not know :active.
+      const query = Element.prototype.querySelector;
+      let held = true;
+      vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (this: Element, selector: string) {
+        return held && selector.includes('[name=volume]:active') ? query.call(this, '[name=volume]') : query.call(this, selector);
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      held = false;
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(slider()).toHaveClass('pointer-events-none');
+    });
+
+    it('is not moved by a finger while it is out of sight', async () => {
+      await start(LOOSE, { screenIs: WIDE });
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      press('Play');
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(slider()).toHaveClass('pointer-events-none');
+      // Nor by the mouse that a browser makes up after it, once the slider is back.
+      const touch = () => fireEvent(slider(), Object.assign(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }), { pointerType: 'touch' }));
+      expect(touch()).toBe(false);
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      expect(touch()).toBe(true);
+    });
   });
 
   it('Space plays it from anywhere, except on a button, which has its own use for it', async () => {
