@@ -383,7 +383,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     : state.step === 'space' ? 'Choose which space it is for.'
     : why ? `${why.title} ${why.hint}`
       : showNoMatch ? `${noMatch} “${searched}”`
-        : showResults && artifacts.length > 0 ? `${countOf(results)} issues, ${countOf(artifacts)} artifacts. Showing ${kindShown}.` : '';
+        : showResults && artifacts.length > 0 ? `Issues: ${countOf(results)}. Artifacts: ${countOf(artifacts)}. Showing ${kindShown}.` : '';
   const label        = hasModel ? 'Search issues and artifacts in every space, or say what to do' : 'Search issues and artifacts in every space';
 
   return (

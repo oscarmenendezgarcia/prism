@@ -351,7 +351,7 @@ describe('GlobalSearchModal — documents', () => {
 
   it('says to whoever does not see it how many there are of each, and which are shown', () => {
     shows({ results: [makeResult('t1', 'Musica', 'Alpha')], artifacts: [SONG, PLAN] });
-    expect(screen.getByRole('status')).toHaveTextContent('1 issues, 2 artifacts. Showing issues.');
+    expect(screen.getByRole('status')).toHaveTextContent('Issues: 1. Artifacts: 2. Showing issues.');
     fireEvent.click(kind(/Artifacts/));
     expect(screen.getByRole('status')).toHaveTextContent('Showing artifacts.');
   });
