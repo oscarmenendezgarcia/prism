@@ -58,6 +58,7 @@ async function show(detail: ArtifactDetail = LOOSE, { size = [1920, 1080], scree
 }
 const start = async (...args: Parameters<typeof show>) => {
   const video = await show(...args);
+  fireEvent.loadStart(video);
   fireEvent.loadedMetadata(video);
   return video;
 };
@@ -155,11 +156,13 @@ describe('a video in its page', () => {
 
   describe('its volume', () => {
     const slider = () => screen.getByRole('slider', { name: 'Volume' });
-    /** As the mouse does: through these, and let go at the last. */
+    /** As the mouse and the arrows do: through these, to the last. */
     const drag = (...through: number[]) => {
       for (const to of through) fireEvent.change(slider(), { target: { value: String(to) } });
-      fireEvent.pointerUp(slider());
     };
+    /** Long enough to be the one chosen. */
+    const leave = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
     const says = () => [slider().getAttribute('aria-valuetext'), screen.getByRole('button', { name: /mute$/i }).getAttribute('aria-label')];
 
     it('is moved beside the button that mutes it, and is back where it was after that', async () => {
@@ -176,6 +179,7 @@ describe('a video in its page', () => {
     it('at 0 is muted, and comes back to what it was before it was taken there', async () => {
       const video = await start();
       drag(0.6);
+      await leave();
       drag(0.4, 0.05, 0);
       expect([video.muted, ...says()]).toEqual([true, '0%', 'Unmute']);
       press('Unmute');
@@ -192,7 +196,9 @@ describe('a video in its page', () => {
     it('is that of the next one too, which is not muted for that', async () => {
       await start();
       drag(0.4);
-      press('Mute');
+      await leave();
+      drag(0.2, 0);
+      await leave();
       cleanup();
       const next = await start();
       expect([next.muted, next.volume, ...says()]).toEqual([false, 0.4, '40%', 'Mute']);
@@ -202,8 +208,33 @@ describe('a video in its page', () => {
       const video = await start();
       video.currentTime = 30;
       key('ArrowRight', slider());
-      key('ArrowLeft', slider());
       expect(video.currentTime).toBe(30);
+    });
+
+    it('comes back from a 0 that something else set', async () => {
+      const video = await start();
+      video.volume = 0;
+      fireEvent.volumeChange(video);
+      press('Unmute');
+      expect([video.muted, video.volume]).toEqual([false, 1]);
+    });
+
+    it.each(['5', '-1', '0', 'null', '"loud"', 'loud'])('is whole when what was kept is %s', async (kept) => {
+      localStorage.setItem('prism-volume', kept);
+      expect((await start()).volume).toBe(1);
+    });
+
+    it('is not moved by a finger while it is out of sight', async () => {
+      await start(LOOSE, { screenIs: WIDE });
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      press('Play');
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(slider()).toHaveClass('pointer-events-none');
+      // Nor by the mouse that a browser makes up after it, once the slider is back.
+      const touch = () => fireEvent(slider(), Object.assign(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }), { pointerType: 'touch' }));
+      expect(touch()).toBe(false);
+      expect(slider()).not.toHaveClass('pointer-events-none');
+      expect(touch()).toBe(true);
     });
   });
 

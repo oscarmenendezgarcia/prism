@@ -1,6 +1,6 @@
 /** The controls of a video: on it, where it has the room to itself, or below it, also with its frames to take notes on it. */
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { SeekBar } from '@/components/artifacts/SeekBar';
 import { BAR_BUTTON, BAR_BUTTON_IDLE, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { SteadyDigits, SteadyTime } from '@/components/shared/SteadyDigits';
@@ -11,7 +11,7 @@ import { clock } from '@/utils/clock';
 interface VideoControlsProps {
   player: VideoPlayer;
   screen: Fullscreen;
-  /** Out of sight, a finger on the bar would move the video: it goes through, to what brings them back. */
+  /** Out of sight, a finger on the bar would move the video, or its volume: it goes through, to what brings them back. */
   idle: boolean;
 }
 
@@ -34,31 +34,30 @@ export function Control({ icon, label, onClick, disabled }: { icon: string; labe
 
 const playControl = ({ playing }: VideoPlayer) => (playing ? { icon: 'pause', label: 'Pause' } : { icon: 'play_arrow', label: 'Play' });
 
+interface SoundProps {
+  player: VideoPlayer;
+  idle?: boolean;
+}
+
 /**
  * Only with a mouse: a phone and a tablet have buttons for it, and on an iPhone a page cannot change it.
  * It takes what its row leaves, and goes when that is too little to hit.
  */
-function Volume({ player: { volume, setVolume, keepVolume } }: { player: VideoPlayer }) {
-  const range = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => range.current?.style.setProperty('--played', String(volume)), [volume]);
+function Volume({ player: { volume, setVolume }, idle }: SoundProps) {
   return (
-    <div className="hidden pointer-fine:block @container w-22 min-w-0">
-      <div className="hidden @min-[56px]:block pl-2">
-        <input
-          ref={range}
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={volume}
-          onChange={(e) => setVolume(Number(e.target.value))}
-          onPointerUp={keepVolume}
-          onKeyUp={keepVolume}
-          aria-label="Volume"
-          aria-valuetext={`${Math.round(volume * 100)}%`}
-          className="seek-bar [--thumb:13px] block w-full h-control rounded-full cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-        />
-      </div>
+    <div className="hidden pointer-fine:block @container w-22 min-w-0 pl-2">
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={volume}
+        onChange={(e) => setVolume(Number(e.target.value))}
+        aria-label="Volume"
+        aria-valuetext={`${Math.round(volume * 100)}%`}
+        style={{ '--played': volume } as CSSProperties} // lint-ok: how full it is depends on the volume
+        className={`hidden @min-[48px]:block seek-bar [--thumb:13px] w-full h-control rounded-full cursor-pointer forced-color-adjust-none forced-colors:text-[CanvasText] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${idle ? 'pointer-events-none' : ''}`}
+      />
     </div>
   );
 }
@@ -68,12 +67,12 @@ function soundIcon(volume: number) {
   return volume < 0.5 ? 'volume_down' : 'volume_up';
 }
 
-export function Sound({ player }: { player: VideoPlayer }) {
+export function Sound({ player, idle }: SoundProps) {
   const { volume, toggleSound } = player;
   return (
     <div className="flex items-center min-w-control">
       <Control icon={soundIcon(volume)} label={volume === 0 ? 'Unmute' : 'Mute'} onClick={toggleSound} />
-      <Volume player={player} />
+      <Volume player={player} idle={idle} />
     </div>
   );
 }
@@ -120,7 +119,7 @@ export function ControlsOnVideo({ player, screen, idle, strip, note, notes, fiel
         {notes}
         <span className="flex-1" />
         {note}
-        <Sound player={player} />
+        <Sound player={player} idle={idle} />
         <Screen player={player} screen={screen} />
       </div>
     </>
@@ -165,10 +164,10 @@ export function ControlsBelow({ player, screen, idle }: VideoControlsProps) {
         <Bar player={player} idle={idle} />
         <div className={`flex justify-between ${TIME}`}><span><SteadyDigits>{clock(player.second)}</SteadyDigits></span><span>{player.duration !== null && <SteadyDigits>{clock(player.duration)}</SteadyDigits>}</span></div>
       </div>
-      <div className="flex items-center">
-        <div className="flex-1 min-w-0"><Sound player={player} /></div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+        <Sound player={player} idle={idle} />
         <PlayButton player={player} size="size-16" icon="text-[34px]" />
-        <div className="flex-1 flex justify-end"><Screen player={player} screen={screen} /></div>
+        <div className="justify-self-end"><Screen player={player} screen={screen} /></div>
       </div>
     </>
   );

@@ -3,8 +3,8 @@
  * events, so that what moves it from outside (a headset, the full screen of an iPhone) shows too.
  */
 
-import { useRef, useState, type RefObject } from 'react';
-import { safeStorage } from '@/utils/safeStorage';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 
 interface VideoState {
   /** Of its picture; 0 until it is known. */
@@ -17,19 +17,24 @@ interface VideoState {
   playing: boolean;
   /** Playing, but waiting for what comes next. */
   stalled: boolean;
-  /** From 0 to 1; 0 is also muted. */
+  /** From 0 to 1; 0 while it is muted. */
   volume: number;
 }
 
 const EVENTS = [
-  'onLoadedMetadata', 'onDurationChange', 'onTimeUpdate', 'onSeeked', 'onVolumeChange', 'onPlay', 'onPlaying', 'onWaiting', 'onPause', 'onEnded',
+  'onLoadStart', 'onLoadedMetadata', 'onDurationChange', 'onTimeUpdate', 'onSeeked', 'onVolumeChange', 'onPlay', 'onPlaying', 'onWaiting', 'onPause', 'onEnded',
 ] as const;
 
 const START: Omit<VideoState, 'volume'> = { width: 0, height: 0, duration: null, second: 0, playing: false, stalled: false };
 
-const VOLUME_KEY = 'prism-volume';
-/** What it was last left at, here or on another one: never 0. */
-const keptVolume = () => Number(safeStorage.getItem(VOLUME_KEY)) || 1;
+/** Still for this long, a volume is the one chosen, and not one on the way to another. */
+const SETTLED_MS = 1000;
+
+/** What it was last left at, here or on another one: never 0, which is to mute it. */
+function useKeptVolume(): [number, (volume: number) => void] {
+  const [kept, keep] = useLocalStorage('prism-volume', 1);
+  return [kept > 0 && kept <= 1 ? kept : 1, keep];
+}
 
 function stateOf(video: HTMLVideoElement): VideoState {
   const playing = !video.paused && !video.ended;
@@ -55,13 +60,19 @@ export interface VideoPlayer extends VideoState {
   seek: (to: number) => void;
   toggleSound: () => void;
   setVolume: (to: number) => void;
-  /** Once it is let go: on its way to 0 it goes through others. */
-  keepVolume: () => void;
 }
 
 export function useVideo(): VideoPlayer {
   const video = useRef<HTMLVideoElement>(null);
-  const [state, setState] = useState<VideoState>(() => ({ ...START, volume: keptVolume() }));
+  const [keptVolume, keepVolume] = useKeptVolume();
+  const [state, setState] = useState<VideoState>({ ...START, volume: keptVolume });
+  const { volume } = state;
+
+  useEffect(() => {
+    if (volume === 0) return undefined;
+    const settled = window.setTimeout(() => keepVolume(volume), SETTLED_MS);
+    return () => window.clearTimeout(settled);
+  }, [volume, keepVolume]);
 
   const read = () => {
     if (!video.current) return;
@@ -74,9 +85,9 @@ export function useVideo(): VideoPlayer {
     video,
     events: {
       ...(Object.fromEntries(EVENTS.map((name) => [name, read])) as VideoPlayer['events']),
-      onLoadedMetadata: () => {
-        if (video.current) video.current.volume = keptVolume();
-        read();
+      // Before anything is heard or read of it.
+      onLoadStart: () => {
+        if (video.current) video.current.volume = keptVolume;
       },
     },
     toggle: () => {
@@ -95,18 +106,19 @@ export function useVideo(): VideoPlayer {
       if (el && Number.isFinite(el.duration)) el.currentTime = Math.min(Math.max(to, 0), el.duration);
     },
     toggleSound: () => {
-      if (video.current) video.current.muted = state.volume > 0;
+      const el = video.current;
+      if (!el) return;
+      el.muted = volume > 0;
+      // Something else may have left it at 0.
+      if (el.volume === 0) el.volume = keptVolume;
     },
     setVolume: (to) => {
       const el = video.current;
       if (!el) return;
       // At 0 it is muted, and its volume is the one to come back to.
       el.muted = to === 0;
-      el.volume = to || keptVolume();
+      el.volume = to || keptVolume;
       read();
-    },
-    keepVolume: () => {
-      if (state.volume > 0) safeStorage.setItem(VOLUME_KEY, String(state.volume));
     },
   };
 }
