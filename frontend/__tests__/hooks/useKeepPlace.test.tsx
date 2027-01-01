@@ -70,6 +70,19 @@ describe('useKeepPlace', () => {
     expect(box().scrollTop).toBe(4 * ROW);
   });
 
+  it('gives the keyboard back to the row that can take it, of one that is there twice', () => {
+    // As the table of a wide screen on a phone, hidden: it cannot take it.
+    const Twice = ({ ids }: { ids: string[] }) => {
+      const root = useRef<HTMLDivElement>(null);
+      useKeepPlace(root, ids.join());
+      return <div data-testid="box" ref={root} tabIndex={-1}>{[true, false].map((hidden) => ids.map((id) => <p key={`${hidden}${ids.length}${id}`} data-id={id}><button disabled={hidden}>{id}</button></p>))}</div>;
+    };
+    const view = render(<Twice ids={['a', 'b']} />);
+    screen.getAllByRole('button', { name: 'b' })[1].focus();
+    view.rerender(<Twice ids={['x', 'a', 'b']} />);
+    expect(screen.getAllByRole('button', { name: 'b' })[1]).toHaveFocus();
+  });
+
   it('at its beginning, what comes in is seen', () => {
     const view = render(<List groups={{ todo: ['a'] }} />);
     view.rerender(<List groups={{ todo: ['x', 'a'] }} />);

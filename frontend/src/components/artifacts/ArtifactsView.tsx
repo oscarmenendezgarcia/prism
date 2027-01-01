@@ -118,7 +118,7 @@ export function ArtifactsView() {
   // and what stays where it was is what keeps the place.
   const groups = groupArtifacts(visible);
   const statusName = ({ statusId, category }: ArtifactIssue) => <span className="sr-only">, {statusOf(statusId, category, statuses).name}</span>;
-  useKeepPlace(root, groups.map((group) => group.artifacts.map((a) => a.id).join(',')).join(';'));
+  useKeepPlace(root, groups.map(({ issue, artifacts: files }) => [issue?.id, ...files.map((a) => a.id)].join(',')).join(';'));
   // What is looked for starts at its top, whatever place was kept.
   useLayoutEffect(() => { if (root.current) root.current.scrollTop = 0; }, [lookedFor, filter.id]);
   const clear = () => { setQuery(''); field.current?.focus(); };

@@ -53,8 +53,11 @@ export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, order: stri
     const still = rows.find(({ el }) => el.isConnected);
     if (scroller && still) scroller.scrollTop += still.el.getBoundingClientRect().top - still.top;
     if (!focused) return;
-    const control = rootRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused.id)}"] button`);
-    if (document.activeElement === document.body) (control ?? rootRef.current)?.focus({ preventScroll: true });
-    if (focused.inSight) control?.scrollIntoView({ block: 'nearest' });
+    // A row may be there twice, for a wide screen and for a phone: the hidden one does not take the keyboard.
+    const controls = rootRef.current?.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(focused.id)}"] button`) ?? [];
+    for (const control of [...controls, rootRef.current]) {
+      if (document.activeElement === document.body) control?.focus({ preventScroll: true });
+    }
+    if (focused.inSight) controls.forEach((control) => control.scrollIntoView({ block: 'nearest' }));
   });
 }
