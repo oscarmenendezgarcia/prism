@@ -349,14 +349,22 @@ describe('GlobalSearchModal — documents', () => {
     expect(screen.getByRole('status')).toHaveTextContent('No matches for “musica”');
   });
 
-  it('opens with what was looked for in one space, and empties when it closes', () => {
-    const setQuery = vi.fn();
-    act(() => useAppStore.getState().searchEverySpace('musica'));
-    const { rerender } = shows({ setQuery });
-    expect(setQuery.mock.calls).toEqual([['musica']]);
-    rerender(<GlobalSearchModal open={false} onClose={onClose} />);
-    expect(setQuery).toHaveBeenLastCalledWith('');
-    act(() => useAppStore.getState().openGlobalSearch());
-    expect(useAppStore.getState().globalSearchStart).toBe('');
+  it('says to whoever does not see it how many there are of each, and which are shown', () => {
+    shows({ results: [makeResult('t1', 'Musica', 'Alpha')], artifacts: [SONG, PLAN] });
+    expect(screen.getByRole('status')).toHaveTextContent('1 issues, 2 artifacts. Showing issues.');
+    fireEvent.click(kind(/Artifacts/));
+    expect(screen.getByRole('status')).toHaveTextContent('Showing artifacts.');
+  });
+
+  it('keeps marked what it found while there is no answer to what is typed since', () => {
+    shows({ query: 'musicas', searched: 'musica', artifacts: [SONG], settled: false, status: 'loading' });
+    expect(document.querySelector('mark')).toHaveTextContent('música');
+  });
+
+  it('forgets the kind chosen when the field is cleared', () => {
+    shows({ results: [makeResult('t1', 'Musica', 'Alpha')], artifacts: [PLAN] });
+    fireEvent.click(kind(/Artifacts/));
+    fireEvent.click(kind(/Clear/));
+    expect(kind(/Issues/)).toHaveAttribute('aria-pressed', 'true');
   });
 });

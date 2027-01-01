@@ -90,9 +90,12 @@ export function ArtifactPage(): React.ReactElement | null {
   const open = page !== null;
   useEffect(() => {
     if (!open) return undefined;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && !active.closest('[role="dialog"]')) opener = active;
-    requestAnimationFrame(() => container.current?.focus());
+    requestAnimationFrame(() => {
+      // By now a dialog it was opened from, such as the search, has given the keyboard back.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !active.closest('[role="dialog"]')) opener = active;
+      container.current?.focus();
+    });
     return () => {
       const { artifactPage, detailTask } = useAppStore.getState();
       if (!artifactPage && !detailTask && opener?.isConnected) opener.focus();

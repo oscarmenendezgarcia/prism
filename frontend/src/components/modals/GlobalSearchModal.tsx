@@ -51,9 +51,15 @@ const COLUMN_COLORS: Record<string, string> = {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-/** The look of an option. The arrows move through them, so the chosen one changes at once. */
+/** How many were found, as it is said. */
+const countOf = (found: unknown[]) => (found.length > MOST_SHOWN ? `${MOST_SHOWN}+` : `${found.length}`);
+
+/**
+ * The look of an option. The arrows move through them, so the chosen one changes at once. Going to
+ * the last one also brings into view the line that may follow it.
+ */
 const option = (selected: boolean) =>
-  `px-4 cursor-pointer border-b border-border/50 last:border-b-0 ${selected ? 'bg-primary/10' : 'hover:bg-surface-variant'}`;
+  `px-4 last:scroll-mb-12 cursor-pointer border-b border-border/50 last:border-b-0 ${selected ? 'bg-primary/10' : 'hover:bg-surface-variant'}`;
 
 const SPACE_BADGE = 'text-xs px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border text-text-secondary font-medium';
 
@@ -259,11 +265,11 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
   const answered = !searching && state.phrase === phrase;
   const canAsk = hasModel && phrase.length > 0 && !answered;
   // First the kind being looked at, unless there is none of it.
-  const wanted = kind ?? (inLibrary || results.length === 0 ? 'artifacts' : 'issues');
-  const kindShown = artifacts.length > 0 ? wanted : 'issues';
+  const preferred = kind ?? (inLibrary || results.length === 0 ? 'artifacts' : 'issues');
+  const kindShown = artifacts.length > 0 ? preferred : 'issues';
   const ofKind: Array<SearchResult | ArtifactFound> = kindShown === 'artifacts' ? artifacts : results;
   const found = searching && phrase ? ofKind.slice(0, MOST_SHOWN) : [];
-  const words = wordsOf(phrase);
+  const words = wordsOf(searched);
   const firstResult = canAsk ? 1 : 0;
   const optionCount = firstResult + found.length;
   const selectedIndex = chosen ?? (found.length > 0 ? firstResult : 0);
@@ -327,6 +333,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
     setQuery(next);
     setEnterWaits(false);
     setChosen(null);
+    if (!next.trim()) setKind(null);
     // A suggestion is for the phrase it came from. A question stays in sight while it is answered.
     // But the issues to choose from were for the phrase as it was.
     if (!next.trim() || !why || choices.length > 0) leave();
@@ -366,17 +373,17 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
 
   // Render
   const showResults  = found.length > 0;
-  // Of what was last looked for, and it stays until there is an answer to what is typed since.
-  const showNoMatch  = searching && status !== 'error' && phrase.length > 0 && searched.length > 0 && found.length === 0;
+  const showNoMatch  = searching && !error && phrase.length > 0 && searched.length > 0 && found.length === 0;
   const noMatch      = artifacts.length > 0 ? 'No issues match' : 'No matches for';
   const showLoading  = (searching && status === 'loading') || state.step === 'thinking';
-  const showError    = searching && status === 'error';
+  const showError    = searching && error !== null && phrase.length > 0;
   const showList     = searching || canAsk;
   /** For whoever does not see it: a suggestion is not here, since it takes the focus. */
   const spoken = state.step === 'thinking' ? 'Prism is thinking…'
     : state.step === 'space' ? 'Choose which space it is for.'
     : why ? `${why.title} ${why.hint}`
-      : showNoMatch ? `${noMatch} “${searched}”` : '';
+      : showNoMatch ? `${noMatch} “${searched}”`
+        : showResults && artifacts.length > 0 ? `${countOf(results)} issues, ${countOf(artifacts)} artifacts. Showing ${kindShown}.` : '';
   const label        = hasModel ? 'Search issues and artifacts in every space, or say what to do' : 'Search issues and artifacts in every space';
 
   return (
@@ -384,7 +391,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
       open={open}
       onClose={onClose}
       labelId={titleId}
-      className="max-w-[560px]"
+      className="max-w-[560px] overflow-hidden"
       instant
       atTop
     >
@@ -479,7 +486,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
                 onClick={() => { setKind(id); if (!isTouch()) inputRef.current?.focus(); }}
                 className={`${segment(kindShown === id)} px-3`}
               >
-                {name} <span className="text-xs font-bold text-text-tertiary tabular-nums">{all.length > MOST_SHOWN ? `${MOST_SHOWN}+` : all.length}</span>
+                {name} <span className="text-xs font-bold text-text-tertiary tabular-nums">{countOf(all)}</span>
               </button>
             ))}
           </div>
@@ -517,7 +524,7 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
             />
           )))}
         </ul>
-        {found.length < ofKind.length && showResults && (
+        {showResults && ofKind.length > MOST_SHOWN && (
           <p className="px-4 py-3 border-t border-border/50 text-xs text-text-secondary">The first {MOST_SHOWN}. Add a word to find the others.</p>
         )}
       </div>}

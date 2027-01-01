@@ -14,7 +14,7 @@ import type { BarAction, BarAnswer, BarIssue, SearchResult, Space, User } from '
 vi.mock('../../src/api/client', async (original) => ({
   ApiError: (await original<typeof import('../../src/api/client')>()).ApiError,
   getCommandBar: vi.fn(), interpretPhrase: vi.fn(), acceptSuggestion: vi.fn(), rejectSuggestion: vi.fn(),
-  searchTasks: vi.fn(), searchArtifacts: vi.fn().mockResolvedValue({ results: [] }), getUsers: vi.fn().mockResolvedValue([]), getSpaces: vi.fn(),
+  searchTasks: vi.fn(), searchArtifacts: vi.fn(), getUsers: vi.fn().mockResolvedValue([]), getSpaces: vi.fn(),
   getBoard: vi.fn().mockResolvedValue(null), getTaskForPanel: vi.fn().mockResolvedValue(null),
   getWorkerHarnesses: vi.fn().mockResolvedValue({ harnesses: [{ id: 'codex', label: 'Codex' }], executor: false }),
 }));
@@ -38,6 +38,7 @@ const finds = (...titles: string[]) => vi.mocked(api.searchTasks).mockResolvedVa
 });
 
 const onClose = vi.fn();
+const DOCUMENT = { artifact: { id: 'a1', name: 'login.md', createdBy: 'Iris', createdAt: '', producer: null }, spaceId: 'ops', spaceName: 'Ops' };
 const field = () => screen.getByRole('combobox', { name: /search/i });
 const askOption = () => screen.queryByRole('option', { name: /ask prism/i });
 
@@ -62,6 +63,7 @@ beforeEach(() => {
   vi.mocked(api.rejectSuggestion).mockResolvedValue({});
   vi.mocked(api.acceptSuggestion).mockResolvedValue({ id: 't1' } as never);
   finds();
+  vi.mocked(api.searchArtifacts).mockResolvedValue({ results: [] });
   as('member');
   useAppStore.setState({ spaces: SPACES, activeSpaceId: 'web', filters: {}, view: 'board', detailTask: null, toast: null, showToast: vi.fn() });
 });
@@ -365,5 +367,52 @@ describe('when there is nothing to accept', () => {
     fireEvent.change(field(), { target: { value: 'login' } });
     expect(vi.mocked(api.interpretPhrase).mock.lastCall![1]!.aborted).toBe(true);
     expect(screen.queryByText('Thinking…')).toBeNull();
+  });
+});
+
+describe('documents', () => {
+  it('opens with what was looked for in one space, and the next time with nothing', async () => {
+    vi.mocked(api.searchArtifacts).mockResolvedValue({ results: [DOCUMENT] });
+    useAppStore.getState().searchEverySpace('login');
+    const view = render(<GlobalSearchModal open onClose={onClose} />);
+    expect(field()).toHaveValue('login');
+    await waitFor(() => expect(screen.getAllByRole('option').at(-1)).toHaveTextContent('login.md'));
+    expect(api.searchArtifacts).toHaveBeenCalledWith('login', expect.any(Number), expect.any(AbortSignal));
+    view.rerender(<GlobalSearchModal open={false} onClose={onClose} />);
+    useAppStore.getState().openGlobalSearch();
+    view.rerender(<GlobalSearchModal open onClose={onClose} />);
+    expect(field()).toHaveValue('');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('does not open with what it found before closing', async () => {
+    vi.mocked(api.searchArtifacts).mockResolvedValue({ results: [DOCUMENT] });
+    const view = await type('login');
+    await waitFor(() => expect(screen.getAllByRole('option').at(-1)).toHaveTextContent('login.md'));
+    vi.useFakeTimers();
+    view.rerender(<GlobalSearchModal open={false} onClose={onClose} />);
+    act(() => { vi.runAllTimers(); });
+    vi.useRealTimers();
+    useAppStore.getState().searchEverySpace('invoice');
+    view.rerender(<GlobalSearchModal open onClose={onClose} />);
+    expect(screen.getByRole('listbox')).not.toHaveTextContent('login.md');
+  });
+
+  it('an order that no document has in its words still goes to Prism with Enter', async () => {
+    await type('move WEB-1 to done');
+    await waitFor(() => expect(api.searchArtifacts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(askOption()).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('after a search that failed, does not say that there is nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.searchTasks).mockRejectedValueOnce(new Error('Down'));
+    await type('login');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Down');
+    vi.mocked(api.searchTasks).mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.change(field(), { target: { value: 'logins' } });
+    await waitFor(() => expect(api.searchTasks).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/No matches/)).not.toBeInTheDocument();
   });
 });
