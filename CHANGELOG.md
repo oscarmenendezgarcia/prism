@@ -9,6 +9,8 @@
   address](docs/installation.md#notifications-on-an-iphone). The question travels
   encrypted through Apple, and can be read on a locked phone unless you hide it in its settings. (PB-125)
 - **Prism opens from the Home Screen as an app**, without the bars of the browser.
+- **The volume of a video or an audio**, beside the button that mutes it, and the next one starts as loud as you left
+  the last. On a phone or a tablet, its own buttons set it. (PB-127)
 
 ## [2.0.0-beta.4] — 2026-12-31
 
