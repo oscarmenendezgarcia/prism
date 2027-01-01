@@ -11,6 +11,12 @@
 - **Prism opens from the Home Screen as an app**, without the bars of the browser.
 - **The volume of a video or an audio**, beside the button that mutes it, and the next one starts as loud as you left
   the last. On a phone or a tablet, its own buttons set it. (PB-127)
+- **Find an artifact by a word.** A field over the library leaves the ones that have it in their name, in the issue
+  that made them or in who added them, and marks where it is. Accents and capitals do not matter. (PB-130)
+
+### Changed
+- **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
+  are linked, which each row says already. (PB-130)
 
 ## [2.0.0-beta.4] — 2026-12-31
 

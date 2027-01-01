@@ -4,8 +4,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import React, { useRef } from 'react';
-import { render, screen } from '@testing-library/react';
+import React, { Suspense, use, useDeferredValue, useRef } from 'react';
+import { act, render, screen } from '@testing-library/react';
 import { useKeepPlace } from '../../src/hooks/useKeepPlace';
 
 const ROW = 50;
@@ -51,6 +51,23 @@ describe('useKeepPlace', () => {
     box().scrollTop = ROW;
     view.rerender(<List groups={{ doing: ['a', 'b'], todo: ['c', 'd'] }} />);
     expect(box().scrollTop).toBe(ROW);
+  });
+
+  it('forgets the place of a render that was left half done', async () => {
+    const never = new Promise<void>(() => {});
+    const Wait = () => use(never);
+    const Page = ({ todo, waits = false }: { todo: string; waits?: boolean }) => {
+      const shown = useDeferredValue(todo);
+      return <Suspense><List groups={{ todo: [...shown] }} />{waits && shown === todo && <Wait />}</Suspense>;
+    };
+    const view = render(<Page todo="abcde" />);
+    box().scrollTop = ROW;
+    await act(async () => view.rerender(<Page todo="xabcde" waits />));
+    box().scrollTop = 3 * ROW;
+    await act(async () => view.rerender(<Page todo="abcde" />));
+    expect(box().scrollTop).toBe(3 * ROW);
+    await act(async () => view.rerender(<Page todo="xabcde" />));
+    expect(box().scrollTop).toBe(4 * ROW);
   });
 
   it('at its beginning, what comes in is seen', () => {
