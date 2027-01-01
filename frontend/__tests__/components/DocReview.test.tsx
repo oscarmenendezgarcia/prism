@@ -179,7 +179,7 @@ describe('on a text', () => {
     await openPlan();
     await waitFor(() => expect(listed()).toHaveLength(1));
     await pick('an extra fee');
-    fireEvent.click(screen.getByTestId('note-on-words'));
+    fireEvent.click(await screen.findByTestId('note-on-words'));
     write('How much?');
     await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
     fireEvent.click(screen.getByTestId('add-note'));
@@ -194,7 +194,7 @@ describe('on a text', () => {
     await openPlan(of({}, null));
     fireEvent.click(screen.getByTestId('notes-toggle'));
     await pick('an extra fee');
-    fireEvent.click(screen.getByTestId('note-on-words'));
+    fireEvent.click(await screen.findByTestId('note-on-words'));
     write('How much?');
     await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
     fireEvent.click(screen.getByTestId('add-note'));
@@ -228,7 +228,7 @@ describe('on a text', () => {
   it('a blank one takes no number from the rest, which would be sent with another', async () => {
     await openPlan();
     await pick('an extra fee');
-    fireEvent.click(screen.getByTestId('note-on-words'));
+    fireEvent.click(await screen.findByTestId('note-on-words'));
     write('How much?');
     await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
     fireEvent.click(screen.getByTestId('add-note'));
