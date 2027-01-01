@@ -57,7 +57,7 @@ function readPlace(said: string): Place | null {
   const spot = SPOT.exec(said);
   if (spot) {
     const [x, y, width, height] = spot.slice(1).map(Number);
-    return { kind: 'spot', x: x / width, y: y / height, size: { width, height } };
+    return x <= width && y <= height && width > 0 && height > 0 ? { kind: 'spot', x: x / width, y: y / height, size: { width, height } } : null;
   }
   const words = WORDS.exec(said);
   if (!words) return null;

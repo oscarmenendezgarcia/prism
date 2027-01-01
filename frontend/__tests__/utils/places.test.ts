@@ -33,7 +33,7 @@ describe('a place', () => {
     expect(readNotes(notesText(SAID.map(([, place], i) => noteOn(place, i, text))))[0].notes.map((note) => note.text)).toEqual(SAID.map(() => text));
   });
 
-  it.each(['1. Shorter: yes', '1. On “”: nothing', '1. In “”, on “a”: nothing', 'On “a”: with no number', '1. On “a” and more: no', '1. On “never closed: no'])('is not in %j', (line) => {
+  it.each(['1. Shorter: yes', '1. On “”: nothing', '1. In “”, on “a”: nothing', 'On “a”: with no number', '1. On “a” and more: no', '1. On “never closed: no', '1. At NaN% across, NaN% down (pixel NaN, NaN of 0 × 0): no', '1. At 0% across, 0% down (pixel 0, 0 of 0 × 0): no', '1. At 900% across, 0% down (pixel 900, 0 of 100 × 100): no'])('is not in %j', (line) => {
     expect(readPlaced(line)).toBeNull();
   });
 
