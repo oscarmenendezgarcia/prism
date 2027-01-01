@@ -17,6 +17,7 @@ vi.mock('../../src/api/client', () => ({
   getUsers:       vi.fn().mockResolvedValue([]),
   listArtifacts:  vi.fn(),
   uploadArtifact: vi.fn(),
+  getSavedFilters: vi.fn(), getLabels: vi.fn(), getIssuePeople: vi.fn(),
 }));
 
 const signIn = (role: 'viewer' | 'member') =>

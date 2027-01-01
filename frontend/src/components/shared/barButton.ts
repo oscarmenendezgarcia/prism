@@ -33,7 +33,7 @@ export const BAR_BUTTON_WORD = 'px-2.5';
 export const BAR_ICON = 'material-symbols-outlined text-lg leading-none';
 
 /** What a button of the row above the board opens, right below the row, down to 0.5rem from the end of
- *  what is in sight at most. It starts at 9.875rem on a phone, and at 10.5rem from sm (top-10 in the row). */
+ *  what is in sight at most, which on a phone is what its keyboard leaves (useVisibleArea). It starts at 9.875rem on a phone, and at 10.5rem from sm (top-10 in the row). */
 export const BAR_PANEL =
-  `${PANEL} top-[9.875rem] sm:top-10 sm:left-0 sm:origin-[1.125rem_top] ` +
-  'max-h-[calc(100dvh-9.875rem-0.5rem)] sm:max-h-[min(70dvh,100dvh-10.5rem-0.5rem)]';
+  `${PANEL} top-[calc(var(--visible-top,0px)+9.875rem)] sm:top-10 sm:left-0 sm:origin-[1.125rem_top] ` +
+  'max-h-[calc(var(--visible-height,100dvh)-9.875rem-0.5rem)] sm:max-h-[min(70dvh,var(--visible-height,100dvh)-10.5rem-0.5rem)]';

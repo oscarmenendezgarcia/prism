@@ -60,7 +60,7 @@ const SPACE_STATUSES_ROUTE  = /^\/api\/v1\/spaces\/([^/]+)\/statuses$/;
 const SAVED_FILTERS_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)\/filters(?:\/([^/]+))?$/;
 const ARTIFACTS_ROUTE       = /^\/api\/v1\/spaces\/([^/]+)\/artifacts(?:\/([^/]+)(?:\/([^/]+))?)?$/;
 const SPACE_BOARD_ROUTE     = /^\/api\/v1\/spaces\/([^/]+)\/board$/;
-const SPACE_ISSUES_ROUTE    = /^\/api\/v1\/spaces\/([^/]+)\/issues(\/labels)?$/;
+const SPACE_ISSUES_ROUTE    = /^\/api\/v1\/spaces\/([^/]+)\/issues(\/labels|\/people)?$/;
 const SPACES_LIST_ROUTE     = /^\/api\/v1\/spaces$/;
 const SPACES_SINGLE_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)$/;
 // Matches /api/v1/spaces/:spaceId/tasks and everything under it.
@@ -279,7 +279,9 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
         return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
       }
       const app = getApp(spaceIssuesMatch[1]);
-      return spaceIssuesMatch[2] ? app.handleGetLabels(req, res) : app.handleGetIssues(req, res);
+      if (spaceIssuesMatch[2] === '/labels') return app.handleGetLabels(req, res);
+      if (spaceIssuesMatch[2] === '/people') return app.handleGetIssuePeople(req, res);
+      return app.handleGetIssues(req, res);
     }
 
     // -------------------------------------------------------------------------

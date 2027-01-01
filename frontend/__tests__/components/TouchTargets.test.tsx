@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { segment } from '../../src/components/shared/segment';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
 import { ColumnTabBar } from '../../src/components/board/ColumnTabBar';
 import { Board } from '../../src/components/board/Board';
@@ -23,8 +23,7 @@ import { keepFieldFocus } from '../../src/utils/touch';
 import type { Status } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
-  getLabels: vi.fn().mockResolvedValue(['beta']),
-  getWorkerHarnesses: vi.fn().mockResolvedValue([{ id: 'claude-code', label: 'Claude Code' }]),
+  getLabels: vi.fn().mockResolvedValue(['beta']), getSavedFilters: vi.fn().mockResolvedValue([]), getIssuePeople: vi.fn().mockResolvedValue({ assignees: [], harnesses: [] }),
   getUsers: vi.fn().mockResolvedValue([]),
   getSpaces: vi.fn(), getTasks: vi.fn(), getBoard: vi.fn(), getTaskForPanel: vi.fn().mockResolvedValue(null),
   createTask: vi.fn(), moveTask: vi.fn(), deleteTask: vi.fn(),
@@ -98,7 +97,8 @@ describe('FilterPanel — filas y listas desde los tokens', () => {
   });
 
   function openPanel() {
-    render(<FilterPanel onClose={() => {}} anchorRef={{ current: null }} />);
+    render(<FilterPanel choices={{ saved: [], savedFailed: false, labels: ['beta'], assignees: [], harnesses: [] }} reload={async () => {}} onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('more-filters'));
     return screen.getByTestId('filter-panel');
   }
 
@@ -167,7 +167,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx',
-    'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
+    'components/layout/FilterBar.tsx', 'components/layout/FilterPanel.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
@@ -215,17 +215,13 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
     if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
-    if (/data-testid="saved-filter-name"/.test(c.attrs) && /max-sm:pb-1 max-sm:-mb-1/.test(c.label)) return 'campo de 36 con su nombre encima en la misma <label>: con 4 px más debajo, la etiqueta llega a 44';
     if (/^(textarea|input)$/.test(c.tag) && ZONE.test(c.label)) return 'campo de texto: la zona es la de su <label>, que lo enfoca';
     return null;
   }
 
   // Filas de una lista de opciones: se ven de 44, como las del panel de filtros que Oscar aprobó (#260).
   const ROWS: Array<[string, string]> = [
-    ['components/layout/SavedFilters.tsx', 'setAppliedId(one.id)'],
-    ['components/layout/SavedFilters.tsx', 'aria-label={`Rename ${one.name}`}'],
-    ['components/layout/SavedFilters.tsx', 'aria-label={`Delete ${one.name}`}'],
-    ['components/layout/SavedFilters.tsx', 'data-testid="save-filter"'],
+    ['components/layout/SavedFilters.tsx', 'onApply(one.filters)'],
     ['components/board/DependsOnSection.tsx', 'data-testid="search-result-item"'],
   ];
   const isRow = (file: string, attrs: string) => ROWS.some(([f, marker]) => f === file && attrs.includes(marker));
@@ -302,7 +298,6 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   it('las casillas y radios están dentro de una etiqueta que llega al pulgar', () => {
     for (const [file, input] of [
       ['components/board/TaskDetailPanel.tsx', 'id="detail-agents-allowed"'],
-      ['components/layout/SavedFilters.tsx', 'checked={!shared}'],
       ['components/layout/SavedFilters.tsx', 'checked={shared}'],
     ]) {
       const c = controls(file).find((x) => x.attrs.includes(input));

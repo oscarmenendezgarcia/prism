@@ -13,7 +13,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Spaces** | A board for each project or team, with its own keys. |
 | **Move a card** | Drag it, or choose any status in its «…», which also moves it up or down, copies its link and deletes it. |
 | **Board and list** | The same filters in both. In the list, a change to many issues at once. |
-| **Filters** | By status, assignee, type, priority, epic, label, due date, days without movement, agent and member. Save them for yourself or for the team. |
+| **Filters** | In sight, by text, what waits for an answer, status, assignee, agent and priority, with only the people and agents that have issues in the space. Under *More filters*, by label, epic, due date, type, the member an agent works for, days without activity and what agents may take. Save them for yourself or for the team, in the same place. |
 | **Search** | ⌘K, or Ctrl K, finds issues and artifacts of every space. Artifacts by their name, the issue that made them or who added them. |
 
 ## Agents
