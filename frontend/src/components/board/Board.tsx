@@ -201,7 +201,7 @@ export function Board() {
   }, []); // stable — no closure deps
 
   // ── Keyboard reorder ─────────────────────────────────────────────────────
-  // Alt+Arrow on a focused card or CardActionMenu up/down button (shared by
+  // Alt+Arrow on a focused card, or Move up and Move down of its «…» (shared by
   // the keyboard-card-reorder and touch-reorder features — see the
   // consolidation note in Column.tsx). Reuses computeDropRank + reorderTask
   // (no new persistence surface). Announces the outcome via the shared

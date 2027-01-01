@@ -157,8 +157,7 @@ describe('Los tokens del móvil', () => {
  * página de un documento, los filtros guardados, la barra del tablero, las acciones de una tarjeta
  * y la cabecera) llega a un pulgar solo por debajo de sm (`max-sm:`). 44 px es la zona que se toca,
  * no el tamaño que se ve (Oscar, 22/12/2026): `touch-hit` pone una zona invisible de 44 centrada y
- * fuera del layout, `touch-hit-y` lo mismo solo en alto para los que van pegados (segmentos, la fila
- * de acciones), `touch-pad-*` lo hace en un <select> con borde transparente devuelto con margen, y
+ * fuera del layout, `touch-hit-y` lo mismo solo en alto para los que van pegados (segmentos), `touch-pad-*` lo hace en un <select> con borde transparente devuelto con margen, y
  * un campo de texto la recibe de su <label>. Solo las filas de una lista de opciones (como las del
  * panel de filtros de #260) se ven de 44. Se barren todos los controles de esos ficheros, así que
  * uno nuevo sin zona falla aquí; los píxeles los mide workspace/emil/touch-hit.cjs (elementFromPoint).
@@ -167,7 +166,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   const FILES = [
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
-    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/board/CardActionMenu.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
@@ -334,9 +333,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     expect(src).toContain('htmlFor="detail-description"');
   });
 
-  it('lo que va pegado a su vecino (segmentos de View, acciones de una tarjeta) solo crece en alto', () => {
-    const action = constant(read('components/board/CardActionMenu.tsx'), 'ACTION');
-    expect(action).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
+  it('lo que va pegado a su vecino (segmentos de View) solo crece en alto', () => {
     expect(segment(true)).toMatch(/(^|\s)max-sm:touch-hit-y(\s|$)/);
   });
 

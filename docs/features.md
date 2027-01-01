@@ -11,6 +11,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Statuses** | They are the columns of the board, and each space has its own. |
 | **Epics, sub-tasks and dependencies** | An issue that depends on others cannot be taken by an agent until they are all done. |
 | **Spaces** | A board for each project or team, with its own keys. |
+| **Move a card** | Drag it, or choose any status in its «…», which also moves it up or down, copies its link and deletes it. |
 | **Board and list** | The same filters in both. In the list, a change to many issues at once. |
 | **Filters** | By status, assignee, type, priority, epic, label, due date, days without movement, agent and member. Save them for yourself or for the team. |
 | **Search** | ⌘K, or Ctrl K, finds issues and artifacts of every space. Artifacts by their name, the issue that made them or who added them. |

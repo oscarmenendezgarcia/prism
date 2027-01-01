@@ -17,6 +17,9 @@
   what you look for, a button looks for it in every space. (PB-133)
 
 ### Changed
+- **A card moves to any status at once.** Everything that can be done to it is in its «…»: where to move it, up or down,
+  copying its link and, last, deleting it. It was a row of arrows that moved it one column at a time, with Delete beside
+  them. Whoever can only read finds the link there too. (PB-140)
 - **The library puts each artifact under the issue that made it**: its title once, and its files together, also while you
   look for something. One that no issue made stays on its own. (PB-139)
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
