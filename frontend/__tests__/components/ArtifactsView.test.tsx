@@ -202,14 +202,17 @@ describe('under their issue', () => {
     layout.mockRestore();
   });
 
-  it('a file that is given an issue, or left without one, keeps the keyboard', async () => {
-    await show();
-    const name = () => within(table()).getByRole('button', { name: 'two.md' });
+  it.each(['one', 'three'])('a file left without its issue keeps the keyboard, whether first or not: %s', async (id) => {
+    const PAIR = [made('one', BASE), made('three', BASE)];
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: PAIR, used: 1, quota: 1 }));
+    render(<ArtifactsView />);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const name = () => within(table()).getByRole('button', { name: `${id}.md` });
     name().focus();
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: ALL.map((a) => (a.id === 'two' ? { ...a, producer: null } : a)), used: 1, quota: 1 }, '"two"'));
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: PAIR.map((a) => ({ ...a, producer: null })), used: 1, quota: 1 }, '"two"'));
     vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: REPORT, created: true, sameName: [] });
     fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], 'new.md')] } });
-    await waitFor(() => expect(screen.queryByText('Otra tarea')).not.toBeInTheDocument());
+    await waitFor(() => expect(inTable()).toEqual([['No issue', 'one'], ['No issue', 'three']]));
     expect(name()).toHaveFocus();
   });
 

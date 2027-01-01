@@ -118,7 +118,7 @@ export function ArtifactsView() {
   // and what stays where it was is what keeps the place.
   const groups = groupArtifacts(visible);
   const statusName = ({ statusId, category }: ArtifactIssue) => <span className="sr-only">, {statusOf(statusId, category, statuses).name}</span>;
-  useKeepPlace(root, groups.flatMap((group) => group.artifacts.map((a) => a.id)).join(','));
+  useKeepPlace(root, groups.map((group) => group.artifacts.map((a) => a.id).join(',')).join(';'));
   // What is looked for starts at its top, whatever place was kept.
   useLayoutEffect(() => { if (root.current) root.current.scrollTop = 0; }, [lookedFor, filter.id]);
   const clear = () => { setQuery(''); field.current?.focus(); };
@@ -126,7 +126,7 @@ export function ArtifactsView() {
 
   return (
     // The page's margin on the scroller; the content keeps its width on a wide screen.
-    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto [scrollbar-gutter:stable] px-page focus:outline-hidden" data-testid="artifacts-view">
+    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="relative h-full overflow-y-auto [scrollbar-gutter:stable] px-page focus:outline-hidden" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
         {/* Finding one, how much there is, and adding one: in sight however far down the list is. What the
