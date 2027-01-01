@@ -80,7 +80,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
   const mayWrite = noting && review!.mayWrite && (beside || answerState.step === 'choose');
 
   // ── The notes, with their numbers and their places ──
-  const here = review ? [...review.sent, ...review.notes.map((note) => (note.id === writing?.id ? { ...note, text: writing.text } : note))].sort(bySecond) : [];
+  const here = review ? [...review.sent, ...review.notes.map((note) => (note.id === writing?.id ? { ...note, second: writing.second, place: writing.place, text: writing.text } : note))].sort(bySecond) : [];
   // With nothing written it is not sent: it has the number it would have, and the rest keep theirs.
   const blank = writing && !here.some((note) => note.id === writing.id) ? { ...writing, artifactId: id, name, version: artifact.version } : null;
   const numbered: Numbered[] = [

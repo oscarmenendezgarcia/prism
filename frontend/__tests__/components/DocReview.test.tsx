@@ -302,6 +302,24 @@ describe('on a phone, with something already in its place', () => {
     expect(screen.getByTestId('note-place')).toHaveTextContent('“an extra fee”');
   });
 
+  it('the words that are chosen stay so when another note arrives', async () => {
+    let arrive = () => {};
+    vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((done) => { arrive = () => done({ ...comment(text), id: text } as never); }));
+    await openPlan(of({}, null), 'phone');
+    fireEvent.click(screen.getByTestId('notes-toggle'));
+    fireEvent.click(screen.getByTestId('add-note'));
+    write('First');
+    await waitFor(() => expect(screen.getByTestId('add-note')).toHaveFocus());
+    await pick('Two weeks');
+    fireEvent.click(await noteOn('Two weeks'));
+    fireEvent.change(field(), { target: { value: 'Half written' } });
+    await pick('an extra fee');
+    await noteOn('an extra fee');
+    await act(async () => arrive());
+    await settle();
+    expect(await noteOn('an extra fee')).toBeInTheDocument();
+  });
+
   it('one on its way is neither changed nor deleted', async () => {
     let arrive = () => {};
     vi.mocked(api.createComment).mockImplementation((_, __, { text }) => new Promise((done) => { arrive = () => done({ ...comment(text), id: text } as never); }));
@@ -437,6 +455,18 @@ describe('on an image', () => {
     tap(500, 750);
     expect(screen.queryByTestId('note-field')).toBeNull();
     expect(listed()).toHaveLength(1);
+  });
+
+  it('the mark of one that is emptied goes on moving with it', async () => {
+    await openImage();
+    tap(375, 300);
+    write('Here');
+    press('Edit note 1');
+    fireEvent.change(field(), { target: { value: '' } });
+    const mark = () => screen.getByTestId('place-mark').parentElement!.getAttribute('style');
+    const before = mark();
+    fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowRight', shiftKey: true });
+    expect(mark()).not.toBe(before);
   });
 
   it('its marks move as it does when it gets larger, and by themselves with an arrow', async () => {
