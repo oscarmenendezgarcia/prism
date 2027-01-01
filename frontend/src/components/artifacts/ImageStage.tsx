@@ -4,7 +4,7 @@
  * turned on to do one or the other. The marks keep their size.
  */
 
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { PlaceMark } from '@/components/artifacts/PlaceMark';
 import type { Placed, StageProps } from '@/components/artifacts/stage';
@@ -28,6 +28,8 @@ interface View extends Point { k: number }
 interface ImageStageProps extends StageProps {
   src: string;
   name: string;
+  /** It is there to point at. */
+  onReady: (isReady: boolean) => void;
   /** A press was on a place. Null when no note can be left. */
   onPoint: ((at: Placed) => void) | null;
 }
@@ -45,7 +47,7 @@ function Tool({ icon, label, disabled, onClick }: { icon: string; label: string;
   );
 }
 
-export function ImageStage({ ref, src, name, marks, selected, writing, onPoint, onMove, onSelect }: ImageStageProps) {
+export function ImageStage({ ref, src, name, marks, selected, writing, onReady, onPoint, onMove, onSelect }: ImageStageProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(NO_SIZE);
   const [natural, setNatural] = useState(NO_SIZE);
@@ -101,12 +103,15 @@ export function ImageStage({ ref, src, name, marks, selected, writing, onPoint, 
     go({ k: latest.current.k, x: center.x - spot.x * width, y: center.y - spot.y * height }, true);
   };
 
+  const isReady = width > 0 && !failed;
+  useEffect(() => onReady(isReady), [isReady, onReady]);
+
   // What is being written stays in sight when the keyboard opens.
   const about = marks.find(({ id }) => id === writing)?.place;
   useLayoutEffect(() => { if (about?.kind === 'spot' && size.height > 0) show(about); }, [size.height, writing]);
 
   useImperativeHandle(ref, () => ({
-    anywhere: () => ({ place: spotAt(center) }),
+    here: () => (width > 0 ? { place: spotAt(center) } : null),
     nudge: (at, way, withShift) => {
       if (at.kind !== 'spot') return;
       const by = (withShift ? LONG_NUDGE : NUDGE) * (way === 'ArrowLeft' || way === 'ArrowUp' ? -1 : 1);

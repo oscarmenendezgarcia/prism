@@ -20,8 +20,11 @@ export interface StageMark {
 export interface Placed { place: Place; second?: number }
 
 export interface Stage {
-  /** Where a note goes when nothing is pointed at: the middle of an image, or the whole document. */
-  anywhere: () => Placed;
+  /**
+   * Where a note goes now: on the words that are chosen, and with none on the whole document, or in the
+   * middle of an image. Null while there is no saying: they are being chosen, or the image is not there.
+   */
+  here: () => Placed | null;
   /** It says where with `onMove`. */
   nudge: (place: Place, way: Arrow, withShift: boolean) => void;
   show: (place: Place) => void;

@@ -63,6 +63,7 @@ function seenIn(value: unknown, asked: string[]): Seen | null {
     corner: { x: value.corner.x, y: value.corner.y },
     boxes: Object.fromEntries(asked.filter((id) => id in boxes).map((id) => [id, boxes[id] === null ? null : boxesIn(boxes[id])])),
     picked: found && isSome(picked) ? { ...found, boxes: boxesIn(picked.boxes), hasRoom: picked.hasRoom === true } : null,
+    isChoosing: value.isChoosing === true,
   };
 }
 

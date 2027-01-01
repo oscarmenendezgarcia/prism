@@ -64,7 +64,7 @@ export function DocStage(props: DocStageProps) {
 const WHOLE: Placed = { second: 1000, place: { kind: 'whole' } };
 const placedAt = ({ place, turn }: Found): Placed => ({ second: 1001 + turn, place });
 
-const NOTHING: Seen = { corner: { x: 0, y: 0 }, boxes: {}, picked: null };
+const NOTHING: Seen = { corner: { x: 0, y: 0 }, boxes: {}, picked: null, isChoosing: false };
 const at = ({ x, y, w = 0, h = 0 }: Partial<Box> & { x: number; y: number }) => ({ '--x': `${x}px`, '--y': `${y}px`, '--w': `${w}px`, '--h': `${h}px` }) as CSSProperties;
 
 /** The size of a number, and how far the next one goes when two notes begin nearly at the same place. */
@@ -85,7 +85,7 @@ function numbersFor(firsts: Box[]): Array<{ x: number; y: number }> {
 
 function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: all, selected, writing, onMove, onSelect, onFound, onPick, onNote }: DocStageProps & { content: Content }) {
   const [reader, setReader] = useState<Reader | null>(null);
-  const [{ corner, boxes, picked }, setSeen] = useState(NOTHING);
+  const [{ corner, boxes, picked, isChoosing }, setSeen] = useState(NOTHING);
   const hasMouse = useMediaQuery('(hover: hover) and (pointer: fine)');
   // The last are those of whoever is looking.
   const marks = all.slice(-MOST_MARKS);
@@ -115,7 +115,7 @@ function Loaded({ ref, spaceId, artifact, content: { text, truncated }, marks: a
   useEffect(() => onPick(JSON.parse(chosen) as Placed | null), [chosen, onPick]);
 
   useImperativeHandle(ref, () => ({
-    anywhere: () => WHOLE,
+    here: () => (isChoosing ? null : picked ? placedAt(picked) : WHOLE),
     nudge: (place, way, withShift) => reader?.step(place.kind === 'words' ? place : null, way, withShift),
     show: (place) => { if (place.kind === 'words') reader?.show(place); },
   }));

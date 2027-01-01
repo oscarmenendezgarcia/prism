@@ -94,8 +94,8 @@ describe('what a page says', () => {
   const seen = (of: object) => says({ seen: { corner: { x: 0, y: -40 }, boxes: {}, picked: null, ...of } });
 
   it('is taken when it is what was asked', async () => {
-    await seen({ boxes: { mine: [BOX] }, picked: { turn: 4, place, boxes: [BOX], hasRoom: true } });
-    expect(told.onSeen).toHaveBeenCalledWith({ corner: { x: 0, y: -40 }, boxes: { mine: [BOX] }, picked: { turn: 4, place, boxes: [BOX], hasRoom: true } });
+    await seen({ boxes: { mine: [BOX] }, picked: { turn: 4, place, boxes: [BOX], hasRoom: true }, isChoosing: 'yes' });
+    expect(told.onSeen).toHaveBeenCalledWith({ corner: { x: 0, y: -40 }, boxes: { mine: [BOX] }, picked: { turn: 4, place, boxes: [BOX], hasRoom: true }, isChoosing: false });
   });
 
   it.each([null, 7, 'seen', [], { seen: 'x' }, { seen: {} }, { seen: { corner: { x: '0', y: 0 }, boxes: {} } }, { seen: { corner: { x: Infinity, y: 0 }, boxes: {} } },

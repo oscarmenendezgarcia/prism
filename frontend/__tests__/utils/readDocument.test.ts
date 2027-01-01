@@ -66,6 +66,18 @@ describe('the words that are chosen', () => {
     expect((await pick('Pay', 'later'))?.quote).toBe('Pay "now"... later');
   });
 
+  it('are said to be changing until they settle, though they are gone meanwhile', async () => {
+    await read('<p>One two</p>');
+    choose(root, 'One');
+    await vi.advanceTimersByTimeAsync(50);
+    expect([seen.isChoosing, seen.picked]).toEqual([true, null]);
+    document.getSelection()!.removeAllRanges();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(seen.isChoosing).toBe(true);
+    await settle();
+    expect([seen.isChoosing, seen.picked]).toEqual([false, null]);
+  });
+
   it('are none when they are only spaces, or of something else on the page', async () => {
     await read('<p>One   two</p>');
     const aside = document.body.appendChild(document.createElement('p'));

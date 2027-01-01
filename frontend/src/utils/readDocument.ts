@@ -19,6 +19,8 @@ export interface Seen {
   boxes: Record<string, Box[] | null>;
   /** What is chosen now: where it is, as the boxes of a note, and whether there is room for a button under it. */
   picked: (Found & { boxes: Box[]; hasRoom: boolean }) | null;
+  /** It is changing: what is said of it is no longer so, and the next is not known. */
+  isChoosing: boolean;
 }
 
 export interface Told {
@@ -189,6 +191,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   let marks: Mark[] = [];
   let boxes: Seen['boxes'] = {};
   let chosen: { span: Span; found: Found } | null = null;
+  let isChoosing = false;
   let due = false;
   let last = '';
   const look = () => {
@@ -199,7 +202,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
     const on = chosen && chosen.span[1] <= words().text.length ? boxesOf(chosen.span) : [];
     const end = on.at(-1);
     const picked = chosen && { ...chosen.found, boxes: on, hasRoom: end !== undefined && corner.y + end.y + end.h + 48 < sight(scroller).bottom };
-    const seen: Seen = { corner: { x: corner.x, y: corner.y }, boxes, picked };
+    const seen: Seen = { corner: { x: corner.x, y: corner.y }, boxes, picked, isChoosing };
     const now = JSON.stringify(seen);
     if (now !== last) { last = now; onSeen(seen); }
   };
@@ -208,13 +211,18 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   const soon = () => { if (!due) { due = true; nextFrame(look); } };
 
   // ── What is chosen ──
+  const chosenRange = () => {
+    const selection = getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    return range && !range.collapsed && range.intersectsNode(root) ? range : null;
+  };
   let settling = 0;
   const pick = () => {
     settling = 0;
-    const selection = getSelection();
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    isChoosing = false;
     chosen = null;
-    if (range && !range.collapsed && range.intersectsNode(root)) {
+    const range = chosenRange();
+    if (range) {
       const { text } = words();
       const firstWhere = (is: (node: Text, offset: number) => boolean) => {
         let [low, high] = [0, text.length];
@@ -232,6 +240,11 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   /** With a mouse it is known when it ends: nothing comes up under a drag, nor late after it. */
   let isHeld = false;
   const follow = () => { clearTimeout(settling); settling = isHeld ? 0 : window.setTimeout(pick, SETTLES); };
+  const choose = () => {
+    // Said at once. With none left it goes on being so: a press on a button of Prism takes them away.
+    if (!isChoosing && chosenRange()) { isChoosing = true; look(); }
+    follow();
+  };
   const hold = (e: Event) => {
     const { button, ctrlKey, target } = e as MouseEvent;
     // What Prism has over the document is no part of it: a press there keeps what is chosen.
@@ -320,7 +333,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
   const sizes = new ResizeObserver(resized);
   sizes.observe(root);
   sizes.observe(scroller);
-  const listens: Array<[EventTarget, string, (e: Event) => void]> = [[document, 'selectionchange', follow], [window, 'scroll', soon], [window, 'resize', resized], [root, 'click', press], [scroller, 'mousedown', hold], [window, 'mouseup', letGo], [window, 'mousemove', letGo]];
+  const listens: Array<[EventTarget, string, (e: Event) => void]> = [[document, 'selectionchange', choose], [window, 'scroll', soon], [window, 'resize', resized], [root, 'click', press], [scroller, 'mousedown', hold], [window, 'mouseup', letGo], [window, 'mousemove', letGo]];
   listens.forEach(([on, what, does]) => on.addEventListener(what, does, { capture: true, passive: true }));
   void document.fonts.ready.then(soon);
 
@@ -334,6 +347,7 @@ export function readDocument({ root, scroller, onSeen, onPress, onStep }: Told &
       const selection = getSelection();
       if (selection?.anchorNode && root.contains(selection.anchorNode)) selection.removeAllRanges();
       chosen = null;
+      isChoosing = false;
       soon();
     },
     stop: () => {

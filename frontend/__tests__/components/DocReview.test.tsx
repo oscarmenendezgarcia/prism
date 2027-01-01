@@ -109,6 +109,43 @@ describe('on a text', () => {
     expect(await sendBack()).toContain(JSON.stringify('Notes on `plan.md`, version 1:\n1. Line 3, in “Plan”, on “Two weeks”: Three\n2. Line 7, in “Riders”, on “an extra fee”: How much?').slice(1, -1));
   });
 
+  it('pressed before it is known what is chosen, none is taken: it would be on something else', async () => {
+    await openPlan();
+    choose(screen.getByTestId('text-stage'), 'Two weeks');
+    await act(() => new Promise((done) => { setTimeout(done, 40); }));
+    fireEvent.click(screen.getByTestId('add-note'));
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    await settle();
+    // The words before are no longer those that are chosen.
+    choose(screen.getByTestId('text-stage'), 'an extra fee');
+    await act(() => new Promise((done) => { setTimeout(done, 40); }));
+    fireEvent.click(screen.getByTestId('add-note'));
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    await settle();
+    fireEvent.click(screen.getByTestId('add-note'));
+    expect(screen.getByTestId('note-place')).toHaveTextContent('“an extra fee”');
+  });
+
+  it('is on the words as soon as there is a button for them, before anything else is drawn', async () => {
+    await openPlan();
+    const places: (string | null)[] = [];
+    const watch = new MutationObserver(() => {
+      const button = screen.queryByTestId('note-on-words');
+      if (!button || places.length > 0) return;
+      button.click();
+      places.push('pressed');
+    });
+    watch.observe(document.body, { subtree: true, childList: true });
+    // As in a browser: `act` would do at once what there is left for later.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    choose(screen.getByTestId('text-stage'), 'Two weeks');
+    await new Promise((done) => { setTimeout(done, 400); });
+    vi.unstubAllGlobals();
+    watch.disconnect();
+    expect(places).toEqual(['pressed']);
+    expect(screen.getByTestId('note-place')).toHaveTextContent('“Two weeks”');
+  });
+
   it('with nothing chosen it is about the whole document', async () => {
     await openPlan();
     fireEvent.click(screen.getByTestId('add-note'));
@@ -153,6 +190,34 @@ it('with more notes than anyone reads, marks some of them and stays quick', asyn
   await openPlan();
   await waitFor(() => expect(listed()).toHaveLength(900));
   await waitFor(() => expect(screen.getAllByTestId('place-mark')).toHaveLength(200));
+});
+
+describe('on a phone, with something already in its place', () => {
+  const noteOn = (words: string) => screen.findByRole('button', { name: `Note on “${words}”` });
+
+  it('other words can be chosen while one is looked at', async () => {
+    await openPlan(of({}), 'phone');
+    await pick('Two weeks');
+    fireEvent.click(await noteOn('Two weeks'));
+    write('Three');
+    fireEvent.click(screen.getAllByTestId('place-mark')[0]);
+    expect(await screen.findByTestId('chosen-note')).toHaveTextContent('Three');
+    await pick('an extra fee');
+    fireEvent.click(await noteOn('an extra fee'));
+    expect(screen.getByTestId('note-place')).toHaveTextContent('“an extra fee”');
+  });
+
+  it('and while one is written, which is kept', async () => {
+    await openPlan(of({}), 'phone');
+    await pick('Two weeks');
+    fireEvent.click(await noteOn('Two weeks'));
+    fireEvent.change(field(), { target: { value: 'Half written' } });
+    await pick('an extra fee');
+    fireEvent.click(await noteOn('an extra fee'));
+    expect(field()).toHaveValue('');
+    write('How much?');
+    expect(await sendBack()).toContain(JSON.stringify('1. Line 3, in “Plan”, on “Two weeks”: Half written\n2. Line 7, in “Riders”, on “an extra fee”: How much?').slice(1, -1));
+  });
 });
 
 describe('on a new version', () => {
@@ -212,6 +277,15 @@ describe('on an image', () => {
     tap(300, 300);
     expect(screen.queryByTestId('note-field')).toBeNull();
     expect(listed()).toHaveLength(1);
+  });
+
+  it('has no note until it can be seen, nor when it could not be loaded: there would be no point to say', async () => {
+    await open(of(IMAGE));
+    expect(screen.getByTestId('add-note')).toBeDisabled();
+    fireEvent.error(screen.getByRole('img', { name: 'home.png' }));
+    expect(screen.getByTestId('add-note')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('image-stage'));
+    expect(screen.queryByTestId('note-field')).toBeNull();
   });
 
   it('moving it is not a press', async () => {

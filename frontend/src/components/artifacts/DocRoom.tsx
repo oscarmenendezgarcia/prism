@@ -67,10 +67,12 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
   const notesTitle = useRef<HTMLHeadingElement>(null);
   /** The note whose place is shown. */
   const [selected, setSelected] = useState<string | null>(null);
-  /** The words that are chosen. */
+  /** The words that are chosen, to name them. The stage says where a note goes. */
   const [picked, setPicked] = useState<Placed | null>(null);
   /** What a key opens is there at once. */
   const [byKey, setByKey] = useState(false);
+  /** A document can have a note on the whole of it before it is there, or if it never is. */
+  const [isReady, setIsReady] = useState(!isImage);
   const [found, setFound] = useState<Record<string, boolean>>({});
 
   const { wait, writing, shown: noting = false } = review ?? {};
@@ -102,7 +104,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
     } else review.start(at);
   };
   const noteHere = (isKey: boolean) => {
-    const at = picked ?? stage.current?.anywhere();
+    const at = stage.current?.here();
     if (at) start(at, isKey);
   };
   const edit = (note: VideoNote, isKey: boolean) => {
@@ -154,6 +156,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
       className="pointer-coarse:touch-hit min-w-0 flex-shrink ml-auto"
       // The words stay chosen until it is pressed.
       onMouseDown={(e) => e.preventDefault()}
+      disabled={!isReady}
       onClick={(e) => noteHere(e.detail === 0)}
       data-testid="add-note"
     >
@@ -201,6 +204,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
 
   /** On a phone, over the answer: the note that is looked at, or what to do and the way to the rest. */
   const line = () => {
+    if (picked && mayWrite) return noteOn;
     const chosen = numbered.find((note) => note.id === selected);
     const mine = chosen && review!.notes.find((note) => note.id === chosen.id);
     if (chosen) {
@@ -219,7 +223,6 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
         </div>
       );
     }
-    if (picked && mayWrite) return noteOn;
     if (review!.removed.length > 0) {
       return (
         <>
@@ -270,7 +273,7 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
           {wasOld && <ReplacedNotice artifact={artifact} onOpen={onOpenVersion} />}
           <div ref={main} role="group" aria-label={isImage ? 'The image' : 'The document'} tabIndex={-1} className="relative flex-1 min-h-0 outline-none">
             {isImage
-              ? <ImageStage {...stageProps} src={artifactContentUrl(spaceId, id)} name={name} onPoint={mayWrite ? start : null} />
+              ? <ImageStage {...stageProps} src={artifactContentUrl(spaceId, id)} name={name} onReady={setIsReady} onPoint={mayWrite ? start : null} />
               : <DocStage {...stageProps} spaceId={spaceId} artifact={artifact} onFound={setFound} onPick={setPicked} onNote={mayWrite ? () => noteHere(false) : null} />}
           </div>
           {!wasOld && <ReplacedNotice artifact={artifact} arrived onOpen={onOpenVersion} />}
