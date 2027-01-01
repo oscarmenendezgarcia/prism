@@ -1,5 +1,5 @@
 /**
- * The library of a space: its artifacts with how each is linked, found by their words and by their
+ * The library of a space: its artifacts under the issue that made each, found by their words and by their
  * kind, uploaded to, and each opening its page. And the view that holds it, next to Board and List.
  */
 
@@ -11,6 +11,7 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { PLAN, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
+import type { ArtifactListItem } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
   getUsers:       vi.fn().mockResolvedValue([]),
@@ -36,17 +37,14 @@ const field = () => screen.getByRole('searchbox');
 const look = (query: string) => fireEvent.change(field(), { target: { value: query } });
 
 describe('the library', () => {
-  it('lists each file with its kind and size, how it is linked, who added it and when', async () => {
+  it('lists each file with its issue, its kind and size, who added it and when', async () => {
     render(<ArtifactsView />);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(within(table()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['File', 'Linked issues', 'Added by', 'Added', 'Delete']);
+    expect(within(table()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Issue', 'File', 'Added by', 'Added', 'Delete']);
     const [plan, report, wire] = rows();
-    expect(plan).toHaveTextContent('HTML · 77 KB');
-    expect(within(plan).getByTestId('link-summary')).toHaveTextContent('1 of 4 done');
-    expect(within(plan).getByTestId('progress-bar').children).toHaveLength(4);
+    expect(plan).toHaveTextContent('HTML · 77 KB · 1 of 4 done');
     expect(plan).toHaveTextContent('Iris');
-    expect(within(report).getByTestId('link-summary')).toHaveTextContent('Result ofART-1Base: artifacts del espacio');
-    expect(within(wire).getByTestId('link-summary')).toHaveTextContent('Not linked');
+    expect([plan, report, wire].map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['No issue', 'Base: artifacts del espacioART-1', 'No issue']);
     expect(screen.getByTestId('artifacts-total')).toHaveTextContent('3 files · 164 KB');
   });
 
@@ -99,7 +97,7 @@ describe('the library', () => {
     expect(useAppStore.getState().artifactPage?.id).toBe(PLAN.id);
   });
 
-  it('on a phone, each file is an item with its name, its meta and how it is linked', async () => {
+  it('on a phone, each file is an item with its name and its meta', async () => {
     render(<ArtifactsView />);
     const list = await screen.findByRole('list', { name: 'Artifacts' });
     const items = within(list).getAllByTestId('artifact-item');
@@ -143,6 +141,46 @@ describe('the library', () => {
   });
 });
 
+describe('under their issue', () => {
+  const made = (id: string, producer: ArtifactListItem['producer'], more: Partial<ArtifactListItem> = {}): ArtifactListItem => ({ ...REPORT, id, name: `${id}.md`, producer, ...more });
+  const BASE = REPORT.producer!;
+  const OTHER = { ...BASE, id: 'task-other', key: 'ART-9', title: 'Otra tarea' };
+  const ALL = [made('one', BASE), made('two', OTHER), { ...WIREFRAME, id: 'loose', name: 'loose.png' }, made('three', BASE, { name: 'base.png', view: WIREFRAME.view })];
+  const show = async () => {
+    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: ALL, used: 1, quota: 1 }));
+    render(<ArtifactsView />);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+  };
+  const list = () => screen.getByRole('list', { name: 'Artifacts' });
+  /** Each issue, with its files: as the table has them, and as the phone does. */
+  const inTable = () => within(table()).getAllByRole('rowheader').map((head) => [head.textContent, ...within(head.closest('tbody')!).getAllByTestId('artifact-row').map((row) => row.dataset.id)]);
+  const onPhone = () => [...list().children].map((item) => [item.querySelector('h2')?.textContent ?? null, ...[item, ...item.querySelectorAll('[data-id]')].flatMap((file) => (file as HTMLElement).dataset.id ?? [])]);
+
+  it('puts those of an issue together, where its first one is, and leaves the others where they are', async () => {
+    await show();
+    expect(inTable()).toEqual([['Base: artifacts del espacioART-1', 'one', 'three'], ['Otra tareaART-9', 'two'], ['No issue', 'loose']]);
+    expect(onPhone()).toEqual([['Base: artifacts del espacioART-1', 'one', 'three'], ['Otra tareaART-9', 'two'], [null, 'loose']]);
+    expect(within(list()).getByRole('list', { name: BASE.title })).toBeInTheDocument();
+    expect(within(table()).getAllByRole('rowheader')[0]).toHaveAttribute('rowspan', '2');
+  });
+
+  it('does so too with what was found and with one kind, and marks the words in the issue', async () => {
+    await show();
+    look('base');
+    expect(inTable()).toEqual([['Base: artifacts del espacioART-1', 'three', 'one']]);
+    expect(within(screen.getAllByRole('rowheader')[0]).getByText('Base').tagName).toBe('MARK');
+    look('');
+    fireEvent.click(screen.getByTestId('artifacts-filter-images'));
+    expect(inTable()).toEqual([['No issue', 'loose'], ['Base: artifacts del espacioART-1', 'three']]);
+  });
+
+  it('opens nothing by a click on the issue', async () => {
+    await show();
+    fireEvent.click(screen.getByText('Otra tarea', { selector: 'th *' }));
+    expect(useAppStore.getState().artifactPage).toBeNull();
+  });
+});
+
 describe('finding one', () => {
   const show = async () => {
     render(<ArtifactsView />);
@@ -156,14 +194,6 @@ describe('finding one', () => {
     expect(within(rows()[0]).getByText('espacio').tagName).toBe('MARK');
     expect(screen.getByText('1 of 3 artifacts')).toHaveAttribute('role', 'status');
     expect(within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All1', 'Documents1', 'Images0']);
-  });
-
-  it('shows the issue that made a document before those that came from it, only while looking', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [{ ...PLAN, producer: REPORT.producer }, REPORT, WIREFRAME], used: 1, quota: 1 }));
-    await show();
-    expect(within(rows()[0]).getByTestId('link-summary')).toHaveTextContent('1 of 4 done');
-    look('base');
-    expect(within(rows()[0]).getByTestId('link-summary')).toHaveTextContent('Result of');
   });
 
   it('is cleared with its button, which leaves the keyboard in the field, or with Escape', async () => {
