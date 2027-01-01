@@ -115,7 +115,9 @@ export function ArtifactsView() {
   const lookedFor = useDeferredValue(query);
   const words = wordsOf(lookedFor);
   const found = findArtifacts(artifacts, words);
-  const offered = FILTERS.filter(({ matches }) => artifacts.some(matches));
+  // All, and the kinds there are: with only one, there is nothing to choose.
+  const kinds = FILTERS.filter(({ matches }) => artifacts.some(matches));
+  const offered = kinds.length > 2 ? kinds : [];
   const filter = offered.find(({ id }) => id === chosen) ?? FILTERS[0];
   // The last one of the kind shown went away: when there is another, it does not come back to it.
   if (shown && filter.id !== chosen) setChosen(filter.id);
@@ -127,12 +129,12 @@ export function ArtifactsView() {
   const open = (artifact: ArtifactListItem) => openArtifact(artifact.id, { kind: 'artifacts' });
 
   return (
-    // The page's margin on the scroller; the content keeps its width on a wide screen. What the keyboard
-    // goes to stops below the row that stays in sight.
-    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto [scrollbar-gutter:stable] tall:scroll-pt-24 tall:md:scroll-pt-14 px-page focus:outline-hidden" data-testid="artifacts-view">
+    // The page's margin on the scroller; the content keeps its width on a wide screen.
+    <div ref={root} role="region" aria-label="Artifacts" tabIndex={-1} className="h-full overflow-y-auto [scrollbar-gutter:stable] px-page focus:outline-hidden" data-testid="artifacts-view">
       <div className="max-w-[1112px] mx-auto py-4 md:py-6 flex flex-col gap-4">
         <h1 className="sr-only">Artifacts</h1>
-        {/* Finding one, how much there is, and adding one: in sight however far down the list is. */}
+        {/* Finding one, how much there is, and adding one: in sight however far down the list is. What the
+            keyboard goes to in the list stops below it, with a scroll margin of its height. */}
         <div className="tall:sticky top-0 z-10 flex items-center gap-x-3 gap-y-2.5 max-md:flex-wrap -mx-page px-page -my-2 py-2 bg-background">
           {!failed && !isEmpty && (
             <div className="relative flex-1 min-w-0 md:max-w-[300px]">
@@ -174,7 +176,7 @@ export function ArtifactsView() {
             </div>
           )}
           {/* On a phone, a row of its own from side to side. What does not fit fades: hence the room after the last one. */}
-          {offered.length > 2 && (
+          {offered.length > 0 && (
             <div
               role="group"
               aria-label="Show"
@@ -193,7 +195,7 @@ export function ArtifactsView() {
                   }`}
                 >
                   {label}
-                  {/* On a phone, how many only while looking: without it, all the kinds fit. */}
+                  {/* On a phone there is little room: how many, only while looking. */}
                   <span className={`text-xs font-bold text-text-tertiary tabular-nums ${words.length > 0 ? '' : 'max-sm:sr-only'}`}>{found.filter(matches).length}</span>
                 </button>
               ))}
@@ -280,7 +282,7 @@ export function ArtifactsView() {
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); open(artifact); }}
-                              className="block max-w-full text-[13.5px] font-bold text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+                              className="block max-w-full tall:scroll-mt-14 text-[13.5px] font-bold text-text-primary truncate text-left rounded-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               <Marked text={artifact.name} words={words} />
                             </button>
@@ -299,7 +301,7 @@ export function ArtifactsView() {
                             <DeleteArtifactButton
                               name={artifact.name}
                               onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
-                              className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                              className="ml-auto tall:scroll-mt-14 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
                             />
                           )}
                         </td>
@@ -318,7 +320,7 @@ export function ArtifactsView() {
                     type="button"
                     onClick={() => open(artifact)}
                     data-testid="artifact-item"
-                    className="w-full max-sm:touch-hit flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui active:scale-[0.99] motion-reduce:active:scale-100"
+                    className="w-full max-sm:touch-hit tall:scroll-mt-24 flex flex-col gap-2.5 px-card-x py-card-y rounded-card bg-surface shadow-card text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary transition-ui active:scale-[0.99] motion-reduce:active:scale-100"
                   >
                     <span className="flex items-center gap-3 min-w-0 w-full">
                       <ArtifactTile spaceId={spaceId} artifact={artifact} className={tile} />

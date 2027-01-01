@@ -63,8 +63,9 @@ describe('useKeepPlace', () => {
     const view = render(<Page todo="abcde" />);
     box().scrollTop = ROW;
     await act(async () => view.rerender(<Page todo="xabcde" waits />));
-    await act(async () => view.rerender(<Page todo="abcde" />));
     box().scrollTop = 3 * ROW;
+    await act(async () => view.rerender(<Page todo="abcde" />));
+    expect(box().scrollTop).toBe(3 * ROW);
     await act(async () => view.rerender(<Page todo="xabcde" />));
     expect(box().scrollTop).toBe(4 * ROW);
   });

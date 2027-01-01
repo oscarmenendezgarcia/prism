@@ -72,20 +72,20 @@ describe('the library', () => {
     expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument();
   });
 
-  it('goes back to all of them when the last one of the kind goes away', async () => {
+  it.each(['images', 'documents'])('with only one kind left, is back to all of them, and stays there: %s', async (kind) => {
+    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: REPORT, created: true, sameName: [] });
+    // Uploading asks for the list again, with what others did since.
+    const comesBack = (artifacts: typeof PLAN[]) => {
+      vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts, used: 1, quota: 1 }));
+      fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
+      return waitFor(() => expect(names()).toEqual(artifacts.map((a) => a.name)));
+    };
     render(<ArtifactsView />);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(screen.getByTestId('artifacts-filter-images'));
-    // Uploading asks for the list again, and someone has deleted the image since.
-    vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: REPORT, created: true, sameName: [] });
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 1, quota: 1 }));
-    fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
-    await waitFor(() => expect(names()).toEqual([PLAN.name, REPORT.name]));
-
-    // Another image comes in: the list stays as it is being read.
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT, WIREFRAME], used: 1, quota: 1 }));
-    fireEvent.change(screen.getByTestId('artifacts-upload-input'), { target: { files: [new File(['#'], REPORT.name)] } });
-    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(screen.getByTestId(`artifacts-filter-${kind}`));
+    await comesBack([PLAN, REPORT]);
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument());
+    await comesBack([PLAN, REPORT, WIREFRAME]);
   });
 
   it('opens the page of a file, from the library, by a click on its row or its name', async () => {
