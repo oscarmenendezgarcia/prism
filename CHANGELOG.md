@@ -13,6 +13,8 @@
   the last. On a phone or a tablet, its own buttons set it. (PB-127)
 - **Find an artifact by a word.** A field over the library leaves the ones that have it in their name, in the issue
   that made them or in who added them, and marks where it is. Accents and capitals do not matter. (PB-130)
+- **⌘K finds artifacts too**, in every space and by the same words, next to the issues. When the library has nothing with
+  what you look for, a button looks for it in every space. (PB-133)
 
 ### Changed
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they

@@ -199,7 +199,7 @@ describe('what the token of a run allows', () => {
     ['PATCH', '/api/v1/spaces/s1/tasks/t1/comments/c1'], ['PATCH', '/api/v1/spaces/s1/tasks/t1/attachments'],
   ];
   const refused = [
-    ['GET', '/api/v1/spaces/s2'], ['GET', '/api/v1/spaces/s2/tasks'], ['GET', '/api/v1/tasks'], ['GET', '/api/v1/tasks/search'], ['GET', '/api/v1/issues/WEB-1'],
+    ['GET', '/api/v1/spaces/s2'], ['GET', '/api/v1/spaces/s2/tasks'], ['GET', '/api/v1/tasks'], ['GET', '/api/v1/tasks/search'], ['GET', '/api/v1/artifacts/search'], ['GET', '/api/v1/issues/WEB-1'],
     ['GET', '/api/v1/users'], ['GET', '/api/v1/tokens'], ['GET', '/api/v1/invites'], ['GET', '/api/v1/runs/r/log'], ['GET', '/api/v1/runs/r/diff'], ['GET', '/api/v1/spaces/s1/task-runs'], ['GET', '/api/v1/harnesses'],
     ['POST', '/api/v1/spaces/s1/tasks'], ['PUT', '/api/v1/spaces/s1/tasks/t2'], ['DELETE', '/api/v1/spaces/s1/tasks/t1'], ['DELETE', '/api/v1/spaces/s1/tasks'],
     ['PUT', '/api/v1/spaces/s1/tasks/t1/move'], ['POST', '/api/v1/spaces/s1/tasks/t2/comments'], ['POST', '/api/v1/spaces/s1/tasks/t1/run'],

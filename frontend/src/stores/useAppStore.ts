@@ -266,8 +266,12 @@ interface AppState {
 
   /** Whether the GlobalSearchModal is currently open. */
   isGlobalSearchOpen: boolean;
+  /** What it opens with. */
+  globalSearchStart: string;
   /** Open the GlobalSearchModal. */
   openGlobalSearch: () => void;
+  /** Open it with what was being looked for in one space. */
+  searchEverySpace: (query: string) => void;
   /** Close the GlobalSearchModal. */
   closeGlobalSearch: () => void;
 }
@@ -1046,7 +1050,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── Global search (ADR-1: global-search) ─────────────────────────────────
 
   isGlobalSearchOpen: false,
-  openGlobalSearch:   () => set({ isGlobalSearchOpen: true }),
+  globalSearchStart:  '',
+  openGlobalSearch:   () => set({ isGlobalSearchOpen: true, globalSearchStart: '' }),
+  searchEverySpace:   (query) => set({ isGlobalSearchOpen: true, globalSearchStart: query }),
   closeGlobalSearch:  () => set({ isGlobalSearchOpen: false }),
 }));
 

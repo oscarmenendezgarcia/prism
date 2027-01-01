@@ -252,3 +252,15 @@ describe('the page of an artifact nothing uses', () => {
     expect(screen.getByTestId('artifact-links-bar')).toHaveTextContent('Not linked');
   });
 });
+
+describe('the page opened from a dialog that closes with it', () => {
+  it('gives the keyboard back to what had opened the dialog', async () => {
+    render(<><button>Search</button><ArtifactPage /></>);
+    act(() => useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' }));
+    // What the dialog does as it closes, after the page opens.
+    screen.getByRole('button', { name: 'Search' }).focus();
+    await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
+    act(() => useAppStore.getState().closeArtifact());
+    expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus();
+  });
+});

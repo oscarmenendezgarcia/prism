@@ -181,13 +181,13 @@ describe('finding one', () => {
     expect(rows()).toHaveLength(3);
   });
 
-  it('with none, says where it looked and clears the search', async () => {
+  it('with none, says where it looked and looks in every space', async () => {
     await show();
     look(' zzz ');
     expect(screen.getByTestId('artifacts-none')).toHaveTextContent(`Nothing in ${SPACE.name} has “zzz”.`);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(rows()).toHaveLength(3);
-    expect(field()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Search every space' }));
+    const { isGlobalSearchOpen, globalSearchStart } = useAppStore.getState();
+    expect({ isGlobalSearchOpen, globalSearchStart }).toEqual({ isGlobalSearchOpen: true, globalSearchStart: 'zzz' });
   });
 
   it('with none of the kind shown, offers the others', async () => {

@@ -13,7 +13,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useGlobalSearch } from '../../src/hooks/useGlobalSearch';
+import { MOST_SHOWN, useGlobalSearch } from '../../src/hooks/useGlobalSearch';
 
 // ---------------------------------------------------------------------------
 // Mock api/client so no real fetch is issued
@@ -21,10 +21,11 @@ import { useGlobalSearch } from '../../src/hooks/useGlobalSearch';
 
 vi.mock('../../src/api/client', () => ({
   searchTasks: vi.fn(),
+  searchArtifacts: vi.fn(),
 }));
 
 import * as api from '../../src/api/client';
-import type { SearchResponse } from '../../src/types';
+import type { ArtifactFound, SearchResponse } from '../../src/types';
 
 const mockSearchTasks = vi.mocked(api.searchTasks as (
   q: string,
@@ -48,6 +49,7 @@ function makeSearchResponse(titles: string[]): SearchResponse {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  vi.mocked(api.searchArtifacts).mockResolvedValue({ results: [] });
 });
 
 afterEach(() => {
@@ -123,7 +125,8 @@ describe('useGlobalSearch — debounce', () => {
     await flushAll();
 
     expect(mockSearchTasks).toHaveBeenCalledTimes(1);
-    expect(mockSearchTasks).toHaveBeenCalledWith('deploy', 20, expect.any(AbortSignal));
+    expect(mockSearchTasks).toHaveBeenCalledWith('deploy', MOST_SHOWN + 1, expect.any(AbortSignal));
+    expect(api.searchArtifacts).toHaveBeenCalledWith('deploy', MOST_SHOWN + 1, expect.any(AbortSignal));
   });
 });
 
@@ -203,6 +206,37 @@ describe('useGlobalSearch — AbortController cancellation', () => {
     expect(result.current.results).toHaveLength(2);
     expect(result.current.results[0].task.title).toBe('Deploy app');
     expect(result.current.status).toBe('idle');
+  });
+});
+
+describe('useGlobalSearch — documents', () => {
+  const FOUND = { artifact: { id: 'a1', name: 'deploy.md', createdBy: 'Iris', createdAt: '', producer: null }, spaceId: 's2', spaceName: 'Beta' };
+
+  it('brings them with the issues, both at once', async () => {
+    let answer!: (found: { results: ArtifactFound[] }) => void;
+    mockSearchTasks.mockResolvedValue(makeSearchResponse(['Deploy app']));
+    vi.mocked(api.searchArtifacts).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useGlobalSearch());
+    act(() => { result.current.setQuery('deploy'); });
+    await flushAll();
+    expect([result.current.results, result.current.status]).toEqual([[], 'loading']);
+    await act(async () => answer({ results: [FOUND] }));
+    expect([result.current.results.length, result.current.artifacts]).toEqual([1, [FOUND]]);
+  });
+
+  it('with an error, and with nothing to look for, leaves none', async () => {
+    mockSearchTasks.mockResolvedValue(makeSearchResponse([]));
+    vi.mocked(api.searchArtifacts).mockResolvedValue({ results: [FOUND] });
+    const { result } = renderHook(() => useGlobalSearch());
+    const look = async (query: string) => { act(() => { result.current.setQuery(query); }); await flushAll(); };
+    await look('deploy');
+    vi.mocked(api.searchArtifacts).mockRejectedValueOnce(new Error('down'));
+    await look('deploy docs');
+    expect([result.current.artifacts, result.current.status]).toEqual([[], 'error']);
+    await look('deploy');
+    expect(result.current.artifacts).toEqual([FOUND]);
+    await look('');
+    expect(result.current.artifacts).toEqual([]);
   });
 });
 

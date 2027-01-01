@@ -92,6 +92,8 @@ const AGENT_READS = [
   new RegExp(`^${AGENT_SPACE}/tasks(?:/.*)?$`),
   new RegExp(`^${AGENT_SPACE}/artifacts(?:/[^/]+(?:/(?:content|text))?)?$`),
   /^\/api\/v1\/issues\/[^/]+$/,
+  // Of every space of the token, as the search of issues (handlers/search.js).
+  /^\/api\/v1\/artifacts\/search$/,
   /^\/api\/v1\/(?:worker-harnesses|auth\/status|agent-instructions|waiting)$/,
 ];
 const AGENT_WRITES = [

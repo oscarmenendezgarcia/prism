@@ -10,6 +10,7 @@ import type { TakenWave } from '@/utils/wave';
 import type {
   Artifact,
   ArtifactDetail,
+  ArtifactFound,
   ArtifactLink,
   ArtifactListItem,
   ArtifactUpload,
@@ -514,6 +515,12 @@ export const createComment = (
 export function searchTasks(q: string, limit = 20, signal?: AbortSignal): Promise<SearchResponse> {
   const qs = new URLSearchParams({ q, limit: String(limit) });
   return apiFetch<SearchResponse>(`/tasks/search?${qs.toString()}`, { signal });
+}
+
+/** The documents of every space with all the words, as the library of one finds them: those with them in their name first. */
+export function searchArtifacts(q: string, limit: number, signal?: AbortSignal): Promise<{ results: ArtifactFound[] }> {
+  const qs = new URLSearchParams({ q, limit: String(limit) });
+  return apiFetch<{ results: ArtifactFound[] }>(`/artifacts/search?${qs.toString()}`, { signal });
 }
 
 // ---------------------------------------------------------------------------

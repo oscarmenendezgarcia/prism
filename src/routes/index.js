@@ -24,7 +24,7 @@ const { commandBarTools }                = require('../services/commandBarTools'
 const { handleAccept, handleInterpret, handleStatus, handleVerdict } = require('../handlers/commandBar');
 const { handleCreateComment, handleUpdateComment } = require('../handlers/comments');
 const { handleValidate }                 = require('../handlers/fs');
-const { handleSearchTasks }              = require('../handlers/search');
+const { handleSearchArtifacts, handleSearchTasks } = require('../handlers/search');
 const { handleArtifacts }                = require('../handlers/artifacts');
 const { handleGetWaiting }               = require('../handlers/waiting');
 const {
@@ -66,7 +66,7 @@ const SPACES_SINGLE_ROUTE   = /^\/api\/v1\/spaces\/([^/]+)$/;
 // Matches /api/v1/spaces/:spaceId/tasks and everything under it.
 const SPACES_TASKS_ROUTE    = /^\/api\/v1\/spaces\/([^/]+)(\/tasks.*)$/;
 // MUST be registered before LEGACY_TASKS_ROUTE, which would swallow it.
-const SEARCH_ROUTE          = /^\/api\/v1\/tasks\/search(\?|$)/;
+const SEARCH_ROUTE          = /^\/api\/v1\/(tasks|artifacts)\/search$/;
 // Legacy: /api/v1/tasks and everything under it.
 const LEGACY_TASKS_ROUTE    = /^\/api\/v1(\/tasks.*)$/;
 const HARNESSES_ROUTE       = /^\/api\/v1\/harnesses$/;
@@ -495,12 +495,14 @@ function createRouter({ dataDir, store, spaceManager, getApp, evictApp }) {
     }
 
     // -------------------------------------------------------------------------
-    // Global search route: GET /api/v1/tasks/search
+    // Global search routes: GET /api/v1/tasks/search and /api/v1/artifacts/search
     // MUST be before LEGACY_TASKS_ROUTE to avoid being swallowed by the shim.
     // -------------------------------------------------------------------------
-    if (SEARCH_ROUTE.test(urlPath)) {
+    const searchMatch = SEARCH_ROUTE.exec(urlPath);
+    if (searchMatch) {
       if (method === 'GET') {
-        return handleSearchTasks(req, res, store, spacesInReach(req.user));
+        const handleSearch = searchMatch[1] === 'tasks' ? handleSearchTasks : handleSearchArtifacts;
+        return handleSearch(req, res, store, spacesInReach(req.user));
       }
       return sendError(res, 405, 'METHOD_NOT_ALLOWED', `Method '${method}' is not allowed on this route`);
     }
