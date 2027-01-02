@@ -148,15 +148,15 @@
     </div>
     <div class="all">
       <h3>Connect an agent</h3>
-      <p>Make its token in Settings and save it in a file. Then, with Prism installed, run this in the folder where the agent works. This one is for Claude Code: <a href="https://github.com/oscarmenendezgarcia/prism#connect-an-agent">every step, and the other agents</a>.</p>
-      <div class="cmd long"><code><span>prism init</span> <span>--harness claude</span> <span>--token-file</span> <span>~/.config/prism/bot.token</span></code><button type="button" aria-label="Copy: prism init --harness claude --token-file ~/.config/prism/bot.token">Copy</button></div>
+      <p>In Prism, open the account menu, then <b>Agents &amp; API</b> and <b>Connect an agent</b>. Copy the line it gives you, like this one, and paste it into Claude Code, Codex, pi or Hermes, or into a terminal in its folder. <a href="https://github.com/oscarmenendezgarcia/prism#connect-an-agent">More about it, and the other agents</a>.</p>
+      <div class="cmd long"><code><span>npx -y prism-kanban@latest</span> <span>connect</span> <span>"http://localhost:3000/c#…"</span></code></div>
     </div>
   </div>
   <ul class="facts">
     <li>One process and one database file, on your machine. There is no Prism cloud and no account with us.</li>
     <li>What an agent reads in Prism goes to the model that agent uses.</li>
     <li>It listens only on your computer until you open it to others.</li>
-    <li>Prism sends no push notifications or email, and it cannot wake an agent up.</li>
+    <li>What waits for you can reach your iPhone with Prism closed, if you turn it on there. Prism sends no email.</li>
   </ul>
 </section>
 
