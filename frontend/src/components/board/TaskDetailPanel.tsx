@@ -24,7 +24,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
-import { AddContent, AddFields, type IssuePart } from '@/components/board/AddToIssue';
+import { AddContent, AddFields, type Addable, type IssuePart } from '@/components/board/AddToIssue';
 import { IssueMenu } from '@/components/board/IssueMenu';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
@@ -495,6 +495,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     // What answers late is of the issue it was asked in.
     if (useAppStore.getState().detailTask?.id === issue.id) setAsked((parts) => (parts.includes(part) ? parts : [...parts, part]));
   };
+  const add = (what: Addable) => (what === 'result' ? resultInputRef.current?.click() : ask(what));
   /** It was left with nothing in it: it goes, and what offers it is back. */
   const putAway = (part: IssuePart) => {
     setAsked((parts) => parts.filter((p) => p !== part));
@@ -761,7 +762,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               )}
 
-              {canEdit && <AddFields task={issue} asked={asked} returned={returned} onAdd={ask} />}
+              {canEdit && <AddFields task={issue} asked={asked} returned={returned} onAdd={add} />}
               </fieldset>
 
               {/* What it waits for. Done, it is waiting on nobody: what it waited for can only be read. */}
@@ -977,7 +978,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
-                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-sm text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-sm text-text-primary leading-[1.55] placeholder:text-text-tertiary focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                     placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
                   />
                   </label>
@@ -1002,8 +1003,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     asked={asked}
                     returned={returned}
                     disabled={!detailLoaded}
-                    onAdd={ask}
-                    onAddResult={() => resultInputRef.current?.click()}
+                    onAdd={add}
                   />
                 )}
               </div>

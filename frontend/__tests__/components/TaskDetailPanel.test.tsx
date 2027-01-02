@@ -922,7 +922,7 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(addButton('Depends on')).toHaveFocus();
   });
 
-  it.each([['Epic', /^epic$/i], ['Source document', /link an artifact/i]])('Escape leaves %s out, and the issue open', async (what, field) => {
+  it.each([['Sub-task', /new sub-task title/i], ['Epic', /^epic$/i], ['Source document', /link an artifact/i]])('Escape leaves %s out, and the issue open', async (what, field) => {
     useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
     render(<TaskDetailPanel />);
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
@@ -933,10 +933,28 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(addButton(what)).toHaveFocus();
   });
 
+  it('what offers a field takes the keyboard back only when that field is left', async () => {
+    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    add('Epic');
+    fireEvent.keyDown(screen.getByLabelText(/^epic$/i), { key: 'Escape' });
+    expect(addButton('Epic')).toHaveFocus();
+    const title = screen.getByLabelText('Issue title');
+    act(() => title.focus());
+    // Someone else gives it an epic, and takes it away.
+    act(() => useAppStore.setState({ detailTask: { ...TASK, parentId: BOARD_EPIC.id } } as any));
+    act(() => useAppStore.setState({ detailTask: TASK } as any));
+    expect(addButton('Epic')).toBeInTheDocument();
+    expect(title).toHaveFocus();
+  });
+
   it('the second press of a double one does not add what took its place', () => {
     useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
     render(<TaskDetailPanel />);
     fireEvent.click(addButton('Epic'), { detail: 0 });
+    // Nor does it take the keyboard from the field that was asked for.
+    expect(fireEvent.mouseDown(addButton('Depends on'), { detail: 2 })).toBe(false);
     fireEvent.click(addButton('Depends on'), { detail: 2 });
     expect(screen.queryByTestId('depends-on-section')).not.toBeInTheDocument();
   });
@@ -954,7 +972,7 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(api.deleteTask).toHaveBeenCalledWith('space-1', TASK.id);
   });
 
-  it.each(['Sub-task', 'Depends on'])('Escape on the Cancel of %s closes that, and not the issue', async (what) => {
+  it.each(['Sub-task', 'Depends on', 'Source document'])('Escape on the Cancel of %s closes that, and not the issue', async (what) => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
@@ -1009,6 +1027,13 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     add('Sub-task');
     act(() => useAppStore.setState({ detailTask: { ...TASK, id: 'other', key: 'WEB-8' } } as any));
     expect(screen.queryByRole('textbox', { name: 'New sub-task title' })).not.toBeInTheDocument();
+  });
+
+  it('whoever can only read is offered nothing it does not have', () => {
+    useAuthStore.setState({ status: { user: { id: 'v', name: 'Vera', role: 'viewer' } } } as any);
+    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    render(<TaskDetailPanel />);
+    expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument();
   });
 
   it('whoever can only read copies its link and its key, and adds nothing', () => {

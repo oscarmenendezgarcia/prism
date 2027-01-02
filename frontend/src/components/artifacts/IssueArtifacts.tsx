@@ -287,6 +287,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
               waits={busy === 'link'}
               onFile={(file) => { void upload(file); }}
             />
+            <button type="button" onClick={onLeave} className={SMALL_ACTION}>Cancel</button>
           </div>
         </div>
       )}

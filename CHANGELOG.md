@@ -30,9 +30,10 @@
   inside it, in place of a button of their own. *On behalf of* is now *Works for*; *Idle for*, *No activity for*; and
   *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (PB-140)
 - **A shorter issue.** Nothing empty takes more room than its name, offered where it will appear: a sub-task, a result
-  and the source document, under the description; the epic and what it depends on, after the fields. Its «…» copies its link or its key, keeps agents away from it
-  and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
-  details* is gone. (PB-140)
+  and the source document, under the description; the epic and what it depends on, after the fields. The epic, or the
+  issue it is a sub-task of, is now after the due date. Its «…» copies its link or its key, keeps agents away from it and
+  deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More details* is
+  gone. (PB-140)
 - **The estimate is gone from the screen**: from the issue, the list and the history. What was saved stays, and the API
   and the MCP still take it, so an agent that sends it does not fail. A link that sorted by it opens in the usual order.
   (PB-140)
