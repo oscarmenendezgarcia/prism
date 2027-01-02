@@ -330,6 +330,17 @@ describe('ContextMenu — closing', () => {
     vi.unstubAllGlobals();
   });
 
+  it('what scrolls because the keyboard of a phone goes does not close it, and the next scroll does', () => {
+    vi.stubGlobal('visualViewport', { height: 400 });
+    const { onClose } = open();
+    vi.stubGlobal('visualViewport', { height: 700 });
+    fireEvent.scroll(document);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.scroll(document);
+    expect(onClose).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it('closes when what it hangs from scrolls, not when it scrolls itself', () => {
     const { onClose } = open();
     fireEvent.scroll(screen.getByRole('menu'));

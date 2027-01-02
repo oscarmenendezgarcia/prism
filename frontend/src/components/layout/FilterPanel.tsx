@@ -177,7 +177,7 @@ export function FilterPanel({ choices, reload, onClose }: FilterPanelProps) {
       aria-label="Filter issues"
       tabIndex={-1}
       data-testid="filter-panel"
-      className={`${BAR_PANEL} sm:w-[30rem] p-4 scroll-pb-16 flex flex-col gap-4 outline-none`}
+      className={`${BAR_PANEL} sm:w-[30rem] p-4 scroll-pb-16 has-[form]:scroll-pb-36 flex flex-col gap-4 outline-none`}
     >
       <label className="block max-sm:touch-hit pointer-coarse:touch-hit">
         <span className="sr-only">Title or key</span>

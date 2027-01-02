@@ -102,12 +102,16 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label,
       onClose();
       onlyCloses(pressed);
     };
+    // Not when only the height changes, nor for what scrolls with it: that is the keyboard of a phone,
+    // going as the menu takes the focus.
+    const width = innerWidth;
+    let height = window.visualViewport?.height;
     const onMoved = (e: Event) => {
-      if (!menuRef.current?.contains(e.target as Node)) onClose();
+      const before = height;
+      height = window.visualViewport?.height;
+      if (height === before && !menuRef.current?.contains(e.target as Node)) onClose();
     };
     document.addEventListener('pointerdown', onPress, true);
-    // Not when only the height changes: that is the keyboard of a phone, going as the menu takes the focus.
-    const width = innerWidth;
     const onResize = () => { if (innerWidth !== width) onClose(); };
     document.addEventListener('scroll', onMoved, true);
     window.addEventListener('resize', onResize);
