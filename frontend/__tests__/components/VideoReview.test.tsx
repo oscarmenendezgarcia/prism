@@ -169,6 +169,18 @@ describe('a note', () => {
     expect(listed()).toEqual(['0:07Too fast']);
   });
 
+  it('emptied has its way back too when another is written instead of leaving it', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: '' } });
+    goTo(34);
+    fireEvent.click(screen.getByTestId('add-note'));
+    expect(field()).toHaveFocus();
+    press('Note deleted. Undo');
+    expect(listed()).toEqual(['0:07Too fast']);
+  });
+
   it('says that it is kept', async () => {
     await open();
     note(34, 'Longer');

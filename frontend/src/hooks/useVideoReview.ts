@@ -135,13 +135,15 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
   };
 
   const open = (next: Writing) => {
+    // One that was emptied goes as it does on leaving it: with a way back.
+    const emptied = writing?.before && writing.text.trim() === '' ? [writing.before] : [];
     // In a review the one before waits with the rest.
     if (!wait) finish();
     player?.stop();
     // Whatever happens to the review meanwhile, what is being written stays in sight.
     setAsked(true);
     setWriting(next);
-    setRemoved([]);
+    setRemoved(emptied);
     setNews('');
   };
 

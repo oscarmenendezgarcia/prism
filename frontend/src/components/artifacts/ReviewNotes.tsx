@@ -135,8 +135,8 @@ export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes
       {removed.length > 0 && (
         <p data-testid="notes-removed" className="flex items-center justify-between gap-2 text-[13px] text-text-secondary">
           {notesDeleted(removed.length)}
-          {/* In the place of what was pressed, which went with the note. */}
-          <Button key={removed.length} autoFocus variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(removed.length)}. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
+          {/* In the place of what was pressed, which went with the note; not from one being written. */}
+          <Button key={removed.length} autoFocus={!writing} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(removed.length)}. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
         </p>
       )}
       {field}
