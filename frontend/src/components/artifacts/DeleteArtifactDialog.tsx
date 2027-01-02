@@ -8,38 +8,14 @@
 import React, { useState } from 'react';
 import * as api from '@/api/client';
 import { IssueRow } from '@/components/artifacts/ArtifactLinks';
-import { BAR_BUTTON, BAR_BUTTON_DANGER, BAR_BUTTON_ROUND, BAR_ICON } from '@/components/shared/barButton';
 import { DeleteDialog } from '@/components/shared/DeleteDialog';
 import { usePolled } from '@/hooks/usePolled';
 import { useAppStore } from '@/stores/useAppStore';
 import { taskOfCard } from '@/utils/artifacts';
-import type { ArtifactDetail, ArtifactListItem } from '@/types';
-
-interface DeleteArtifactButtonProps {
-  name: string;
-  onClick: React.MouseEventHandler;
-  className?: string;
-}
-
-/** What opens the dialog, for whoever may delete. */
-export function DeleteArtifactButton({ name, onClick, className = '' }: DeleteArtifactButtonProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-haspopup="dialog"
-      aria-label={`Delete ${name}`}
-      title="Delete"
-      data-testid="artifact-delete"
-      className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_DANGER} ${className}`}
-    >
-      <span className={BAR_ICON} aria-hidden="true">delete</span>
-    </button>
-  );
-}
+import type { ArtifactDetail } from '@/types';
 
 interface DeleteArtifactDialogProps {
-  artifact: ArtifactListItem | ArtifactDetail;
+  artifact: ArtifactDetail;
   open: boolean;
   onClose: () => void;
   onDeleted: () => void;

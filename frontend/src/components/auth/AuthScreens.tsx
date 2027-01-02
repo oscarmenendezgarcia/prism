@@ -131,7 +131,7 @@ export function SignInScreen() {
         <Field label="Email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </AuthForm>
-      <p className="mt-3 text-xs text-text-secondary">Forgot your password? Ask an admin for a reset link.</p>
+      <p className="mt-3 text-xs text-text-secondary">Forgot your password? Ask an admin for a password link.</p>
     </AuthLayout>
   );
 }

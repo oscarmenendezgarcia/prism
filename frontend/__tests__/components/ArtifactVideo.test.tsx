@@ -277,9 +277,21 @@ describe('a video in its page', () => {
     expect(video.paused).toBe(false);
   });
 
+  it('nor with its «…» open, whose arrows do not move it either', async () => {
+    const video = await start({ ...LOOSE, canDelete: true });
+    video.currentTime = 10;
+    press('More for launch.mp4');
+    key('ArrowDown', screen.getByRole('menuitem', { name: 'New issue from this' }));
+    key('ArrowRight', screen.getByRole('menuitem', { name: 'Upload new version' }));
+    key(' ', screen.getByRole('menuitem', { name: 'Upload new version' }));
+    expect(video.paused).toBe(true);
+    expect(video.currentTime).toBe(10);
+  });
+
   it('nor with a dialog over it; and it does with the focus lost', async () => {
     const video = await start({ ...LOOSE, canDelete: true });
-    press('Delete launch.mp4');
+    press('More for launch.mp4');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete video' }));
     key(' ', await screen.findByRole('alertdialog'));
     expect(video.paused).toBe(true);
     press('Cancel');

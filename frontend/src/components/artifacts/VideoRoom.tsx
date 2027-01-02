@@ -121,7 +121,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
   const glows = playing && !whole;
   const glow = useGlow(video, glows);
   // Whoever is on a control with the keyboard goes on seeing it, and so does whoever holds the volume to listen.
-  const { idle, wake, firstTouch } = useIdle(playing && (!noting || whole || fullscreen) && !(noting && review?.writing), () => Boolean(room.current?.querySelector('[data-hides] :is(:focus-visible, [name=volume]:active)')));
+  const { idle, wake, firstTouch } = useIdle(playing && (!noting || whole || fullscreen) && !(noting && review?.writing), () => Boolean(room.current?.querySelector('[data-hides] :is(:focus-visible, [name=volume]:active, [aria-haspopup=menu][aria-expanded=true])')));
   useVideoKeys(page, player, wake);
   useVideoPicture(spaceId, artifact, video, !problem);
   // A new version is said among them.

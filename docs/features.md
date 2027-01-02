@@ -53,8 +53,8 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Know a video by sight** | The library, the results of an issue and its card show a frame of each video and how long it lasts. The browser that uploads it takes the frame; if an agent did, the first member who opens it. |
 | **Listen to an audio** | You see its wave, and press it or drag along it to go to a moment. If it waits for your review, you approve it or send it back beside it. The library and the cards show the wave in small. A browser draws it once, the one that uploads it or the first member who opens it; until then, or if it cannot, there is a plain bar and it sounds the same. Its volume is set as that of a video. A long one also has buttons to jump 10 seconds. |
 | **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made, and keeps up to date while it is open. |
-| **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
-| **Deleting one** | Whoever uploaded a document, or whose agent did, deletes it from its page or the library, with all its versions, for good. An admin, any. If several people uploaded its versions, only an admin. Agents never do. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
+| **Versions** | A new version, from the «…» of its page, replaces the last one and keeps the issues. The earlier ones stay. |
+| **Deleting one** | Whoever uploaded a document, or whose agent did, deletes it from the «…» of its page, with all its versions, for good. An admin, any. If several people uploaded its versions, only an admin. Agents never do. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
 
 ## People
 

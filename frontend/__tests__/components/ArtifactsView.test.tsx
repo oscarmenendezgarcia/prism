@@ -41,7 +41,7 @@ describe('the library', () => {
   it('lists each file with its issue, its kind and size, who added it and when', async () => {
     render(<ArtifactsView />);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(within(table()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Issue', 'File', 'Added by', 'Added', 'Delete']);
+    expect(within(table()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Issue', 'File', 'Added by', 'Added']);
     const [plan, report, wire] = rows();
     expect(plan).toHaveTextContent('HTML · 77 KB · 1 of 4 done');
     expect(plan).toHaveTextContent('Iris');

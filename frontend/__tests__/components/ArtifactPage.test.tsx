@@ -59,6 +59,12 @@ beforeEach(() => {
 
 const column = () => screen.getByRole('complementary', { name: 'Details' });
 
+/** Opens the «…» of the artifact on its page, and chooses in it. */
+const choose = (action: string) => {
+  fireEvent.click(screen.getByTestId('more'));
+  fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: action }));
+};
+
 describe('the page of a source', () => {
   beforeEach(() => useAppStore.getState().openArtifact(PLAN.id, { kind: 'artifacts' }));
 
@@ -157,7 +163,7 @@ describe('the page of a source', () => {
   it('makes a new issue from the document, which comes from it', async () => {
     render(<><ArtifactPage /><CreateTaskModal /></>);
     await screen.findByTestId('artifact-progress');
-    fireEvent.click(within(column()).getByRole('button', { name: /new issue from this document/i }));
+    choose('New issue from this');
     expect(screen.getByTestId('create-source')).toHaveTextContent(PLAN.name);
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Otra tarea' } });
     fireEvent.click(screen.getByRole('radio', { name: 'Feature' }));
@@ -182,11 +188,26 @@ describe('the page of a source', () => {
     expect(useAppStore.getState().artifactPage?.id).toBe(PLAN.id);
   });
 
-  it('a viewer reads it all and makes nothing', async () => {
-    signIn('viewer');
+  it('its «…» has what can be done to it, deleting it last; Escape closes only the menu', async () => {
     render(<ArtifactPage />);
     await screen.findByTestId('artifact-progress');
-    expect(screen.queryByRole('button', { name: /new issue from this document/i })).not.toBeInTheDocument();
+    const more = screen.getByRole('button', { name: `More for ${PLAN.name}` });
+    fireEvent.click(more);
+    const menu = within(screen.getByRole('menu'));
+    expect(menu.getAllByRole('menuitem').map((item) => item.lastChild!.textContent)).toEqual(['New issue from this', 'Upload new version', 'Delete document']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByTestId('artifact-page')).toBeInTheDocument();
+  });
+
+  it('a viewer reads it all and makes nothing', async () => {
+    signIn('viewer');
+    // The server says that they may not delete it.
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...DETAILS[PLAN.id], canDelete: false }));
+    render(<ArtifactPage />);
+    await screen.findByTestId('artifact-progress');
+    expect(screen.queryByTestId('more')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('artifact-version-input')).not.toBeInTheDocument();
   });
 });
 
@@ -251,7 +272,7 @@ describe('the page of an artifact nothing uses', () => {
     useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
     expect(await within(await screen.findByRole('complementary', { name: 'Details' })).findByText(/no issue uses this file yet/i)).toBeInTheDocument();
-    fireEvent.click(within(column()).getByRole('button', { name: /new issue from this document/i }));
+    choose('New issue from this');
     expect(useAppStore.getState().createModalOpen).toBe(true);
     expect(useAppStore.getState().createSource?.id).toBe(WIREFRAME.id);
   });

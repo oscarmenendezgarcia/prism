@@ -8,7 +8,6 @@
 import React, { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
-import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ProgressBar, SECTION_LABEL, StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { ArtifactTile, ROW_STILL } from '@/components/artifacts/VideoStill';
 import { Marked } from '@/components/artifacts/Marked';
@@ -77,9 +76,6 @@ export function ArtifactsView() {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Filter>('all');
   const [progress, setProgress] = useState<number | null>(null);
-  // The one to delete stays while its dialog goes away.
-  const [doomed, setDoomed] = useState<ArtifactListItem | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const allKinds = useRef<HTMLButtonElement>(null);
@@ -100,7 +96,6 @@ export function ArtifactsView() {
 
   const artifacts = shown?.artifacts ?? [];
   const isEmpty = shown?.artifacts.length === 0;
-  const someToDelete = artifacts.some((a) => a.canDelete);
   // Where there are videos or audio every icon takes the room of a picture, so that the names stay in line.
   const tile = artifacts.some((a) => a.view === 'video' || a.view === 'audio') ? ROW_STILL : undefined;
   // What is typed shows at once; a long list may follow a moment later.
@@ -147,7 +142,7 @@ export function ArtifactsView() {
                     // On a phone, the keyboard gets out of the way of what was found.
                     if (e.key === 'Enter' && isTouch()) e.currentTarget.blur();
                   }}
-                  placeholder="Find…"
+                  placeholder="Search here…"
                   aria-label="Find an artifact by its name, its issue or who added it"
                   maxLength={200}
                   autoComplete="off"
@@ -259,7 +254,6 @@ export function ArtifactsView() {
                     <th scope="col" className="px-4 py-3 font-semibold">File</th>
                     <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Added by</th>
                     <th scope="col" className="w-[13%] px-4 py-3 font-semibold">Added</th>
-                    {someToDelete && <th scope="col" className="w-14"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
                 {groups.map(({ issue, artifacts: files }) => (
@@ -307,17 +301,6 @@ export function ArtifactsView() {
                         <td className="px-4 py-2 text-xs text-text-secondary whitespace-nowrap">
                           <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>{formatRelativeTime(artifact.createdAt)}</time>
                         </td>
-                        {someToDelete && (
-                          <td className="pr-3">
-                            {artifact.canDelete && (
-                              <DeleteArtifactButton
-                                name={artifact.name}
-                                onClick={(e) => { e.stopPropagation(); setDoomed(artifact); setDeleteOpen(true); }}
-                                className="ml-auto tall:scroll-mt-14 opacity-0 group-has-[td:hover]:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                              />
-                            )}
-                          </td>
-                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -376,15 +359,6 @@ export function ArtifactsView() {
           </>
         )}
         {shown?.truncated && <p className="text-xs text-text-tertiary text-center text-balance">{words.length > 0 ? `Only the newest ${artifacts.length} were searched` : `The newest ${artifacts.length}`}. Older ones are not listed.</p>}
-        {doomed && (
-          <DeleteArtifactDialog
-            key={doomed.id}
-            artifact={doomed}
-            open={deleteOpen}
-            onClose={() => setDeleteOpen(false)}
-            onDeleted={() => { setDeleteOpen(false); refresh(); }}
-          />
-        )}
       </div>
     </div>
   );

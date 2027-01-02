@@ -18,7 +18,7 @@ export function useVideoKeys(page: RefObject<HTMLElement | null>, { video, toggl
     if (isUnderDialog(page.current)) return;
     onKey();
     const at = e.target as HTMLElement;
-    if (e.metaKey || e.ctrlKey || e.altKey || at.closest('textarea, input:not([type="range"])')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || at.closest('textarea, input:not([type="range"]), [role="menu"]')) return;
     if (e.key === ' ' && !at.closest('button, a')) {
       e.preventDefault();
       // Held down, it is still one press.
