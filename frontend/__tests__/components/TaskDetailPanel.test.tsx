@@ -136,7 +136,8 @@ function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> 
 // Tests
 // ---------------------------------------------------------------------------
 
-const offeredIn = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button').map((button) => button.getAttribute('aria-label')!.replace('Add: ', ''));
+/** What is offered under the description. */
+const offered = () => within(screen.getByRole('group', { name: 'Add to this issue' })).getAllByRole('button').map((button) => button.getAttribute('aria-label')!.replace('Add: ', ''));
 const addButton = (what: string) => screen.getByRole('button', { name: `Add: ${what}` });
 const add = (what: string) => fireEvent.click(addButton(what));
 const more = (what: string) => {
@@ -247,7 +248,6 @@ describe('TaskDetailPanel — render state', () => {
     } as any);
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    add('Epic');
     expect(Array.from(screen.getByLabelText(/^epic$/i).querySelectorAll('option')).map((o) => o.textContent)).toEqual(['None', 'A long way down']);
   });
 
@@ -421,12 +421,16 @@ describe('TaskDetailPanel — issue fields', () => {
   it('offers the epics of the space, none other', () => {
     useAppStore.setState({ epics: [BOARD_EPIC] } as any);
     const { updateTask } = open(TASK, { todo: [TASK] });
-    add('Epic');
     const select = screen.getByLabelText(/^epic$/i);
-    expect(select).toHaveFocus();
     expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['None', 'Checkout']);
     fireEvent.change(select, { target: { value: 'epic-1' } });
     expect(updateTask).toHaveBeenCalledWith(TASK.id, { parentId: 'epic-1' });
+  });
+
+  it('has its epic in sight where there is none, and says so to whoever opens it', () => {
+    open(TASK, { todo: [TASK] });
+    expect(screen.getByLabelText(/^epic$/i)).toHaveValue('');
+    expect(screen.getByRole('option', { name: 'This space has no epics yet' })).toBeDisabled();
   });
 
   it('shows the parent of a sub-task instead of an epic, which opens it, and lets it go', () => {
@@ -443,8 +447,8 @@ describe('TaskDetailPanel — issue fields', () => {
   it('has no epic on an epic, and does have its issues', () => {
     useAppStore.setState({ epics: [BOARD_EPIC] } as any);
     open(EPIC, { todo: [EPIC] });
-    expect(offeredIn('Add to this issue')).toEqual(['Issue', 'Result', 'Source document']);
-    expect(offeredIn('More fields')).toEqual(['Depends on']);
+    expect(screen.queryByLabelText(/^epic$/i)).not.toBeInTheDocument();
+    expect(offered()).toEqual(['Issue', 'Result', 'Source document']);
     add('Issue');
     expect(screen.getByTestId('child-issues')).toHaveTextContent('Issues in this epic');
   });
@@ -875,15 +879,15 @@ describe('TaskDetailPanel — key copy', () => {
 describe('TaskDetailPanel — nothing empty takes room', () => {
   const FULL = { ...TASK, parentId: 'epic-1', parent: { id: 'epic-1', title: 'Checkout', type: 'epic' }, dependsOn: ['d1'], source: { id: 'a', name: 'plan.md', version: 1 } } as any;
 
-  it('has neither epic, dependencies, source, results nor sub-tasks in sight until it has them', () => {
+  it('has neither dependencies, source, results nor sub-tasks in sight until it has them', () => {
     useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
     render(<TaskDetailPanel />);
     for (const id of ['depends-on-section', 'issue-source', 'child-issues']) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/^epic$/i)).not.toBeInTheDocument();
-    // Who reviews it is always there: nobody finds it otherwise.
+    // Who reviews it and its epic are always there: nobody finds them otherwise.
     expect(screen.getByLabelText('Reviewer')).toBeInTheDocument();
-    expect(offeredIn('Add to this issue')).toEqual(['Sub-task', 'Result', 'Source document']);
-    expect(offeredIn('More fields')).toEqual(['Epic', 'Depends on']);
+    expect(screen.getByLabelText('Epic')).toBeInTheDocument();
+    expect(offered()).toEqual(['Sub-task', 'Result', 'Source document']);
+    expect(addButton('Depends on')).toBeInTheDocument();
   });
 
   it('offers only what it does not have', () => {
@@ -891,22 +895,22 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     render(<TaskDetailPanel />);
     expect(screen.getByLabelText(/^epic$/i)).toBeInTheDocument();
     expect(screen.getByTestId('depends-on-section')).toBeInTheDocument();
-    expect(offeredIn('Add to this issue')).toEqual(['Sub-task', 'Result']);
-    expect(screen.queryByRole('group', { name: 'More fields' })).not.toBeInTheDocument();
+    expect(offered()).toEqual(['Sub-task', 'Result']);
+    expect(screen.queryByRole('button', { name: 'Add: Depends on' })).not.toBeInTheDocument();
   });
 
-  it('offers no epic where there is none, nor to wait for another when it is done', () => {
-    useAppStore.setState({ detailTask: { ...TASK, category: 'done' }, epics: [] } as any);
+  it('does not offer to wait for another when it is done', () => {
+    useAppStore.setState({ detailTask: { ...TASK, category: 'done' } } as any);
     render(<TaskDetailPanel />);
-    expect(offeredIn('Add to this issue')).toEqual(['Sub-task', 'Result', 'Source document']);
-    expect(screen.queryByRole('group', { name: 'More fields' })).not.toBeInTheDocument();
+    expect(offered()).toEqual(['Sub-task', 'Result', 'Source document']);
+    expect(screen.queryByRole('button', { name: 'Add: Depends on' })).not.toBeInTheDocument();
   });
 
-  it('offers a sub-task no sub-tasks nor an epic', () => {
+  it('offers a sub-task no sub-tasks', () => {
     useAppStore.setState({ detailTask: { ...TASK, parentId: 'p1', parent: { id: 'p1', key: 'WEB-2', title: 'Parent', type: 'feature' } }, epics: [BOARD_EPIC] } as any);
     render(<TaskDetailPanel />);
-    expect(offeredIn('Add to this issue')).toEqual(['Result', 'Source document']);
-    expect(offeredIn('More fields')).toEqual(['Depends on']);
+    expect(offered()).toEqual(['Result', 'Source document']);
+    expect(addButton('Depends on')).toBeInTheDocument();
   });
 
   it('looks for a dependency at once, and is as it was when none is chosen', async () => {
@@ -922,7 +926,7 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(addButton('Depends on')).toHaveFocus();
   });
 
-  it.each([['Sub-task', /new sub-task title/i], ['Epic', /^epic$/i], ['Source document', /link an artifact/i]])('Escape leaves %s out, and the issue open', async (what, field) => {
+  it.each([['Sub-task', /new sub-task title/i], ['Source document', /link an artifact/i]])('Escape leaves %s out, and the issue open', async (what, field) => {
     useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
     render(<TaskDetailPanel />);
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
@@ -934,29 +938,29 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
   });
 
   it('what offers a field takes the keyboard back only when that field is left', async () => {
-    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
-    add('Epic');
-    fireEvent.keyDown(screen.getByLabelText(/^epic$/i), { key: 'Escape' });
-    expect(addButton('Epic')).toHaveFocus();
+    add('Source document');
+    fireEvent.keyDown(screen.getByLabelText(/link an artifact/i), { key: 'Escape' });
+    expect(addButton('Source document')).toHaveFocus();
     const title = screen.getByLabelText('Issue title');
     act(() => title.focus());
-    // Someone else gives it an epic, and takes it away.
-    act(() => useAppStore.setState({ detailTask: { ...TASK, parentId: BOARD_EPIC.id } } as any));
+    // Someone else gives it a source, and takes it away.
+    act(() => useAppStore.setState({ detailTask: { ...TASK, source: FULL.source } } as any));
     act(() => useAppStore.setState({ detailTask: TASK } as any));
-    expect(addButton('Epic')).toBeInTheDocument();
+    expect(addButton('Source document')).toBeInTheDocument();
     expect(title).toHaveFocus();
   });
 
   it('the second press of a double one does not add what took its place', () => {
-    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
-    fireEvent.click(addButton('Epic'), { detail: 0 });
+    add('Sub-task');
     // Nor does it take the keyboard from the field that was asked for.
-    expect(fireEvent.mouseDown(addButton('Depends on'), { detail: 2 })).toBe(false);
-    fireEvent.click(addButton('Depends on'), { detail: 2 });
-    expect(screen.queryByTestId('depends-on-section')).not.toBeInTheDocument();
+    expect(fireEvent.mouseDown(addButton('Source document'), { detail: 2 })).toBe(false);
+    fireEvent.click(addButton('Source document'), { detail: 2 });
+    expect(screen.queryByTestId('issue-source')).not.toBeInTheDocument();
   });
 
   it('deleted from its «…», it closes once it is gone', async () => {

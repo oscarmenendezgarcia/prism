@@ -24,7 +24,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
-import { AddContent, AddFields, type Addable, type IssuePart } from '@/components/board/AddToIssue';
+import { AddButton, AddContent, type Addable, type IssuePart } from '@/components/board/AddToIssue';
 import { IssueMenu } from '@/components/board/IssueMenu';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
@@ -501,11 +501,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     setAsked((parts) => parts.filter((p) => p !== part));
     setReturned(part);
   };
-  const setParent = (parentId: string | null) => {
-    saveIssue({ parentId });
-    // Its field stays to choose another: what is being used does not go.
-    if (!parentId) ask('epic');
-  };
 
   const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
   // The page of an artifact takes the place of the panel, and its back button brings this issue back.
@@ -691,9 +686,9 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
-                <div className={`${FIELD} ${wide ? '' : 'col-span-2'}`}>
+                <div className={FIELD}>
                   <span className={SIDE_LABEL}>Sub-task of</span>
-                  <div className="flex items-center gap-2">
+                  <div className={FIELD_VALUE}>
                     <button
                       type="button"
                       onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
@@ -711,7 +706,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                         type="button"
                         aria-label="Make it an issue of its own"
                         title="Make it an issue of its own"
-                        onClick={() => setParent(null)}
+                        onClick={() => saveIssue({ parentId: null })}
                         className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
                       >
                         <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -719,25 +714,22 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     )}
                   </div>
                 </div>
-              ) : (issue.parentId || asked.includes('epic')) && (
-                <div
-                  className={FIELD}
-                  data-escape-local={!issue.parentId || undefined}
-                  onKeyDown={(e) => { if (e.key === 'Escape' && !issue.parentId) putAway('epic'); }}
-                >
+              ) : (
+                <div className={FIELD}>
                   <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
-                  <Select
-                    inset={0}
-                    wrapperClassName="self-start"
-                    id="detail-epic"
-                    autoFocus={asked.includes('epic')}
-                    value={issue.parentId ?? ''}
-                    onChange={(e) => setParent(e.target.value || null)}
-                    className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
-                  >
-                    <option value="">None</option>
-                    {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
-                  </Select>
+                  <div className={FIELD_VALUE}>
+                    <Select
+                      inset={0}
+                      id="detail-epic"
+                      value={issue.parentId ?? ''}
+                      onChange={(e) => saveIssue({ parentId: e.target.value || null })}
+                      className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
+                    >
+                      <option value="">None</option>
+                      {epics.length === 0 && <option disabled>This space has no epics yet</option>}
+                      {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
+                    </Select>
+                  </div>
                 </div>
               ))}
 
@@ -762,7 +754,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               )}
 
-              {canEdit && <AddFields task={issue} asked={asked} returned={returned} onAdd={add} />}
+              {/* What is done waits for nobody. */}
+              {canEdit && !issue.dependsOn?.length && issue.category !== 'done' && !asked.includes('dependencies') && (
+                <AddButton label="Depends on" returned={returned === 'dependencies'} onAdd={() => ask('dependencies')} className="justify-self-start -ml-2.5" />
+              )}
               </fieldset>
 
               {/* What it waits for. Done, it is waiting on nobody: what it waited for can only be read. */}
