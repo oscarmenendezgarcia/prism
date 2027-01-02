@@ -48,5 +48,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "better-sqlite3": "^12.9.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

@@ -27,7 +27,6 @@
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { createRequire } from 'node:module';
 import { basename, delimiter, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -68,11 +67,11 @@ import {
 import { readAgentToken } from './agent-token.js';
 
 // What people wrote reaches an agent marked as such, the same way as in the prompts Prism builds.
-const { UNTRUSTED_RULES, untrusted } = createRequire(import.meta.url)('../src/utils/promptBuilder.js');
-const { onlySpaceId, spaceRequired } = createRequire(import.meta.url)('../src/utils/missingSpace.js');
-const { NOT_A_KIND, maxBytesOf, tooLarge, typeOfName } = createRequire(import.meta.url)('../src/services/artifacts.js');
+import { UNTRUSTED_RULES, untrusted } from '../src/utils/promptBuilder.js';
+import { onlySpaceId, spaceRequired } from '../src/utils/missingSpace.js';
+import { NOT_A_KIND, maxBytesOf, tooLarge, typeOfName } from '../src/services/artifacts.js';
 // The rules every agent follows with Prism, the same text the server serves.
-const { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } = createRequire(import.meta.url)('../src/utils/agentInstructions.js');
+import { agentInstructions, RULES_TOOL, RULES_REMINDER, RULES_FIRST_LINE } from '../src/utils/agentInstructions.js';
 
 // ---------------------------------------------------------------------------
 // Constants
