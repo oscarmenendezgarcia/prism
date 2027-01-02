@@ -13,14 +13,12 @@ export function DeleteSpaceDialog() {
   const dialog = useAppStore((s) => s.deleteSpaceDialog);
   const closeDialog = useAppStore((s) => s.closeDeleteSpaceDialog);
   const deleteSpace = useAppStore((s) => s.deleteSpace);
-  const spaces = useAppStore((s) => s.spaces);
 
   const [taskCount, setTaskCount] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const isOpen = dialog?.open ?? false;
-  const spaceId = dialog?.spaceId ?? '';
-  const space = spaces.find((s) => s.id === spaceId);
+  const spaceId = dialog?.space.id ?? '';
 
   // Fetch task count whenever dialog opens
   useEffect(() => {
@@ -49,7 +47,7 @@ export function DeleteSpaceDialog() {
     <DeleteDialog
       open={isOpen}
       onClose={closeDialog}
-      title={`Delete “${space?.name ?? ''}”?`}
+      title={`Delete “${dialog?.space.name ?? ''}”?`}
       description="This will permanently delete the space with all its issues and documents. This action cannot be undone."
       note={taskCount ? `${taskCount} ${taskCount === 1 ? 'issue' : 'issues'} will be deleted.` : null}
       onDelete={() => { void handleConfirm(); }}

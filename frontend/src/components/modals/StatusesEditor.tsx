@@ -3,8 +3,9 @@
  */
 
 import { own } from '@/utils/issues';
-import React, { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/shared/Button';
+import { MoreMenu } from '@/components/shared/MoreMenu';
 import { Select } from '@/components/shared/Select';
 import type { Status, StatusCategory } from '@/types';
 
@@ -25,7 +26,6 @@ const CATEGORY_LABELS: { id: StatusCategory; label: string }[] = [
 
 const STATUSES_MAX = 12;
 const fieldClass = 'bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-ui duration-fast';
-const iconButton = 'w-6 h-7 flex-shrink-0 flex items-center justify-center rounded-sm text-text-secondary hover:text-primary hover:bg-surface-variant disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-fast';
 
 export function toStatusRows(statuses: Status[] | undefined): StatusRow[] {
   return (statuses ?? []).map((s) => ({ ...s, rowKey: s.id }));
@@ -45,22 +45,40 @@ interface StatusesEditorProps {
 
 export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemove, onMoveChange }: StatusesEditorProps) {
   const nextKey = useRef(0);
+  const root = useRef<HTMLFieldSetElement>(null);
+  const removedAt = useRef<number | null>(null);
+
+  // A row goes with the «…» it was removed from: the keyboard goes to the one in its place.
+  useEffect(() => {
+    if (removedAt.current === null) return;
+    const left = root.current!.querySelectorAll<HTMLElement>('[data-testid="more"]');
+    left[Math.min(removedAt.current, left.length - 1)]?.focus();
+    removedAt.current = null;
+  }, [rows.length]);
 
   const update = (rowKey: string, patch: Partial<StatusRow>) =>
     onChange(rows.map((r) => (r.rowKey === rowKey ? { ...r, ...patch } : r)));
 
   const moveRow = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= rows.length) return;
     const next = [...rows];
     const [row] = next.splice(from, 1);
     next.splice(to, 0, row);
     onChange(next);
   };
 
+  const act = (action: string, at: number) => {
+    if (action === 'up') moveRow(at, at - 1);
+    else if (action === 'down') moveRow(at, at + 1);
+    else if (action === 'remove') {
+      removedAt.current = at;
+      onRemove(rows[at]);
+    }
+  };
+
   const saved = rows.filter((r) => r.id);
 
   return (
-    <fieldset className="flex flex-col gap-1.5 min-w-0" data-testid="statuses-editor">
+    <fieldset ref={root} className="flex flex-col gap-1.5 min-w-0" data-testid="statuses-editor">
       <legend className="block text-sm font-medium text-text-primary mb-0.5">Statuses</legend>
       <p className="text-xs text-text-tertiary mb-1">
         The category says what a status means for dependencies and agents.
@@ -90,21 +108,15 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
           >
             {CATEGORY_LABELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </Select>
-          <button type="button" className={iconButton} disabled={i === 0} aria-label={`Move ${row.name} up`} onClick={() => moveRow(i, i - 1)}>
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">arrow_upward</span>
-          </button>
-          <button type="button" className={iconButton} disabled={i === rows.length - 1} aria-label={`Move ${row.name} down`} onClick={() => moveRow(i, i + 1)}>
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">arrow_downward</span>
-          </button>
-          <button
-            type="button"
-            className={`${iconButton} hover:text-error`}
-            disabled={rows.length === 1}
-            aria-label={`Remove ${row.name}`}
-            onClick={() => onRemove(row)}
-          >
-            <span className="material-symbols-outlined text-base leading-none" aria-hidden="true">delete</span>
-          </button>
+          <MoreMenu
+            label={`More for ${row.name || 'this status'}`}
+            items={[
+              { id: 'up', label: 'Move up', icon: 'arrow_upward', disabled: i === 0 },
+              { id: 'down', label: 'Move down', icon: 'arrow_downward', disabled: i === rows.length - 1 },
+              { id: 'remove', label: 'Remove status', icon: 'delete', danger: true, separated: true, disabled: rows.length === 1 },
+            ]}
+            onSelect={(action) => act(action, i)}
+          />
         </div>
       ))}
 

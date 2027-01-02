@@ -69,7 +69,7 @@ function placeOf(menu: HTMLElement, anchor: DOMRect, alignEnd: boolean) {
 
 /** The press that closes a menu does not also open the card behind it. On another control, it does what it says. */
 function onlyCloses(pressed: Element) {
-  if (pressed.closest('button, a[href], input, select, textarea, label, summary, [role="tab"]')) return;
+  if (pressed.closest('button, a[href], input, select, textarea, label, summary')) return;
   const swallow = (e: MouseEvent) => e.stopPropagation();
   window.addEventListener('click', swallow, { capture: true, once: true });
   // That press may have ended in no click, as when it scrolls: what comes next is another.

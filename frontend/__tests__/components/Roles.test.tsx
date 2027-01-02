@@ -6,7 +6,6 @@ import { TeamModal } from '../../src/components/modals/TeamModal';
 import { UserMenu } from '../../src/components/layout/UserMenu';
 import { CommentsSection } from '../../src/components/board/CommentsSection';
 import { BoardEmptyState } from '../../src/components/board/BoardEmptyState';
-import { SpaceTabs } from '../../src/components/layout/SpaceTabs';
 import { AssigneeSelect } from '../../src/components/shared/AssigneeSelect';
 import { forgetHarnessList as forgetHarnesses } from '../../src/utils/harnessList';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -75,22 +74,6 @@ describe('what each role sees', () => {
     fireEvent.click(screen.getByTestId('user-menu'));
     expect(screen.queryByRole('menuitem', { name: /team/i })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
-  });
-});
-
-describe('the tabs of spaces', () => {
-  const SPACE = { id: 's', name: 'Web', pinned: true, createdAt: '', updatedAt: '' };
-  beforeEach(() => useAppStore.setState({ spaces: [SPACE], activeSpaceId: 's' } as never));
-
-  it('offer options to an admin only', () => {
-    signIn('member');
-    const { unmount } = render(<SpaceTabs />);
-    expect(screen.queryByRole('button', { name: /^Options for / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New space' })).not.toBeInTheDocument();
-    unmount();
-    signIn('admin');
-    render(<SpaceTabs />);
-    expect(screen.queryAllByRole('button', { name: 'New space' }).length).toBeGreaterThan(0);
   });
 });
 

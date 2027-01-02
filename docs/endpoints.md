@@ -10,7 +10,7 @@
 | GET | `/spaces` | List all spaces |
 | POST | `/spaces` | Create a space `{ name, key?, workingDirectory? }` |
 | GET | `/spaces/:id` | Get a space |
-| PUT | `/spaces/:id` | Rename/update a space `{ name?, key?, workingDirectory?, pinned?, pinnedRank? }` |
+| PUT | `/spaces/:id` | Rename/update a space `{ name?, key?, workingDirectory?, pinned?, pinnedRank? }`. The screen no longer pins spaces: `pinned` and `pinnedRank` only set which ones `GET /spaces` lists first |
 | DELETE | `/spaces/:id` | Delete a space and all its tasks |
 
 ## Tasks (space-scoped)

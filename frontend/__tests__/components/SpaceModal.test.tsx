@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DeleteSpaceDialog } from '../../src/components/modals/DeleteSpaceDialog';
 import { SpaceModal } from '../../src/components/modals/SpaceModal';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { getColumnTotals, getTasks, updateSpaceStatuses, validateDirectory } from '../../src/api/client';
+import { deleteSpace, getColumnTotals, getTasks, updateSpaceStatuses, validateDirectory } from '../../src/api/client';
 import type { Space } from '../../src/types';
 
 vi.mock('../../src/api/client', () => ({
@@ -18,6 +19,12 @@ beforeEach(() => {
   useAppStore.setState({ ...useAppStore.getInitialState(), spaceModal: null, spaces: [] });
   vi.clearAllMocks();
 });
+
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: 'More settings' }));
+const choose = (status: string, action: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `More for ${status}` }));
+  fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: action }));
+};
 
 describe('SpaceModal', () => {
   it('does not render when closed', () => {
@@ -49,6 +56,8 @@ describe('SpaceModal', () => {
     const space = { id: 's1', name: 'Space', workingDirectory: '/my/project', createdAt: '', updatedAt: '' };
     useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space } });
     render(<SpaceModal />);
+    expect(screen.queryByLabelText(/working directory/i)).not.toBeInTheDocument();
+    unfold();
     expect(screen.getByDisplayValue('/my/project')).toBeInTheDocument();
   });
 
@@ -110,11 +119,22 @@ describe('SpaceModal', () => {
     const user = userEvent.setup();
     render(<SpaceModal />);
     fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    unfold();
     fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/nope' } });
     await user.click(screen.getByRole('button', { name: /create/i }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Path does not exist'));
     expect(validateDirectory).toHaveBeenCalledWith('/nope');
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('a working directory that no longer holds, folded away, unfolds with the reason and the keyboard in it', async () => {
+    vi.mocked(validateDirectory).mockRejectedValueOnce(new Error('Path does not exist: /gone'));
+    const space = { id: 's1', name: 'Web', workingDirectory: '/gone', createdAt: '', updatedAt: '' };
+    useAppStore.setState({ spaceModal: { open: true, mode: 'rename', space }, spaces: [space] });
+    render(<SpaceModal />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Path does not exist');
+    expect(screen.getByLabelText(/working directory/i)).toHaveFocus();
   });
 
   it('refuses a folder that is not a git repository', async () => {
@@ -124,6 +144,7 @@ describe('SpaceModal', () => {
     const user = userEvent.setup();
     render(<SpaceModal />);
     fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    unfold();
     fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/plain' } });
     await user.click(screen.getByRole('button', { name: /create/i }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('not a git repository'));
@@ -137,6 +158,7 @@ describe('SpaceModal', () => {
     const user = userEvent.setup();
     render(<SpaceModal />);
     fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    unfold();
     fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '~/repo' } });
     await user.click(screen.getByRole('button', { name: /create/i }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('S', '/home/me/repo', undefined));
@@ -148,6 +170,7 @@ describe('SpaceModal', () => {
     const user = userEvent.setup();
     render(<SpaceModal />);
     fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'S' } });
+    unfold();
     fireEvent.change(screen.getByLabelText(/working directory/i), { target: { value: '/repo' } });
     await user.click(screen.getByRole('button', { name: /create/i }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('S', '/repo', undefined));
@@ -165,6 +188,51 @@ describe('SpaceModal', () => {
 
     await waitFor(() => {
       expect(mockCreate).toHaveBeenCalledWith('Test Space', undefined, undefined);
+    });
+  });
+
+  // ── Deleting it ──────────────────────────────────────────────────────────
+
+  describe('deleting the space', () => {
+    const WEB: Space = { id: 's1', name: 'Web', createdAt: '', updatedAt: '' };
+    const SHOP: Space = { id: 's2', name: 'Shop', createdAt: '', updatedAt: '' };
+    const openSettings = (spaces: Space[]) => {
+      useAppStore.setState({ spaces });
+      render(<><button type="button">Title</button><SpaceModal /><DeleteSpaceDialog /></>);
+      screen.getByRole('button', { name: 'Title' }).focus();
+      act(() => useAppStore.getState().openSpaceModal('rename', WEB));
+    };
+    const pressDelete = () => fireEvent.click(screen.getByRole('button', { name: 'Delete space' }));
+
+    it('asks first, in place of the settings, and Cancel goes back to where they were opened', async () => {
+      openSettings([WEB, SHOP]);
+      pressDelete();
+      const question = screen.getByRole('alertdialog', { name: 'Delete “Web”?' });
+      await waitFor(() => expect(screen.queryByText('Web settings')).not.toBeInTheDocument());
+      expect(deleteSpace).not.toHaveBeenCalled();
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Title' })).toHaveFocus());
+      expect(deleteSpace).not.toHaveBeenCalled();
+    });
+
+    it('with changes not saved, asks whether to lose them before', () => {
+      openSettings([WEB, SHOP]);
+      fireEvent.change(screen.getByLabelText(/space name/i), { target: { value: 'Website' } });
+      pressDelete();
+      expect(useAppStore.getState().discard).not.toBeNull();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/space name/i)).toHaveValue('Website');
+    });
+
+    it('the only one cannot be deleted', () => {
+      openSettings([WEB]);
+      expect(screen.getByRole('button', { name: 'Delete space' })).toBeDisabled();
+    });
+
+    it('a new one has nothing to delete', () => {
+      useAppStore.setState({ spaceModal: { open: true, mode: 'create' } });
+      render(<SpaceModal />);
+      expect(screen.queryByRole('button', { name: 'Delete space' })).not.toBeInTheDocument();
     });
   });
 
@@ -300,7 +368,7 @@ describe('SpaceModal', () => {
 
     it('sends the new order', async () => {
       const { renameSpace } = openRename();
-      fireEvent.click(screen.getByRole('button', { name: 'Move Doing down' }));
+      choose('Doing', 'Move down');
       save();
       await waitFor(() => expect(renameSpace).toHaveBeenCalled());
       expect(vi.mocked(updateSpaceStatuses).mock.calls[0][1].map((s) => s.id)).toEqual(['todo', 'review', 'doing', 'done']);
@@ -322,10 +390,10 @@ describe('SpaceModal', () => {
       expect(getTasks).not.toHaveBeenCalled();
       await screen.findByLabelText('Status name 1');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Todo' }));
+      choose('Todo', 'Remove status');
       expect(screen.queryByTestId('status-move')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Doing' }));
+      choose('Doing', 'Remove status');
       await waitFor(() => expect(screen.getByTestId('status-move')).toHaveTextContent('«Doing» is being removed. Move its 1 issue to'));
 
       fireEvent.change(screen.getByLabelText('Where the issues of Doing go'), { target: { value: 'done' } });
