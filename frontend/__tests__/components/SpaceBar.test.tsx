@@ -55,12 +55,12 @@ describe('SpaceBar', () => {
     expect(store.loadBoard).not.toHaveBeenCalled();
   });
 
-  it('goes to another with one press beside it, and the focus stays in the row', () => {
+  it('goes to another with one press beside it, which does not take the focus', () => {
     render(<SpaceBar />);
+    expect(fireEvent.mouseDown(beside()[0])).toBe(false);
     fireEvent.click(beside()[0]);
     expect(store.setActiveSpace).toHaveBeenCalledWith('web');
     expect(store.loadBoard).toHaveBeenCalledOnce();
-    expect(title()).toHaveFocus();
   });
 
   it('the keyboard meets them once: in the menu', () => {

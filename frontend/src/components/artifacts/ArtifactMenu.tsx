@@ -70,6 +70,7 @@ export function ArtifactMenu({ artifact, onNewIssue, onDelete, onOpenVersion, on
             inputRef={input}
             progress={progress}
             short
+            className="max-sm:px-1"
             onFile={(file) => { void upload(file); }}
           />
         </>

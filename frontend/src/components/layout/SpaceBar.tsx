@@ -3,7 +3,6 @@
  * an admin, a new one and the settings of this one. Beside it, the others, one press away while they fit.
  */
 
-import { useRef } from 'react';
 import { MenuButton } from '@/components/shared/MoreMenu';
 import { useAppStore } from '@/stores/useAppStore';
 import { useIsAdmin } from '@/stores/useAuthStore';
@@ -18,7 +17,6 @@ export function SpaceBar() {
   const loadBoard = useAppStore((s) => s.loadBoard);
   const openSpaceModal = useAppStore((s) => s.openSpaceModal);
   const isAdmin = useIsAdmin();
-  const title = useRef<HTMLButtonElement>(null);
   const active = spaces.find((space) => space.id === activeSpaceId);
 
   const go = (spaceId: string) => {
@@ -37,7 +35,6 @@ export function SpaceBar() {
     <nav aria-label="Spaces" className="flex flex-shrink-0 items-end gap-6 h-14 sm:h-16 pb-1 px-page">
       {spaces.length > 0 && (
         <MenuButton
-          ref={title}
           label={active ? `Space: ${active.name}` : 'Spaces'}
           alignEnd={false}
           items={[
@@ -63,9 +60,9 @@ export function SpaceBar() {
             type="button"
             tabIndex={-1}
             title={name}
-            // It goes from here to the title, and the keyboard with it: it never stays in what is hidden from it.
+            // The focus stays where it was: this is hidden from the keyboard.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { go(id); title.current?.focus(); }}
+            onClick={() => go(id)}
             className="flex-shrink-0 my-1 h-control max-sm:touch-hit pointer-coarse:touch-hit px-[11px] text-[15px] font-semibold text-text-tertiary hover:text-text-primary press focus:outline-hidden"
           >
             <span className="block max-w-[160px] truncate">{name}</span>
