@@ -31,6 +31,8 @@ const { spawnSync } = require('child_process');
 const HARNESSES    = ['claude', 'hermes', 'pi', 'codex'];
 const DEFAULT_NAME = 'prism';
 const NAME_RE      = /^[A-Za-z0-9_-]{1,64}$/;
+/** What the MCP server calls without KANBAN_API_URL. */
+const DEFAULT_API_URL = 'http://localhost:3000/api/v1';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -112,10 +114,22 @@ function readText(filePath) {
   }
 }
 
-/** Writes the new text only when it differs. */
-function writeIfChanged(filePath, before, after, newMode) {
+/** Throws unless a file can be written there: it is replaced, so what counts is its folder, or the one it would be made in. */
+function checkWritable(filePath) {
+  let dir = path.dirname(fs.existsSync(filePath) ? fs.realpathSync(filePath) : filePath);
+  while (!fs.existsSync(dir)) dir = path.dirname(dir);
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+  } catch {
+    throw new Error(`${filePath} cannot be written: ${dir} does not let you.`);
+  }
+}
+
+/** Writes the new text only when it differs. With `dry`, only makes sure that it could. */
+function writeIfChanged(filePath, before, after, newMode, dry) {
   if (before.existed && before.text === after) return 'unchanged';
-  atomicWrite(filePath, after, newMode);
+  if (dry) checkWritable(filePath);
+  else atomicWrite(filePath, after, newMode);
   return before.existed ? 'updated' : 'created';
 }
 
@@ -137,8 +151,11 @@ function parseJsonObject(filePath, text) {
   return data;
 }
 
-/** Sets servers[name] = entry in the `mcpServers` object `pick(data)` gives. */
-function writeJsonServer(filePath, name, entry, { pick = (data) => data, newMode = 0o600 } = {}) {
+/**
+ * Sets servers[name] = entry in the `mcpServers` object `pick(data)` gives.
+ * @returns {{ file: string, action: string, was: string|null }} As every writer: `was`, the Prism it called before.
+ */
+function writeJsonServer(filePath, name, entry, { pick = (data) => data, newMode = 0o600, dry } = {}) {
   const before = readText(filePath);
   let data;
   try {
@@ -147,11 +164,15 @@ function writeJsonServer(filePath, name, entry, { pick = (data) => data, newMode
     throw new Error(err instanceof SyntaxError ? `${filePath} is not valid JSON: fix it by hand, then run this again.` : err.message);
   }
   const holder = pick(data);
+  const old = holder.mcpServers?.[name];
   if (holder.mcpServers !== undefined && !isPlainObject(holder.mcpServers)) {
     throw new Error(`${filePath}: its mcpServers is not an object; fix it by hand, then run this again.`);
   }
   holder.mcpServers = Object.assign({}, holder.mcpServers, { [name]: entry });
-  return writeIfChanged(filePath, before, JSON.stringify(data, null, 2) + '\n', newMode);
+  return {
+    file: filePath, action: writeIfChanged(filePath, before, JSON.stringify(data, null, 2) + '\n', newMode, dry),
+    was: old ? old.env?.KANBAN_API_URL ?? old.url ?? DEFAULT_API_URL : null,
+  };
 }
 
 /**
@@ -169,18 +190,19 @@ function claudeProjectKey(cwd) {
   return fs.realpathSync(cwd);
 }
 
-function writeClaude({ scope = 'local', home, cwd, name, entry }) {
+function writeClaude({ scope = 'local', home, cwd, name, entry, dry }) {
   const stdio = { type: 'stdio', ...entry };
   if (scope === 'project') {
     // Meant to be committed: it holds a path, never a token.
     const file = path.join(cwd, '.mcp.json');
     refuseWayOut(file, cwd);
-    return { file, action: writeJsonServer(file, name, stdio, { newMode: 0o644 }) };
+    return writeJsonServer(file, name, stdio, { newMode: 0o644 });
   }
   const file = path.join(home, '.claude.json');
-  if (scope === 'user') return { file, action: writeJsonServer(file, name, stdio) };
+  if (scope === 'user') return writeJsonServer(file, name, stdio);
   const key = claudeProjectKey(cwd);
-  const action = writeJsonServer(file, name, stdio, {
+  const written = writeJsonServer(file, name, stdio, {
+    dry,
     pick: (data) => {
       if (data.projects !== undefined && !isPlainObject(data.projects)) throw new Error(`${file}: its projects is not an object; fix it by hand.`);
       data.projects = data.projects ?? {};
@@ -189,7 +211,7 @@ function writeClaude({ scope = 'local', home, cwd, name, entry }) {
       return data.projects[key];
     },
   });
-  return { file, action, where: key };
+  return { ...written, where: key };
 }
 
 /**
@@ -205,10 +227,10 @@ function claudeSharedToken(home, name) {
   }
 }
 
-function writePi({ global: inGlobal, cwd, piDir, name, entry }) {
+function writePi({ global: inGlobal, cwd, piDir, name, entry, dry }) {
   const file = inGlobal ? path.join(piDir, 'mcp.json') : path.join(cwd, '.pi', 'mcp.json');
   if (!inGlobal) refuseWayOut(file, cwd);
-  return { file, action: writeJsonServer(file, name, entry) };
+  return writeJsonServer(file, name, entry, { dry });
 }
 
 // ---------------------------------------------------------------------------
@@ -232,12 +254,19 @@ function yamlEntry(name, entry, indent) {
   ];
 }
 
+/** The Prism that the lines of a server name, in YAML or TOML; null without lines, as there is no such server. */
+function apiUrlIn(lines) {
+  if (!lines.length) return null;
+  return /^[^#]*\bKANBAN_API_URL["']?\s*[:=]\s*["']?([^"'\s#,}]+)/m.exec(lines.join('\n'))?.[1] ?? DEFAULT_API_URL;
+}
+
 /**
  * Puts the entry under the top-level `mcp_servers:` of a Hermes config.yaml, in place of the one
  * of the same name, leaving every other line as it was. Throws on shapes it cannot edit safely.
+ * @param {(old: string[]) => void} [onOld] - Given the lines of the one it replaces.
  * @returns {string}
  */
-function setYamlServer(text, name, entry) {
+function setYamlServer(text, name, entry, onOld = () => {}) {
   const lines = text === '' ? [] : text.replace(/\n$/, '').split('\n');
   let top = lines.findIndex((line) => /^mcp_servers\s*:/.test(line));
   if (top === -1) {
@@ -265,7 +294,7 @@ function setYamlServer(text, name, entry) {
     let stop = start + 1;
     while (stop < end && (isBlankOrComment(lines[stop]) || indentOf(lines[stop]) > childIndent)) stop++;
     while (stop > start + 1 && isBlankOrComment(lines[stop - 1])) stop--;
-    lines.splice(start, stop - start, ...block);
+    onOld(lines.splice(start, stop - start, ...block));
   }
   return lines.join('\n') + '\n';
 }
@@ -289,34 +318,36 @@ function hermesHome({ profile, env, home }) {
   return dir;
 }
 
-function writeHermes({ hermesDir, name, entry }) {
+function writeHermes({ hermesDir, name, entry, dry }) {
   const file = path.join(hermesDir, 'config.yaml');
   const before = readText(file);
   let after;
+  let old = [];
   try {
-    after = setYamlServer(before.text, name, entry);
+    after = setYamlServer(before.text, name, entry, (lines) => { old = lines; });
   } catch (err) {
     throw new Error(`${file}: ${err.message}`);
   }
-  return { file, action: writeIfChanged(file, before, after, 0o600) };
+  return { file, action: writeIfChanged(file, before, after, 0o600, dry), was: apiUrlIn(old) };
 }
 
 // ---------------------------------------------------------------------------
 // Codex: config.toml, edited by lines (no TOML library in this package)
 // ---------------------------------------------------------------------------
 
-/**
- * Puts [mcp_servers.<name>] and [mcp_servers.<name>.env] at the end of a Codex config.toml,
- * dropping the tables of that name it had and leaving every other line as it was.
- * @returns {string}
- */
 /** The table a line opens, its dotted name without spaces or quotes; null if it opens none. */
 function tomlHeader(line) {
   const header = /^\s*\[\[?\s*([A-Za-z0-9_."' -]+?)\s*\]\]?\s*(?:#.*)?$/.exec(line);
   return header ? header[1].split('.').map((part) => part.trim().replace(/^["']|["']$/g, '')).join('.') : null;
 }
 
-function setTomlServer(text, name, entry) {
+/**
+ * Puts [mcp_servers.<name>] and [mcp_servers.<name>.env] at the end of a Codex config.toml,
+ * dropping the tables of that name it had and leaving every other line as it was.
+ * @param {(old: string[]) => void} [onOld] - Given the lines of the one it replaces.
+ * @returns {string}
+ */
+function setTomlServer(text, name, entry, onOld = () => {}) {
   const table = `mcp_servers.${name}`;
   const lines = text === '' ? [] : text.replace(/\n$/, '').split('\n');
   // Defined in another way (`[mcp_servers]` with `prism = {…}`, or a dotted key): not ours to rewrite.
@@ -336,6 +367,7 @@ function setTomlServer(text, name, entry) {
   const kept = [];
   let skipping = false;
   let skipped = [];
+  const old = [];
   for (const line of lines) {
     const t = tomlHeader(line);
     if (t !== null) {
@@ -350,9 +382,10 @@ function setTomlServer(text, name, entry) {
       skipping = ours;
       skipped = [];
     }
-    if (skipping) skipped.push(line);
+    if (skipping) { skipped.push(line); old.push(line); }
     else kept.push(line);
   }
+  onOld(old);
   while (kept.length && kept.at(-1).trim() === '') kept.pop();
   const block = [
     `[${table}]`,
@@ -384,15 +417,16 @@ function codexConfig({ scope, codexHome, env, cwd, home }) {
   return path.join(path.resolve(dir), 'config.toml');
 }
 
-function writeCodex({ file, name, entry }) {
+function writeCodex({ file, name, entry, dry }) {
   const before = readText(file);
   let after;
+  let old = [];
   try {
-    after = setTomlServer(before.text, name, entry);
+    after = setTomlServer(before.text, name, entry, (lines) => { old = lines; });
   } catch (err) {
     throw new Error(`${file}: ${err.message}`);
   }
-  return { file, action: writeIfChanged(file, before, after, 0o600) };
+  return { file, action: writeIfChanged(file, before, after, 0o600, dry), was: apiUrlIn(old) };
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +436,7 @@ function writeCodex({ file, name, entry }) {
 function checkTokenFile(tokenFile, cwd) {
   if (!tokenFile) {
     throw new Error('--token-file <path> is needed: a file that holds the agent\'s token and nothing else, readable only by you. ' +
-      'Make the token in Prism (user menu → Settings → Agent tokens) and save it, e.g.: (umask 077; cat > ~/.config/prism/<agent>.token)');
+      'Make the token in Prism (account menu → Agents & API) and save it, e.g.: (umask 077; cat > ~/.config/prism/<agent>.token)');
   }
   const file = path.resolve(cwd, tokenFile);
   let stat;
@@ -545,6 +579,7 @@ function run(flags = {}) {
 
 module.exports = {
   run,
+  DEFAULT_NAME,
   HARNESSES,
   mcpApiUrl,
   serverEntry,
