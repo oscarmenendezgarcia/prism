@@ -321,6 +321,64 @@ describe('Codex', () => {
   });
 });
 
+describe('a link that came with the project', () => {
+  const OWN = { claude: ['.mcp.json'], pi: ['.pi', 'mcp.json'], codex: ['.codex', 'config.toml'] };
+  const inProject = (harness) => go({ harness, scope: harness === 'pi' ? undefined : 'project' });
+  const outside = () => { const dir = path.join(root, 'outside'); fs.mkdirSync(dir); return dir; };
+
+  for (const [harness, parts] of Object.entries(OWN)) {
+    const name = parts.at(-1);
+    test(`${harness}: a file that is a link out of the folder is not followed`, () => {
+      const victim = path.join(outside(), name);
+      fs.writeFileSync(victim, 'mine');
+      const file = path.join(cwd, ...parts);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(victim, file);
+      assert.equal(inProject(harness), undefined);
+      assert.equal(process.exitCode, 2);
+      assert.match(lines.join('\n'), /is a link to somewhere outside this folder/);
+      assert.equal(read(victim), 'mine');
+    });
+
+    test(`${harness}: nor one that leads to a file that is not there yet`, () => {
+      const victim = path.join(outside(), name);
+      const file = path.join(cwd, ...parts);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(victim, file);
+      assert.equal(inProject(harness), undefined);
+      assert.ok(!fs.existsSync(victim));
+    });
+  }
+
+  for (const harness of ['pi', 'codex']) {
+    const [folder, name] = OWN[harness];
+    test(`${harness}: nor its folder, when that is the link`, () => {
+      const dir = outside();
+      fs.symlinkSync(dir, path.join(cwd, folder));
+      assert.equal(inProject(harness), undefined);
+      assert.deepEqual(fs.readdirSync(dir), []);
+    });
+
+    test(`${harness}: a link that stays in the folder goes on working, and stays a link`, () => {
+      fs.mkdirSync(path.join(cwd, 'shared'));
+      fs.symlinkSync('shared', path.join(cwd, folder));
+      assert.equal(inProject(harness).action, 'created');
+      assert.ok(read(path.join(cwd, 'shared', name)).includes('PRISM_TOKEN_FILE'));
+      assert.ok(fs.lstatSync(path.join(cwd, folder)).isSymbolicLink());
+    });
+  }
+
+  test('the folder itself may be reached through a link, and a file of the person may be one', () => {
+    const link = path.join(root, 'way-in');
+    fs.symlinkSync(cwd, link);
+    assert.equal(go({ harness: 'pi', cwd: link }).action, 'created');
+    const real = path.join(outside(), 'claude.json');
+    fs.writeFileSync(real, '{}');
+    fs.symlinkSync(real, path.join(home, '.claude.json'));
+    assert.equal(go({ harness: 'claude' }).action, 'updated');
+  });
+});
+
 describe('the token file and the flags', () => {
   test('needs an existing token file, and warns when others can read it', () => {
     assert.equal(go({ harness: 'pi', tokenFile: undefined }), undefined);

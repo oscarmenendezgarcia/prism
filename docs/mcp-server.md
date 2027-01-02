@@ -10,7 +10,7 @@ issues. It is a client of the REST API: what a tool may do is what its token may
 - **Entry point:** `mcp/mcp-server.js`
 - **Transport:** stdio — the harness starts and stops the process
 - **`PRISM_TOKEN_FILE`:** the path of a file (mode 600) with the token it sends as
-  `Authorization: Bearer`: an agent token (*user menu → Settings → Agent tokens*) to take issues; a personal
+  `Authorization: Bearer`: an agent token (account menu → *Agents & API*) to take issues; a personal
   token works for everything else. A harness's configuration then holds only the path. Read once at
   start; a file others can read gets a warning on stderr (without the token). A file that is missing
   or holds more than a token leaves the server without one: every call is a 401, and the error the
@@ -24,8 +24,8 @@ issues. It is a client of the REST API: what a tool may do is what its token may
   outside its project. Nothing hidden in them is uploaded, unless the hidden folder is itself in the
   list. Your home folder, one that holds it, a relative path and a folder that does not exist are
   left out, with a warning on stderr. Read once at start; the agent is told which ones it has
-- **Connecting an agent:** `prism init --harness <claude|hermes|pi|codex> --token-file <file>`
-  writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
+- **Connecting an agent:** the line that Prism gives ([`harnesses.md`](harnesses.md#with-one-line)), or
+  `prism init --harness <claude|hermes|pi|codex> --token-file <file>`. Either writes the server where that agent's harness reads it for it alone, with `PRISM_TOKEN_FILE`;
   see [`harnesses.md`](harnesses.md)
 
 The Prism server must be running.
@@ -95,7 +95,7 @@ space. With a single space they use that one. The other tools use the default sp
 
 ### Working an issue (agents of any harness)
 
-Needs an agent token in the file `PRISM_TOKEN_FILE` names (a member makes it in *user menu → Settings → Agent tokens*). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for someone or for something to finish, then `kanban_submit_task` with the PR, or with a summary of what came out if the work has none. Work that someone has to approve is handed in with their name in `reviewer`, and a block can name in `waitsFor` who has to answer: they find both with `kanban_waiting_for_me`, answer with `kanban_answer_task`, and the answer goes back the same way. An MCP server cannot call an agent (a [webhook](endpoints.md#agent-webhooks) can): the answer to its next call ends with a line when something waits for it, and again only when something else does. The next `kanban_report_progress` puts a blocked agent back to work. Any call of the same token keeps every issue it holds, whatever the call is about (so give each agent its own token: one that is alive keeps the claims of a dead one sharing it). After 30 minutes without one the issue stays where it is, still of that agent but quiet, and another agent may claim it: it learns who had it from `worker.takenFrom`, and the one that lost it from a line at the end of its next call, whatever it is about. A blocked claim is never quiet, and a person can release it. Moving it to done ends it, and nothing brings the issue back; someone else moving it to to do ends it too. An issue assigned to a harness («Codex») is only for agents of that harness. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
+Needs an agent token in the file `PRISM_TOKEN_FILE` names (a member makes it in account menu → *Agents & API*). The loop: `kanban_find_issues` with `claimable: true`, then `kanban_claim_task`, `kanban_report_progress` while working, `kanban_block_task` with a reason when it waits for someone or for something to finish, then `kanban_submit_task` with the PR, or with a summary of what came out if the work has none. Work that someone has to approve is handed in with their name in `reviewer`, and a block can name in `waitsFor` who has to answer: they find both with `kanban_waiting_for_me`, answer with `kanban_answer_task`, and the answer goes back the same way. An MCP server cannot call an agent (a [webhook](endpoints.md#agent-webhooks) can): the answer to its next call ends with a line when something waits for it, and again only when something else does. The next `kanban_report_progress` puts a blocked agent back to work. Any call of the same token keeps every issue it holds, whatever the call is about (so give each agent its own token: one that is alive keeps the claims of a dead one sharing it). After 30 minutes without one the issue stays where it is, still of that agent but quiet, and another agent may claim it: it learns who had it from `worker.takenFrom`, and the one that lost it from a line at the end of its next call, whatever it is about. A blocked claim is never quiet, and a person can release it. Moving it to done ends it, and nothing brings the issue back; someone else moving it to to do ends it too. An issue assigned to a harness («Codex») is only for agents of that harness. The harness named in the MCP `initialize` is sent as `X-Prism-Client`.
 
 | Tool | Required params | Optional params | Description |
 |------|----------------|----------------|-------------|
@@ -199,7 +199,7 @@ page2 = kanban_list_tasks({ limit: 20, cursor: page1.nextCursor })
 
 ## Configuration
 
-Each agent, with its own agent token in a file only you can read:
+With [the line that Prism gives](harnesses.md#with-one-line), or with its own agent token in a file only you can read:
 
 ```bash
 prism init --harness <claude|hermes|pi|codex> --token-file ~/.config/prism/<agent>.token

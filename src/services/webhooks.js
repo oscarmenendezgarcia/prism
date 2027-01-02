@@ -115,6 +115,7 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
     drop:   db.prepare(`DELETE FROM agent_webhooks WHERE ${OF_AGENT}`),
     dropKeyless: db.prepare(`DELETE FROM agent_webhooks AS w WHERE NOT EXISTS (SELECT 1 FROM api_tokens k
       WHERE k.kind = 'agent' AND k.user_id = w.user_id AND k.harness = w.harness AND k.label IS NULLIF(w.label, ''))`),
+    rename: ['agent_webhooks', 'webhook_deliveries'].map((table) => db.prepare(`UPDATE ${table} SET label = @to WHERE ${OF_AGENT}`)),
     result: db.prepare(`UPDATE agent_webhooks SET failed_at = @failedAt, failure = @failure WHERE ${OF_AGENT} AND url = @url`),
     add:    db.prepare(`INSERT INTO webhook_deliveries (id, user_id, harness, label, task_id, kind, by_name, created_at, next_at)
       SELECT @id, user_id, harness, label, @taskId, @kind, @by, @at, @at FROM agent_webhooks WHERE ${OF_AGENT}`),
@@ -190,6 +191,12 @@ function createWebhooks({ db, retryAfterMs = RETRY_AFTER_MS, timeoutMs = TIMEOUT
     set(userId, agent, webhook) { stmts.set.run({ ...agentKey(userId, agent), ...webhook }); },
     drop: (userId, agent) => stmts.drop.run(agentKey(userId, agent)).changes > 0,
     dropKeyless: () => { stmts.dropKeyless.run(); },
+    /** An agent has another name. Within the transaction that gives it. */
+    renameAgent({ userId, harness, from, to }) {
+      // A delivery names its webhook: between the two updates, one that is not there.
+      db.pragma('defer_foreign_keys = ON');
+      for (const rename of stmts.rename) rename.run({ ...agentKey(userId, { harness, label: from }), to });
+    },
     /**
      * Someone answered an agent. For whoever writes the answer, within its transaction.
      *

@@ -44,6 +44,8 @@ interface ContextMenuProps {
   alignEnd?: boolean;
   /** Who or what the menu is about, above its items. */
   heading?: React.ReactNode;
+  /** A choice made in the menu itself, below its items: each of its buttons, a menuitemradio. */
+  foot?: React.ReactNode;
 }
 
 const ITEM_SELECTOR = ':is([role="menuitem"], [role="menuitemradio"]):not(:disabled)';
@@ -77,7 +79,7 @@ function onlyCloses(pressed: Element) {
   for (const next of ['pointerdown', 'keydown']) window.addEventListener(next, stop, { capture: true, once: true });
 }
 
-export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label, alignEnd = false, heading }: ContextMenuProps) {
+export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label, alignEnd = false, heading, foot }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const shown = open && anchorRect !== null;
   const [place, setPlace] = useState<ReturnType<typeof placeOf> | null>(null);
@@ -175,8 +177,8 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label,
     const all = Array.from(menuRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? []);
     if (all.length === 0) return;
     const at = all.indexOf(document.activeElement as HTMLElement);
-    const next = e.key === 'ArrowDown' ? all[(at + 1) % all.length]
-      : e.key === 'ArrowUp' ? all[at <= 0 ? all.length - 1 : at - 1]
+    const next = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? all[(at + 1) % all.length]
+      : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? all[at <= 0 ? all.length - 1 : at - 1]
       : e.key === 'Home' ? all[0]
       : e.key === 'End' ? all[all.length - 1]
       : null;
@@ -228,6 +230,7 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label,
         </button>
         </React.Fragment>
       ))}
+      {foot && <div className="mt-1.5 pt-1.5 border-t border-border-subtle">{foot}</div>}
     </div>,
     document.body
   );

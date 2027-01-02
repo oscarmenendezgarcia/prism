@@ -86,7 +86,7 @@ function checkTokenSource({ token, source, warnings, problem }) {
 function checkToken(res) {
   const name = 'token';
   if (res.problem) return { name, status: 'fail', message: res.problem };
-  if (res.status === 401) return { name, status: 'fail', message: 'not valid (HTTP 401): mistyped, expired or revoked. Make another in Settings → Agent tokens' };
+  if (res.status === 401) return { name, status: 'fail', message: 'not valid (HTTP 401): mistyped, expired or revoked. Connect the agent again from Agents & API, in the account menu' };
   if (res.status !== 200 || !res.json?.user) return { name, status: 'fail', message: `not accepted (HTTP ${res.status})` };
 
   const { user } = res.json;

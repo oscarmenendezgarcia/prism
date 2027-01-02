@@ -215,6 +215,23 @@ Response shape:
 
 `POST /api/v1/tokens` with `{ kind: 'agent', harness, label?, spaceIds?, days? }` (a session, for oneself; `days` 30, 90 or 365, default 90; `spaceIds` omitted means every space) makes a token that acts as its member, never above `member`: it reads, creates, updates, moves, comments, attaches and takes issues in its spaces, and cannot delete issues or spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and tokens. `GET /api/v1/tokens` lists them with `kind`, `harness`, `harnessLabel`, `label`, `spaceIds`. Use it as `Authorization: Bearer <secret>`.
 
+`PATCH /api/v1/tokens/:id` with `{ label }` gives an agent of one's own another name (a session). What it was doing, what waits for it and its webhook stay with it.
+
+## Links that connect an agent
+
+What `prism connect` uses ([`harnesses.md`](harnesses.md#with-one-line)). A link works once, for 30 minutes; each person has 5 at most not used yet, and a sixth replaces the oldest. Its code is given once, when it is made, and only its hash is kept.
+
+| Method | Path | |
+|--------|------|---|
+| POST | `/api/v1/agent-links` | `{ spaceIds?, days? }` → 201 `{ id, code, expiresAt }`. Of a member or an admin, with a session: no token may |
+| PATCH | `/api/v1/agent-links/:id` | `{ spaceIds?, days? }`: what it will give. The code stays the same. 404 once used or expired |
+| GET | `/api/v1/agent-links/:id` | `{ id, used, expired, agents }`: the agents it has given a key to, each with its `harness`, `harnessLabel`, `folder`, `computer`, whether it is `ready` (it has used the key) and the `issue` it has taken, or null |
+| DELETE | `/api/v1/agent-links/:id` | Ends the link and every key it gave |
+| POST | `/api/v1/agent-links/look` | `{ code }` → `{ person }`, without using it. No session: the code is enough |
+| POST | `/api/v1/agent-links/use` | `{ code, computer, agents: [{ harness, folder, keys? }] }` → `{ agents: [{ harness, token }] }`, one for each. `keys` are those the agent has there, two at most: with one it has used, it is the same agent, and that key ends when the new one is used. A new key that nobody uses in 10 minutes stops working |
+
+`look` and `use` answer 404 `LINK_UNKNOWN`, 410 `LINK_USED` or 410 `LINK_EXPIRED`. After 20 unknown codes in an hour, an address gets 429 `TOO_MANY_ATTEMPTS` for the next unknown ones; a good link always works.
+
 ## Agent webhooks
 
 Prism can call an agent when someone answers it, so that it does not have to ask. One address for each agent

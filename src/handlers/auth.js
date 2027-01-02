@@ -8,7 +8,9 @@
 'use strict';
 
 const crypto = require('crypto');
+const { createAgentLinkRoutes } = require('./agentLinks');
 const { sendJSON, sendError, parseBody } = require('../utils/http');
+const { plainLine } = require('../utils/plainText');
 const { ROLES, hashToken, normalizeEmail } = require('../services/accounts');
 const { phoneProblem } = require('../services/push');
 const { mayRequest, otherWritesAllowed } = require('../utils/permissions');
@@ -37,6 +39,8 @@ const PUBLIC_ROUTES = [
   /^GET \/api\/v1\/auth\/status$/,
   /^POST \/api\/v1\/auth\/(setup|login|logout)$/,
   /^(GET|POST) \/api\/v1\/auth\/links\/[^/]+$/,
+  // Whoever connects an agent has the code of a link, and no account on that computer.
+  /^POST \/api\/v1\/agent-links\/(look|use)$/,
 ];
 
 const TOKEN_ROUTE = /^\/api\/v1\/tokens\/([^/]+)$/;
@@ -106,11 +110,8 @@ function sameSecret(a, b) {
   return crypto.timingSafeEqual(hash(a), hash(b));
 }
 
-/**
- * Failed sign-ins, kept in memory: a restart forgets them, and that is fine. An attempt counts
- * from when it starts, or a burst would all get through before the first one failed.
- */
-function createLoginLimiter({ maxEntries = LOGIN_MAX_ENTRIES } = {}) {
+/** How many times something happened with each key in a while, in memory: a restart forgets it, and that is fine. */
+function createCounter({ windowMs, maxEntries = LOGIN_MAX_ENTRIES }) {
   const attempts = new Map();
 
   function count(key) {
@@ -128,27 +129,38 @@ function createLoginLimiter({ maxEntries = LOGIN_MAX_ENTRIES } = {}) {
       attempts.get(key).count += 1;
       return;
     }
-    attempts.set(key, { count: 1, resetAt: Date.now() + LOGIN_WINDOW_MS });
+    attempts.set(key, { count: 1, resetAt: Date.now() + windowMs });
     // The oldest go first: a flood of new emails must not wipe the counts of a real target.
     if (attempts.size > maxEntries) attempts.delete(attempts.keys().next().value);
   }
 
+  /** One of them does not count after all. */
+  function takeBack(key) {
+    const entry = attempts.get(key);
+    if (entry && --entry.count <= 0) attempts.delete(key);
+  }
+
+  return { count, bump, takeBack, forget: (key) => attempts.delete(key), get size() { return attempts.size; } };
+}
+
+/** Failed sign-ins. An attempt counts from when it starts, or a burst would all get through before the first one failed. */
+function createLoginLimiter({ maxEntries } = {}) {
+  const attempts = createCounter({ windowMs: LOGIN_WINDOW_MS, maxEntries });
   const keys = (address, email) => [`${address}|${email}`, `|${email}`];
 
   return {
     /** @returns {boolean} Whether this attempt may go ahead. It counts if it does. */
     attempt(address, email) {
       const [one, all] = keys(address, email);
-      if (count(one) >= LOGIN_LIMIT_PER_ADDRESS || count(all) >= LOGIN_LIMIT_PER_EMAIL) return false;
-      bump(one);
-      bump(all);
+      if (attempts.count(one) >= LOGIN_LIMIT_PER_ADDRESS || attempts.count(all) >= LOGIN_LIMIT_PER_EMAIL) return false;
+      attempts.bump(one);
+      attempts.bump(all);
       return true;
     },
     succeeded(address, email) {
       const [one, all] = keys(address, email);
-      attempts.delete(one);
-      const entry = attempts.get(all);
-      if (entry && --entry.count <= 0) attempts.delete(all);
+      attempts.forget(one);
+      attempts.takeBack(all);
     },
     get size() { return attempts.size; },
   };
@@ -363,22 +375,25 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     sendJSON(res, 200, { moved: renameAssignee(body.name, user.name) });
   }
 
+  /** For how long an agent gets in and to which spaces, null for all of them, or the answer to send if that is wrong. */
+  function reachOf(body) {
+    const days = body.days === undefined ? AGENT_TOKEN_DAYS : body.days;
+    if (!TOKEN_DAYS.includes(days)) return { error: `days must be one of: ${TOKEN_DAYS.join(', ')}.` };
+    if (body.spaceIds === undefined || body.spaceIds === null) return { days, spaceIds: null };
+    if (!Array.isArray(body.spaceIds) || body.spaceIds.length === 0 || !body.spaceIds.every((id) => typeof id === 'string' && store.getSpace(id))) {
+      return { error: 'spaceIds must be a list of existing spaces, or left out for all of them.' };
+    }
+    return { days, spaceIds: [...new Set(body.spaceIds)] };
+  }
+
   /** The part of a new token that is about an agent, or the answer to send if it is wrong. */
   function agentTokenFields(body) {
     if (!isWorkerHarness(body.harness)) return { error: `harness must be one of: ${workerHarnesses().map((h) => h.id).join(', ')}.` };
     const label = typeof body.label === 'string' ? body.label.trim() : '';
     if (body.label !== undefined && body.label !== null && typeof body.label !== 'string') return { error: 'label must be a text.' };
     if (label.length > NAME_MAX) return { error: `The label must have up to ${NAME_MAX} characters.` };
-    const days = body.days === undefined ? AGENT_TOKEN_DAYS : body.days;
-    if (!TOKEN_DAYS.includes(days)) return { error: `days must be one of: ${TOKEN_DAYS.join(', ')}.` };
-    let spaceIds = null;
-    if (body.spaceIds !== undefined && body.spaceIds !== null) {
-      if (!Array.isArray(body.spaceIds) || body.spaceIds.length === 0 || !body.spaceIds.every((id) => typeof id === 'string' && store.getSpace(id))) {
-        return { error: 'spaceIds must be a list of existing spaces, or left out for all of them.' };
-      }
-      spaceIds = [...new Set(body.spaceIds)];
-    }
-    return { harness: body.harness, label: label || null, days, spaceIds };
+    const reach = reachOf(body);
+    return reach.error ? reach : { harness: body.harness, label: label || null, ...reach };
   }
 
   async function handleCreateToken(req, res) {
@@ -396,6 +411,18 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     if (!['full', 'read'].includes(body.access)) return sendError(res, 400, 'VALIDATION_ERROR', 'access must be full or read.');
     if (body.days !== null && !TOKEN_DAYS.includes(body.days)) return sendError(res, 400, 'VALIDATION_ERROR', `days must be null or one of: ${TOKEN_DAYS.join(', ')}.`);
     sendJSON(res, 201, accounts.createApiToken({ userId: req.user.id, name, access: body.access, days: body.days }));
+  }
+
+  /** PATCH { label } — another name for an agent of theirs. */
+  async function handleRenameAgent(req, res, tokenId) {
+    const body = await readBody(req, res);
+    if (!body) return;
+    const label = plainLine(body.label, NAME_MAX + 1);
+    if (!label || [...label].length > NAME_MAX) return sendError(res, 400, 'VALIDATION_ERROR', `The name must have 1 to ${NAME_MAX} characters.`);
+    const token = accounts.renameAgent(tokenId, req.user.id, label);
+    if (token.error === 'NOT_FOUND') return sendError(res, 404, 'NOT_FOUND', 'You have no such agent.');
+    if (token.error === 'NAME_TAKEN') return sendError(res, 409, 'NAME_TAKEN', 'Another agent of yours has that name.');
+    sendJSON(res, 200, withWebhook(req.user.id, token));
   }
 
   /** The agent tokens say where their agent is called, if anywhere. */
@@ -452,6 +479,8 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
     sendJSON(res, 200, result);
   }
 
+  const handleAgentLinks = createAgentLinkRoutes({ store, readBody, reachOf, clientAddress, createCounter });
+
   /**
    * @returns {Promise<boolean>} Whether this was a route of accounts.
    */
@@ -500,6 +529,9 @@ function createAuth({ store, required, setupCode = null, onSetUp = () => {}, onL
       else sendError(res, 404, 'NOT_FOUND', 'You have no such token.');
       return true;
     }
+
+    if (apiToken && method === 'PATCH') { await handleRenameAgent(req, res, apiToken[1]); return true; }
+    if (await handleAgentLinks(req, res, urlPath)) return true;
 
     const webhook = WEBHOOK_ROUTE.exec(urlPath);
     if (webhook && ['PUT', 'DELETE'].includes(method)) { await handleWebhook(req, res, webhook[1]); return true; }
