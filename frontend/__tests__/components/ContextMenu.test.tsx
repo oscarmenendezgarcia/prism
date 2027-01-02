@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ContextMenu } from '../../src/components/shared/ContextMenu';
@@ -101,7 +102,7 @@ describe('ContextMenu — portal rendering', () => {
     const menu = document.body.querySelector('[role="menu"]') as HTMLElement;
     expect(menu.style.top).toBe('124px');
     expect(menu.style.left).toBe('50px');
-    expect(menu.style.position).toBe('fixed');
+    expect(menu).toHaveClass('fixed');
   });
 });
 
@@ -243,5 +244,108 @@ describe('ContextMenu — icon rendering', () => {
     );
     const menu = document.body.querySelector('[role="menu"]');
     expect(menu?.querySelector('.material-symbols-outlined')).not.toBeInTheDocument();
+  });
+});
+
+describe('ContextMenu — where it goes', () => {
+  const HEIGHT = 300;
+  const topFor = (anchor: Partial<DOMRect>) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    render(<ContextMenu open anchorRect={makeRect(anchor)} items={ITEMS} onSelect={vi.fn()} onClose={vi.fn()} />);
+    vi.restoreAllMocks();
+    return parseFloat(screen.getByRole('menu').style.top);
+  };
+
+  it('opens above its anchor when there is no room below', () => {
+    expect(topFor({ top: innerHeight - 40, bottom: innerHeight - 20 })).toBe(innerHeight - 40 - 4 - HEIGHT);
+  });
+
+  it('never leaves the side of the screen', () => {
+    topFor({ left: innerWidth - 30, right: innerWidth - 10 });
+    expect(parseFloat(screen.getByRole('menu').style.left)).toBe(innerWidth - 8 - 200);
+  });
+
+  it('with no room above nor below, covers its anchor and stays whole on the screen', () => {
+    vi.stubGlobal('innerHeight', 400);
+    expect(topFor({ top: 200, bottom: 232 })).toBe(400 - 8 - HEIGHT);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('ContextMenu — closing', () => {
+  function open() {
+    const onClose = vi.fn();
+    const onCard = vi.fn();
+    const anchorRect = makeRect();
+    const Card = () => {
+      const [shown, setShown] = useState(true);
+      onClose.mockImplementation(() => setShown(false));
+      return (
+        <div onClick={onCard} data-testid="card">
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>Another</button>
+          <ContextMenu open={shown} anchorRect={anchorRect} items={ITEMS} onSelect={vi.fn()} onClose={onClose} />
+        </div>
+      );
+    };
+    render(<Card />);
+    return { onClose, onCard };
+  }
+
+  it('closes on a press on what keeps its clicks to itself', () => {
+    const { onClose } = open();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Another' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('the press that closes it does not open what is behind, and the next one does', () => {
+    const { onClose, onCard } = open();
+    const card = screen.getByTestId('card');
+    fireEvent.pointerDown(card);
+    fireEvent.click(card);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onCard).not.toHaveBeenCalled();
+    fireEvent.pointerDown(card);
+    fireEvent.click(card);
+    expect(onCard).toHaveBeenCalledOnce();
+  });
+
+  it('the press that closes it still goes to another space', () => {
+    const { onClose } = open();
+    const onTab = vi.fn();
+    render(<div role="tab" onClick={onTab}>Website</div>);
+    fireEvent.pointerDown(screen.getByRole('tab'));
+    fireEvent.click(screen.getByRole('tab'));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onTab).toHaveBeenCalledOnce();
+  });
+
+  it('closes when the window changes its width, not when the keyboard of a phone takes its height', () => {
+    const { onClose } = open();
+    fireEvent(window, new Event('resize'));
+    expect(onClose).not.toHaveBeenCalled();
+    vi.stubGlobal('innerWidth', innerWidth + 1);
+    fireEvent(window, new Event('resize'));
+    expect(onClose).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('what scrolls because the keyboard of a phone goes does not close it, and the next scroll does', () => {
+    vi.stubGlobal('visualViewport', { height: 400 });
+    const { onClose } = open();
+    vi.stubGlobal('visualViewport', { height: 700 });
+    fireEvent.scroll(document);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.scroll(document);
+    expect(onClose).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('closes when what it hangs from scrolls, not when it scrolls itself', () => {
+    const { onClose } = open();
+    fireEvent.scroll(screen.getByRole('menu'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.scroll(document);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

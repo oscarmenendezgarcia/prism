@@ -1,9 +1,8 @@
 /**
  * Kanban task card — redesigned with three-zone progressive disclosure layout.
  *
- * Zone A (always visible): Badge + title + optional active-run dot + more_vert button.
+ * Zone A (always visible): title, and its «…» on hover, on focus and under a finger (CardMenu).
  * Zone B (always visible, conditional content): assigned avatar + attachment count + description preview.
- * Hover overlay: CardActionMenu (move ← →, run agent, delete) — revealed via CSS group-hover.
  *
  * ADR-1 (redesign-cards): replaces monolithic flat-list layout with progressive disclosure.
  * ADR-002: replaces buildCard() in legacy app.js.
@@ -13,9 +12,9 @@
 
 import React, { memo, useMemo } from 'react';
 import type { Task, Column } from '@/types';
-import { CardActionMenu } from '@/components/board/CardActionMenu';
+import { CardMenu } from '@/components/board/CardMenu';
 import { useAppStore } from '@/stores/useAppStore';
-import { useAuthStore, useCanDelete, useCanEdit } from '@/stores/useAuthStore';
+import { useAuthStore, useCanEdit } from '@/stores/useAuthStore';
 import { useDragStore } from '@/stores/useDragStore';
 import { Badge } from '@/components/shared/Badge';
 import { IDLE_SIGNAL_DAYS, daysIdle, formatDueDate, isOverdue, priorityOf, typeOf } from '@/utils/issues';
@@ -52,7 +51,7 @@ interface TaskCardProps {
   onDragOverTask?: (taskId: string | null, insertBefore: boolean) => void;
   /**
    * Keyboard/button reorder within the column (Alt+Arrow shortcut, and the
-   * CardActionMenu move-up/move-down buttons — shared by the keyboard and
+   * Move up and Move down of its «…» — shared by the keyboard and
    * touch-reorder features). See ADR-1 keyboard-card-reorder + ADR-1 touch-reorder.
    */
   onKeyboardReorder?: (taskId: string, column: Column, direction: 'up' | 'down') => void;
@@ -71,17 +70,10 @@ interface TaskCardProps {
 // per-card boolean selectors — only this specific card re-renders when its own
 // drag state changes, giving O(1) re-renders per drag event.
 export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDragEnd, onDragOverTask, onKeyboardReorder, isFirstInList = false, isLastInList = false }: TaskCardProps) {
-  const moveTask          = useAppStore((s) => s.moveTask);
-  const openDeleteTaskDialog = useAppStore((s) => s.openDeleteTaskDialog);
   const openAttachmentModal = useAppStore((s) => s.openAttachmentModal);
   const activeSpaceId     = useAppStore((s) => s.activeSpaceId);
-  // Per-task mutation flag — only this card's actions get disabled while its
-  // own move/delete is in flight; the rest of the board stays interactive.
-  const isMutating        = useAppStore((s) => s.mutatingTaskIds.has(task.id));
   const openDetailPanel   = useAppStore((s) => s.openDetailPanel);
   const canEdit           = useCanEdit();
-  const canDelete         = useCanDelete(task);
-  const statuses          = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses);
   // The server works these out: the issues they depend on may not be loaded.
   const epicTitle         = task.epic?.title;
   const parentKey         = task.parentKey ?? undefined;
@@ -98,9 +90,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
   const isDone = task.category === 'done';
   const isEpic = task.type === 'epic';
 
-  const idx = statuses?.findIndex((s) => s.id === column) ?? -1;
-  const leftStatus = idx > 0 ? statuses![idx - 1] : undefined;
-  const rightStatus = idx >= 0 && idx < statuses!.length - 1 ? statuses![idx + 1] : undefined;
+  const hasPicture = Boolean(task.cover || task.wave);
 
   const priority = priorityOf(task.priority);
   const type = typeOf(task.type);
@@ -166,8 +156,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
     if (!onKeyboardReorder || !canEdit) return;
     if (!e.altKey) return;
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    if (isMutating) {
-      // Silent no-op — matches disabled button behaviour; do not spam SR.
+    if (useAppStore.getState().mutatingTaskIds.has(task.id)) {
+      // Silent no-op — as its «…» disables them meanwhile; do not spam SR.
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -177,10 +167,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
     onKeyboardReorder(task.id, column, e.key === 'ArrowUp' ? 'up' : 'down');
   };
 
-  const canMoveUp   = !!onKeyboardReorder && !isFirstInList;
-  const canMoveDown = !!onKeyboardReorder && !isLastInList;
-  const handleMoveUp   = canMoveUp   ? () => onKeyboardReorder!(task.id, column, 'up')   : undefined;
-  const handleMoveDown = canMoveDown ? () => onKeyboardReorder!(task.id, column, 'down') : undefined;
+  const moveUp   = onKeyboardReorder && !isFirstInList ? () => onKeyboardReorder(task.id, column, 'up')   : undefined;
+  const moveDown = onKeyboardReorder && !isLastInList  ? () => onKeyboardReorder(task.id, column, 'down') : undefined;
 
   // Amber while it waits for whoever is looking, green while an agent works.
   const me = useAuthStore((s) => s.status?.user);
@@ -206,9 +194,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
       className={[
         // «B · Papel»: white paper with a soft shadow. Colour only where something happens:
         // a whole line, green while an agent works, amber while it waits for you.
-        // Over its neighbours while hovered or focused: its action bar hangs into the gap below.
-        // Still under the column's name (z-10), which stays at the top of the board on sm+.
-        'group relative flex flex-col rounded-card px-card-x py-card-y cursor-pointer min-w-0 hover:z-[5] focus-within:z-[5]',
+        'group relative flex flex-col rounded-card px-card-x py-card-y cursor-pointer min-w-0',
         'shrink-0',
         isDone ? 'bg-transparent shadow-card-done' : 'bg-surface',
         !isDone && (tone === 'working' ? 'shadow-card-working' : tone === 'waiting' ? 'shadow-card-waiting' : 'shadow-card'),
@@ -218,7 +204,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         // At rest none of them is set: no layer of its own, and the text keeps its subpixel.
         'transition-[translate,scale,box-shadow,opacity] duration-fast ease-out',
         'hover:-translate-y-px motion-reduce:hover:translate-y-0',
-        'active:scale-[0.99] motion-reduce:active:scale-100',
+        'not-has-[button:active]:active:scale-[0.99] motion-reduce:active:scale-100',
         // 2.4.7 Focus Visible — :focus-visible so mouse clicks don't show a ring, only real keyboard focus does.
         'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isDragging ? 'opacity-40' : '',
@@ -241,8 +227,8 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         {/* Drag handle — visible on hover only, in the left padding of the card.
             ADR-1 (touch-reorder): coarse-pointer affordance removed — the
             HTML5 drag it hints at does not fire on touch, so showing a grab
-            handle there is misleading. Touch/keyboard users get the ↑ / ↓
-            step controls in CardActionMenu instead. */}
+            handle there is misleading. Touch/keyboard users move it from
+            its «…» instead. */}
         <div
           className="absolute left-0 w-4 top-1/2 -translate-y-1/2 flex justify-center opacity-0 group-hover:opacity-40 transition-opacity duration-fast text-text-secondary cursor-grab active:cursor-grabbing [@media(pointer:coarse)]:hidden"
           aria-hidden="true"
@@ -252,7 +238,7 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
         </div>
 
         {/* ── Title and one line of description ── */}
-        <p className="text-[14.5px] font-bold leading-[1.35] tracking-[-0.01em] text-text-primary line-clamp-2 [text-wrap:pretty] break-words">
+        <p className={`text-[14.5px] font-bold leading-[1.35] tracking-[-0.01em] text-text-primary line-clamp-2 [text-wrap:pretty] break-words ${hasPicture ? '' : 'pr-6'}`}>
           {task.title}
         </p>
         {description && (
@@ -431,33 +417,15 @@ export const TaskCard = memo(function TaskCard({ task, column, onDragStart, onDr
           {!workerReplacesAssignee && !task.assigned && <span className="sr-only">Unassigned</span>}
         </div>
 
-        {/* With touch there is no hover: the actions are a row of plain icons at the end of the card.
-            With a mouse they float on the card's bottom edge. */}
-        {canEdit && <div
-          data-testid="hover-overlay"
-          // With a mouse: on the card's bottom edge, over its 18px padding, the padding and the gap between
-          // cards: never over the title (which opens the card) nor the foot's links. Hidden, it takes
-          // no clicks. The column keeps 24px below its last card, so the bar is never cut. Placed with
-          // a negative offset, not a transform: a transform gives it a layer of its own and Chrome
-          // then draws the text around it grey instead of in colour.
-          className="absolute -bottom-[18px] right-2.5 z-10 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:static [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:mt-1.5 [@media(pointer:coarse)]:-mr-2 [@media(pointer:coarse)]:-mb-2 transition-opacity duration-fast"
+        {/* Last in the card, so that nothing of it is drawn over it, and with no z-index: it goes
+            under the column's name as the card does. With touch there is no hover: always there. */}
+        <div
+          data-testid="card-actions"
+          className={`absolute top-3 right-2 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-focus-visible:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-fast ${hasPicture ? 'rounded-full bg-surface' : ''}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="bg-surface-elevated rounded-full shadow-md [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:shadow-none">
-            <CardActionMenu
-              leftLabel={leftStatus?.name}
-              rightLabel={rightStatus?.name}
-              isMutating={isMutating}
-              onMoveUp={handleMoveUp}
-              onMoveDown={handleMoveDown}
-              canMoveUp={canMoveUp}
-              canMoveDown={canMoveDown}
-              onMoveLeft={leftStatus ? () => moveTask(task.id, leftStatus.id) : undefined}
-              onMoveRight={rightStatus ? () => moveTask(task.id, rightStatus.id) : undefined}
-              onDelete={canDelete ? () => openDeleteTaskDialog(task) : undefined}
-            />
-          </div>
-        </div>}
+          <CardMenu task={task} onMoveUp={moveUp} onMoveDown={moveDown} />
+        </div>
     </article>
   );
 });

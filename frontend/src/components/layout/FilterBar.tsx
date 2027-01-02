@@ -8,12 +8,13 @@ import type { IssueFilters, Status, ViewName } from '@/types';
 import { useAppStore } from '@/stores/useAppStore';
 import { useListStore } from '@/stores/useListStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useDismiss } from '@/hooks/useDismiss';
+import { useFilterChoices } from '@/hooks/useFilterChoices';
 import { own } from '@/utils/issues';
 import { filterCount, hasFilters } from '@/utils/issueFilters';
 import { filterTokens, type FilterToken } from '@/utils/filterTokens';
 import { SEGMENTS, segment } from '@/components/shared/segment';
 import { FilterPanel } from './FilterPanel';
-import { SavedFilters } from './SavedFilters';
 import { BAR_BUTTON, BAR_BUTTON_COUNT, BAR_BUTTON_ICON, BAR_BUTTON_IDLE, BAR_BUTTON_ON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
 
 const VIEWS: { id: ViewName; label: string; icon: string }[] = [
@@ -55,6 +56,34 @@ function BoardProgress({ done, total }: { done: number; total: number }) {
   );
 }
 
+/** The filter, and how many are on. What there is to filter by comes before it opens. */
+function FilterButton({ count }: { count: number }) {
+  const [open, setOpen] = useState(false);
+  const { choices, reload } = useFilterChoices(open);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useDismiss(open, () => setOpen(false), rootRef, buttonRef);
+
+  return (
+    <div ref={rootRef} className="relative flex-shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={count > 0 ? `Filter · ${count}` : 'Filter'}
+        data-testid="filter-button"
+        className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} ${BAR_BUTTON_COUNT}` : `${BAR_BUTTON_IDLE} ${BAR_BUTTON_ICON}`}`}
+      >
+        <span className={`${BAR_ICON} ${count > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">filter_list</span>
+        <span className="hidden sm:inline">Filter</span>{count > 0 && <span><span className="hidden sm:inline"> · </span>{count}</span>}
+      </button>
+      {open && <FilterPanel choices={choices} reload={reload} onClose={() => { setOpen(false); buttonRef.current?.focus(); }} />}
+    </div>
+  );
+}
+
 export function FilterBar() {
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
@@ -63,9 +92,6 @@ export function FilterBar() {
   const columnTotals = useAppStore((s) => s.columnTotals);
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === s.activeSpaceId)?.statuses) ?? NO_STATUSES;
   const listTotal = useListStore((s) => s.total);
-  // One at a time, by mouse or by keyboard: they take the same place on a phone.
-  const [open, setOpen] = useState<'filter' | 'saved' | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const tokens = useTokens(filters);
   const count = filterCount(filters);
@@ -97,24 +123,7 @@ export function FilterBar() {
 
       {/* The library has no issues to filter: it has its own chips. */}
       {view !== 'artifacts' && <>
-      <div className="relative flex-shrink-0">
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={() => setOpen((was) => (was === 'filter' ? null : 'filter'))}
-          aria-expanded={open === 'filter'}
-          aria-haspopup="dialog"
-          aria-label={count > 0 ? `Filter · ${count}` : 'Filter'}
-          data-testid="filter-button"
-          className={`${BAR_BUTTON} ${count > 0 ? `${BAR_BUTTON_ON} ${BAR_BUTTON_COUNT}` : `${BAR_BUTTON_IDLE} ${BAR_BUTTON_ICON}`}`}
-        >
-          <span className={`${BAR_ICON} ${count > 0 ? '' : 'text-text-secondary'}`} aria-hidden="true">filter_list</span>
-          <span className="hidden sm:inline">Filter</span>{count > 0 && <span><span className="hidden sm:inline"> · </span>{count}</span>}
-        </button>
-        {open === 'filter' && <FilterPanel onClose={() => setOpen(null)} anchorRef={buttonRef} />}
-      </div>
-
-      <SavedFilters open={open === 'saved'} onOpenChange={(now) => setOpen(now ? 'saved' : null)} />
+      <FilterButton count={count} />
 
       <div className="hidden sm:flex self-stretch flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tokens.map(({ field, name, value }) => (

@@ -544,6 +544,16 @@ function createApp(spaceId, store) {
     }
   }
 
+  /** GET /spaces/:id/issues/people — who has issues here, to filter by them: assignees, and the harnesses of the agents that work or worked on one. */
+  function handleGetIssuePeople(req, res) {
+    try {
+      sendJSON(res, 200, store.listIssuePeople(spaceId));
+    } catch (err) {
+      console.error('GET issue people error:', err);
+      sendError(res, 500, 'INTERNAL_ERROR', 'Failed to list who has issues');
+    }
+  }
+
   /**
    * PATCH /spaces/:id/tasks/bulk — change several issues: all of them or none.
    * Body: { ids, changes: { statusId?, assigned?, priority?, addLabels?, removeLabels? } }.
@@ -1616,7 +1626,7 @@ function createApp(spaceId, store) {
   // ensureDataFiles is a no-op — schema is applied when the Store is opened.
   function ensureDataFiles() {}
 
-  return { router, handleGetBoard, handleGetIssues, handleGetLabels, ensureDataFiles };
+  return { router, handleGetBoard, handleGetIssues, handleGetLabels, handleGetIssuePeople, ensureDataFiles };
 }
 
 module.exports = {

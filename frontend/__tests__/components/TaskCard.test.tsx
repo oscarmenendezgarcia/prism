@@ -1,7 +1,7 @@
 /**
  * Unit tests for the redesigned TaskCard component.
  * T-007: Verifies three-zone layout, conditional rendering,
- *        more_vert button, hover overlay presence, and absence of old elements.
+ *        its «…», and absence of old elements.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -393,101 +393,69 @@ describe('TaskCard — removed elements (timestamps, old footer)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Hover overlay
+// Its «…» (CardMenu)
 // ---------------------------------------------------------------------------
 
-describe('TaskCard — hover overlay', () => {
-  it('overlay div has opacity-0 class at rest', () => {
-    const { container } = render(
-      <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
-    );
-    const overlay = container.querySelector('[data-testid="hover-overlay"]');
-    expect(overlay).toBeInTheDocument();
-    expect(overlay).toHaveClass('opacity-0');
+describe('TaskCard — its «…»', () => {
+  const TASK = { ...BASE_TASK, key: 'TST-1', statusId: 'todo' };
+  const openMenu = (task: Task = TASK) => {
+    render(<TaskCard task={task} column={task.statusId!} {...DRAG_HANDLERS} onKeyboardReorder={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More for TST-1' }));
+    return screen.getByRole('menu', { name: 'More for TST-1' });
+  };
+
+  it('has every status, its order, its link, and deleting it last', () => {
+    const menu = openMenu();
+    expect([...menu.querySelectorAll('button')].map((item) => item.getAttribute('aria-label') ?? item.lastElementChild!.textContent)).toEqual([
+      'Move to Todo', 'Move to In Progress', 'Move to Done', 'Move up', 'Move down', 'Copy link', 'Delete issue',
+    ]);
   });
 
-  it('overlay div has group-hover:opacity-100 class', () => {
-    const { container } = render(
-      <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
-    );
-    const overlay = container.querySelector('[data-testid="hover-overlay"]');
-    expect(overlay?.className).toContain('group-hover:opacity-100');
-  });
-
-  it('article has the "group" class to enable CSS group-hover', () => {
-    const { container } = render(
-      <TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />
-    );
-    const article = container.querySelector('[data-testid="task-card"]');
-    expect(article?.className).toContain('group');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Move actions (inside hover overlay CardActionMenu)
-// ---------------------------------------------------------------------------
-
-describe('TaskCard — move actions (in overlay)', () => {
-  it('move-left absent on the first status', () => {
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.getAllByRole('button', { name: /^move to /i, hidden: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
-  });
-
-  it('move-right absent on the last status', () => {
-    render(<TaskCard task={BASE_TASK} column="done" {...DRAG_HANDLERS} />);
-    expect(screen.getAllByRole('button', { name: /^move to /i, hidden: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Move to In Progress']);
-  });
-
-  it('moves between the statuses next to it, whatever they are', () => {
+  it('moves it to any status at once, and the one it is in moves nothing', () => {
     const moveTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({
-      moveTask,
-      spaces: [{ ...SPACE, statuses: [...STATUSES.slice(0, 2), { id: 'rev', name: 'In review', category: 'in-progress' as const }, STATUSES[2]] }],
-    } as never);
-    render(<TaskCard task={BASE_TASK} column="rev" {...DRAG_HANDLERS} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move to In Progress', hidden: true }));
-    expect(moveTask).toHaveBeenCalledWith('task-1', 'in-progress');
-    fireEvent.click(screen.getByRole('button', { name: 'Move to Done', hidden: true }));
-    expect(moveTask).toHaveBeenCalledWith('task-1', 'done');
+    useAppStore.setState({ moveTask } as never);
+    openMenu();
+    expect(screen.getByRole('menuitemradio', { name: 'Move to Todo' })).toBeChecked();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Move to Todo' }));
+    expect(moveTask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('more'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Move to Done' }));
+    expect(moveTask.mock.calls).toEqual([['task-1', 'done']]);
   });
 
-  it('both arrows present on in-progress column', () => {
-    // The overlay is aria-hidden — query with hidden:true to include overlay buttons
-    render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(screen.getByRole('button', { name: /move to todo/i, hidden: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /move to done/i, hidden: true })).toBeInTheDocument();
+  it('the arrows with Alt move through the menu, not the card', () => {
+    const onKeyboardReorder = vi.fn();
+    render(<TaskCard task={TASK} column="todo" {...DRAG_HANDLERS} onKeyboardReorder={onKeyboardReorder} />);
+    fireEvent.click(screen.getByTestId('more'));
+    fireEvent.keyDown(screen.getByRole('menuitemradio', { name: 'Move to Todo' }), { key: 'ArrowDown', altKey: true });
+    expect(screen.getByRole('menuitemradio', { name: 'Move to In Progress' })).toHaveFocus();
+    expect(onKeyboardReorder).not.toHaveBeenCalled();
   });
 
-  it('calls moveTask when move-right clicked', () => {
-    const mockMoveTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ moveTask: mockMoveTask } as never);
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    fireEvent.click(screen.getByRole('button', { name: /move to in progress/i, hidden: true }));
-    expect(mockMoveTask).toHaveBeenCalledWith('task-1', 'in-progress');
+  it('asks before deleting, and nothing of it opens the card', () => {
+    const deleteTask = vi.fn();
+    const openDetailPanel = vi.fn();
+    useAppStore.setState({ deleteTask, openDetailPanel, deleteTaskDialog: null } as never);
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete issue' }));
+    expect(deleteTask).not.toHaveBeenCalled();
+    expect(useAppStore.getState().deleteTaskDialog).toEqual({ open: true, task: TASK });
+    expect(openDetailPanel).not.toHaveBeenCalled();
   });
 
-  it('asks before deleting when delete clicked', () => {
-    const mockDeleteTask = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ deleteTask: mockDeleteTask, deleteTaskDialog: null } as never);
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    fireEvent.click(screen.getByRole('button', { name: /delete issue/i, hidden: true }));
-    expect(mockDeleteTask).not.toHaveBeenCalled();
-    expect(useAppStore.getState().deleteTaskDialog).toEqual({ open: true, task: BASE_TASK });
+  it('copies the link of the issue', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?issue=TST-1`));
+    vi.unstubAllGlobals();
   });
 
-  it('move buttons are disabled when this task is mutating', () => {
-    // Per-task scoping: only the card whose id is in mutatingTaskIds is disabled.
-    resetStores({ isMutating: true, mutatingTaskIds: new Set([BASE_TASK.id]) });
-    render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(screen.getByRole('button', { name: /move to todo/i, hidden: true })).toBeDisabled();
-  });
-
-  it('move buttons stay enabled when a DIFFERENT task is mutating', () => {
-    // The old global-isMutating behavior would disable every card. Verify the
-    // fix: mutation on 'other-task' must not disable BASE_TASK's move button.
-    resetStores({ isMutating: true, mutatingTaskIds: new Set(['other-task']) });
-    render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} />);
-    expect(screen.getByRole('button', { name: /move to todo/i, hidden: true })).not.toBeDisabled();
+  it.each([['this issue', BASE_TASK.id, false], ['another one', 'other-task', true]])('while %s is being saved, it can move: %s', (_, saving, can) => {
+    resetStores({ isMutating: true, mutatingTaskIds: new Set([saving]) });
+    openMenu();
+    expect((screen.getByRole('menuitemradio', { name: 'Move to Done' }) as HTMLButtonElement).disabled).toBe(!can);
   });
 });
 
@@ -550,7 +518,7 @@ describe('TaskCard — card wrapper styles', () => {
   it('drag-handle has no coarse-pointer visibility class (ADR-1 touch-reorder)', () => {
     // The [@media(pointer:coarse)]:opacity-30 class implied touch drag support
     // that does not exist and was removed by ADR-1. On coarse pointers the
-    // handle stays fully hidden; users get the ↑ / ↓ buttons instead.
+    // handle stays fully hidden; users move the card from its «…» instead.
     const { container } = render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
     const handle = container.querySelector('[data-testid="drag-handle"]');
     expect(handle).toBeInTheDocument();
@@ -561,87 +529,12 @@ describe('TaskCard — card wrapper styles', () => {
     expect(handle?.tagName).not.toBe('BUTTON');
   });
 
-  it('renders ↑ / ↓ buttons when onKeyboardReorder is wired', () => {
-    render(
-      <TaskCard
-        task={BASE_TASK}
-        column="todo"
-        {...DRAG_HANDLERS}
-        onKeyboardReorder={vi.fn()}
-        isFirstInList={false}
-        isLastInList={false}
-      />
-    );
-    expect(screen.getByRole('button', { name: /^move up$/i, hidden: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^move down$/i, hidden: true })).toBeInTheDocument();
-  });
-
-  it('does not render ↑ / ↓ when onKeyboardReorder is undefined', () => {
-    render(<TaskCard task={BASE_TASK} column="todo" {...DRAG_HANDLERS} />);
-    expect(screen.queryByRole('button', { name: /^move up$/i, hidden: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^move down$/i, hidden: true })).not.toBeInTheDocument();
-  });
-
-  it('↑ button calls onKeyboardReorder with direction=up', () => {
+  it.each([['Move up', 'up'], ['Move down', 'down']])('%s orders it within its column', (name, direction) => {
     const onKeyboardReorder = vi.fn();
-    render(
-      <TaskCard
-        task={BASE_TASK}
-        column="in-progress"
-        {...DRAG_HANDLERS}
-        onKeyboardReorder={onKeyboardReorder}
-        isFirstInList={false}
-        isLastInList={false}
-      />
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^move up$/i, hidden: true }));
-    expect(onKeyboardReorder).toHaveBeenCalledWith('task-1', 'in-progress', 'up');
-  });
-
-  it('↓ button calls onKeyboardReorder with direction=down', () => {
-    const onKeyboardReorder = vi.fn();
-    render(
-      <TaskCard
-        task={BASE_TASK}
-        column="in-progress"
-        {...DRAG_HANDLERS}
-        onKeyboardReorder={onKeyboardReorder}
-        isFirstInList={false}
-        isLastInList={false}
-      />
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^move down$/i, hidden: true }));
-    expect(onKeyboardReorder).toHaveBeenCalledWith('task-1', 'in-progress', 'down');
-  });
-
-  it('↑ is disabled when isFirstInList=true', () => {
-    render(
-      <TaskCard
-        task={BASE_TASK}
-        column="todo"
-        {...DRAG_HANDLERS}
-        onKeyboardReorder={vi.fn()}
-        isFirstInList
-        isLastInList={false}
-      />
-    );
-    expect(screen.getByRole('button', { name: /^move up$/i, hidden: true })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^move down$/i, hidden: true })).not.toBeDisabled();
-  });
-
-  it('↓ is disabled when isLastInList=true', () => {
-    render(
-      <TaskCard
-        task={BASE_TASK}
-        column="todo"
-        {...DRAG_HANDLERS}
-        onKeyboardReorder={vi.fn()}
-        isFirstInList={false}
-        isLastInList
-      />
-    );
-    expect(screen.getByRole('button', { name: /^move down$/i, hidden: true })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^move up$/i, hidden: true })).not.toBeDisabled();
+    render(<TaskCard task={BASE_TASK} column="in-progress" {...DRAG_HANDLERS} onKeyboardReorder={onKeyboardReorder} />);
+    fireEvent.click(screen.getByTestId('more'));
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+    expect(onKeyboardReorder.mock.calls).toEqual([['task-1', 'in-progress', direction]]);
   });
 
   it('drag-over highlight is column-level — card does not get ring-2 (Trend A)', () => {

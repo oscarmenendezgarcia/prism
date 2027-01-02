@@ -22,6 +22,13 @@
   it in its place. (PB-137)
 
 ### Changed
+- **A card moves to any status at once.** Everything that can be done to it is in its «…»: where to move it, up or down,
+  copying its link and, last, deleting it. It was a row of arrows that moved it one column at a time, with Delete beside
+  them. Whoever can only read finds the link there too. (PB-140)
+- **A shorter filter.** What is used most is in sight and the rest is under *More filters*, which opens by itself while
+  one of those is on. It offers only the people and the agents that have issues in the space, and the saved filters are
+  inside it, in place of a button of their own. *On behalf of* is now *Works for*; *Idle for*, *No activity for*; and
+  *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (PB-140)
 - **The library puts each artifact under the issue that made it**: its title once, and its files together, also while you
   look for something. One that no issue made stays on its own. (PB-139)
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they

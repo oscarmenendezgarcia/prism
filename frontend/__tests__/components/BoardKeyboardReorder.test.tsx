@@ -318,38 +318,32 @@ describe('Board — keyboard reorder', () => {
 // TaskCard vertical buttons — column and boundary matrix (T-004 + T-005)
 // ---------------------------------------------------------------------------
 
-describe('Board — CardActionMenu vertical buttons wired end-to-end', () => {
-  it('first card in column has move-up disabled and move-down enabled', () => {
+describe('Board — Move up and Move down of a card wired end-to-end', () => {
+  const openMenuOf = (id: string) => {
+    fireEvent.click(document.querySelector(`[data-testid="task-card"][data-id="${id}"] [data-testid="more"]`)!);
+    return { up: screen.getByRole('menuitem', { name: 'Move up' }), down: screen.getByRole('menuitem', { name: 'Move down' }) };
+  };
+
+  it('the first card of a column only goes down', () => {
     render(<Board />);
-    const first = document.querySelector('[data-testid="task-card"][data-id="a"]')!;
-    const up = first.querySelector('[data-testid="move-up-button"]') as HTMLButtonElement;
-    const down = first.querySelector('[data-testid="move-down-button"]') as HTMLButtonElement;
-    expect(up).toBeTruthy();
-    expect(down).toBeTruthy();
-    expect(up.disabled).toBe(true);
-    expect(down.disabled).toBe(false);
+    const { up, down } = openMenuOf('a');
+    expect(up).toBeDisabled();
+    expect(down).toBeEnabled();
   });
 
-  it('last card in column has move-down disabled and move-up enabled', () => {
+  it('the last one only goes up', () => {
     render(<Board />);
-    const last = document.querySelector('[data-testid="task-card"][data-id="c"]')!;
-    const up = last.querySelector('[data-testid="move-up-button"]') as HTMLButtonElement;
-    const down = last.querySelector('[data-testid="move-down-button"]') as HTMLButtonElement;
-    expect(up.disabled).toBe(false);
-    expect(down.disabled).toBe(true);
+    const { up, down } = openMenuOf('c');
+    expect(up).toBeEnabled();
+    expect(down).toBeDisabled();
   });
 
-  it('clicking move-down does the same reorder as Alt+ArrowDown', () => {
+  it('Move down does the same reorder as Alt+ArrowDown', () => {
     const reorderTask = vi.fn();
     setBoard({ reorderTask });
     render(<Board />);
-    const first = document.querySelector('[data-testid="task-card"][data-id="a"]')!;
-    const down = first.querySelector('[data-testid="move-down-button"]') as HTMLButtonElement;
-    fireEvent.click(down);
+    fireEvent.click(openMenuOf('a').down);
     expect(reorderTask).toHaveBeenCalledOnce();
-    const [id, column, rank] = reorderTask.mock.calls[0];
-    expect(id).toBe('a');
-    expect(column).toBe('todo');
-    expect(rank).toBe(2500);
+    expect(reorderTask.mock.calls[0]).toEqual(['a', 'todo', 2500]);
   });
 });

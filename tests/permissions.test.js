@@ -107,7 +107,7 @@ describe('every route, with every role', () => {
     ['GET', '/api/v1/users', 'viewer'], ['PATCH', '/api/v1/users/u', 'admin'], ['POST', '/api/v1/users/u/reset-link', 'admin'],
     ['GET', '/api/v1/assignees/unlinked', 'admin'], ['POST', '/api/v1/users/u/claim-assignee', 'admin'],
     ['GET', '/api/v1/invites', 'admin'], ['POST', '/api/v1/invites', 'admin'], ['DELETE', '/api/v1/invites/i', 'admin'],
-    ['GET', `/api/v1/spaces/x/issues`, 'viewer'], ['GET', `/api/v1/spaces/x/issues/labels`, 'viewer'], ['PATCH', '/api/v1/spaces/x/tasks/bulk', 'member'],
+    ['GET', `/api/v1/spaces/x/issues`, 'viewer'], ['GET', `/api/v1/spaces/x/issues/labels`, 'viewer'], ['GET', `/api/v1/spaces/x/issues/people`, 'viewer'], ['PATCH', '/api/v1/spaces/x/tasks/bulk', 'member'],
     ['GET', `${S}/artifacts`, 'viewer'], ['POST', `${S}/artifacts`, 'member'], ['GET', `${S}/artifacts/a`, 'viewer'],
     ['GET', `${S}/artifacts/a/content`, 'viewer'], ['GET', `${S}/artifacts/a/text`, 'viewer'], ['DELETE', `${S}/artifacts/a`, 'member'],
     ['GET', `${S}/artifacts/a/picture`, 'viewer'], ['PUT', `${S}/artifacts/a/picture`, 'member'],
