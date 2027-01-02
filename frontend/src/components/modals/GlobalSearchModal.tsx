@@ -91,11 +91,12 @@ function ResultItem({ result, selected, onSelect, id }: ResultItemProps) {
           {task.key && <span className="font-mono text-xs text-text-secondary mr-2">{task.key}</span>}
           {task.title}
         </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className={SPACE_BADGE}>
+        {/* At most half of the row, so that the title can be read: a long space name is what gives way. */}
+        <div className="flex items-center gap-1.5 shrink-0 max-w-1/2">
+          <span className={`truncate ${SPACE_BADGE}`}>
             {spaceName}
           </span>
-          <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${colColor}`}>
+          <span className={`shrink-0 max-w-full truncate text-xs px-1.5 py-0.5 rounded-full font-medium ${colColor}`}>
             {colLabel}
           </span>
         </div>

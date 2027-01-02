@@ -22,6 +22,9 @@
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
   are linked, which each row says already. (PB-130)
 
+### Fixed
+- **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
+
 ## [2.0.0-beta.4] — 2026-12-31
 
 Headline: **follow a pull request from its issue.** Whether its checks pass, how much it changes and what its
