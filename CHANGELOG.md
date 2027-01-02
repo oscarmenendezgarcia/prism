@@ -1,58 +1,71 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0-beta.5] — 2027-01-02
+
+Headline: **connect an agent with one line.** Copy it in Prism, paste it into your agent, and it is connected: no key to
+copy and nothing to configure. And what waits for you reaches your iPhone with Prism closed.
+
+### Before you update
+- **Your data opens as it is**, if you come from any beta of 2.0.0, and there is nothing to set.
+- **The agents you have go on as they are**, with the key they have. You do not need to connect them again. (#356)
+- ***Settings* is now *Agents & API***, in the account menu, and the theme is in that menu too. (#356)
+- **Prism now calls Apple**, at `*.push.apple.com`, only for whoever turns notifications on in their iPhone. The key that
+  signs them is a new file in the data directory, `push-key`: whoever copies the whole directory copies it too. (#347)
+- **If you go back to beta.4**, your data opens there too, and the agents connected with a line go on working. Nobody gets
+  notifications meanwhile, and the notes on words or on a place of an image show as plain text. (#347, #353, #356)
+- If you come from 1.7, read the notes of [2.0.0-beta.2](#200-beta2--2026-12-26) first: 2.0 does not open that data.
 
 ### Added
 - **Connect an agent with one line.** In the account menu, *Agents & API* → *Connect an agent* gives you a line to paste
   into Claude Code, Codex, pi or Hermes, or into a terminal in its folder. Prism tells you when it is connected, and the
   issue it takes. You never see or copy a key; the line works once, for 30 minutes. There you can also rename or
-  disconnect each of your agents. Connecting one again from the same folder renews its key. (PB-141)
+  disconnect each of your agents. Connecting one again from the same folder renews its key. (#356)
 - **What waits for you reaches your iPhone with Prism closed.** Add Prism to the Home Screen, open it from there and
   press *Turn on* under the bell: from then on, the questions of your agents and the work to review arrive as
   notifications, and each opens its issue. It needs iOS 18.4 and [an `https`
   address](docs/installation.md#notifications-on-an-iphone). The question travels
-  encrypted through Apple, and can be read on a locked phone unless you hide it in its settings. (PB-125)
-- **Prism opens from the Home Screen as an app**, without the bars of the browser.
+  encrypted through Apple, and can be read on a locked phone unless you hide it in its settings. (#347)
+- **Prism opens from the Home Screen as an app**, without the bars of the browser. (#347)
 - **The volume of a video or an audio**, beside the button that mutes it, and the next one starts as loud as you left
-  the last. On a phone or a tablet, its own buttons set it. (PB-127)
+  the last. On a phone or a tablet, its own buttons set it. (#349)
 - **Find an artifact by a word.** A field over the library leaves the ones that have it in their name, in the issue
-  that made them or in who added them, and marks where it is. Accents and capitals do not matter. (PB-130)
+  that made them or in who added them, and marks where it is. Accents and capitals do not matter. (#350)
 - **⌘K finds artifacts too**, in every space and by the same words, next to the issues. When the library has nothing with
-  what you look for, a button looks for it in every space. (PB-133)
+  what you look for, a button looks for it in every space. (#351)
 - **Notes on the words of a document.** Select what has to change in a text, a Markdown file or an HTML page, press
   *Note* and write it: the words stay marked. On an image, press the place. Whoever made it receives the words, the
   heading they are under and, in a text, the line of the file, in your answer or as a comment of the issue. The next
   version lists the notes of the last one, says whether their words are still there and, when you press one, shows
-  it in its place. (PB-137)
+  it in its place. (#353)
 
 ### Changed
 - **The theme is in the account menu**, one tap away, and *Settings* is now *Agents & API*: your agents first, and the
   tokens for scripts folded below. A token made there stops after 30 days, 90 or a year, no longer never, and one for an
-  agent works in every space: the line is how you choose them. Those you have go on as they were. (PB-140)
+  agent works in every space: the line is how you choose them. Those you have go on as they were. (#356)
 - **A card moves to any status at once.** Everything that can be done to it is in its «…»: where to move it, up or down,
   copying its link and, last, deleting it. It was a row of arrows that moved it one column at a time, with Delete beside
-  them. Whoever can only read finds the link there too. (PB-140)
+  them. Whoever can only read finds the link there too. (#354)
 - **A shorter filter.** What is used most is in sight and the rest is under *More filters*, which opens by itself while
   one of those is on. It offers only the people and the agents that have issues in the space, and the saved filters are
   inside it, in place of a button of their own. *On behalf of* is now *Works for*; *Idle for*, *No activity for*; and
-  *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (PB-140)
+  *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (#354)
 - **A shorter issue.** Nothing empty takes room: a sub-task, a result, the epic, what it depends on and its source
   document are in *Add*, at the top, until it has them. Its «…» copies its link or its key, keeps agents away from it
   and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
-  details* is gone. (PB-140)
+  details* is gone. (#357)
 - **The estimate is gone from the screen**: from the issue, the list and the history. What was saved stays, and the API
   and the MCP still take it, so an agent that sends it does not fail. A link that sorted by it opens in the usual order.
-  (PB-140)
+  (#357)
 - **The library puts each artifact under the issue that made it**: its title once, and its files together, also while you
-  look for something. One that no issue made stays on its own. (PB-139)
+  look for something. One that no issue made stays on its own. (#352)
 - **The library is filtered by kind**: documents, videos, images and audio, only those there are. It was by how they
-  are linked, which each row says already. (PB-130)
+  are linked, which each row says already. (#350)
 
 ### Fixed
 - **`prism init` does not write outside a project through its links.** If `.pi`, `.codex` or `.mcp.json` of a repository was
-  a symbolic link to somewhere else, `prism init` followed it. Now it says so and changes nothing. (PB-141)
-- **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
-- **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (PB-140)
+  a symbolic link to somewhere else, `prism init` followed it. Now it says so and changes nothing. (#356)
+- **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (#355)
+- **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (#357)
 
 ## [2.0.0-beta.4] — 2026-12-31
 

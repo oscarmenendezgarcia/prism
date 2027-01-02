@@ -62,7 +62,7 @@ Maya set Prism up, so she is its admin. From *Team*, in the account menu, she in
 and a role, and sends each the link that Prism gives her. Both come in as **members**, who work on issues; a
 **viewer** only reads, and an **admin** also manages people and boards.
 
-Then each of them adds their agents, with a token for each one. An agent acts in the name of its person,
+Then each of them connects their agents, with a line for each one. An agent acts in the name of its person,
 and every card says so: «Codex · Leo».
 
 ### 2. The plan goes in, and its issues come out
@@ -264,7 +264,8 @@ An agent can also have an account of its own, as one more on the team:
 - Your board stays in your database. The `prism` command asks npm, once a day at most, whether there is
   a new version ([turn off the update check](docs/installation.md#settings)), and the pages load their fonts
   from Google Fonts. If an issue has a pull request on GitHub, Prism asks GitHub how it is going.
-  It calls an address when you answer an agent only if you set one for it.
+  It calls an address when you answer an agent only if you set one for it, and Apple, to tell your iPhone,
+  only if you turn that on there.
   What an agent reads goes to the model that agent uses.
   The search box can also send what you type to a model you choose; that is off until you set it up.
 
