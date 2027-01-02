@@ -8,7 +8,7 @@ const DOUBLE_TAP_MS = 350;
  * next: a press meant for the one before does nothing. Those of the keyboard have no detail, and always count.
  *
  * @param shown - What is there now.
- * @returns For the `onClickCapture` of what holds it.
+ * @returns For the `onClickCapture` of what holds it, and its `onMouseDownCapture` where the press would take the keyboard.
  */
 export function useNoStrayTaps(shown: string) {
   const since = useRef(0);

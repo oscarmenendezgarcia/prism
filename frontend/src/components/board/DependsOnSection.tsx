@@ -2,7 +2,7 @@
  * DependsOnSection — "Depends on" field in TaskDetailPanel.
  *
  * Shows the list of dependency tasks with their column status. An issue with none has it once it is asked
- * for in its «Add», with the search open.
+ * for under its fields, with the search open.
  * [+] button opens an inline FTS search to add deps.
  * [×] button removes a dep.
  * Calls PUT /tasks/:id with merged/filtered dependsOn.
@@ -133,7 +133,8 @@ export function DependsOnSection({
   // FTS search with debounce
   useEffect(() => {
     if (!searchOpen) return;
-    if (!query.trim()) { setResults([]); setAnswered(''); return; }
+    // What was on its way was cancelled, and says nothing when it ends.
+    if (!query.trim()) { setResults([]); setAnswered(''); setSearching(false); return; }
 
     abortRef.current?.abort();
     abortRef.current = new AbortController();

@@ -7,7 +7,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 
 | | |
 |---|---|
-| **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date and a description in Markdown. Comments, and a history of every change. A sub-task, a result, an epic, a dependency or a source document takes no room until there is one: they begin in *Add*. |
+| **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date and a description in Markdown. Comments, and a history of every change. A sub-task, a result, a dependency or a source document is only its name until there is one, offered where it will appear: under the description, or under the fields. |
 | **Statuses** | They are the columns of the board, and each space has its own. |
 | **Epics, sub-tasks and dependencies** | An issue that depends on others cannot be taken by an agent until they are all done. |
 | **Spaces** | A board for each project or team, with its own keys. The name of the one on screen is its menu: the others, a new one and its settings. |

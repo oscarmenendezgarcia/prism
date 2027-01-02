@@ -166,7 +166,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   const FILES = [
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
-    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx', 'components/board/IssueMenus.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx', 'components/board/AddToIssue.tsx',
     'components/layout/SpaceBar.tsx', 'components/layout/FilterBar.tsx', 'components/layout/FilterPanel.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
@@ -188,6 +188,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   /** Cada control del fichero: su línea, su etiqueta, sus clases y las de la <label> que lo envuelve. */
   function controls(file: string) {
     const src = read(file);
+    const constants = `${src}\n${read('components/shared/smallAction.ts')}`;
     const out: Array<{ at: string; tag: string; attrs: string; classes: string; label: string }> = [];
     for (const m of src.matchAll(/<(button|select|input|textarea|a|Button|Select|MenuButton)\b(?=[\s>])/g)) {
       const line = src.slice(src.lastIndexOf('\n', m.index!) + 1, m.index!);
@@ -196,7 +197,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
       const next = /\n\s*<[A-Za-z/{]/.exec(rest);
       const attrs = src.slice(m.index!, m.index! + 1 + (next ? next.index : rest.length));
       const literal = /className=\{?[`"']([^`"']*)/.exec(attrs)?.[1] ?? '';
-      const named = [...attrs.matchAll(/className=\{([A-Z_]+)\}|\$\{([A-Z_]+)\}/g)].map((n) => constant(src, n[1] ?? n[2])).join(' ');
+      const named = [...attrs.matchAll(/className=\{([A-Z_]+)\}|\$\{([A-Z_]+)\}/g)].map((n) => constant(constants, n[1] ?? n[2])).join(' ');
       // La <label> abierta que lo envuelve, si la hay.
       const before = src.slice(0, m.index);
       const open = before.lastIndexOf('<label');

@@ -24,7 +24,8 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
-import { AddMenu, IssueMenu, type IssuePart } from '@/components/board/IssueMenus';
+import { AddButton, AddContent, type Addable, type IssuePart } from '@/components/board/AddToIssue';
+import { IssueMenu } from '@/components/board/IssueMenu';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isUnderDialog } from '@/utils/dialogs';
@@ -137,8 +138,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
   /** With room for a column beside the main one, the fields go there; on a phone, all is one column. */
   const wide = useMediaQuery(WIDE_LAYOUT);
-  /** What was asked for in «Add»: in sight though there is nothing in it yet. */
+  /** What was asked for: in sight though there is nothing in it yet. */
   const [asked, setAsked]                       = useState<IssuePart[]>([]);
+  /** What was just left: what comes in its place takes the keyboard. */
+  const [returned, setReturned]                 = useState<IssuePart | 'parent' | null>(null);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
 
@@ -154,12 +157,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const titleInputRef    = useRef<HTMLTextAreaElement | null>(null);
   const descTextareaRef  = useRef<HTMLTextAreaElement | null>(null);
   const descViewRef      = useRef<HTMLDivElement | null>(null);
-  const addButtonRef     = useRef<HTMLButtonElement | null>(null);
   const resultInputRef   = useRef<HTMLInputElement | null>(null);
   /** A click on the rendered description waiting to become an edit. */
   const descClickTimer   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Element that triggered the panel open — focus returns here on close. */
   const triggerRef       = useRef<Element | null>(null);
+
+  // Once: what comes back later for another reason does not take the keyboard.
+  useEffect(() => { if (returned) setReturned(null); }, [returned]);
 
   // ── Sync local state when detailTask changes ─────────────────────────────
 
@@ -490,15 +495,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
     // What answers late is of the issue it was asked in.
     if (useAppStore.getState().detailTask?.id === issue.id) setAsked((parts) => (parts.includes(part) ? parts : [...parts, part]));
   };
-  /** It was left with nothing in it: it goes, and the keyboard to the «Add» it came from. */
+  const add = (what: Addable) => (what === 'result' ? resultInputRef.current?.click() : ask(what));
+  /** It was left with nothing in it: it goes, and what offers it is back. */
   const putAway = (part: IssuePart) => {
     setAsked((parts) => parts.filter((p) => p !== part));
-    requestAnimationFrame(() => { if (document.activeElement === document.body) addButtonRef.current?.focus(); });
-  };
-  const setParent = (parentId: string | null) => {
-    saveIssue({ parentId });
-    // Its field stays to choose another: what is being used does not go.
-    if (!parentId) ask('epic');
+    setReturned(part);
   };
 
   const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
@@ -647,58 +648,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               )}
 
-              {/* Epic, or the issue this is a sub-task of */}
-              {!isEpic && parentIssue !== undefined && (parentIssue ? (
-                <div className={`${FIELD} ${wide ? '' : 'col-span-2'}`}>
-                  <span className={SIDE_LABEL}>Sub-task of</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
-                      data-testid="parent-link"
-                      className="flex flex-1 min-w-0 max-sm:touch-hit text-left text-sm text-text-primary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
-                    >
-                      {/* Truncated inside, so that the button's zone for the thumb is not cut. */}
-                      <span className="min-w-0 truncate">
-                        <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
-                        {parentIssue.title}
-                      </span>
-                    </button>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        aria-label="Make it an issue of its own"
-                        title="Make it an issue of its own"
-                        onClick={() => setParent(null)}
-                        className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
-                      >
-                        <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (issue.parentId || asked.includes('epic')) && (
-                <div
-                  className={FIELD}
-                  data-escape-local={!issue.parentId || undefined}
-                  onKeyDown={(e) => { if (e.key === 'Escape' && !issue.parentId) putAway('epic'); }}
-                >
-                  <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
-                  <Select
-                    inset={0}
-                    wrapperClassName="self-start"
-                    id="detail-epic"
-                    autoFocus={asked.includes('epic')}
-                    value={issue.parentId ?? ''}
-                    onChange={(e) => setParent(e.target.value || null)}
-                    className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
-                  >
-                    <option value="">None</option>
-                    {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
-                  </Select>
-                </div>
-              ))}
-
               {/* Labels */}
               <div className={FIELD}>
                 <label htmlFor="detail-labels" className={SIDE_LABEL}>Labels</label>
@@ -735,6 +684,59 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               </div>
 
+              {/* Epic, or the issue this is a sub-task of */}
+              {!isEpic && parentIssue !== undefined && (parentIssue ? (
+                <div className={FIELD}>
+                  <span id="detail-parent-label" className={SIDE_LABEL}>Sub-task of</span>
+                  <div className={FIELD_VALUE}>
+                    <button
+                      type="button"
+                      id="detail-parent"
+                      aria-labelledby="detail-parent-label detail-parent"
+                      title={parentIssue.title}
+                      onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
+                      data-testid="parent-link"
+                      className="flex flex-1 min-w-0 max-sm:touch-hit text-left text-field font-semibold text-text-primary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                    >
+                      {/* Truncated inside, so that the button's zone for the thumb is not cut. */}
+                      <span className="min-w-0 truncate">
+                        <span className="font-mono font-normal text-xs text-text-secondary mr-1">{parentIssue.key}</span>
+                        {parentIssue.title}
+                      </span>
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-label="Make it an issue of its own"
+                        title="Make it an issue of its own"
+                        onClick={() => { saveIssue({ parentId: null }); setReturned('parent'); }}
+                        className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-secondary hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                      >
+                        <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className={FIELD}>
+                  <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
+                  <div className={FIELD_VALUE}>
+                    <Select
+                      inset={0}
+                      id="detail-epic"
+                      autoFocus={returned === 'parent'}
+                      value={issue.parentId ?? ''}
+                      onChange={(e) => saveIssue({ parentId: e.target.value || null })}
+                      className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
+                    >
+                      <option value="">None</option>
+                      {epics.length === 0 && <option disabled>This space has no epics yet</option>}
+                      {epics.map((epic) => <option key={epic.id} value={epic.id}>{epic.title}</option>)}
+                    </Select>
+                  </div>
+                </div>
+              ))}
+
               {/* Whether agents may take it: in sight when they may not, which is said in its «…». */}
               {(issue.agentsAllowed === false || asked.includes('agents')) && (
                 <div className={FIELD}>
@@ -754,6 +756,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     Allow agents
                   </label>
                 </div>
+              )}
+
+              {/* What is done waits for nobody. */}
+              {canEdit && !issue.dependsOn?.length && issue.category !== 'done' && !asked.includes('dependencies') && (
+                <AddButton label="Depends on" returned={returned === 'dependencies'} onAdd={() => ask('dependencies')} className="justify-self-start max-sm:mt-1 -ml-2.5" />
               )}
               </fieldset>
 
@@ -874,16 +881,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 Created {formatRelativeTime(detailTask.createdAt)}
               </time>
             )}
-            {canEdit && (
-              <AddMenu
-                ref={addButtonRef}
-                task={issue}
-                asked={asked}
-                disabled={!detailLoaded}
-                onAdd={ask}
-                onAddResult={() => resultInputRef.current?.click()}
-              />
-            )}
             {issue.key && <IssueMenu task={issue} canEdit={isEditable} />}
             {closeButton}
           </div>
@@ -980,7 +977,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     readOnly={!descriptionEditable}
                     aria-busy={!descriptionReady}
                     rows={1}
-                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-sm text-text-primary leading-[1.55] placeholder:text-text-tertiary/40 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
+                    className={`w-full px-0 py-0 bg-transparent border-b border-transparent hover:border-border/25 focus:border-primary/35 font-sans text-sm text-text-primary leading-[1.55] placeholder:text-text-tertiary focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed resize-none [overflow-y:hidden] min-h-[1.5rem] transition-[border-color] duration-fast ease-default ${descriptionReady ? '' : 'opacity-60 cursor-progress'}`}
                     placeholder={descriptionReady ? 'Add a description…' : 'Loading…'}
                   />
                   </label>
@@ -998,6 +995,15 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   >
                     <MarkdownViewer content={localDescription} allowImages={false} />
                   </div>
+                )}
+                {canEdit && (
+                  <AddContent
+                    task={issue}
+                    asked={asked}
+                    returned={returned}
+                    disabled={!detailLoaded}
+                    onAdd={add}
+                  />
                 )}
               </div>
 

@@ -2,13 +2,14 @@
  * In the detail of an issue: what it produced, and the document it came from, with how the other
  * issues of that document are going. Each opens the page of its artifact. Either can be uploaded
  * from here; the source can also be one the space has. Both follow what others do while the issue is
- * open. With nothing to show they take no room: they begin in the «Add» of the issue.
+ * open. With nothing to show they take no room: they begin under the description.
  */
 
 import { useRef, useState, type RefObject } from 'react';
 import * as api from '@/api/client';
 import { MoreMenu } from '@/components/shared/MoreMenu';
 import { Select } from '@/components/shared/Select';
+import { SMALL_ACTION } from '@/components/shared/smallAction';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
@@ -18,8 +19,6 @@ import { useAppStore } from '@/stores/useAppStore';
 import { artifactDisplayName, artifactKind, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactListItem, ArtifactRef, Task, VideoPicture } from '@/types';
 
-// At least 28px tall, and a thumb's zone on the phone.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 max-sm:touch-hit px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
@@ -266,12 +265,12 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
           )}
         </div>
       ) : (
-        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape' && !busy) onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
           <div>
             <p className="text-sm font-medium text-text-primary">No source document</p>
             <p className="text-xs text-text-secondary max-w-[60ch]">The plan or design this issue comes from. Link one and it shows here, with the other issues that came out of it.</p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-x-2 gap-y-4 flex-wrap">
             <SpaceArtifactSelect
               spaceId={spaceId}
               label="Link an artifact of this space"
@@ -288,6 +287,8 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
               waits={busy === 'link'}
               onFile={(file) => { void upload(file); }}
             />
+            {/* What is on its way is linked all the same: there is nothing to cancel then. */}
+            {!busy && <button type="button" onClick={onLeave} className={SMALL_ACTION}>Cancel</button>}
           </div>
         </div>
       )}
@@ -296,7 +297,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
 }
 
 interface IssueResultsProps extends IssueArtifactProps {
-  /** Where its file is chosen: the «Add» of the issue opens it. */
+  /** Where its file is chosen: the «Result» under the description opens it. */
   fileInput?: RefObject<HTMLInputElement | null>;
 }
 

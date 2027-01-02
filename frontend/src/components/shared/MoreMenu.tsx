@@ -3,7 +3,7 @@
  * deletes goes last, under a line.
  */
 
-import { useCallback, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 
 interface MoreMenuProps {
@@ -14,8 +14,6 @@ interface MoreMenuProps {
 }
 
 interface MenuButtonProps extends MoreMenuProps {
-  ref?: Ref<HTMLButtonElement>;
-  disabled?: boolean;
   /** Left out, its menu lines up with its right edge. */
   alignEnd?: boolean;
   className: string;
@@ -23,19 +21,17 @@ interface MenuButtonProps extends MoreMenuProps {
   children: ReactNode;
 }
 
-export function MenuButton({ ref, label, items, onSelect, disabled, alignEnd = true, className, testId, children }: MenuButtonProps) {
+export function MenuButton({ label, items, onSelect, alignEnd = true, className, testId, children }: MenuButtonProps) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const close = useCallback(() => setAnchor(null), []);
 
   return (
     <>
       <button
-        ref={ref}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
-        disabled={disabled}
         data-testid={testId}
         onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
         className={className}

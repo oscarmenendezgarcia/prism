@@ -29,8 +29,9 @@
   one of those is on. It offers only the people and the agents that have issues in the space, and the saved filters are
   inside it, in place of a button of their own. *On behalf of* is now *Works for*; *Idle for*, *No activity for*; and
   *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (PB-140)
-- **A shorter issue.** Nothing empty takes room: a sub-task, a result, the epic, what it depends on and its source
-  document are in *Add*, at the top, until it has them. Its «…» copies its link or its key, keeps agents away from it
+- **A shorter issue.** Nothing empty takes more room than its name, offered where it will appear: a sub-task, a result
+  and the source document, under the description; what it depends on, under the fields. Its epic is always in sight, the
+  last of the fields, as is the issue it is a sub-task of. Its «…» copies its link or its key, keeps agents away from it
   and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
   details* is gone. (PB-140)
 - **The name of the space is its menu.** It has every space and, for an admin, a new one and the settings of this one, where
@@ -52,6 +53,9 @@
 ### Fixed
 - **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
 - **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (PB-140)
+- **The search of dependencies stops turning** when you clear it while it looks. (PB-140)
+- **A source document you do not choose can be left on a phone**, with *Cancel*, and *Add a description…* is easier to
+  read. (PB-140)
 
 ## [2.0.0-beta.4] — 2026-12-31
 

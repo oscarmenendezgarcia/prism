@@ -50,7 +50,7 @@ beforeEach(() => {
   } as never);
 });
 
-/** With one being added, as «Add» in the issue leaves it. */
+/** With one being added, as «Sub-task» in the issue leaves it. */
 function Adding({ task: parent }: { task: Task }) {
   const [adding, setAdding] = useState(true);
   return <ChildIssues task={parent} spaceId="s1" adding={adding} onLeave={() => setAdding(false)} />;
