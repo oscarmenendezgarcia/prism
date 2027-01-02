@@ -46,7 +46,7 @@ export function UploadButton({ label, variant, inputLabel, inputTestId, progress
           className={`max-sm:touch-hit aria-disabled:cursor-wait ${waits ? 'opacity-50' : ''} ${className}`}
         >
           <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : 'upload'}</span>
-          {uploading ? <><span className={short ? 'max-sm:sr-only' : ''}>Uploading… </span><SteadyDigits>{`${progress}%`}</SteadyDigits></> : label}
+          {uploading ? <span><span className={short ? 'max-sm:sr-only' : ''}>Uploading… </span><SteadyDigits>{`${progress}%`}</SteadyDigits></span> : label}
         </Button>
       )}
       <input
