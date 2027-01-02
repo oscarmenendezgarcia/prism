@@ -46,7 +46,7 @@
 | POST | `/command-bar/interpret/:id/verdict` | `{ verdict }`: `rejected`; for a search, also `accepted` or `edited`. 409 `NO_SUGGESTION` unless `result` was `ok`, `PROPOSAL_USED` if it has a verdict, `PROPOSAL_NOT_RUN` for accepting a change, which is done with the header below. Its author or an admin |
 | — | `X-Prism-Proposal: <id>` | Header that accepts a suggestion of the ⌘K bar, on the route that carries it out. Runs once, only if the request is what was suggested to that person (a new issue may be corrected first), and is recorded as `actorKind: command_bar`. 404 `PROPOSAL_NOT_FOUND`; 409 `PROPOSAL_MISMATCH`, `PROPOSAL_USED`, or `PROPOSAL_STALE` if the issue has changed since |
 | PUT | `/spaces/:spaceId/statuses` | Replace the statuses `{ statuses: [{ id?, name, category }], moves?: { removedId: targetId } }`. No id means new. 409 `STATUS_IN_USE` if a removed status has issues and no destination |
-| PUT | `/spaces/:spaceId/tasks/:id` | Update fields. `parentId`, `dueDate` and `estimate` take null to clear; `labels` takes [] |
+| PUT | `/spaces/:spaceId/tasks/:id` | Update fields. `parentId`, `dueDate` and `estimate` take null to clear; `labels` takes []. `estimate` is kept for what already sends it, here and in the MCP: Prism shows it nowhere |
 | PATCH | `/spaces/:spaceId/tasks/rank` | Re-rank at once: `{ updates: [{ id, rank }] }`, or `{ rebalance: { id, overId, insertBefore } }` to place a card next to another and spread out its whole column |
 | PUT | `/spaces/:spaceId/tasks/:id/move` | Move to a status of the space `{ to: "<status id>" }`. Defaults: `todo`, `in-progress`, `in-review`, `done` |
 | DELETE | `/spaces/:spaceId/tasks/:id` | Delete task |

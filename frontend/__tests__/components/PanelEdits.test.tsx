@@ -449,13 +449,13 @@ describe('an issue opened knowing little more than its name', () => {
   const STUB = { id: 'p1', key: 'WEB-2', title: 'Parent', type: 'chore', createdAt: '', updatedAt: '' } as Task;
   const WHOLE = {
     ...STUB, type: 'feature', statusId: 'todo', category: 'todo', priority: 'high', assigned: 'Bea', labels: ['ui', 'urgent'],
-    dependsOn: ['d1'], dueDate: '2030-01-02', estimate: 5, description: 'All of it',
+    dependsOn: ['d1'], dueDate: '2030-01-02', description: 'All of it',
   } as Task;
   const STATUSES = [{ id: 'todo', name: 'Todo', category: 'todo' as const }, { id: 'done', name: 'Done', category: 'done' as const }];
   const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
   const lockable = () => [
     field(/^status$/i), field(/^priority$/i), field(/^type$/i), field(/^assignee$/i), field(/^epic$/i),
-    screen.getByLabelText('Add a label'), field(/^due date/i), field(/^estimate$/i),
+    screen.getByLabelText('Add a label'), field(/^due date/i),
   ];
 
   function open(answer: () => Promise<{ data: Task; etag: string } | null>) {
@@ -486,7 +486,6 @@ describe('an issue opened knowing little more than its name', () => {
     for (const el of lockable()) expect(el).toBeEnabled();
     expect(field(/^priority$/i).value).toBe('high');
     expect(field(/^type$/i).value).toBe('feature');
-    expect(field(/^estimate$/i).value).toBe('5');
     expect(field(/^due date/i).value).toBe('2030-01-02');
     expect(screen.getByText('ui')).toBeInTheDocument();
     expect(screen.getByTestId('dep-item')).toBeInTheDocument();
@@ -506,8 +505,6 @@ describe('an issue opened knowing little more than its name', () => {
     fireEvent.change(field(/^status$/i), { target: { value: 'done' } });
     fireEvent.change(field(/^epic$/i), { target: { value: 'e' } });
     fireEvent.change(field(/^assignee$/i), { target: { value: 'Bea' } });
-    fireEvent.change(field(/^estimate$/i), { target: { value: '9' } });
-    fireEvent.blur(field(/^estimate$/i));
     fireEvent.change(field(/^due date/i), { target: { value: '2031-01-01' } });
     fireEvent.blur(field(/^due date/i));
     fireEvent.change(screen.getByLabelText('Add a label'), { target: { value: 'x' } });

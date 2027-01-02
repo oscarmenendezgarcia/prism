@@ -21,11 +21,13 @@ const FIELD_NAMES: Record<string, string> = {
   type: 'type',
   title: 'title',
   labels: 'labels',
-  estimate: 'estimate',
   dueDate: 'due date',
   parentId: 'parent',
   dependsOn: 'dependencies',
 };
+
+/** The server keeps it for whoever writes it through the API, and nothing on screen shows it. */
+const isShown = ({ field }: HistoryEntry) => field !== 'estimate';
 
 function readable(field: string, value: string | null): string | null {
   if (value === null) return null;
@@ -111,7 +113,7 @@ export function IssueHistory({ spaceId, taskId, version }: IssueHistoryProps) {
   useEffect(() => {
     let current = true;
     getTaskHistory(spaceId, taskId)
-      .then((data) => { if (current) { setHistory(data.history); setFailed(false); } })
+      .then((data) => { if (current) { setHistory(data.history.filter(isShown)); setFailed(false); } })
       .catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [spaceId, taskId, version]);

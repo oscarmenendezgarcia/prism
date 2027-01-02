@@ -43,10 +43,10 @@ beforeEach(() => {
 
 describe('IssueList', () => {
   it('shows what a row has', async () => {
-    answer([issue(1, { assigned: 'Ana López', epic: { id: 'e', title: 'Checkout' }, estimate: 5, dueDate: '2020-02-03', category: 'todo' })]);
+    answer([issue(1, { assigned: 'Ana López', epic: { id: 'e', title: 'Checkout' }, dueDate: '2020-02-03', category: 'todo' })]);
     render(<IssueList />);
     const row = await screen.findByTestId('issue-row');
-    for (const text of ['WEB-1', 'Issue 1', 'To do', 'High', 'Ana López', 'Bug', 'Checkout', '5']) {
+    for (const text of ['WEB-1', 'Issue 1', 'To do', 'High', 'Ana López', 'Bug', 'Checkout']) {
       expect(row.textContent).toContain(text);
     }
   });

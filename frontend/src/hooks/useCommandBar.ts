@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useListStore } from '@/stores/useListStore';
 import { describeChange, explainAcceptError, explainAskError } from '@/utils/commandBar';
 import { filterTokens } from '@/utils/filterTokens';
-import { DEFAULT_SORT, cleanFilters } from '@/utils/issueFilters';
+import { cleanFilters, sortBy } from '@/utils/issueFilters';
 import type { BarAnswer, BarIssue, ChangeAction, FindAction, Task } from '@/types';
 
 /** A change the model suggests, which nobody has accepted yet. */
@@ -40,7 +40,7 @@ function showFound({ args: { spaceId, sort, dir, ...filters } }: FindAction) {
   app.closeDetailPanel();
   app.setActiveSpace(spaceId);
   app.setFilters(filters);
-  app.setListSort(sort ? { field: sort, dir: dir ?? DEFAULT_SORT.dir } : DEFAULT_SORT);
+  app.setListSort(sortBy(sort, dir));
   app.setView('list');
   const space = app.spaces.find((s) => s.id === spaceId);
   const tokens = filterTokens(cleanFilters(filters), { statuses: space?.statuses ?? [], epics: [], people: useAuthStore.getState().people });

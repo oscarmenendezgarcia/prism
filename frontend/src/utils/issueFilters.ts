@@ -15,9 +15,13 @@ const DUE = ['overdue', 'week', 'none'] as const;
 const IDLE_DAYS_MAX = 365;
 /** What the server takes as text. */
 const TEXT_MAX = 200;
-const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'assignee', 'type', 'agent', 'signal', 'epic', 'estimate', 'due', 'updated', 'created'];
+const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'assignee', 'type', 'agent', 'signal', 'epic', 'due', 'updated', 'created'];
 
 export const DEFAULT_SORT: ListSort = { field: 'key', dir: 'desc' };
+
+/** An order someone asked for, or the usual one when the list has no such column. */
+export const sortBy = (field: string | null | undefined, dir: string | null | undefined): ListSort =>
+  SORT_FIELDS.includes(field as ListSortField) ? { field: field as ListSortField, dir: dir === 'asc' ? 'asc' : 'desc' } : DEFAULT_SORT;
 
 /** The same filters without what does not filter, always in the same order. */
 export function cleanFilters(filters: IssueFilters): IssueFilters {
@@ -74,13 +78,11 @@ export function readLocation(search: string): { space?: string; view: ViewName; 
   if (Number.isInteger(idleDays) && idleDays >= 1 && idleDays <= IDLE_DAYS_MAX) filters.idleDays = idleDays;
   const q = params.get('q');
   if (q) filters.q = q.slice(0, TEXT_MAX);
-  const field = params.get('sort') as ListSortField | null;
-  const dir = params.get('dir');
   return {
     space: params.get('space') ?? undefined,
     view: params.get('view') === 'list' || params.get('view') === 'artifacts' ? params.get('view') as ViewName : 'board',
     filters: cleanFilters(filters),
-    sort: field && SORT_FIELDS.includes(field) ? { field, dir: dir === 'asc' ? 'asc' : 'desc' } : DEFAULT_SORT,
+    sort: sortBy(params.get('sort'), params.get('dir')),
   };
 }
 

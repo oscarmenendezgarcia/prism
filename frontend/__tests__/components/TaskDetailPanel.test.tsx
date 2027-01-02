@@ -425,10 +425,9 @@ describe('TaskDetailPanel — issue fields', () => {
     expect(updateTask).toHaveBeenCalledWith('s1', { parentId: null });
   });
 
-  it('has neither epic, estimate nor agent on an epic, and does have its issues', () => {
+  it('has neither epic nor agent on an epic, and does have its issues', () => {
     open(EPIC, { todo: [EPIC] });
     expect(screen.queryByLabelText(/^epic$/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/estimate/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('child-issues')).toHaveTextContent('Issues in this epic');
   });
 
@@ -525,41 +524,6 @@ describe('TaskDetailPanel — issue fields', () => {
     const late = { ...TASK, dueDate: '2020-01-02', category: 'done' as const };
     open(late, { done: [late] });
     expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
-  });
-
-  it('saves the estimate as a number on blur', () => {
-    const { updateTask } = open();
-    const input = screen.getByLabelText(/estimate/i);
-    fireEvent.change(input, { target: { value: '5' } });
-    fireEvent.blur(input);
-    expect(updateTask).toHaveBeenCalledWith(TASK.id, { estimate: 5 });
-  });
-
-  it('saves a cleared estimate as null', () => {
-    const sized = { ...TASK, estimate: 3 };
-    const { updateTask } = open(sized, { todo: [sized] });
-    const input = screen.getByLabelText(/estimate/i);
-    expect(input).toHaveValue(3);
-    fireEvent.change(input, { target: { value: '' } });
-    fireEvent.blur(input);
-    expect(updateTask).toHaveBeenCalledWith(TASK.id, { estimate: null });
-  });
-
-  it('does not save an estimate that did not change', () => {
-    const sized = { ...TASK, estimate: 3 };
-    const { updateTask } = open(sized, { todo: [sized] });
-    fireEvent.blur(screen.getByLabelText(/estimate/i));
-    expect(updateTask).not.toHaveBeenCalled();
-  });
-
-  it('reverts a negative estimate', () => {
-    const sized = { ...TASK, estimate: 3 };
-    const { updateTask } = open(sized, { todo: [sized] });
-    const input = screen.getByLabelText(/estimate/i);
-    fireEvent.change(input, { target: { value: '-1' } });
-    fireEvent.blur(input);
-    expect(updateTask).not.toHaveBeenCalled();
-    expect(input).toHaveValue(3);
   });
 });
 
@@ -823,7 +787,7 @@ describe('TaskDetailPanel — disabled state during isMutating', () => {
   it('keeps every field enabled while its own save is in flight, so focus stays where it is', () => {
     useAppStore.setState({ detailTask: TASK, isMutating: true, mutatingTaskIds: new Set([TASK.id]) } as any);
     render(<TaskDetailPanel />);
-    for (const label of [/title/i, /assignee/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /estimate/i, /^epic$/i]) {
+    for (const label of [/title/i, /assignee/i, /^status$/i, /^priority$/i, /^type$/i, /due date/i, /^epic$/i]) {
       expect(screen.getByLabelText(label)).toBeEnabled();
     }
     expect(editDescription()).toBeEnabled();

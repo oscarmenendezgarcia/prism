@@ -36,7 +36,6 @@ const COLUMNS: { field: ListSortField; label: string; className: string }[] = [
   { field: 'agent',    label: 'Agent',    className: 'hidden lg:table-cell w-44' },
   { field: 'signal',   label: 'Last seen', className: 'hidden 2xl:table-cell w-44' },
   { field: 'epic',     label: 'Epic',     className: 'hidden xl:table-cell w-32' },
-  { field: 'estimate', label: 'Pts',      className: 'hidden 2xl:table-cell w-14' },
   { field: 'due',      label: 'Due',      className: 'hidden xl:table-cell w-24' },
 ];
 
@@ -167,7 +166,6 @@ const Row = memo(function Row({ task, position, statuses, selectable, selected, 
       <td className="hidden lg:table-cell px-2" data-testid="agent-cell"><Agent task={task} /></td>
       <td className="hidden 2xl:table-cell px-2" data-testid="signal-cell"><Signal task={task} /></td>
       <td className="hidden xl:table-cell px-2 text-xs text-text-secondary" title={task.epic?.title}><span className="block truncate">{task.epic?.title}</span></td>
-      <td className="hidden 2xl:table-cell px-2 text-xs tabular-nums text-text-secondary">{task.estimate}</td>
       <td className={`hidden xl:table-cell px-2 text-xs whitespace-nowrap ${overdue ? 'text-error' : 'text-text-secondary'}`}>{task.dueDate && formatDueDate(task.dueDate)}</td>
     </tr>
   );

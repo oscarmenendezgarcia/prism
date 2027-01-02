@@ -132,7 +132,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDescription, setLocalDescription] = useState('');
   /** The description shows as Markdown until someone starts editing it. */
   const [editingDescription, setEditingDescription] = useState(false);
-  const [localEstimate, setLocalEstimate]       = useState('');
   const [localDueDate, setLocalDueDate]         = useState('');
   const [activityTab, setActivityTab]           = useState<'comments' | 'history'>('comments');
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
@@ -170,7 +169,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     descriptionBase.current = detailTask.description ?? '';
     setEditingDescription(false);
     clearTimeout(descClickTimer.current);
-    setLocalEstimate(detailTask.estimate != null ? String(detailTask.estimate) : '');
     setLocalDueDate(detailTask.dueDate ?? '');
     setActivityTab('comments');
     setLocalDependsOn(detailTask.dependsOn ?? []);
@@ -281,7 +279,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (!finished || !task) return;
     const focused = document.activeElement;
     if (focused?.id !== 'detail-assigned') { setLocalAssigned(task.assigned ?? ''); savedAssigned.current = task.assigned ?? ''; }
-    if (focused?.id !== 'detail-estimate') setLocalEstimate(task.estimate != null ? String(task.estimate) : '');
     if (focused?.id !== 'detail-due') setLocalDueDate(task.dueDate ?? '');
   }, [isMutating]);
 
@@ -292,7 +289,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (!task) return;
     const focused = document.activeElement;
     if (focused?.id !== 'detail-assigned') { setLocalAssigned(task.assigned ?? ''); savedAssigned.current = task.assigned ?? ''; }
-    if (focused?.id !== 'detail-estimate') setLocalEstimate(task.estimate != null ? String(task.estimate) : '');
     if (focused?.id !== 'detail-due') setLocalDueDate(task.dueDate ?? '');
   }, [detailLoaded]);
 
@@ -325,20 +321,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     savedAssigned.current = assigned;
     updateTask(detailTask.id, { assigned });
   }, [detailTask, detailLoaded, updateTask]);
-
-  const handleEstimateBlur = useCallback((e: React.FocusEvent<HTMLInputElement>) => {
-    if (!detailTask || !detailLoaded) return;
-    const saved = useAppStore.getState().detailTask?.estimate ?? null;
-    const text = localEstimate.trim();
-    const estimate = text === '' ? null : Number(text);
-    // A number input reads as empty while it holds something like "5-".
-    if (e.target.validity.badInput || (estimate !== null && (!isFinite(estimate) || estimate < 0))) {
-      e.target.value = '';
-      setLocalEstimate(saved != null ? String(saved) : '');
-      return;
-    }
-    if (estimate !== saved) updateTask(detailTask.id, { estimate });
-  }, [detailTask, detailLoaded, localEstimate, updateTask]);
 
   // On leaving the field: while typing a date, each digit can already make a valid one.
   const handleDueDateBlur = useCallback(() => {
@@ -744,7 +726,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
                   Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
                 </label>
-                {/* A date takes no placeholder, so None is drawn over it, as Estimate's. With the focus
+                {/* A date takes no placeholder, so None is drawn over it. With the focus
                     its own format comes back, to type over it; high contrast always shows that one. */}
                 <div className={`relative ${FIELD_VALUE}`}>
                   <input
@@ -761,24 +743,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   )}
                 </div>
               </div>
-
-              {/* Estimate */}
-              {!isEpic && (
-                <div className={fieldClass}>
-                  <label htmlFor="detail-estimate" className={SIDE_LABEL} title="In points">Estimate</label>
-                  <input
-                    id="detail-estimate"
-                    type="number"
-                    min={0}
-                    step="any"
-                    value={localEstimate}
-                    onChange={(e) => setLocalEstimate(e.target.value)}
-                    onBlur={handleEstimateBlur}
-                    className={DETAIL_INPUT_CLASS}
-                    placeholder="None"
-                  />
-                </div>
-              )}
     </>
   );
   const dependsOnField = (
