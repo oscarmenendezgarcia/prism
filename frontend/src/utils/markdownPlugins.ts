@@ -35,3 +35,26 @@ function dropAlign(node: MarkdownNode): void {
  * each row up to the columns of its header: a few thousand characters made 640,000 cells.
  */
 export const onlyWrittenCells = () => dropAlign;
+
+interface DrawnNode { type: string; tagName?: string; value?: string; properties?: object; position?: { start: { line: number }; end: { line: number } }; children?: DrawnNode[] }
+
+/** Code between fences begins one line after them: it takes more lines than its text has. */
+function firstLineOf({ position, children }: DrawnNode): number | undefined {
+  if (!position) return undefined;
+  const [start, end] = [position.start.line, position.end.line];
+  const lines = (children?.[0]?.children?.[0]?.value ?? '').trimEnd().split('\n').length;
+  return end - start + 1 > lines ? start + 1 : start;
+}
+
+function wrapLines(node: DrawnNode, line?: number): void {
+  node.children = node.children?.map((child) => {
+    const at = node.tagName === 'pre' ? line : child.position?.start.line ?? line;
+    wrapLines(child, child.tagName === 'pre' ? firstLineOf(child) : at);
+    // The title of the footnotes is in no line.
+    if (at === undefined || (child.type !== 'text' && child.type !== 'raw') || !child.value?.trim()) return child;
+    return { type: 'element', tagName: 'span', properties: { dataLine: at }, children: [child] };
+  });
+}
+
+/** Each piece of text says on what line of the file it begins: for the notes on it. */
+export const tellLines = () => (tree: DrawnNode) => wrapLines(tree);

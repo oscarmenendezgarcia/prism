@@ -45,3 +45,7 @@ Element.prototype.scrollIntoView = () => {};
     readonly thresholds: ReadonlyArray<number> = [];
     takeRecords(): IntersectionObserverEntry[] { return []; }
   } as unknown as typeof IntersectionObserver;
+
+// document.fonts is not implemented in jsdom.
+// The notes on a document are placed again once its fonts are there.
+Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });

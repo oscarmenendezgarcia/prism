@@ -12,13 +12,13 @@
  */
 
 import React, { useEffect, useId, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { ArtifactDetails } from '@/components/artifacts/ArtifactDetails';
 import { StatusDot, doneLabel, useSpaceStatuses } from '@/components/artifacts/ArtifactProgress';
 import { NextResult } from '@/components/artifacts/NextResult';
 import { NotesButton } from '@/components/artifacts/NotesButton';
 import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
 import { ControlsBelow, ControlsOnVideo, Hides, NoteControlsNarrow, NoteControlsWide } from '@/components/artifacts/VideoControls';
 import { useReviewParts, type NotesPlace } from '@/components/artifacts/useReviewParts';
-import { VideoDetails } from '@/components/artifacts/VideoDetails';
 import { VideoStage, type RoomShape } from '@/components/artifacts/VideoStage';
 import { BottomSheet } from '@/components/shared/BottomSheet';
 import { BAR_BUTTON, BAR_BUTTON_QUIET, BAR_BUTTON_WORD, BAR_ICON } from '@/components/shared/barButton';
@@ -153,7 +153,7 @@ export function VideoRoom({ spaceId, artifact, page, beside, wasOld, back, actio
 
   const parts = useReviewParts({ spaceId, artifact, player, review, place, plays: !problem, idle, page, onDetails, onOpenVideo: onOpenVersion, onAnswered });
   const { notes, field, answer, tools, unsentMark } = parts;
-  const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={reviewing !== null} onAnswered={onAnswered} />;
+  const details = <ArtifactDetails spaceId={spaceId} artifact={artifact} player={player} review={review} links={links} notes={notes} onAnswered={onAnswered} />;
   const fieldUnder = !fullscreen && field;
   const controls = { player, screen, idle };
   const notesButton = review && (

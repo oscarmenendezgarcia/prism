@@ -7,6 +7,9 @@
  * from navigating its own frame away, though.
  */
 
+import { readerScript } from '@/utils/framedReader';
+import { readDocument } from '@/utils/readDocument';
+
 const POLICY = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
@@ -32,6 +35,8 @@ const PREAMBLE = [
   '<base href="about:srcdoc">',
   `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
   '<meta name="referrer" content="no-referrer">',
+  // What tells Prism the words that are chosen, for the notes: first, so that no script of the document is before it.
+  readerScript(readDocument),
 ].join('');
 
 export const isolatedDocument = (html: string): string => PREAMBLE + html;

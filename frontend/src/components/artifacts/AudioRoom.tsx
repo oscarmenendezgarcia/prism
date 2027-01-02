@@ -7,13 +7,13 @@
 
 import type { ReactNode, RefObject } from 'react';
 import { artifactContentUrl } from '@/api/client';
+import { ArtifactDetails } from '@/components/artifacts/ArtifactDetails';
 import { LoadFailed } from '@/components/artifacts/ArtifactViewer';
 import { NextResult } from '@/components/artifacts/NextResult';
 import { NotesButton } from '@/components/artifacts/NotesButton';
 import { useReviewParts } from '@/components/artifacts/useReviewParts';
 import { NEWS_LOOK, NEWS_PLACE, VersionNews } from '@/components/artifacts/VersionNews';
 import { Control, PlayButton, Sound } from '@/components/artifacts/VideoControls';
-import { VideoDetails } from '@/components/artifacts/VideoDetails';
 import { Unplayable } from '@/components/artifacts/VideoStage';
 import { WaveStrip } from '@/components/artifacts/Wave';
 import { SteadyDigits, SteadyTime } from '@/components/shared/SteadyDigits';
@@ -96,7 +96,7 @@ export function AudioRoom({ spaceId, artifact, page, wasOld, back, actions, link
   });
   useVideoKeys(page, player, () => {});
 
-  const details = <VideoDetails spaceId={spaceId} artifact={artifact} player={player} links={links} notes={notes} answeredBeside={Boolean(review?.wait)} onAnswered={onAnswered} />;
+  const details = <ArtifactDetails spaceId={spaceId} artifact={artifact} player={player} review={review} links={links} notes={notes} onAnswered={onAnswered} />;
   const strip = tools?.strip ?? <WaveStrip levels={levels} player={player} />;
   // A note is written in place of the answer, when it is not among the others.
   const foot = field || answer;
