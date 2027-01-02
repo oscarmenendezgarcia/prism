@@ -975,6 +975,18 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(screen.queryByText('No issues found')).not.toBeInTheDocument();
   });
 
+  it('stops saying that it looks once the words are cleared', async () => {
+    vi.mocked(api.apiFetch).mockImplementationOnce(() => new Promise(() => {}));
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    add('Depends on');
+    const search = screen.getByLabelText('Search issues to add as dependency');
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(await screen.findByText('progress_activity')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.queryByText('progress_activity')).not.toBeInTheDocument();
+  });
+
   it('finished elsewhere, it no longer looks for what to wait for', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
