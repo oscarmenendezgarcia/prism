@@ -265,12 +265,12 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
           )}
         </div>
       ) : (
-        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape' && !busy) onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
           <div>
             <p className="text-sm font-medium text-text-primary">No source document</p>
             <p className="text-xs text-text-secondary max-w-[60ch]">The plan or design this issue comes from. Link one and it shows here, with the other issues that came out of it.</p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-x-2 gap-y-4 flex-wrap">
             <SpaceArtifactSelect
               spaceId={spaceId}
               label="Link an artifact of this space"
@@ -287,7 +287,8 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
               waits={busy === 'link'}
               onFile={(file) => { void upload(file); }}
             />
-            <button type="button" onClick={onLeave} className={SMALL_ACTION}>Cancel</button>
+            {/* What is on its way is linked all the same: there is nothing to cancel then. */}
+            {!busy && <button type="button" onClick={onLeave} className={SMALL_ACTION}>Cancel</button>}
           </div>
         </div>
       )}

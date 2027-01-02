@@ -212,6 +212,22 @@ describe('the detail of an issue with no document', () => {
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
   });
 
+  it('Cancel takes the source away, unless one is on its way, which is linked all the same', () => {
+    vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise(() => {}));
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    add('Source document');
+    fireEvent.click(within(source()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('issue-source')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add: Source document' })).toHaveFocus();
+
+    add('Source document');
+    fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [new File(['# Plan'], 'plan.md', { type: 'text/markdown' })] } });
+    expect(within(source()).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    fireEvent.keyDown(within(source()).getByLabelText(/link an artifact/i), { key: 'Escape' });
+    expect(source()).toBeInTheDocument();
+  });
+
   it('a source that ends uploading does not take the keyboard from a comment being written', async () => {
     let uploaded: (answer: never) => void = () => {};
     vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise((resolve) => { uploaded = resolve; }));

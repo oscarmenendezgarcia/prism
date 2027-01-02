@@ -46,6 +46,8 @@
 - **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
 - **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (PB-140)
 - **The search of dependencies stops turning** when you clear it while it looks. (PB-140)
+- **A source document you do not choose can be left on a phone**, with *Cancel*, and *Add a description…* is easier to
+  read. (PB-140)
 
 ## [2.0.0-beta.4] — 2026-12-31
 
