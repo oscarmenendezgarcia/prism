@@ -149,7 +149,7 @@ async function chooseAgents({ env, home, cwd, ask, profile }) {
   const not = [];
   for (const id of found) {
     try {
-      // Anywhere else its configuration is of a folder. Here, of no project, or of all.
+      // What is set up for the home folder is for no project, or for all of them.
       if (AGENTS[id].ofFolder && !inside.length && fs.realpathSync(cwd) === fs.realpathSync(home)) throw new Error('this is your home folder. Go to the one where the agent works.');
       ready.push({ id, ...AGENTS[id], ...AGENTS[id].target({ env, home, cwd, profile }) });
     } catch (err) {
@@ -166,24 +166,13 @@ async function chooseAgents({ env, home, cwd, ask, profile }) {
   return { chosen, not };
 }
 
-/** Writes a file whole or not at all. */
-function put(file, content, mode) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, content, { mode, flag: 'wx' });
-    fs.renameSync(tmp, file);
-  } finally {
-    fs.rmSync(tmp, { force: true });
-  }
-}
-
 /** Leaves the MCP server on this computer. @returns {string} Its file. */
 function installServer({ packageRoot, home }) {
   const from = path.join(packageRoot, 'mcp', 'standalone');
   const to = path.join(home, '.local', 'share', 'prism');
   const server = path.join('mcp', 'prism-mcp.mjs');
-  fs.mkdirSync(path.join(to, 'mcp'), { recursive: true });
-  for (const file of ['package.json', 'agent-instructions.md', server]) put(path.join(to, file), fs.readFileSync(path.join(from, file)), 0o644);
+  if (!fs.existsSync(path.join(from, server))) throw new Stop('This copy of Prism came without its MCP server. Run the line as Prism gives it, with npx.\nNothing was used up.');
+  for (const file of ['package.json', 'agent-instructions.md', server]) connect.atomicWrite(path.join(to, file), fs.readFileSync(path.join(from, file), 'utf8'), 0o644);
   return path.join(to, server);
 }
 
@@ -212,8 +201,8 @@ async function prepare(agents, { origin, host, home, packageRoot, nodePath, ask 
     const change = { name: connect.DEFAULT_NAME, entry: { command: nodePath, args: [server], env: { PRISM_TOKEN_FILE: file, KANBAN_API_URL: connect.mcpApiUrl(origin) } } };
     const { was } = agent.write({ ...change, dry: true });
     const other = was && originOf(was) !== origin ? plainLine(originOf(was), 100) : null;
-    if (other && !ask) throw new Stop(`${agent.label} is connected to another Prism here, ${other}. To change it to ${host}, run this in a terminal.\nNothing was used up.`);
-    if (other && !await ask(`${agent.label} is connected to another Prism here, ${other}. Change it to ${host}?`, false)) continue;
+    if (other && !ask) throw new Stop(`${agent.label} is already connected here to ${other}. To change it to ${host}, run this in a terminal.\nNothing was used up.`);
+    if (other && !await ask(`${agent.label} is already connected here to ${other}. Change it to ${host}?`, false)) continue;
     ready.push({ ...agent, file, configure: () => agent.write(change) });
   }
   return ready;
@@ -223,16 +212,33 @@ function originOf(url) {
   try { return new URL(url).origin; } catch { return String(url); }
 }
 
-/** Its key and its configuration. The old key stays in its file until the new one has worked. */
+/** Whether Prism takes a key. Asked again if the answer is lost; null if none comes. */
+async function takesKey(origin, key) {
+  for (let tries = 0; tries < 3; tries++) {
+    if (tries) await new Promise((resolve) => setTimeout(resolve, 500));
+    const { status, json } = await request(origin, '/auth/status', { token: key }).catch(() => ({}));
+    if (status === 200) return Boolean(json?.user?.agent);
+    if (status === 401 || status === 403) return false;
+  }
+  return null;
+}
+
+/**
+ * Its key and its configuration. What it had stays until Prism takes the new key, which ends the old
+ * one. So, if no answer comes, the new one is the one to keep.
+ *
+ * @returns {Promise<boolean>} Whether Prism said that it works.
+ */
 async function finish({ file, configure }, key, origin) {
   const fresh = `${file}.new`;
   try {
     fs.rmSync(fresh, { force: true });
     fs.writeFileSync(fresh, `${key}\n`, { mode: 0o600, flag: 'wx' });
-    configure();
-    const { status, json } = await request(origin, '/auth/status', { token: key });
-    if (status !== 200 || !json?.user?.agent) throw new Error('Prism did not take its key.');
+    const taken = await takesKey(origin, key);
+    if (taken === false) throw new Error('Prism did not take its key.');
     fs.renameSync(fresh, file);
+    configure();
+    return taken === true;
   } finally {
     fs.rmSync(fresh, { force: true });
   }
@@ -276,12 +282,11 @@ async function run(flags = {}) {
       const key = Array.isArray(keys.agents) ? keys.agents.find((k) => k?.harness === agent.id)?.token : null;
       try {
         if (!KEY.test(key ?? '')) throw new Error('Prism gave no key for it.');
-        await finish(agent, key, link.origin);
-        say(`✓ ${agent.label} connected`);
+        const checked = await finish(agent, key, link.origin);
+        say(checked ? `✓ ${agent.label} connected` : `${agent.label} is set up, but Prism stopped answering. If it does not see Prism, make a new link and run that one.`);
         done.push(agent);
       } catch (err) {
-        // What fetch says can quote the key it could not send.
-        fail(`${agent.label} is not connected: ${err.name === 'TypeError' || err.name === 'TimeoutError' ? 'Prism stopped answering.' : err.message}\nMake a new link in Prism and run that one.`);
+        fail(`${agent.label} is not connected: ${err.message}\nMake a new link in Prism and run that one.`);
       }
     }
     if (done.length) {

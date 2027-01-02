@@ -196,10 +196,10 @@ function writeClaude({ scope = 'local', home, cwd, name, entry, dry }) {
     // Meant to be committed: it holds a path, never a token.
     const file = path.join(cwd, '.mcp.json');
     refuseWayOut(file, cwd);
-    return writeJsonServer(file, name, stdio, { newMode: 0o644 });
+    return writeJsonServer(file, name, stdio, { dry, newMode: 0o644 });
   }
   const file = path.join(home, '.claude.json');
-  if (scope === 'user') return writeJsonServer(file, name, stdio);
+  if (scope === 'user') return writeJsonServer(file, name, stdio, { dry });
   const key = claudeProjectKey(cwd);
   const written = writeJsonServer(file, name, stdio, {
     dry,
@@ -579,6 +579,7 @@ function run(flags = {}) {
 
 module.exports = {
   run,
+  atomicWrite,
   DEFAULT_NAME,
   HARNESSES,
   mcpApiUrl,

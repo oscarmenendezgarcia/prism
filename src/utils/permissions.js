@@ -24,7 +24,7 @@ const RULES = [
   ['PATCH DELETE',   /^\/api\/v1\/tokens\/[^/]+$/, 'viewer'],
   // A link that connects an agent of theirs. Only signed in, as all of this.
   ['POST',           /^\/api\/v1\/agent-links$/, 'member'],
-  ['PATCH',          /^\/api\/v1\/agent-links\/[^/]+$/, 'member'],
+  ['PATCH DELETE',   /^\/api\/v1\/agent-links\/[^/]+$/, 'member'],
   // Where to call an agent of theirs. Only signed in: no token gets to this (ACCOUNT_ROUTES).
   ['PUT',            /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'member'],
   ['DELETE',         /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'viewer'],

@@ -283,6 +283,12 @@ function runInit(flags) {
 }
 
 function runConnect(flags) {
+  // npx runs this on computers that never had Prism.
+  if (Number(process.versions.node.split('.')[0]) < 22) {
+    process.stderr.write(`Prism needs Node.js 22 or newer, and this is ${process.version}. Nothing was used up: update it and run this again.\n`);
+    process.exitCode = 1;
+    return;
+  }
   require(path.join(__dirname, 'join.js')).run(flags).then((code) => { process.exitCode = code; }, (err) => {
     // Never the whole error: it can carry what was sent.
     process.stderr.write(`Error: ${err.message}\n`);

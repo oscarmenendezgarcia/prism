@@ -206,6 +206,9 @@ export const createAgentLink = (reach: AgentReach): Promise<{ id: string; code: 
 export const changeAgentLink = (id: string, reach: AgentReach): Promise<unknown> =>
   apiFetch(`/agent-links/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(reach) });
 
+/** Ends a link, with every key it gave. */
+export const deleteAgentLink = (id: string): Promise<unknown> => apiFetch(`/agent-links/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 export const getAgentLink = (id: string): Promise<AgentLinkStatus> => apiFetch<AgentLinkStatus>(`/agent-links/${encodeURIComponent(id)}`);
 
 export const getUsers = (): Promise<User[]> => apiFetch<User[]>('/users');

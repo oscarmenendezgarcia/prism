@@ -6,18 +6,22 @@ import { ACTION_LIST, TEXT_ACTION, useListFocus } from '@/components/shared/acti
 import { BAR_ICON } from '@/components/shared/barButton';
 import { Button } from '@/components/shared/Button';
 import { MoreMenu } from '@/components/shared/MoreMenu';
+import { HarnessMark } from '@/components/shared/WorkerChip';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
-import type { ApiToken } from '@/types';
+import type { ApiToken, WorkerHarnessId } from '@/types';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { keepFieldFocus } from '@/utils/touch';
-import { AgentMark } from './AgentMark';
-import { CONNECTS_BY_LINE, ScriptTokens } from './ScriptTokens';
+import { toastError } from '@/utils/toastError';
+import { ScriptTokens } from './ScriptTokens';
 import { TOKEN_FIELD } from './TokenSecret';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** From here on, its row says when it stops. */
 const SOON_DAYS = 14;
+
+/** The agents that `prism connect` sets up. */
+const CONNECTS_BY_LINE: WorkerHarnessId[] = ['claude-code', 'codex', 'pi', 'hermes'];
 
 const connectOne = () => useAppStore.getState().openAccountDialog('connect');
 
@@ -31,14 +35,13 @@ export function AgentList() {
   const [naming, setNaming] = useState<string | null>(null);
   const agents = tokens?.filter((token) => token.kind === 'agent') ?? [];
 
-  const fail = useCallback((err: unknown) => showToast(err instanceof Error ? err.message : 'That did not work.', 'error'), [showToast]);
-  const refresh = useCallback(() => api.getApiTokens().then(setTokens).catch(fail), [fail]);
+  const refresh = useCallback(() => api.getApiTokens().then(setTokens).catch(toastError), []);
   useEffect(() => { void refresh(); }, [refresh]);
 
   const rename = async (agent: ApiToken, label: string) => {
     setNaming(null);
     if (label && label !== agent.label) {
-      await api.renameAgent(agent.id, label).catch(fail);
+      await api.renameAgent(agent.id, label).catch(toastError);
       await refresh();
     }
     if (document.activeElement === document.body) focusList();
@@ -48,7 +51,7 @@ export function AgentList() {
       await api.deleteApiToken(agent.id);
       showToast(`${agent.harnessLabel} disconnected`, 'success');
     } catch (err) {
-      fail(err);
+      toastError(err);
     }
     await refresh();
     if (listRef.current) focusList();
@@ -114,7 +117,7 @@ function AgentRow({ agent, naming, onName, onRename, onDisconnect }: AgentRowPro
 
   return (
     <li className="flex items-center gap-3 py-2.5" data-testid="agent-row">
-      <AgentMark harness={agent.harness} />
+      <HarnessMark harness={agent.harness ?? 'other'} size="avatar" />
       <div className="flex-1 min-w-0">
         {naming ? (
           <label className="block max-sm:touch-hit-y pointer-coarse:touch-hit-y" onMouseDown={keepFieldFocus}>

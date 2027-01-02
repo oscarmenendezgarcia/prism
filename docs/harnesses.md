@@ -33,6 +33,7 @@ they do not read its configuration.
 - It leaves a copy of Prism's MCP server in `~/.local/share/prism`, so the agent does not need the network to start it.
 - To renew the key, or to change what the agent may do, connect it again from the same folder: it is the same
   agent, with the same name, and its old key stops working once the new one has been used.
+- An agent you had connected by hand becomes another one: disconnect the old one in *Agents & API*.
 - Hermes with profiles needs to know which: add `--profile <name>` to the line.
 
 The steps below are for the other agents, and for whoever prefers to do it by hand.

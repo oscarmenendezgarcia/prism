@@ -95,7 +95,8 @@ const keysOfAgent = ({ member, harness, label, space }) => `SELECT k.id FROM api
   WHERE k.kind = 'agent' AND k.user_id = ${member} AND k.harness = ${harness} AND k.label IS ${label}
     AND (k.expires_at IS NULL OR k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     AND (k.space_ids IS NULL OR ${space} IN (SELECT value FROM json_each(k.space_ids)))
-    AND ku.active = 1 AND ku.role != 'viewer'`;
+    AND ku.active = 1 AND ku.role != 'viewer'
+    AND (k.link_id IS NULL OR k.last_used_at IS NOT NULL)`;
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('base64url');
@@ -170,7 +171,7 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
     listTokens:   db.prepare('SELECT * FROM api_tokens WHERE user_id = ? AND (link_id IS NULL OR last_used_at IS NOT NULL) ORDER BY created_at DESC'),
     dropUnused:   db.prepare('DELETE FROM api_tokens WHERE link_id IS NOT NULL AND last_used_at IS NULL AND created_at < ?'),
     getAgent:     db.prepare("SELECT * FROM api_tokens WHERE id = ? AND user_id = ? AND kind = 'agent'"),
-    hasAgent:     db.prepare("SELECT 1 FROM api_tokens WHERE kind = 'agent' AND user_id = ? AND harness = ? AND label = ?"),
+    hasAgent:     db.prepare("SELECT 1 FROM api_tokens WHERE kind = 'agent' AND user_id = ? AND harness = ? AND label = ? AND (link_id IS NULL OR last_used_at IS NOT NULL)"),
     renameAgent:  db.prepare("UPDATE api_tokens SET label = @to, name = @to WHERE kind = 'agent' AND user_id = @userId AND harness = @harness AND label IS @from"),
     findToken:    db.prepare('SELECT * FROM api_tokens WHERE token_hash = ?'),
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),

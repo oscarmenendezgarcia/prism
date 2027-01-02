@@ -102,8 +102,14 @@ function runInFrontend(command, args) {
 // Entry point
 // ---------------------------------------------------------------------------
 
-buildMcp();
-console.log('[prepare] MCP server built.');
+try {
+  buildMcp();
+  console.log('[prepare] MCP server built.');
+} catch (err) {
+  // Without the development dependencies there is nothing to publish, and the rest works.
+  if (err.code !== 'MODULE_NOT_FOUND') throw err;
+  console.warn('[prepare] No esbuild: the MCP server that `prism connect` copies was not built.');
+}
 
 if (isDistFresh()) {
   console.log('[prepare] dist/ up-to-date — skipping');

@@ -225,7 +225,8 @@ What `prism connect` uses ([`harnesses.md`](harnesses.md#with-one-line)). A link
 |--------|------|---|
 | POST | `/api/v1/agent-links` | `{ spaceIds?, days? }` → 201 `{ id, code, expiresAt }`. Of a member or an admin, with a session: no token may |
 | PATCH | `/api/v1/agent-links/:id` | `{ spaceIds?, days? }`: what it will give. The code stays the same. 404 once used or expired |
-| GET | `/api/v1/agent-links/:id` | `{ id, expiresAt, used, agents }`: the agents it has connected and that have already called, each with its `harness`, `harnessLabel`, `folder`, `computer` and the `issue` it has taken, or null |
+| GET | `/api/v1/agent-links/:id` | `{ id, used, expired, agents }`: the agents it has given a key to, each with its `harness`, `harnessLabel`, `folder`, `computer`, whether it is `ready` (it has used the key) and the `issue` it has taken, or null |
+| DELETE | `/api/v1/agent-links/:id` | Ends the link and every key it gave |
 | POST | `/api/v1/agent-links/look` | `{ code }` → `{ person }`, without using it. No session: the code is enough |
 | POST | `/api/v1/agent-links/use` | `{ code, computer, agents: [{ harness, folder, replaces? }] }` → `{ agents: [{ harness, token }] }`, one for each. `replaces` is the key the agent had: it is the same agent, and that key ends when the new one is used. A new key that nobody uses in 10 minutes is deleted |
 

@@ -32,6 +32,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   const [isAgentLink, setIsAgentLink] = useState(() => window.location.pathname === AGENT_LINK_PATH);
 
+  // Still good: not for whoever looks at the history of this browser.
+  useEffect(() => { if (isAgentLink) window.history.replaceState(null, '', AGENT_LINK_PATH); }, [isAgentLink]);
+
   /** Into the app, without the link in the address bar or the history. */
   const leaveLink = () => {
     window.history.replaceState(null, '', '/');

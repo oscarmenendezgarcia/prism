@@ -12,7 +12,7 @@ const polls = vi.hoisted(() => new Set<() => void>());
 vi.mock('../../src/hooks/usePolling', () => ({ onPoll: (ask: () => void) => { polls.add(ask); return () => polls.delete(ask); } }));
 vi.mock('../../src/api/client', () => ({
   getApiTokens: vi.fn(), createApiToken: vi.fn(), createAgentToken: vi.fn(), deleteApiToken: vi.fn(), getWorkerHarnesses: vi.fn(),
-  renameAgent: vi.fn(), createAgentLink: vi.fn(), changeAgentLink: vi.fn(), getAgentLink: vi.fn(), getIssue: vi.fn(),
+  renameAgent: vi.fn(), createAgentLink: vi.fn(), changeAgentLink: vi.fn(), deleteAgentLink: vi.fn(), getAgentLink: vi.fn(), getIssue: vi.fn(),
 }));
 
 const inDays = (days: number) => new Date(Date.now() + days * 864e5).toISOString();
@@ -21,11 +21,11 @@ const codex: ApiToken = {
   id: 'a1', name: 'laptop', access: 'full', createdAt: '', lastUsedAt: null, expiresAt: inDays(60),
   kind: 'agent', harness: 'codex', harnessLabel: 'Codex', label: 'laptop', spaceIds: ['s1'],
 };
-const claude: ConnectedAgent = { id: 'k1', harness: 'claude-code', harnessLabel: 'Claude Code', folder: 'harbor', computer: 'mac', issue: null };
+const claude: ConnectedAgent = { id: 'k1', harness: 'claude-code', harnessLabel: 'Claude Code', folder: 'harbor', computer: 'mac', ready: true, issue: null };
 const showToast = vi.fn();
 const signIn = (role: Role) => useAuthStore.setState({ status: { user: { role } } } as never);
 const poll = () => act(async () => { polls.forEach((ask) => ask()); });
-const status = (agents: ConnectedAgent[], more = {}) => vi.mocked(api.getAgentLink).mockResolvedValue({ id: 'l1', expiresAt: inDays(1), used: agents.length > 0, agents, ...more });
+const status = (agents: ConnectedAgent[], more = {}) => vi.mocked(api.getAgentLink).mockResolvedValue({ id: 'l1', expired: false, used: agents.length > 0, agents, ...more });
 const onClose = vi.fn();
 const list = async () => { render(<AgentsModal connecting={false} onClose={onClose} />); await act(async () => {}); };
 const connect = async () => { const shown = render(<AgentsModal connecting onClose={onClose} />); await act(async () => {}); return shown; };
@@ -38,6 +38,7 @@ beforeEach(() => {
   let made = 0;
   vi.mocked(api.createAgentLink).mockImplementation(async () => ({ id: `l${++made}`, code: `code-${made}`, expiresAt: inDays(1) }));
   vi.mocked(api.changeAgentLink).mockResolvedValue({});
+  vi.mocked(api.deleteAgentLink).mockResolvedValue({});
   vi.mocked(api.deleteApiToken).mockResolvedValue({ deleted: true, id: '' });
   status([]);
   signIn('member');
@@ -172,20 +173,40 @@ describe('connecting one', () => {
     expect(screen.getByRole('dialog', { name: 'Your agents are connected' })).toBeInTheDocument();
     status([]);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Disconnect them' })); });
-    expect(vi.mocked(api.deleteApiToken).mock.calls).toEqual([['k1'], ['k2']]);
+    expect(vi.mocked(api.deleteAgentLink).mock.calls).toEqual([['l1']]);
     expect(line()).toContain('code-2');
   });
 
   it('makes another line when this one ran out, or was used and nobody came', async () => {
     await connect();
-    status([], { expiresAt: inDays(-1) });
+    status([], { expired: true });
     await poll();
     expect(line()).toContain('code-2');
-    status([], { used: true });
+    // Somebody has a key, and does not use it: it must not be used later, unseen.
+    status([{ ...claude, ready: false }]);
     for (let i = 0; i < 4; i++) await poll();
     expect(line()).toContain('code-2');
     await poll();
+    expect(api.deleteAgentLink).toHaveBeenCalledWith('l2');
+    expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/was used, but its agent did not connect/), 'error');
     expect(line()).toContain('code-3');
+  });
+
+  it('shows one that has a key and has not finished, next to the one that has', async () => {
+    await connect();
+    status([claude, { ...claude, id: 'k2', harness: 'codex', harnessLabel: 'Codex', ready: false }]);
+    await poll();
+    expect(screen.getByRole('dialog', { name: 'Claude Code is connected' })).toBeInTheDocument();
+    expect(screen.getByTestId('agent-connected')).toHaveTextContent(/Codex · harbor.*Not finished/);
+  });
+
+  it('without a line, says so and tries again', async () => {
+    vi.mocked(api.createAgentLink).mockRejectedValueOnce(new Error('No connection'));
+    await connect();
+    expect(screen.getByRole('alert')).toHaveTextContent('Prism could not make the line.');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
+    expect(line()).toContain('code-1');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('after a minute says what may be missing, and asks no more once it is closed', async () => {
@@ -203,11 +224,11 @@ describe('the tokens made by hand', () => {
   const name = (value: string) => fireEvent.change(screen.getByLabelText('Name of the token'), { target: { value } });
   const make = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'New token' })); });
 
-  it('are for a script, or for an agent that the line does not connect, and are shown once', async () => {
+  it('are for a script or an agent, and are shown once', async () => {
     vi.mocked(api.createApiToken).mockResolvedValue({ ...script, secret: 'first' });
     vi.mocked(api.createAgentToken).mockResolvedValue({ ...codex, secret: 'second' });
     await list();
-    expect(within(screen.getByLabelText('What it is for')).getAllByRole('option').map((o) => o.textContent)).toEqual(['A script', 'A script that only reads', 'Cursor', 'Another agent']);
+    expect(within(screen.getByLabelText('What it is for')).getAllByRole('option').map((o) => o.textContent)).toEqual(['A script', 'A script that only reads', 'Claude Code', 'Cursor', 'Another agent']);
     name('Backup');
     await make();
     expect(api.createApiToken).toHaveBeenCalledWith({ name: 'Backup', access: 'full', days: 90 });

@@ -11,7 +11,7 @@ import { copyText } from '@/utils/clipboard';
 export const TOKEN_FIELD = 'bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50';
 
 /** How long a token is good for. */
-export const AGENT_DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: 'a year' }] as const;
+export const AGENT_DAYS = [{ days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: '1 year' }] as const;
 
 export function TokenSecret({ secret, onDone }: { secret: string; onDone: () => void }) {
   const warningId = useId();

@@ -48,13 +48,14 @@ function createAgentLinks({ db, accounts }) {
     get:     db.prepare('SELECT * FROM agent_links WHERE id = ? AND user_id = ?'),
     change:  db.prepare('UPDATE agent_links SET space_ids = ?, days = ? WHERE id = ? AND user_id = ? AND used_at IS NULL AND expires_at > ?'),
     use:     db.prepare('UPDATE agent_links SET used_at = ? WHERE id = ?'),
+    drop:    db.prepare('DELETE FROM agent_links WHERE id = ?'),
     dropOld: db.prepare('DELETE FROM agent_links WHERE expires_at < ?'),
     dropExtra: db.prepare(`DELETE FROM agent_links WHERE id IN (
       SELECT id FROM agent_links WHERE user_id = ? AND used_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ${MAX_LINKS})`),
     connected: db.prepare(`
-      SELECT k.id, k.harness, k.folder, k.computer, t.id AS task_id, t.number, t.title, s.key AS space_key
+      SELECT k.id, k.harness, k.folder, k.computer, k.last_used_at IS NOT NULL AS ready, t.id AS task_id, t.number, t.title, s.key AS space_key
       FROM api_tokens k LEFT JOIN task_claims c ON c.token_id = k.id LEFT JOIN tasks t ON t.id = c.task_id LEFT JOIN spaces s ON s.id = t.space_id
-      WHERE k.link_id = ? AND k.last_used_at IS NOT NULL GROUP BY k.id ORDER BY k.rowid`),
+      WHERE k.link_id = ? GROUP BY k.id ORDER BY k.rowid`),
   };
 
   const toJson = (spaceIds) => (spaceIds ? JSON.stringify(spaceIds) : null);
@@ -77,18 +78,28 @@ function createAgentLinks({ db, accounts }) {
   const change = (id, userId, { spaceIds, days }) =>
     stmts.change.run(toJson(spaceIds), days, id, userId, new Date().toISOString()).changes > 0;
 
-  /** What its person waits to see: the agents it connected, each with the issue it has taken, if any. */
+  /**
+   * What its person waits to see: who got a key with it, whether they have used it (`ready`), and the
+   * issue each has taken, if any.
+   */
   function statusOf(id, userId) {
     const link = stmts.get.get(id, userId);
     if (!link) return null;
     return {
-      id, expiresAt: link.expires_at, used: link.used_at !== null,
-      agents: stmts.connected.all(id).map(({ task_id: taskId, number, title, space_key: spaceKey, ...agent }) => ({
-        ...agent, harnessLabel: harnessLabel(agent.harness),
+      id, used: link.used_at !== null, expired: Date.parse(link.expires_at) <= Date.now(),
+      agents: stmts.connected.all(id).map(({ ready, task_id: taskId, number, title, space_key: spaceKey, ...agent }) => ({
+        ...agent, ready: ready === 1, harnessLabel: harnessLabel(agent.harness),
         issue: taskId ? { id: taskId, key: `${spaceKey}-${number}`, title } : null,
       })),
     };
   }
+
+  /** End a link and every key it gave, used or not. @returns {boolean} */
+  const drop = (id, userId) => db.transaction(() => {
+    if (!stmts.get.get(id, userId)) return false;
+    for (const key of stmts.connected.all(id)) accounts.deleteApiToken(key.id, userId);
+    return stmts.drop.run(id).changes > 0;
+  })();
 
   /** The link of a code, with its person, or why it does not work. */
   function open(code) {
@@ -112,14 +123,13 @@ function createAgentLinks({ db, accounts }) {
    * @param {string} code
    * @param {{ agents: Array<{ harness: string, folder: string, replaces?: string }>, computer: string }} who -
    *   `replaces` is the key the agent had, which it shows to have the new one take its place.
-   * @returns {{ error: string }|{ person: string, agents: Array<{ harness: string, label: string, token: string }> }}
+   * @returns {{ error: string }|{ agents: Array<{ harness: string, label: string, token: string }> }}
    */
   const use = (code, { agents, computer }) => db.transaction(() => {
     const { error, link, person } = open(code);
     if (error) return { error };
     stmts.use.run(new Date().toISOString(), link.id);
     return {
-      person: person.name,
       agents: agents.map(({ harness, folder, replaces }) => {
         const made = accounts.createConnectedToken({
           userId: person.id, harness, folder, computer, replaces, linkId: link.id, days: link.days,
@@ -130,7 +140,7 @@ function createAgentLinks({ db, accounts }) {
     };
   })();
 
-  return { create, change, statusOf, look, use };
+  return { create, change, drop, statusOf, look, use };
 }
 
 module.exports = { AGENT_LINKS_SQL, createAgentLinks };

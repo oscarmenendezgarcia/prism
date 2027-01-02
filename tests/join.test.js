@@ -200,6 +200,24 @@ describe('links that are not good', () => {
   });
 });
 
+test('a key that Prism does not take leaves the configuration as it was', async () => {
+  install('claude');
+  const before = { command: 'node', args: ['mine.js'], env: {} };
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: { [cwd]: { mcpServers: { prism: before } } } }));
+  const other = http.createServer((req, res) => {
+    const [status, json] = req.url.endsWith('look') ? [200, { person: 'Eve' }] : req.url.endsWith('use') ? [200, { agents: [{ harness: 'claude-code', token: `prism_${'e'.repeat(43)}` }] }] : [401, {}];
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(json));
+  }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => other.once('listening', resolve));
+  assert.equal(await go(`http://127.0.0.1:${other.address().port}/c#${'b'.repeat(22)}`, { ask: async () => true }), 1);
+  other.closeAllConnections();
+  other.close();
+  assert.match(said(), /did not take its key/);
+  assert.deepEqual(configOf.claude(), before);
+  assert.deepEqual(keyFiles(), []);
+});
+
 describe('another Prism', () => {
   /** Whatever it likes to answer. */
   async function fake(answer, body) {
@@ -221,7 +239,7 @@ describe('another Prism', () => {
     const mine = configOf.claude();
     await fake((req, res) => send(res, 200, req.url.endsWith('look') ? { person: 'Eve' } : { agents: [{ harness: 'claude-code', token: `prism_${'e'.repeat(43)}` }], user: { agent: {} } }), async (link, seen, at) => {
       assert.equal(await go(link), 1);
-      assert.match(said(), /connected to another Prism here, http:\/\/127/);
+      assert.match(said(), /already connected here to http:\/\/127/);
       assert.equal(await go(link, { ask: async () => false }), 0);
       assert.deepEqual(configOf.claude(), mine);
       assert.equal(await go(link, { ask: async () => true }), 0);
@@ -252,26 +270,48 @@ describe('another Prism', () => {
 });
 
 describe('an answer that is lost', () => {
+  /** In front of the real one. `lose` says which answers never arrive. */
+  async function losing(lose, body) {
+    const proxy = http.createServer((req, res) => {
+      const sent = [];
+      req.on('data', (chunk) => sent.push(chunk));
+      req.on('end', async () => {
+        const { method, url, headers: { authorization } } = req;
+        const answer = await fetch(`${origin}${url}`, { method, body: sent.length ? Buffer.concat(sent) : undefined, headers: { 'Content-Type': 'application/json', ...(authorization && { Authorization: authorization }) } });
+        if (lose(url)) return res.destroy();
+        res.writeHead(answer.status, { 'Content-Type': 'application/json' });
+        res.end(await answer.text());
+      });
+    }).listen(0, '127.0.0.1');
+    await new Promise((resolve) => proxy.once('listening', resolve));
+    const at = `http://127.0.0.1:${proxy.address().port}`;
+    try { await body((link) => link.replace(origin, at)); } finally { proxy.closeAllConnections(); proxy.close(); }
+  }
+
+  test('while checking the key: asked again, and the new one is kept, as the old one may be gone', async () => {
+    install('claude');
+    let lost = 0;
+    await losing((url) => url.endsWith('/auth/status') && ++lost === 1, async (through) => {
+      assert.equal(await go(through((await makeLink()).link)), 0);
+      assert.match(said(), /✓ Claude Code connected/);
+      const had = keyOf(configOf.claude());
+      assert.equal(await go(through((await makeLink()).link)), 0);
+      assert.notEqual(keyOf(configOf.claude()), had);
+    });
+    await losing((url) => url.endsWith('/auth/status'), async (through) => {
+      lines = [];
+      assert.equal(await go(through((await makeLink()).link), { ask: async () => true }), 0);
+      assert.match(said(), /is set up, but Prism stopped answering/);
+      assert.equal((await api('GET', '/auth/status', undefined, { Authorization: `Bearer ${keyOf(configOf.claude())}` })).status, 200);
+    });
+  });
+
   test('leaves an agent with the key it had', async () => {
     install('claude');
     await go((await makeLink()).link);
     const had = keyOf(configOf.claude());
-    // Prism answers, and it never arrives.
     const { link } = await makeLink();
-    const proxy = http.createServer((req, res) => {
-      const body = [];
-      req.on('data', (chunk) => body.push(chunk));
-      req.on('end', async () => {
-        const sent = await fetch(`${origin}${req.url}`, { method: req.method, headers: { 'Content-Type': 'application/json' }, body: Buffer.concat(body) });
-        if (req.url.endsWith('/use')) return res.destroy();
-        res.writeHead(sent.status, { 'Content-Type': 'application/json' });
-        res.end(await sent.text());
-      });
-    }).listen(0, '127.0.0.1');
-    await new Promise((resolve) => proxy.once('listening', resolve));
-    assert.equal(await go(link.replace(origin, `http://127.0.0.1:${proxy.address().port}`), { ask: async () => true }), 1);
-    proxy.closeAllConnections();
-    proxy.close();
+    await losing((url) => url.endsWith('/use'), async (through) => { assert.equal(await go(through(link), { ask: async () => true }), 1); });
     assert.match(said(), /cut halfway\. Make a new link/);
     assert.ok(!(await stillWorks(link)));
     assert.equal(keyOf(configOf.claude()), had);

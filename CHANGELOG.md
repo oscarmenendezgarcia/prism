@@ -27,7 +27,8 @@
 
 ### Changed
 - **The theme is in the account menu**, one tap away, and *Settings* is now *Agents & API*: your agents first, and the
-  tokens for scripts folded below. (PB-140)
+  tokens for scripts folded below. A token made there stops after 30 days, 90 or a year, no longer never, and one for an
+  agent works in every space: the line is how you choose them. Those you have go on as they were. (PB-140)
 - **A card moves to any status at once.** Everything that can be done to it is in its «…»: where to move it, up or down,
   copying its link and, last, deleting it. It was a row of arrows that moved it one column at a time, with Delete beside
   them. Whoever can only read finds the link there too. (PB-140)

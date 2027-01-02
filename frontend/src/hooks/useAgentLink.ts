@@ -10,32 +10,30 @@ import * as api from '@/api/client';
 import { onPoll } from '@/hooks/usePolling';
 import { useAppStore } from '@/stores/useAppStore';
 import type { AgentReach, ConnectedAgent } from '@/types';
+import { toastError } from '@/utils/toastError';
 
 /** After this, whoever waits is told what may be missing. */
 const SLOW_MS = 60_000;
-/** Used, and no agent in so many polls: the command could not finish, and asks for another link. */
+/** Used, and no agent in so many polls: its command could not finish, or it was not theirs. */
 const POLLS_TO_FINISH = 5;
 
 const DEFAULT_REACH: AgentReach = { spaceIds: null, days: 90 };
-
-const fail = (err: unknown) => useAppStore.getState().showToast(err instanceof Error ? err.message : 'That did not work.', 'error');
 
 export function useAgentLink(on: boolean) {
   const [link, setLink] = useState<{ id: string; code: string } | null>(null);
   const [reach, setReach] = useState(DEFAULT_REACH);
   const [agents, setAgents] = useState<ConnectedAgent[]>([]);
+  const [failed, setFailed] = useState(false);
   const [slow, setSlow] = useState(false);
   const wanted = useRef(DEFAULT_REACH);
   /** One change after another, or the server could keep one that is not the last. */
   const changes = useRef<Promise<unknown>>(Promise.resolve());
 
   const make = useCallback(async () => {
+    const made = await api.createAgentLink(wanted.current).catch(() => null);
+    setLink(made);
     setAgents([]);
-    try {
-      setLink(await api.createAgentLink(wanted.current));
-    } catch (err) {
-      fail(err);
-    }
+    setFailed(!made);
   }, []);
   useEffect(() => { if (on) void make(); }, [on, make]);
 
@@ -54,8 +52,13 @@ export function useAgentLink(on: boolean) {
       // One that fails says nothing: the next poll asks again.
       const status = await api.getAgentLink(link.id).catch(() => null);
       if (!live || !status) return;
-      if (status.agents.length > 0) setAgents(status.agents);
-      else if (status.used ? ++usedPolls >= POLLS_TO_FINISH : Date.parse(status.expiresAt) <= Date.now()) { live = false; void make(); }
+      if (status.agents.some((agent) => agent.ready)) setAgents(status.agents);
+      else if (status.used && ++usedPolls >= POLLS_TO_FINISH) {
+        // Whoever has its keys must not use them later, unseen.
+        if (!await api.deleteAgentLink(link.id).catch(() => null)) return;
+        useAppStore.getState().showToast('That line was used, but its agent did not connect. Here is a new one', 'error');
+        void make();
+      } else if (!status.used && status.expired) void make();
     };
     const stop = onPoll(() => void ask());
     return () => { live = false; stop(); };
@@ -68,9 +71,15 @@ export function useAgentLink(on: boolean) {
     if (!link) return;
     changes.current = changes.current.then(() => api.changeAgentLink(link.id, next)).catch((err: unknown) => {
       if (wanted.current === next) { wanted.current = before; setReach(before); }
-      fail(err);
+      toastError(err);
     });
   };
 
-  return { link, reach, change, agents, slow, restart: make };
+  /** Undo it: the agents it connected, and any other that got a key. */
+  const disconnect = async () => {
+    if (link) await api.deleteAgentLink(link.id);
+    await make();
+  };
+
+  return { link, failed, retry: make, reach, change, agents, slow, disconnect };
 }

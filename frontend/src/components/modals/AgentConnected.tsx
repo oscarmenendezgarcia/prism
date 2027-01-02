@@ -5,28 +5,28 @@ import * as api from '@/api/client';
 import { TEXT_ACTION } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
+import { HarnessMark } from '@/components/shared/WorkerChip';
 import type { ConnectedAgent, WorkerHarnessId } from '@/types';
-import { AgentMark } from './AgentMark';
+import { toastError } from '@/utils/toastError';
 import { CopyLine } from './CopyLine';
 
 /** It only looks: a new agent does not begin with work that nobody chose. */
 const FIRST_JOB = 'Look at Prism and tell me which issue you would take first.';
 /** They see what is set up in a folder once their person trusts it. */
 const ASK_FOR_TRUST: WorkerHarnessId[] = ['codex', 'pi'];
-/** Not set up in a folder. */
-const ANYWHERE: WorkerHarnessId[] = ['hermes'];
+const NOT_PER_FOLDER: WorkerHarnessId[] = ['hermes'];
 
 interface AgentConnectedProps {
   agents: ConnectedAgent[];
-  onDisconnected: () => Promise<void>;
+  onDisconnect: () => Promise<void>;
   onClose: () => void;
 }
 
-export function AgentConnected({ agents, onDisconnected, onClose }: AgentConnectedProps) {
+export function AgentConnected({ agents, onDisconnect, onClose }: AgentConnectedProps) {
   const { showToast, setActiveSpace, loadBoard, openDetailPanel } = useAppStore.getState();
   const boxRef = useRef<HTMLDivElement>(null);
   const issue = agents.find((agent) => agent.issue)?.issue;
-  const folder = agents.find((agent) => !ANYWHERE.includes(agent.harness))?.folder;
+  const folder = agents.find((agent) => !NOT_PER_FOLDER.includes(agent.harness))?.folder;
   const them = agents.length > 1 ? 'them' : 'it';
 
   // The words to copy go once it takes an issue, and with them the focus, if it was there.
@@ -36,12 +36,11 @@ export function AgentConnected({ agents, onDisconnected, onClose }: AgentConnect
     try {
       await action();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'That did not work.', 'error');
+      toastError(err);
     }
   };
   const disconnect = () => attempt(async () => {
-    for (const agent of agents) await api.deleteApiToken(agent.id);
-    await onDisconnected();
+    await onDisconnect();
     showToast('Disconnected. Here is a new line', 'success');
   });
   const see = (key: string) => attempt(async () => {
@@ -57,12 +56,14 @@ export function AgentConnected({ agents, onDisconnected, onClose }: AgentConnect
       <div className="flex flex-col gap-3">
         {agents.map((agent) => (
           <div key={agent.id} className="flex items-center gap-3 min-w-0">
-            <AgentMark harness={agent.harness} />
+            <HarnessMark harness={agent.harness} size="avatar" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-text-primary break-words">{agent.harnessLabel}<span className="text-text-secondary"> · {agent.folder}</span></p>
               <p className="text-xs text-text-secondary truncate">On {agent.computer}</p>
             </div>
-            <span className="material-symbols-outlined text-xl leading-none text-success" aria-hidden="true">check_circle</span>
+            {agent.ready
+              ? <span className="material-symbols-outlined text-xl leading-none text-success" aria-hidden="true">check_circle</span>
+              : <span className="text-xs text-warning-on flex-shrink-0">Not finished</span>}
           </div>
         ))}
         <p className="text-xs text-text-secondary">

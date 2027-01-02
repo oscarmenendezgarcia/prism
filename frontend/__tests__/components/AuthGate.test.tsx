@@ -92,6 +92,7 @@ describe('AuthGate', () => {
     window.history.replaceState(null, '', '/c#AAAAAAAAAAAAAAAAAAAAAA');
     render(<AuthGate><p>board</p></AuthGate>);
     expect(await screen.findByText('This link connects an agent')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Go to Prism' }));
     expect(window.location.pathname + window.location.hash).toBe('/');
     expect(screen.queryByText('This link connects an agent')).toBeNull();

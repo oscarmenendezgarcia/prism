@@ -3,7 +3,8 @@
  *
  *   POST  /agent-links       { spaceIds?, days? }   its person, signed in: a new link
  *   PATCH /agent-links/:id   { spaceIds?, days? }   what it will give, until it is used
- *   GET   /agent-links/:id                          the agents it has connected
+ *   GET   /agent-links/:id                          the agents it has given a key to
+ *   DELETE /agent-links/:id                         ends it, and those keys
  *   POST  /agent-links/look  { code }               anyone with the code: whose it is
  *   POST  /agent-links/use   { code, agents, computer }   and a key for each agent
  *
@@ -104,6 +105,9 @@ function createAgentLinkRoutes({ store: { agentLinks }, readBody, reachOf, clien
     else if (method === 'GET' && id) {
       const status = agentLinks.statusOf(id, req.user.id);
       if (status) sendJSON(res, 200, status);
+      else sendError(res, 404, 'NOT_FOUND', 'You have no such link.');
+    } else if (method === 'DELETE' && id) {
+      if (agentLinks.drop(id, req.user.id)) sendJSON(res, 200, { deleted: true, id });
       else sendError(res, 404, 'NOT_FOUND', 'You have no such link.');
     } else return false;
     return true;

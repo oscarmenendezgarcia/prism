@@ -188,21 +188,42 @@ describe('using it', () => {
 });
 
 describe('the key it gives', () => {
-  test('the screen sees the agent once it has used its key, and what it took', async () => {
+  test('the screen sees who got a key, whether it has used it, and what it took', async () => {
     const { id, code } = await makeLink(bea);
     const look = async () => (await as(bea)('GET', `/agent-links/${id}`)).json.agents;
     assert.deepEqual(await look(), []);
     const { token } = (await use(code, [{ harness: 'pi', folder: 'harbor' }], 'mac')).json.agents[0];
-    assert.deepEqual(await look(), [], 'made, not used');
+    assert.deepEqual((await look()).map((a) => [a.folder, a.ready]), [['harbor', false]]);
     assert.ok(!(await agentsOf(bea)).some((t) => t.label === 'harbor'));
     await works(token);
     const [agent] = await look();
-    assert.deepEqual({ ...agent, id: null }, { id: null, harness: 'pi', harnessLabel: 'pi', folder: 'harbor', computer: 'mac', issue: null });
+    assert.deepEqual({ ...agent, id: null }, { id: null, harness: 'pi', harnessLabel: 'pi', folder: 'harbor', computer: 'mac', ready: true, issue: null });
     assert.ok((await agentsOf(bea)).some((t) => t.id === agent.id));
     const task = (await as(bea)('POST', '/spaces/default/tasks', { title: 'Check the links', type: 'chore' })).json;
     assert.equal((await as(token)('POST', `/spaces/default/tasks/${task.id}/claim`, {})).status, 200);
     assert.deepEqual((await look())[0].issue, { id: task.id, key: task.key, title: 'Check the links' });
     assert.equal((await as(ana)('GET', `/agent-links/${id}`)).status, 404, 'of somebody else');
+  });
+
+  test('ending the link ends every key it gave, also one that nobody has used yet', async () => {
+    const { id, code } = await makeLink(ana);
+    const [one, other] = (await use(code, [{ harness: 'pi', folder: 'taken' }, { harness: 'codex', folder: 'taken' }])).json.agents;
+    assert.ok(await works(one.token));
+    assert.deepEqual(errorOf(await as(bea)('DELETE', `/agent-links/${id}`)), [404, 'NOT_FOUND']);
+    assert.equal((await as(one.token)('DELETE', `/agent-links/${id}`)).status, 403);
+    assert.equal((await as(ana)('DELETE', `/agent-links/${id}`)).status, 200);
+    assert.ok(!(await works(one.token)) && !(await works(other.token)));
+  });
+
+  test('one not used yet takes no name, and keeps nothing of an agent that was disconnected', async () => {
+    const { id } = { ...(await connect(ana, { harness: 'hermes', folder: 'called' })), id: (await agentsOf(ana)).find((t) => t.label === 'called').id };
+    await as(ana)('PUT', `/tokens/${id}/webhook`, { url: 'https://example.com/hook', key: 'k'.repeat(20) });
+    const { secret } = { secret: (await use((await makeLink(ana)).code, [{ harness: 'hermes', folder: 'called' }])).json.agents[0].token };
+    assert.ok(secret);
+    await as(ana)('DELETE', `/tokens/${id}`);
+    const again = await connect(ana, { harness: 'hermes', folder: 'called' });
+    assert.equal(again.label, 'called');
+    assert.equal((await agentsOf(ana)).find((t) => t.label === 'called').webhook, null);
   });
 
   test('nobody uses it in ten minutes: it stops', async () => {
