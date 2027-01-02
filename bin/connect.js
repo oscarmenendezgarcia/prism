@@ -57,6 +57,28 @@ function mcpApiUrl(serverUrl) {
 }
 
 /**
+ * Refuses a file that a link of this folder takes out of it. What is in a project came with its
+ * repository: a `.codex/config.toml` or a `.pi` that is a link would choose which file of this
+ * person is changed.
+ */
+function refuseWayOut(filePath, folder) {
+  const root = fs.realpathSync(folder);
+  let at = root;
+  for (const part of path.relative(path.resolve(folder), path.resolve(filePath)).split(path.sep)) {
+    at = path.join(at, part);
+    let isLink;
+    try { isLink = fs.lstatSync(at).isSymbolicLink(); } catch { return; } // From here on, it is made.
+    if (!isLink) continue;
+    let real = null;
+    try { real = fs.realpathSync(at); } catch { /* it leads nowhere: writing would make what it names */ }
+    if (!real?.startsWith(root + path.sep)) {
+      throw new Error(`${at} is a link to somewhere outside this folder, and Prism does not follow it. If you trust it, replace it with a file of its own, then run this again.`);
+    }
+    at = real;
+  }
+}
+
+/**
  * Writes `text` to `filePath` through a temp file and a rename. A symlinked file keeps its link.
  * An existing file keeps its mode; a new one gets `newMode`.
  */
@@ -152,6 +174,7 @@ function writeClaude({ scope = 'local', home, cwd, name, entry }) {
   if (scope === 'project') {
     // Meant to be committed: it holds a path, never a token.
     const file = path.join(cwd, '.mcp.json');
+    refuseWayOut(file, cwd);
     return { file, action: writeJsonServer(file, name, stdio, { newMode: 0o644 }) };
   }
   const file = path.join(home, '.claude.json');
@@ -184,6 +207,7 @@ function claudeSharedToken(home, name) {
 
 function writePi({ global: inGlobal, cwd, piDir, name, entry }) {
   const file = inGlobal ? path.join(piDir, 'mcp.json') : path.join(cwd, '.pi', 'mcp.json');
+  if (!inGlobal) refuseWayOut(file, cwd);
   return { file, action: writeJsonServer(file, name, entry) };
 }
 
@@ -342,7 +366,11 @@ function setTomlServer(text, name, entry) {
 }
 
 function codexConfig({ scope, codexHome, env, cwd, home }) {
-  if (scope === 'project') return path.join(cwd, '.codex', 'config.toml');
+  if (scope === 'project') {
+    const file = path.join(cwd, '.codex', 'config.toml');
+    refuseWayOut(file, cwd);
+    return file;
+  }
   const fromEnv = env.CODEX_HOME?.trim();
   if (!codexHome && fromEnv) {
     let shared = false;
