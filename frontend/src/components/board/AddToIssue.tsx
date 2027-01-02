@@ -43,8 +43,8 @@ interface AddContentProps {
   task: Task;
   /** In sight already, though there is nothing in them yet. */
   asked: IssuePart[];
-  /** The one that was left with nothing in it. */
-  returned: IssuePart | null;
+  /** What was just left. */
+  returned: string | null;
   disabled: boolean;
   onAdd: (what: Addable) => void;
 }

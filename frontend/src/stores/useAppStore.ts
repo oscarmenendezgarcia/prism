@@ -878,9 +878,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Optimistic update: apply patch immediately in-place across all statuses.
     const optimisticTasks = mapBoard(tasks, (t) => (t.id === taskId ? { ...t, ...patch } : t));
 
-    // Also optimistically update detailTask if it's the same task.
+    // Also optimistically update detailTask if it's the same task. The answer does not say which epic it is in.
+    const epic = patch.parentId ? get().epics.find((e) => e.id === patch.parentId) : undefined;
+    const detailPatch: Partial<Task> = {
+      ...patch,
+      ...('parentId' in patch && { parent: epic && { id: epic.id, title: epic.title, type: 'epic' } }),
+    };
     const optimisticDetail =
-      detailTask?.id === taskId ? { ...detailTask, ...patch } : detailTask;
+      detailTask?.id === taskId ? { ...detailTask, ...detailPatch } : detailTask;
 
     set({
       isMutating: true,
@@ -903,7 +908,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? { ...withoutComments(updated), ...cardFields(t), ...derived(t) }
           : t)),
         detailTask: open?.id === taskId
-          ? { ...updated, ...derived(open), progress: open.progress, ...(!('parentId' in patch) && { parent: open.parent }) }
+          ? { ...updated, ...derived(open), progress: open.progress, parent: open.parent }
           : open,
       });
 
@@ -922,7 +927,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       let restored = open;
       if (sameSpace && open && open.id === taskId && detailTask?.id === taskId) {
         const fields = { ...open } as Record<string, unknown>;
-        for (const field of Object.keys(patch)) {
+        for (const field of Object.keys(detailPatch)) {
           if (field in detailTask) fields[field] = (detailTask as unknown as Record<string, unknown>)[field];
           else delete fields[field];
         }

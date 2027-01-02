@@ -953,6 +953,33 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(title).toHaveFocus();
   });
 
+  it('the epic stays in sight, with the keyboard, when another is chosen', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(null);
+    let answer = (_: Task) => {};
+    vi.mocked(api.updateTask).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    render(<TaskDetailPanel />);
+    const epic = screen.getByLabelText('Epic');
+    act(() => epic.focus());
+    fireEvent.change(epic, { target: { value: BOARD_EPIC.id } });
+    expect(epic).toHaveFocus();
+    await act(async () => answer({ ...TASK, parentId: BOARD_EPIC.id }));
+    expect(epic).toHaveFocus();
+    expect(epic).toHaveValue(BOARD_EPIC.id);
+  });
+
+  it('a sub-task made an issue of its own has its epic there, with the keyboard, and its parent back if it is not saved', async () => {
+    vi.mocked(api.getTaskForPanel).mockResolvedValue(null);
+    let refuse = (_: Error) => {};
+    vi.mocked(api.updateTask).mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    useAppStore.setState({ detailTask: { ...TASK, parentId: 'p1', parent: { id: 'p1', key: 'WEB-2', title: 'Parent', type: 'feature' } } } as any);
+    render(<TaskDetailPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Make it an issue of its own' }));
+    expect(screen.getByLabelText('Epic')).toHaveFocus();
+    await act(async () => refuse(new Error('No')));
+    expect(screen.getByRole('button', { name: 'Sub-task of WEB-2 Parent' })).toBeInTheDocument();
+  });
+
   it('the second press of a double one does not add what took its place', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);

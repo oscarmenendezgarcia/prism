@@ -140,8 +140,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const wide = useMediaQuery(WIDE_LAYOUT);
   /** What was asked for: in sight though there is nothing in it yet. */
   const [asked, setAsked]                       = useState<IssuePart[]>([]);
-  /** The last one left with nothing in it: what offers it takes the keyboard back. */
-  const [returned, setReturned]                 = useState<IssuePart | null>(null);
+  /** What was just left: what comes in its place takes the keyboard. */
+  const [returned, setReturned]                 = useState<IssuePart | 'parent' | null>(null);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
 
@@ -687,17 +687,20 @@ export function TaskDetailPanel(): React.ReactElement | null {
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={FIELD}>
-                  <span className={SIDE_LABEL}>Sub-task of</span>
+                  <span id="detail-parent-label" className={SIDE_LABEL}>Sub-task of</span>
                   <div className={FIELD_VALUE}>
                     <button
                       type="button"
+                      id="detail-parent"
+                      aria-labelledby="detail-parent-label detail-parent"
+                      title={parentIssue.title}
                       onClick={() => openDetailPanel({ type: 'chore', createdAt: '', updatedAt: '', ...parentIssue })}
                       data-testid="parent-link"
-                      className="flex flex-1 min-w-0 max-sm:touch-hit text-left text-sm text-text-primary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                      className="flex flex-1 min-w-0 max-sm:touch-hit text-left text-field font-semibold text-text-primary hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                     >
                       {/* Truncated inside, so that the button's zone for the thumb is not cut. */}
                       <span className="min-w-0 truncate">
-                        <span className="font-mono text-xs text-text-secondary mr-1">{parentIssue.key}</span>
+                        <span className="font-mono font-normal text-xs text-text-secondary mr-1">{parentIssue.key}</span>
                         {parentIssue.title}
                       </span>
                     </button>
@@ -706,8 +709,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                         type="button"
                         aria-label="Make it an issue of its own"
                         title="Make it an issue of its own"
-                        onClick={() => saveIssue({ parentId: null })}
-                        className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                        onClick={() => { saveIssue({ parentId: null }); setReturned('parent'); }}
+                        className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-secondary hover:text-error disabled:opacity-40 transition-colors duration-fast"
                       >
                         <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
                       </button>
@@ -721,6 +724,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                     <Select
                       inset={0}
                       id="detail-epic"
+                      autoFocus={returned === 'parent'}
                       value={issue.parentId ?? ''}
                       onChange={(e) => saveIssue({ parentId: e.target.value || null })}
                       className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
@@ -756,7 +760,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
               {/* What is done waits for nobody. */}
               {canEdit && !issue.dependsOn?.length && issue.category !== 'done' && !asked.includes('dependencies') && (
-                <AddButton label="Depends on" returned={returned === 'dependencies'} onAdd={() => ask('dependencies')} className="justify-self-start -ml-2.5" />
+                <AddButton label="Depends on" returned={returned === 'dependencies'} onAdd={() => ask('dependencies')} className="justify-self-start max-sm:mt-1 -ml-2.5" />
               )}
               </fieldset>
 
