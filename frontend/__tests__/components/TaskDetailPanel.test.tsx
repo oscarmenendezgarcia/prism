@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
+import { DeleteTaskDialog } from '../../src/components/modals/DeleteTaskDialog';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
@@ -136,7 +137,7 @@ function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> 
 
 const addItems = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add to this issue' }));
-  const items = screen.getAllByRole('menuitem').map((item) => item.querySelector('.flex-1')!.textContent);
+  const items = screen.getAllByRole('menuitem').map((item) => item.querySelector(':scope > span:not([aria-hidden])')!.textContent);
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
   return items;
 };
@@ -920,6 +921,30 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add to this issue' })).toHaveFocus());
   });
 
+  it.each([['Epic', /^epic$/i], ['Source document', /link an artifact/i]])('Escape leaves %s out, and the issue open', async (what, field) => {
+    useAppStore.setState({ detailTask: TASK, epics: [BOARD_EPIC] } as any);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    add(what);
+    fireEvent.keyDown(screen.getByLabelText(field), { key: 'Escape' });
+    expect(screen.queryByLabelText(field)).not.toBeInTheDocument();
+    expect(useAppStore.getState().detailTask).not.toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to this issue' })).toHaveFocus());
+  });
+
+  it('deleted from its «…», it closes once it is gone', async () => {
+    vi.mocked(api.deleteTask).mockResolvedValue({} as any);
+    const gone = { ...TASK, progress: { done: 0, total: 2 } };
+    useAppStore.setState({ detailTask: gone } as any);
+    render(<><TaskDetailPanel /><DeleteTaskDialog /></>);
+    more('Delete issue');
+    expect(await screen.findByText('Its 2 sub-tasks stay.')).toBeInTheDocument();
+    expect(api.deleteTask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
+    expect(api.deleteTask).toHaveBeenCalledWith('space-1', TASK.id);
+  });
+
   it('another issue does not open with what was asked for in this one', () => {
     useAppStore.setState({ detailTask: TASK } as any);
     render(<TaskDetailPanel />);
@@ -935,7 +960,7 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(screen.queryByRole('button', { name: 'Add to this issue' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('remove-dep-btn')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More for WEB-7' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.querySelector('.flex-1')!.textContent)).toEqual(['Copy link', 'Copy key WEB-7']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.querySelector(':scope > span:not([aria-hidden])')!.textContent)).toEqual(['Copy link', 'Copy key WEB-7']);
   });
 });
 

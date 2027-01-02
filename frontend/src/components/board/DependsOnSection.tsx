@@ -38,7 +38,7 @@ interface DependsOnSectionProps {
   disabled?: boolean;
   /** It appears to look for one. */
   startsSearching?: boolean;
-  /** The search was left with nothing chosen. */
+  /** The search was left, and it depends on nothing. */
   onLeave?: () => void;
   /** Called after a successful update so the parent can refresh. */
   onUpdated: (newDependsOn: string[]) => void;
@@ -65,6 +65,10 @@ export function DependsOnSection({
   const [mutating,     setMutating]     = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
+  const addRef    = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
+  /** What a screen reader says of the last one added or removed. */
+  const [news, setNews] = useState('');
   const [notLoaded, setNotLoaded] = useState<Task[]>([]);
 
   // Build a task → { title, status } lookup straight from the board's columns —
@@ -117,6 +121,11 @@ export function DependsOnSection({
     }
   }, [searchOpen]);
 
+  // On a phone, what is found would be under the keyboard.
+  useEffect(() => {
+    if (results.length > 0) resultsRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [results]);
+
   // FTS search with debounce
   useEffect(() => {
     if (!searchOpen) return;
@@ -149,10 +158,14 @@ export function DependsOnSection({
     return () => { clearTimeout(timer); abortRef.current?.abort(); };
   }, [query, searchOpen, spaceId, taskId, dependsOn]);
 
+  /** What was pressed goes: the keyboard stays here. */
+  const focusAdd = () => requestAnimationFrame(() => addRef.current?.focus());
+
   const leaveSearch = () => {
     setSearchOpen(false);
     setQuery('');
-    onLeave?.();
+    if (dependsOn.length > 0) focusAdd();
+    else onLeave?.();
   };
 
   const handleAdd = useCallback(async (depId: string) => {
@@ -164,6 +177,8 @@ export function DependsOnSection({
       onUpdated(newDeps);
       setSearchOpen(false);
       setQuery('');
+      setNews('Dependency added');
+      focusAdd();
     } catch (err) {
       const apiErr = err as { code?: string; message?: string };
       if (apiErr.code === 'CYCLE_DETECTED') {
@@ -185,6 +200,8 @@ export function DependsOnSection({
     try {
       await updateTask(spaceId, taskId, { dependsOn: newDeps });
       onUpdated(newDeps);
+      setNews('Dependency removed');
+      focusAdd();
     } catch (err) {
       const apiErr = err as { code?: string; message?: string };
       showToast(`Failed to remove dependency: ${apiErr.message || 'Unknown error'}`, 'error');
@@ -193,8 +210,11 @@ export function DependsOnSection({
     }
   }, [dependsOn, spaceId, taskId, mutating, onUpdated, showToast]);
 
+  const found = !query.trim() || searching ? '' : results.length === 1 ? '1 issue found' : `${results.length} issues found`;
+
   return (
     <div className="flex flex-col gap-2" data-testid="depends-on-section">
+      <p role="status" className="sr-only">{searchOpen ? found : news}</p>
       {/* Header */}
       <div className="flex items-center justify-between">
         <span className="text-xs text-text-secondary">
@@ -202,11 +222,12 @@ export function DependsOnSection({
         </span>
         {!disabled && !searchOpen && (
           <button
+            ref={addRef}
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Add dependency"
             title="Add dependency"
-            className="p-2.5 -m-1 max-sm:touch-hit max-sm:touch-hit-up flex items-center justify-center rounded text-text-disabled hover:text-text-secondary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
+            className="p-2.5 -m-1 max-sm:touch-hit max-sm:touch-hit-up flex items-center justify-center rounded text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-hidden focus:ring-2 focus:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-ui duration-fast ease-default"
           >
             <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">add</span>
           </button>
@@ -248,7 +269,7 @@ export function DependsOnSection({
                     onClick={() => handleRemove(depId)}
                     disabled={mutating}
                     aria-label={`Remove dependency ${dep?.title ?? depId}`}
-                    className="shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error transition-colors disabled:opacity-40"
+                    className="shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-secondary hover:text-error transition-colors disabled:opacity-40"
                     data-testid="remove-dep-btn"
                   >
                     <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
@@ -273,7 +294,7 @@ export function DependsOnSection({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') leaveSearch(); }}
               placeholder="Search issues to add…"
-              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
+              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
               aria-label="Search issues to add as dependency"
             />
             {searching && (
@@ -284,11 +305,11 @@ export function DependsOnSection({
           </label>
 
           {results.length > 0 && (
-            <ul className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" role="listbox" aria-label="Search results">
+            <ul ref={resultsRef} className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" aria-label="Search results">
               {results.map((t) => {
                 const known = depTaskMap.get(t.id);
                 return (
-                  <li key={t.id} role="option" aria-selected={false}>
+                  <li key={t.id}>
                     <button
                       type="button"
                       onClick={() => handleAdd(t.id)}

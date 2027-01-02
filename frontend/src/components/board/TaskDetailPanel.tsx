@@ -486,8 +486,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
     if (detailLoaded) void updateTask(issue.id, patch);
   };
 
-  const ask = (part: IssuePart) => setAsked((parts) => [...parts, part]);
-  /** It was left with nothing in it: it goes, and the keyboard to where it came from. */
+  const ask = (part: IssuePart) => {
+    // What answers late is of the issue it was asked in.
+    if (useAppStore.getState().detailTask?.id === issue.id) setAsked((parts) => (parts.includes(part) ? parts : [...parts, part]));
+  };
+  /** It was left with nothing in it: it goes, and the keyboard to the «Add» it came from. */
   const putAway = (part: IssuePart) => {
     setAsked((parts) => parts.filter((p) => p !== part));
     requestAnimationFrame(() => { if (document.activeElement === document.body) addButtonRef.current?.focus(); });
@@ -675,7 +678,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   </div>
                 </div>
               ) : (issue.parentId || asked.includes('epic')) && (
-                <div className={FIELD}>
+                <div
+                  className={FIELD}
+                  data-escape-local={!issue.parentId || undefined}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && !issue.parentId) putAway('epic'); }}
+                >
                   <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
                   <Select
                     inset={0}
@@ -751,7 +758,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </fieldset>
 
               {/* What it waits for. Done, it is waiting on nobody: what it waited for can only be read. */}
-              {(localDependsOn.length > 0 || asked.includes('dependencies')) && (
+              {(localDependsOn.length > 0 || (asked.includes('dependencies') && issue.category !== 'done')) && (
               <div className="mt-3 pt-4 border-t border-border">
                 <DependsOnSection
                   spaceId={activeSpaceId}
@@ -1009,8 +1016,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 key={issue.id}
                 task={issue}
                 spaceId={activeSpaceId}
-                readOnly={!detailLoaded}
-                adding={asked.includes('child')}
+                adding={isEditable && asked.includes('child')}
                 onLeave={() => putAway('child')}
               />
 
@@ -1024,6 +1030,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 onOpen={openArtifactPage}
                 asked={asked.includes('source')}
                 onUnlinked={() => ask('source')}
+                onLeave={() => putAway('source')}
               />
 
               {/* Comments and history */}

@@ -13,7 +13,7 @@ import type { Task } from '@/types';
 import { copyAndSay } from '@/utils/clipboard';
 import { issueLink, parentIssueOf } from '@/utils/issues';
 
-/** What an issue shows only when it has it, or when someone asks for it here. */
+/** What an issue shows only when it has it, or while someone uses it: what they ask for here, or just cleared. */
 export type IssuePart = 'child' | 'epic' | 'dependencies' | 'source' | 'agents';
 
 interface AddMenuProps {
@@ -38,7 +38,7 @@ export function AddMenu({ ref, task, asked, disabled, onAdd, onAddResult }: AddM
   ];
   const items: ContextMenuItem[] = [
     // A sub-task has none of its own.
-    ...(parentIssueOf(task) === null ? [{ id: 'child', label: isEpic ? 'Issue' : 'Sub-task', icon: 'checklist' }] : []),
+    ...(parentIssueOf(task) === null && !asked.includes('child') ? [{ id: 'child', label: isEpic ? 'Issue' : 'Sub-task', icon: 'checklist' }] : []),
     { id: 'result', label: 'Result', icon: 'upload_file' },
     ...fields
       .filter(({ id, offered }) => offered && !asked.includes(id))

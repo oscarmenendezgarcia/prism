@@ -219,13 +219,14 @@ describe('ChildIssues — adding', () => {
     expect(api.createTask).not.toHaveBeenCalled();
   });
 
-  it('closes an empty field on blur, and keeps one with text', () => {
+  it('stays while the focus is elsewhere, so that nothing moves under a press, and goes when it is left', async () => {
     render(<Adding task={ISSUE} />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep me' } });
     fireEvent.blur(screen.getByRole('textbox'));
-    expect(screen.getByRole('textbox')).toHaveValue('Keep me');
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
-    fireEvent.blur(screen.getByRole('textbox'));
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    addChild('One');
+    // What was added is not taken back.
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 

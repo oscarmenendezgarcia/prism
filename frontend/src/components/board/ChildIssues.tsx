@@ -6,7 +6,6 @@ import React, { useEffect, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit } from '@/stores/useAuthStore';
 import { parentIssueOf, statusDotClass } from '@/utils/issues';
 import type { Task } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
@@ -20,16 +19,13 @@ const CHILDREN_MAX = 1000;
 interface ChildIssuesProps {
   task: Task;
   spaceId: string;
-  /** The whole issue is not here yet: it can be read, and nothing added to it. */
-  readOnly?: boolean;
   /** One is being added, which begins in the «Add» of the issue. */
   adding?: boolean;
-  /** It was left with nothing written. */
+  /** No more are wanted. */
   onLeave?: () => void;
 }
 
-export function ChildIssues({ task, spaceId, readOnly = false, adding = false, onLeave }: ChildIssuesProps) {
-  const isAdding = useCanEdit() && !readOnly && adding;
+export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIssuesProps) {
   const boardVersion = useAppStore((s) => s.boardVersion);
   const openDetailPanel = useAppStore((s) => s.openDetailPanel);
   const loadBoard = useAppStore((s) => s.loadBoard);
@@ -41,6 +37,8 @@ export function ChildIssues({ task, spaceId, readOnly = false, adding = false, o
   const [saving, setSaving] = useState(false);
   const [limit, setLimit] = useState(CHILDREN_STEP);
   const [added, setAdded] = useState(0);
+  /** What a screen reader says of the last one added. */
+  const [news, setNews] = useState('');
   const [list, setList] = useState<{ tasks: Task[]; done: number; total: number } | null>(null);
 
   // A sub-task cannot have sub-tasks of its own. Nor something not known to be anything else.
@@ -67,7 +65,7 @@ export function ChildIssues({ task, spaceId, readOnly = false, adding = false, o
   const children = list?.tasks ?? [];
   const done = list?.done ?? 0;
   const total = list?.total ?? 0;
-  if (!isAdding && children.length === 0) return null;
+  if (!adding && children.length === 0) return null;
 
   const add = async () => {
     const trimmed = title.trim();
@@ -77,6 +75,7 @@ export function ChildIssues({ task, spaceId, readOnly = false, adding = false, o
       const created = await api.createTask(spaceId, { title: trimmed, type: isEpic ? 'feature' : 'chore', parentId: task.id });
       keepOnBoard(created.id);
       setTitle('');
+      setNews(`${created.key ?? 'Issue'} added`);
       setAdded((n) => n + 1);
       await loadBoard();
     } catch (err) {
@@ -84,6 +83,11 @@ export function ChildIssues({ task, spaceId, readOnly = false, adding = false, o
     } finally {
       setSaving(false);
     }
+  };
+
+  const leave = () => {
+    setTitle('');
+    onLeave?.();
   };
 
   return (
@@ -127,28 +131,33 @@ export function ChildIssues({ task, spaceId, readOnly = false, adding = false, o
           Show more
         </Button>
       )}
-      {isAdding && (
-        <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
-          <input
-            type="text"
-            autoFocus
-            data-escape-local
-            {...unsent(title.trim() !== '' && !saving)}
-            value={title}
-            maxLength={200}
-            // Not disabled, which would throw the focus away: the next one is written right after.
-            readOnly={saving}
-            placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
-            aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => { if (!title.trim()) onLeave?.(); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); void add(); }
-              if (e.key === 'Escape') { e.stopPropagation(); setTitle(''); onLeave?.(); }
-            }}
-            className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
-          />
-        </label>
+      {adding && (
+        <>
+          <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
+            <input
+              type="text"
+              autoFocus
+              data-escape-local
+              {...unsent(title.trim() !== '' && !saving)}
+              value={title}
+              maxLength={200}
+              // Not disabled, which would throw the focus away: the next one is written right after.
+              readOnly={saving}
+              placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
+              aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.preventDefault(); void add(); }
+                if (e.key === 'Escape') { e.stopPropagation(); leave(); }
+              }}
+              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
+            />
+          </label>
+          <p role="status" className="sr-only">{news}</p>
+          <button type="button" onClick={leave} className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors">
+            {added > 0 && !title.trim() ? 'Done' : 'Cancel'}
+          </button>
+        </>
       )}
     </div>
   );

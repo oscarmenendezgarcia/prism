@@ -368,7 +368,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     expect(type!.classes).toContain('pointer-coarse:rounded-touch-pill');
     // La píldora de «Link one from this space…» la pinta su envoltorio, y el select no lleva fondo.
     const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('aria-label={label}'));
-    expect(link!.attrs).toMatch(/wrapperClassName="self-start rounded-full bg-surface-variant hover:bg-border"/);
+    expect(link!.attrs).toMatch(/wrapperClassName="rounded-full bg-surface-variant hover:bg-border"/);
     expect(link!.classes).not.toMatch(/(^|[\s:])bg-/);
     // Los dos <select> con fondo: el borde transparente se devuelve con margen (touch-pad-*).
     for (const [file, marker, pad] of [

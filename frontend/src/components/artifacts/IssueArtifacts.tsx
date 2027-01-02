@@ -94,7 +94,7 @@ function useBusy<T extends string>() {
   };
 }
 
-interface SpaceArtifactSelectProps extends Pick<SelectProps, 'autoFocus' | 'onBlur'> {
+interface SpaceArtifactSelectProps extends Pick<SelectProps, 'onKeyDown'> {
   spaceId: string;
   label: string;
   /** What it says with nothing chosen. */
@@ -105,7 +105,7 @@ interface SpaceArtifactSelectProps extends Pick<SelectProps, 'autoFocus' | 'onBl
   onPick: (artifactId: string, name: string) => void;
 }
 
-/** One of the artifacts of the space, listed only when someone reaches for them. */
+/** One of the artifacts of the space, listed only when someone reaches for them: it has just been asked for. */
 function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick, ...rest }: SpaceArtifactSelectProps) {
   const [space, setSpace] = useState<ArtifactListItem[] | null>(null);
   const load = () => {
@@ -119,7 +119,7 @@ function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick, ...
       icon="xs"
       aria-label={label}
       // The wrapper draws the pill: under a finger the select is taller than it (touch-pad).
-      wrapperClassName="self-start rounded-full bg-surface-variant hover:bg-border"
+      wrapperClassName="rounded-full bg-surface-variant hover:bg-border"
       value=""
       onFocus={load}
       onPointerDown={load}
@@ -129,6 +129,7 @@ function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick, ...
       }}
       aria-disabled={busy || undefined}
       className="h-8 pointer-coarse:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold border border-transparent text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      autoFocus
       {...rest}
     >
       <option value="">{prompt}</option>
@@ -144,9 +145,11 @@ interface IssueSourceProps extends IssueArtifactProps {
   asked: boolean;
   /** It has none any more, and another can be chosen. */
   onUnlinked: () => void;
+  /** None was chosen. */
+  onLeave: () => void;
 }
 
-export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, onUnlinked }: IssueSourceProps) {
+export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, onUnlinked, onLeave }: IssueSourceProps) {
   const source = task.source ?? null;
   const { busy, status, progress, setProgress, begin, end } = useBusy<'upload' | 'link'>();
   const [replacing, setReplacing] = useState(false);
@@ -162,37 +165,26 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
   const upload = async (file: File) => {
     if (!begin('upload', `Uploading ${file.name}…`)) return;
     try {
-      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) onChanged();
+      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) {
+        heading.current?.focus();
+        onChanged();
+      }
     } finally {
       end();
     }
   };
 
-  // What was pressed goes with it: the keyboard stays in the dialog.
+  /** What was pressed goes: the keyboard stays in the dialog. */
   const stopReplacing = () => {
     setReplacing(false);
     heading.current?.focus();
   };
 
-  const link = async (artifactId: string, name: string) => {
-    if (!begin('link', `Linking ${name}…`)) return;
-    if (replacing) stopReplacing();
+  const setSource = async (artifactId: string | null, message: string, onSet: () => void) => {
+    if (!begin('link', message)) return;
     try {
       await api.updateTask(spaceId, task.id, { sourceArtifactId: artifactId });
-      useAppStore.getState().showToast(`Linked ${name}.`, 'success');
-      onChanged();
-    } catch (err) {
-      useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not change the source.', 'error');
-    } finally {
-      end();
-    }
-  };
-
-  const unlink = async () => {
-    if (!begin('link', 'Unlinking…')) return;
-    try {
-      await api.updateTask(spaceId, task.id, { sourceArtifactId: null });
-      onUnlinked();
+      onSet();
       heading.current?.focus();
       onChanged();
     } catch (err) {
@@ -200,6 +192,11 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
     } finally {
       end();
     }
+  };
+
+  const link = (artifactId: string, name: string) => {
+    if (replacing) stopReplacing();
+    void setSource(artifactId, `Linking ${name}…`, () => useAppStore.getState().showToast(`Linked ${name}.`, 'success'));
   };
 
   if (!source && !(asked && canEdit)) return null;
@@ -223,23 +220,23 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
               { id: 'replace', label: 'Replace…', icon: 'swap_horiz', disabled: busy !== null },
               { id: 'unlink', label: 'Unlink', icon: 'link_off', disabled: busy !== null },
             ]}
-            onSelect={(id) => (id === 'replace' ? setReplacing(true) : void unlink())}
+            onSelect={(id) => (id === 'replace' ? setReplacing(true) : void setSource(null, 'Unlinking…', onUnlinked))}
           />
         )}
       </div>
 
       {replacing && source && (
-        <div className="contents" data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') stopReplacing(); }}>
+        <div className="flex items-center gap-2" data-escape-local>
           <SpaceArtifactSelect
-            autoFocus
             spaceId={spaceId}
             label="Replace the source with another artifact of this space"
             prompt="Replace with…"
             except={source.id}
             busy={busy !== null}
-            onBlur={() => setReplacing(false)}
-            onPick={(id, name) => void link(id, name)}
+            onKeyDown={(e) => { if (e.key === 'Escape') stopReplacing(); }}
+            onPick={link}
           />
+          <button type="button" onClick={stopReplacing} className={SMALL_ACTION}>Cancel</button>
         </div>
       )}
 
@@ -266,19 +263,18 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
           )}
         </div>
       ) : (
-        <div className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
           <div>
             <p className="text-sm font-medium text-text-primary">No source document</p>
             <p className="text-xs text-text-secondary max-w-[60ch]">The plan or design this issue comes from. Link one and it shows here, with the other issues that came out of it.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <SpaceArtifactSelect
-              autoFocus
               spaceId={spaceId}
               label="Link an artifact of this space"
               prompt="Link one from this space…"
               busy={busy !== null}
-              onPick={(id, name) => void link(id, name)}
+              onPick={link}
             />
             <UploadButton
               label="Upload"
@@ -310,7 +306,10 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen, fileIn
   const cards = results?.filter((a) => !a.picture || a.replacedBy) ?? [];
 
   const upload = async (file: File) => {
-    if (!begin('upload', `Uploading ${file.name}…`)) return;
+    if (!begin('upload', `Uploading ${file.name}…`)) {
+      useAppStore.getState().showToast(`${file.name} was not uploaded: wait for the other file to finish.`, 'info');
+      return;
+    }
     try {
       const answer = await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'result' }, setProgress);
       if (answer && !answer.alreadyResultOf) {
@@ -327,42 +326,42 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen, fileIn
 
   return (
     <>
-    <p role="status" className="sr-only">{status}</p>
-    {/* Empty, it is only out of sight: it has where the file is chosen. */}
-    <section hidden={isEmpty} className="flex flex-col gap-2" aria-labelledby="issue-results-label" data-testid="issue-results">
-      <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
-      {failed ? (
-        <p className="text-xs text-text-secondary">The results could not be loaded yet.</p>
-      ) : isLoading ? (
-        <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
-      ) : results && results.length > 0 && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
-          {stills.map(({ artifact, picture }) => (
-            <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
-          ))}
-          {cards.map((a) => (
-            <li key={a.id} className={`${CARD} w-full`}>
-              <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
-              {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
-            </li>
-          ))}
-        </ul>
-      )}
-      {canEdit && (
-        <UploadButton
-          label="Result"
-          // It is a button only while it says how far the file has got.
-          offered={busy !== null}
-          inputRef={fileInput}
-          variant="ghost"
-          inputLabel="Upload what this issue produced"
-          inputTestId="artifact-result-input"
-          progress={busy === 'upload' ? progress : null}
-          onFile={(file) => { void upload(file); }}
-          className="self-start"
-        />
-      )}
-    </section>
+      <p role="status" className="sr-only">{status}</p>
+      {/* Empty, it is only out of sight: it has where the file is chosen. */}
+      <section hidden={isEmpty} className="flex flex-col gap-2" aria-labelledby="issue-results-label" data-testid="issue-results">
+        <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
+        {failed ? (
+          <p className="text-xs text-text-secondary">The results could not be loaded yet.</p>
+        ) : isLoading ? (
+          <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
+        ) : results && results.length > 0 && (
+          <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
+            {stills.map(({ artifact, picture }) => (
+              <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
+            ))}
+            {cards.map((a) => (
+              <li key={a.id} className={`${CARD} w-full`}>
+                <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
+                {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canEdit && (
+          <UploadButton
+            label="Add result"
+            // It is a button only while it says how far the file has got.
+            offered={busy !== null}
+            inputRef={fileInput}
+            variant="ghost"
+            inputLabel="Upload what this issue produced"
+            inputTestId="artifact-result-input"
+            progress={busy === 'upload' ? progress : null}
+            onFile={(file) => { void upload(file); }}
+            className="self-start"
+          />
+        )}
+      </section>
     </>
   );
 }

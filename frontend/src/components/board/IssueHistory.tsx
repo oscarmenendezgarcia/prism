@@ -26,7 +26,7 @@ const FIELD_NAMES: Record<string, string> = {
   dependsOn: 'dependencies',
 };
 
-/** The server keeps it for whoever writes it through the API, and nothing on screen shows it. */
+/** Not the estimate, which still can be written through the API: nothing on screen shows it. */
 const isShown = ({ field }: HistoryEntry) => field !== 'estimate';
 
 function readable(field: string, value: string | null): string | null {

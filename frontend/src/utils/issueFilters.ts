@@ -20,7 +20,7 @@ const SORT_FIELDS: ListSortField[] = ['key', 'title', 'status', 'priority', 'ass
 export const DEFAULT_SORT: ListSort = { field: 'key', dir: 'desc' };
 
 /** An order someone asked for, or the usual one when the list has no such column. */
-export const sortBy = (field: string | null | undefined, dir: string | null | undefined): ListSort =>
+export const sortFrom = (field: string | null | undefined, dir: string | null | undefined): ListSort =>
   SORT_FIELDS.includes(field as ListSortField) ? { field: field as ListSortField, dir: dir === 'asc' ? 'asc' : 'desc' } : DEFAULT_SORT;
 
 /** The same filters without what does not filter, always in the same order. */
@@ -82,7 +82,7 @@ export function readLocation(search: string): { space?: string; view: ViewName; 
     space: params.get('space') ?? undefined,
     view: params.get('view') === 'list' || params.get('view') === 'artifacts' ? params.get('view') as ViewName : 'board',
     filters: cleanFilters(filters),
-    sort: sortBy(params.get('sort'), params.get('dir')),
+    sort: sortFrom(params.get('sort'), params.get('dir')),
   };
 }
 

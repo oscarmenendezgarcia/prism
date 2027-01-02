@@ -7,7 +7,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 
 | | |
 |---|---|
-| **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date and a description in Markdown. Comments, and a history of every change. What an issue does not have takes no room: it is in *Add*. |
+| **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date and a description in Markdown. Comments, and a history of every change. A sub-task, a result, an epic, a dependency or a source document takes no room until there is one: they begin in *Add*. |
 | **Statuses** | They are the columns of the board, and each space has its own. |
 | **Epics, sub-tasks and dependencies** | An issue that depends on others cannot be taken by an agent until they are all done. |
 | **Spaces** | A board for each project or team, with its own keys. |
@@ -26,7 +26,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Release** | In the issue, a person can take it away from an agent that is stuck, or free what was sent back to one, for any other to take. |
 | **Agents it knows by name** | Claude Code, Codex, OpenCode, pi, Hermes, Codync, Cursor and Gemini CLI, and *Other* for any other. Add names with [`PRISM_HARNESSES`](installation.md#settings). |
 | **Keep an issue for one kind of agent** | Assign it to «Codex», and only agents with a Codex token can take it. |
-| **Keep agents out** | Turn off *Allow agents* in the issue. Assigning it to a person does not: an agent can still take it. |
+| **Keep agents out** | *Keep agents away*, in the «…» of the issue. Assigning it to a person does not: an agent can still take it. |
 | **The same rules for all** | Prism serves the rules agents follow, over MCP and REST. Add your own in `<data directory>/agent-instructions.md`. |
 
 ## Waiting, reviews and answers
