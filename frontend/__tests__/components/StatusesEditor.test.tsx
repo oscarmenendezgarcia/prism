@@ -29,6 +29,13 @@ function Harness({ initial = toStatusRows(SAVED), counts = {}, removed = [], mov
   );
 }
 
+/** What the «…» of a status offers. */
+const menuOf = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `More for ${name}` }));
+  return within(screen.getByRole('menu'));
+};
+const choose = (name: string, action: string) => fireEvent.click(menuOf(name).getByRole('menuitem', { name: action }));
+
 const names = () => screen.getAllByLabelText(/^Status name /).map((i) => (i as HTMLInputElement).value);
 
 describe('toStatusRows', () => {
@@ -87,38 +94,57 @@ describe('StatusesEditor — rename and category', () => {
 describe('StatusesEditor — reorder', () => {
   it('moves a status up', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move Doing up' }));
+    choose('Doing', 'Move up');
     expect(names()).toEqual(['Doing', 'Todo', 'Done']);
   });
 
   it('moves a status down', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move Doing down' }));
+    choose('Doing', 'Move down');
     expect(names()).toEqual(['Todo', 'Done', 'Doing']);
   });
 
   it('cannot move the first up or the last down', () => {
     render(<Harness />);
-    expect(screen.getByRole('button', { name: 'Move Todo up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move Done down' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move Todo down' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Move Done up' })).toBeEnabled();
+    const first = menuOf('Todo');
+    expect(first.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+    expect(first.getByRole('menuitem', { name: 'Move down' })).toBeEnabled();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    const last = menuOf('Done');
+    expect(last.getByRole('menuitem', { name: 'Move up' })).toBeEnabled();
+    expect(last.getByRole('menuitem', { name: 'Move down' })).toBeDisabled();
   });
 
+  it('the keyboard goes with the status that moves', () => {
+    render(<Harness />);
+    screen.getByRole('button', { name: 'More for Doing' }).focus();
+    choose('Doing', 'Move down');
+    expect(screen.getByRole('button', { name: 'More for Doing' })).toHaveFocus();
+  });
 });
 
 describe('StatusesEditor — remove', () => {
   it('asks to remove the row clicked', () => {
     const onRemove = vi.fn();
     render(<Harness onRemove={onRemove} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Doing' }));
+    choose('Doing', 'Remove status');
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove.mock.calls[0][0]).toMatchObject({ id: 'doing', name: 'Doing' });
   });
 
   it('cannot remove the only status', () => {
     render(<Harness initial={toStatusRows(SAVED.slice(0, 1))} />);
-    expect(screen.getByRole('button', { name: 'Remove Todo' })).toBeDisabled();
+    expect(menuOf('Todo').getByRole('menuitem', { name: 'Remove status' })).toBeDisabled();
+  });
+
+  it.each([['Doing', 'Done'], ['Done', 'Doing']])('without %s, the keyboard goes to %s', (gone, next) => {
+    function Removing() {
+      const [rows, setRows] = useState(toStatusRows(SAVED));
+      return <StatusesEditor rows={rows} onChange={setRows} counts={{}} removed={[]} moves={{}} onRemove={(row) => setRows(rows.filter((r) => r !== row))} onMoveChange={vi.fn()} />;
+    }
+    render(<Removing />);
+    choose(gone, 'Remove status');
+    expect(screen.getByRole('button', { name: `More for ${next}` })).toHaveFocus();
   });
 });
 

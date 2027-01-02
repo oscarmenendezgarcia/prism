@@ -4,13 +4,13 @@
  *
  * Layout:
  *   Header (sticky)
- *   SpaceTabs + Board
+ *   SpaceBar + Board
  *   Portals: modals + Toast
  */
 
 import React, { useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
-import { SpaceTabs } from '@/components/layout/SpaceTabs';
+import { SpaceBar } from '@/components/layout/SpaceBar';
 import { FilterBar } from '@/components/layout/FilterBar';
 import { IssueList } from '@/components/list/IssueList';
 import { Board } from '@/components/board/Board';
@@ -119,7 +119,7 @@ function AppContent() {
       <Header />
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        <SpaceTabs />
+        <SpaceBar />
         <FilterBar />
         <div className="flex-1 overflow-hidden relative">
           {view === 'list' ? <IssueList /> : view === 'artifacts' ? <ArtifactsView /> : <Board />}

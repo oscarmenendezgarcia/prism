@@ -16,12 +16,14 @@ interface MoreMenuProps {
 interface MenuButtonProps extends MoreMenuProps {
   ref?: Ref<HTMLButtonElement>;
   disabled?: boolean;
+  /** Left out, its menu lines up with its right edge. */
+  alignEnd?: boolean;
   className: string;
   testId: string;
   children: ReactNode;
 }
 
-export function MenuButton({ ref, label, items, onSelect, disabled, className, testId, children }: MenuButtonProps) {
+export function MenuButton({ ref, label, items, onSelect, disabled, alignEnd = true, className, testId, children }: MenuButtonProps) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const close = useCallback(() => setAnchor(null), []);
 
@@ -40,7 +42,7 @@ export function MenuButton({ ref, label, items, onSelect, disabled, className, t
       >
         {children}
       </button>
-      <ContextMenu label={label} open={!!anchor} anchorRect={anchor} alignEnd items={items} onSelect={onSelect} onClose={close} />
+      <ContextMenu label={label} open={!!anchor} anchorRect={anchor} alignEnd={alignEnd} items={items} onSelect={onSelect} onClose={close} />
     </>
   );
 }

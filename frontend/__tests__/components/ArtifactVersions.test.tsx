@@ -63,29 +63,47 @@ describe('the page of a document with versions', () => {
     const versions = await openPage(PLAN.id);
     expect(screen.getByTestId('artifact-replaced')).toHaveTextContent('This is version 1. The last one is version 2.');
     expect(screen.getByText(/^v1 · HTML/)).toBeInTheDocument();
-    expect(versions.queryByRole('button', { name: /New version/ })).toBeNull();
+    fireEvent.click(screen.getByTestId('more'));
+    expect(screen.queryByRole('menuitem', { name: 'Upload new version' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Open version 2' }));
     expect(pageId()).toBe(PLAN_V2.id);
     await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
   });
 
   it('a new version follows the last, and its page opens', async () => {
-    const versions = await openPage(PLAN_V2.id);
+    await openPage(PLAN_V2.id);
     const file = new File(['<h1>v3</h1>'], 'plan.html');
     const third = { ...PLAN_V2, id: 'art-plan-3', version: 3 };
     vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: third, created: true, sameName: [] });
     vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...PLAN_V2_DETAIL, id: third.id, version: 3 }));
-    fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [file] } });
+    fireEvent.change(screen.getByTestId('artifact-version-input'), { target: { files: [file] } });
     await waitFor(() => expect(pageId()).toBe(third.id));
     expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { replaces: PLAN_V2.id }, expect.any(Function));
     expect(useAppStore.getState().toast?.message).toContain('Uploaded version 3 of this document.');
   });
 
+  it('its «…» asks for the file, and says how far it has got while it goes up', async () => {
+    await openPage(PLAN_V2.id);
+    const input = screen.getByTestId('artifact-version-input');
+    const asked = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByTestId('more'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload new version' }));
+    expect(asked).toHaveBeenCalledOnce();
+    let report: (percent: number) => void = () => {};
+    vi.mocked(api.uploadArtifact).mockImplementation((_space, _file, _options, onProgress) => { report = onProgress!; return new Promise(() => {}); });
+    fireEvent.change(input, { target: { files: [new File(['x'], 'plan.html')] } });
+    await act(async () => report(40));
+    expect(screen.getByRole('button', { name: 'Uploading… 40%' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('more'));
+    expect(screen.getByRole('menuitem', { name: 'Upload new version' })).toBeDisabled();
+  });
+
   it('whoever leaves while it uploads is not brought back', async () => {
-    const versions = await openPage(PLAN_V2.id);
+    await openPage(PLAN_V2.id);
     let finish: (answer: Awaited<ReturnType<typeof api.uploadArtifact>>) => void = () => {};
     vi.mocked(api.uploadArtifact).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
+    fireEvent.change(screen.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
     act(() => useAppStore.getState().closeArtifact());
     await act(async () => finish({ artifact: { ...PLAN_V2, id: 'art-plan-3', version: 3 }, created: true, sameName: [] }));
     expect(useAppStore.getState().toast?.message).toContain('Uploaded version 3');
@@ -93,10 +111,10 @@ describe('the page of a document with versions', () => {
   });
 
   it('one refused because another came first says so, and the page shows that it was replaced', async () => {
-    const versions = await openPage(PLAN_V2.id);
+    await openPage(PLAN_V2.id);
     vi.mocked(api.uploadArtifact).mockRejectedValue(new Error('It was already replaced.'));
     vi.mocked(api.getArtifact).mockResolvedValue(fresh({ ...PLAN_V2_DETAIL, replacedBy: { ...PLAN_V1_DETAIL.replacedBy!, id: 'art-plan-3', version: 3 } }));
-    fireEvent.change(versions.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
+    fireEvent.change(screen.getByTestId('artifact-version-input'), { target: { files: [new File(['x'], 'plan.html')] } });
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('It was already replaced.'));
     expect(await screen.findByTestId('artifact-replaced')).toHaveTextContent('Version 3 is here. This is still version 2.');
     expect(pageId()).toBe(PLAN_V2.id);
@@ -104,8 +122,8 @@ describe('the page of a document with versions', () => {
 
   it('a viewer sees them, and adds none; of a document with one there is nothing to see', async () => {
     signIn('viewer');
-    const versions = await openPage(PLAN_V2.id);
-    expect(versions.queryByRole('button', { name: /New version/ })).toBeNull();
+    await openPage(PLAN_V2.id);
+    expect(screen.queryByTestId('artifact-version-input')).toBeNull();
     act(() => useAppStore.getState().openArtifact(REPORT.id, { kind: 'artifacts' }));
     await screen.findByRole('heading', { name: 'informe' });
     expect(screen.queryByTestId('artifact-versions')).toBeNull();

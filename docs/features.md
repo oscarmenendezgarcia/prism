@@ -10,7 +10,7 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Issues** | A key (`WEB-142`), type, status, priority, labels, assignee, due date and a description in Markdown. Comments, and a history of every change. A sub-task, a result, a dependency or a source document is only its name until there is one, offered where it will appear: under the description, or under the fields. |
 | **Statuses** | They are the columns of the board, and each space has its own. |
 | **Epics, sub-tasks and dependencies** | An issue that depends on others cannot be taken by an agent until they are all done. |
-| **Spaces** | A board for each project or team, with its own keys. |
+| **Spaces** | A board for each project or team, with its own keys. The name of the one on screen is its menu: the others, a new one and its settings. |
 | **Move a card** | Drag it, or choose any status in its «…», which also moves it up or down, copies its link and deletes it. |
 | **Board and list** | The same filters in both. In the list, a change to many issues at once. |
 | **Filters** | In sight, by text, what waits for an answer, status, assignee, agent and priority, with only the people and agents that have issues in the space. Under *More filters*, by label, epic, due date, type, the member an agent works for, days without activity and what agents may take. Save them for yourself or for the team, in the same place. |
@@ -53,8 +53,8 @@ Every part of Prism, in short. How work goes through it, with pictures, is in th
 | **Know a video by sight** | The library, the results of an issue and its card show a frame of each video and how long it lasts. The browser that uploads it takes the frame; if an agent did, the first member who opens it. |
 | **Listen to an audio** | You see its wave, and press it or drag along it to go to a moment. If it waits for your review, you approve it or send it back beside it. The library and the cards show the wave in small. A browser draws it once, the one that uploads it or the first member who opens it; until then, or if it cannot, there is a plain bar and it sounds the same. Its volume is set as that of a video. A long one also has buttons to jump 10 seconds. |
 | **Where issues come from, and what they made** | An issue points to the document it came from and to those it produced. The page of a document shows its issues, how they are going and what they made, and keeps up to date while it is open. |
-| **Versions** | A new version replaces the last one and keeps the issues. The earlier ones stay. |
-| **Deleting one** | Whoever uploaded a document, or whose agent did, deletes it from its page or the library, with all its versions, for good. An admin, any. If several people uploaded its versions, only an admin. Agents never do. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
+| **Versions** | A new version, from the «…» of its page, replaces the last one and keeps the issues. The earlier ones stay. |
+| **Deleting one** | Whoever uploaded a document, or whose agent did, deletes it from the «…» of its page, with all its versions, for good. An admin, any. If several people uploaded its versions, only an admin. Agents never do. The issue it was the result of stays, and says so in its history. One that issues come from is not deleted until they are unlinked. |
 
 ## People
 

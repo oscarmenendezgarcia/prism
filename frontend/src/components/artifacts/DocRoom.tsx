@@ -268,8 +268,8 @@ export function DocRoom({ spaceId, artifact, page, beside, wasOld, back, actions
         {review && <NotesButton review={review} onPress={() => { setSelected(null); review.finish(); review.toggle(); }} short />}
         {view === 'html' && (
           // Until there is a frame, what is in its place: that it loads, or that it could not. It is a step of the
-          // keyboard: on a phone it is there for one, and leaves its room to the title.
-          <button type="button" onClick={() => (main.current?.querySelector('iframe') ?? main.current)?.focus()} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET} pointer-coarse:max-sm:not-focus-visible:sr-only`}>
+          // keyboard, and is only there for one.
+          <button type="button" onClick={() => (main.current?.querySelector('iframe') ?? main.current)?.focus()} aria-label="Read the document" title="Read the document" className={`${BAR_BUTTON} ${BAR_BUTTON_ROUND} ${BAR_BUTTON_QUIET} not-focus-visible:sr-only`}>
             <span className={BAR_ICON} aria-hidden="true">visibility</span>
           </button>
         )}

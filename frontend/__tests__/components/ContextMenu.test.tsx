@@ -313,9 +313,10 @@ describe('ContextMenu — closing', () => {
   it('the press that closes it still goes to another space', () => {
     const { onClose } = open();
     const onTab = vi.fn();
-    render(<div role="tab" onClick={onTab}>Website</div>);
-    fireEvent.pointerDown(screen.getByRole('tab'));
-    fireEvent.click(screen.getByRole('tab'));
+    render(<button type="button" onClick={onTab}>Website</button>);
+    const website = screen.getByRole('button', { name: 'Website' });
+    fireEvent.pointerDown(website);
+    fireEvent.click(website);
     expect(onClose).toHaveBeenCalledOnce();
     expect(onTab).toHaveBeenCalledOnce();
   });

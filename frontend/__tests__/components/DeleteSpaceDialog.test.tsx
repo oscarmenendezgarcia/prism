@@ -21,9 +21,9 @@ const mockGetTotals = vi.mocked(api.getColumnTotals);
 
 const SPACE = { id: 'space-1', name: 'My Space', createdAt: '', updatedAt: '' };
 
-function openDialog(spaceId = 'space-1') {
+function openDialog() {
   useAppStore.setState({
-    deleteSpaceDialog: { open: true, spaceId },
+    deleteSpaceDialog: { open: true, space: SPACE },
     spaces: [SPACE],
   });
 }
@@ -41,7 +41,7 @@ describe('DeleteSpaceDialog — closed state', () => {
 
   it('renders nothing when open is false', () => {
     useAppStore.setState({
-      deleteSpaceDialog: { open: false, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: false, space: SPACE },
       spaces: [SPACE],
     });
     render(<DeleteSpaceDialog />);
@@ -136,7 +136,7 @@ describe('DeleteSpaceDialog — Cancel action', () => {
     mockGetTotals.mockResolvedValue({ todo: 0, 'in-progress': 0, done: 0 });
     const mockClose = vi.fn();
     useAppStore.setState({
-      deleteSpaceDialog: { open: true, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: true, space: SPACE },
       spaces: [SPACE],
       closeDeleteSpaceDialog: mockClose,
     } as any);
@@ -154,7 +154,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     const mockDeleteSpace = vi.fn().mockResolvedValue(undefined);
     const mockClose = vi.fn();
     useAppStore.setState({
-      deleteSpaceDialog: { open: true, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: true, space: SPACE },
       spaces: [SPACE],
       deleteSpace: mockDeleteSpace,
       closeDeleteSpaceDialog: mockClose,
@@ -173,7 +173,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     // Never resolves so we stay in submitting state
     const mockDeleteSpace = vi.fn().mockReturnValue(new Promise(() => {}));
     useAppStore.setState({
-      deleteSpaceDialog: { open: true, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: true, space: SPACE },
       spaces: [SPACE],
       deleteSpace: mockDeleteSpace,
     } as any);
@@ -190,7 +190,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     mockGetTotals.mockResolvedValue({ todo: 0, 'in-progress': 0, done: 0 });
     const mockDeleteSpace = vi.fn().mockReturnValue(new Promise(() => {}));
     useAppStore.setState({
-      deleteSpaceDialog: { open: true, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: true, space: SPACE },
       spaces: [SPACE],
       deleteSpace: mockDeleteSpace,
     } as any);
@@ -216,7 +216,7 @@ describe('DeleteSpaceDialog — Delete action', () => {
     const mockDeleteSpace = vi.fn().mockRejectedValue(new Error('API error'));
     const mockClose = vi.fn();
     useAppStore.setState({
-      deleteSpaceDialog: { open: true, spaceId: 'space-1' },
+      deleteSpaceDialog: { open: true, space: SPACE },
       spaces: [SPACE],
       deleteSpace: mockDeleteSpace,
       closeDeleteSpaceDialog: mockClose,

@@ -34,6 +34,14 @@
   last of the fields, as is the issue it is a sub-task of. Its «…» copies its link or its key, keeps agents away from it
   and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
   details* is gone. (PB-140)
+- **The name of the space is its menu.** It has every space and, for an admin, a new one and the settings of this one, where
+  deleting it is now. The others stay beside it while they fit. In the settings, each status has a «…» to move it or
+  remove it, and the working directory is under *More settings*. (PB-140)
+- **Spaces are no longer pinned.** The ones you had pinned stay first, in the order you gave them. The API still takes
+  `pinned` and `pinnedRank`, which is now the only way to change it. (PB-140)
+- **An artifact has a «…» too**, in the bar of its page: a new issue from it, its next version and, last, deleting it,
+  which is no longer in every row of the library. Its versions are listed once there are two. In *Team*, *Reset link*
+  is now *Password link*. (PB-140)
 - **The estimate is gone from the screen**: from the issue, the list and the history. What was saved stays, and the API
   and the MCP still take it, so an agent that sends it does not fail. A link that sorted by it opens in the usual order.
   (PB-140)
