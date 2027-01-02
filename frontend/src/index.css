@@ -678,7 +678,7 @@
 }
 
 /* The same, only upwards and downwards: for controls that sit side by side with no gap (the
-   segments of the View switch, a card's row of actions on the board). Each keeps its own width,
+   segments of the View switch). Each keeps its own width,
    so that its zone never covers its neighbour; together they fill the row, with no dead space. */
 @utility touch-hit-y {
   position: relative;

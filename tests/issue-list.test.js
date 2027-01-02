@@ -147,7 +147,7 @@ describe('the list of issues', () => {
       assert.deepEqual((await list('?sort=priority&dir=asc&limit=2')).json.tasks.map((t) => t.priority), ['urgent', 'high']);
     });
 
-    test('by agent, the one that holds it or that delivered it; by signal, its last sign', async () => {
+    test('by agent, the one that holds it or that delivered it; by signal, its last sign; and who has issues', async () => {
       const agents = (await call(port, 'POST', '/api/v1/spaces', { name: 'Agents', key: 'AGT' })).json.id;
       const make = async (title) => (await call(port, 'POST', `/api/v1/spaces/${agents}/tasks`, { title, type: 'feature' })).json;
       const act = async (task, action, body) => {
@@ -163,6 +163,9 @@ describe('the list of issues', () => {
       await act(byClaude, 'claim', { harness: 'claude-code' });
       await act(delivered, 'claim', { harness: 'pi' });
       await act(delivered, 'submit', { harness: 'pi', prUrl: 'https://github.com/o/r/pull/1' });
+      const people = async (space) => (await call(port, 'GET', `/api/v1/spaces/${space}/issues/people`)).json;
+      assert.deepEqual(await people(agents), { assignees: ['API'], harnesses: ['claude-code', 'codex', 'pi'] }, 'whoever claims one is its assignee');
+      assert.deepEqual(await people(spaceId), { assignees: ['claude', 'OpenCode'], harnesses: [] }, 'nobody of another space');
       const order = async (query) => (await call(port, 'GET', `/api/v1/spaces/${agents}/issues${query}`)).json.tasks.map((t) => t.title);
       const titlesOf = (...tasks) => tasks.map((t) => t.title);
       assert.deepEqual(await order('?sort=agent&dir=asc'), titlesOf(byClaude, byCodex, delivered, nobody));

@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as api from '@/api/client';
 import { FilterBar } from '@/components/layout/FilterBar';
 import { IssueList } from '@/components/list/IssueList';
-import { SavedFilters } from '@/components/layout/SavedFilters';
 import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useListStore } from '@/stores/useListStore';
@@ -17,6 +15,7 @@ vi.mock('@/api/client', async (original) => ({
   getIssueIds: vi.fn(),
   updateIssues: vi.fn(),
   getLabels: vi.fn(async () => ['web']),
+  getIssuePeople: vi.fn(async () => ({ assignees: [], harnesses: [] })),
   getSavedFilters: vi.fn(async () => []),
   createSavedFilter: vi.fn(),
   updateSavedFilter: vi.fn(),
@@ -230,7 +229,7 @@ describe('FilterBar', () => {
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Done' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
     expect(useAppStore.getState().filters).toEqual({ status: ['done'] });
     expect(screen.getByTestId('filter-token-status').textContent).toContain('Done');
     expect(screen.getByTestId('filter-button').textContent).toContain('1');
@@ -242,7 +241,7 @@ describe('FilterBar', () => {
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Unassigned' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Unassigned' }));
     expect(useAppStore.getState().filters).toEqual({ assignee: [''] });
     expect(screen.getByTestId('filter-token-assignee').textContent).toContain('Unassigned');
   });
@@ -265,15 +264,6 @@ describe('FilterBar', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('filter-panel')).toBeNull();
     expect(screen.getByTestId('filter-button')).toHaveFocus();
-  });
-
-  it('the caption of the text is not a way to clear everything', async () => {
-    useAppStore.setState({ filters: { q: 'x' }, loadBoard: vi.fn(async () => {}) });
-    render(<FilterBar />);
-    fireEvent.click(screen.getByTestId('filter-button'));
-    fireEvent.click(await screen.findByText('Text', { selector: 'span.block' }));
-    expect(useAppStore.getState().filters).toEqual({ q: 'x' });
-    expect(screen.getByLabelText('Text')).toBe(screen.getByTestId('filter-text'));
   });
 
   it('removing the text while the panel is open does not bring it back on closing', async () => {
@@ -300,7 +290,7 @@ describe('FilterBar', () => {
     render(<FilterBar />);
     expect(screen.getByTestId('filter-token-idleDays').textContent).toContain('5 days or more');
     fireEvent.click(screen.getByTestId('filter-button'));
-    const group = within(await screen.findByRole('group', { name: 'Idle for' }));
+    const group = within(await screen.findByRole('group', { name: 'No activity for' }));
     expect(group.getAllByRole('radio').map((radio) => radio.closest('label')!.textContent)).toEqual(['Any', '1 day or more', '3 days or more', '5 days or more', '7 days or more', '30 days or more']);
     expect(group.getByRole('radio', { name: '5 days or more' })).toBeChecked();
     fireEvent.click(group.getByRole('radio', { name: '3 days or more' }));
@@ -309,16 +299,41 @@ describe('FilterBar', () => {
     expect(useAppStore.getState().filters).toEqual({});
   });
 
-  it('opens one panel at a time, also by keyboard', async () => {
+  it('keeps the rest under More filters, which opens by itself and says how many while one of them is on', async () => {
+    useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
-    await screen.findByTestId('filter-panel');
-    fireEvent.click(screen.getByTestId('saved-filters-button'));
-    await screen.findByTestId('saved-filters-panel');
-    expect(screen.queryByTestId('filter-panel')).toBeNull();
+    const more = await screen.findByTestId('more-filters');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: 'Due' })).toBeNull();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bug' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Overdue' }));
+    expect(useAppStore.getState().filters).toEqual({ type: ['bug'], due: 'overdue' });
+    fireEvent.click(more);
+    expect(more).toHaveTextContent('More filters · 2');
     fireEvent.click(screen.getByTestId('filter-button'));
-    await screen.findByTestId('filter-panel');
-    expect(screen.queryByTestId('saved-filters-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('filter-button'));
+    expect(screen.getByTestId('more-filters')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('radio', { name: 'Overdue' })).toBeChecked();
+  });
+
+  it('offers only who has issues here, you first, and whoever a link asks for', async () => {
+    useAppStore.setState({ filters: { assignee: ['Left'] }, loadBoard: vi.fn(async () => {}) });
+    useAuthStore.setState({ status: { user: { role: 'member', name: 'Pam' } }, people: [{ id: 'm1', name: 'Pam', active: true }, { id: 'm2', name: 'Ana', active: true }, { id: 'm3', name: 'Idle', active: true }], loadPeople: vi.fn(async () => {}) } as never);
+    vi.mocked(api.getIssuePeople).mockResolvedValue({ assignees: ['Ana', 'Codex', 'Pam'], harnesses: ['codex'] });
+    render(<FilterBar />);
+    fireEvent.click(screen.getByTestId('filter-button'));
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Assignee' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pam', 'Ana', 'Codex', 'Left', 'Unassigned']));
+    expect(within(screen.getByRole('group', { name: 'Agent' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Codex']);
+  });
+
+  it('under a finger, opening it does not bring up the keyboard', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener: () => {}, removeEventListener: () => {} }) as never);
+    render(<FilterBar />);
+    fireEvent.click(screen.getByTestId('filter-button'));
+    expect(await screen.findByTestId('filter-panel')).toHaveFocus();
+    vi.restoreAllMocks();
   });
 
   it('a filter by what no longer exists says so, and can be removed', () => {
@@ -359,226 +374,221 @@ describe('the progress of an empty board', () => {
   });
 });
 
-/** As the bar holds it. */
-function Saved() {
-  const [open, setOpen] = useState(false);
-  return <SavedFilters open={open} onOpenChange={setOpen} />;
-}
-
-describe('SavedFilters', () => {
+describe('saved filters, inside the filter', () => {
   const saved = (fields: Partial<SavedFilter>): SavedFilter => ({
     id: 'f1', name: 'Urgent', shared: false, filters: { priority: ['urgent'] }, mine: true, canChange: true, ...fields,
   });
+  const has = (...list: SavedFilter[]) => vi.mocked(api.getSavedFilters).mockResolvedValue(list);
   const openPanel = async () => {
-    fireEvent.click(screen.getByTestId('saved-filters-button'));
-    return screen.findByTestId('saved-filters-panel');
+    render(<FilterBar />);
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId('filter-button'));
+    await act(async () => {});
+    return screen.getByTestId('filter-panel');
   };
+  const row = (name: string) => within(screen.getByRole('group', { name: 'Saved' })).getByRole('button', { name: new RegExp(`^${name}`) });
+  const choose = (of: string, action: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `More for ${of}` }));
+    fireEvent.click(screen.getByRole('menuitem', { name: action }));
+  };
+  const typeName = (value: string) => fireEvent.change(screen.getByTestId('saved-filter-name'), { target: { value } });
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
   beforeEach(() => {
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
-    vi.mocked(api.getSavedFilters).mockResolvedValue([]);
+    has();
   });
 
-  it('applies one, and shows when it is what is on', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({})]);
-    render(<Saved />);
+  it('applies one whole, closes, and says which is on', async () => {
+    has(saved({ name: 'Pam agents', filters: { q: 'pay', harness: ['codex'], workingFor: ['m1'], waiting: true } }), saved({ id: 'f2' }));
+    useAppStore.setState({ filters: { q: 'other', status: ['todo'] } });
     await openPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Urgent' }));
-    expect(useAppStore.getState().filters).toEqual({ priority: ['urgent'] });
-    await waitFor(() => expect(screen.getByTestId('saved-filters-button').textContent).toContain('Urgent'));
-    expect(screen.queryByTestId('saved-filters-panel')).toBeNull();
-  });
-
-  it('keeps the agent filters, and applies them', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ name: 'Pam agents', filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } })]);
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Pam agents' }));
-    expect(useAppStore.getState().filters).toEqual({ harness: ['codex'], workingFor: ['m1'], waiting: true });
-    await waitFor(() => expect(screen.getByTestId('saved-filters-button').textContent).toContain('Pam agents'));
-  });
-
-  it('saves the agent filters with the rest', async () => {
-    useAppStore.setState({ filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } });
-    vi.mocked(api.createSavedFilter).mockResolvedValue(saved({}));
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(screen.getByTestId('save-filter'));
-    fireEvent.change(await screen.findByTestId('saved-filter-name'), { target: { value: 'Agents' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.createSavedFilter).toHaveBeenCalledWith('s', { name: 'Agents', shared: false, filters: { harness: ['codex'], workingFor: ['m1'], waiting: true } }));
+    expect(row('Pam agents')).toHaveAttribute('aria-current', 'false');
+    fireEvent.click(row('Pam agents'));
+    expect(screen.queryByTestId('filter-panel')).toBeNull();
+    expect(screen.getByTestId('filter-button')).toHaveFocus();
+    expect(useAppStore.getState().filters).toEqual({ q: 'pay', harness: ['codex'], workingFor: ['m1'], waiting: true });
+    press('Filter · 4');
+    expect(row('Pam agents')).toHaveAttribute('aria-current', 'true');
+    expect(row('Urgent')).toHaveAttribute('aria-current', 'false');
   });
 
   it('values in another order are the same filter', async () => {
     useAppStore.setState({ filters: { status: ['b', 'a'] } });
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ name: 'AB', filters: { status: ['a', 'b'] } })]);
-    render(<Saved />);
-    await waitFor(() => expect(screen.getByTestId('saved-filters-button').textContent).toContain('AB'));
-  });
-
-  it('saves what is on, for the team if asked', async () => {
-    useAppStore.setState({ filters: { q: 'pay' } });
-    vi.mocked(api.createSavedFilter).mockResolvedValue(saved({}));
-    render(<Saved />);
+    has(saved({ name: 'AB', filters: { status: ['a', 'b'] } }));
     await openPanel();
-    fireEvent.click(screen.getByTestId('save-filter'));
-    fireEvent.change(await screen.findByTestId('saved-filter-name'), { target: { value: ' Mine ' } });
-    fireEvent.click(screen.getByTestId('saved-filter-team'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.createSavedFilter).toHaveBeenCalledWith('s', { name: 'Mine', shared: true, filters: { q: 'pay' } }));
-    await waitFor(() => expect(screen.queryByTestId('saved-filter-name')).toBeNull());
+    expect(row('AB')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('with nothing on, there is nothing to save, and it says how', async () => {
-    render(<Saved />);
+  it('saves what is on, for the team if asked, and the panel stays', async () => {
+    useAppStore.setState({ filters: { q: 'pay', harness: ['codex'] } });
+    vi.mocked(api.createSavedFilter).mockResolvedValue(saved({}));
     const panel = await openPanel();
-    await waitFor(() => expect(panel.textContent).toContain('Choose some filters'));
-    expect(screen.queryByTestId('save-filter')).toBeNull();
+    press('Save this filter');
+    typeName(' Mine ');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'For the whole team' }));
+    press('Save');
+    await waitFor(() => expect(screen.queryByTestId('saved-filter-name')).toBeNull());
+    expect(api.createSavedFilter).toHaveBeenCalledWith('s', { name: 'Mine', shared: true, filters: { q: 'pay', harness: ['codex'] } });
+    expect(panel).toHaveFocus();
   });
 
-  it('a refused name stays in the dialog, with the reason', async () => {
+  it('with nothing on, there is nothing to save nor clear', async () => {
+    await openPanel();
+    expect(screen.queryByTestId('save-filter')).toBeNull();
+    expect(screen.queryByTestId('filter-clear-panel')).toBeNull();
+  });
+
+  it('Clear leaves nothing on, nor in the text', async () => {
+    useAppStore.setState({ filters: { q: 'pay', priority: ['urgent'] } });
+    await openPanel();
+    fireEvent.click(screen.getByTestId('filter-clear-panel'));
+    expect(useAppStore.getState().filters).toEqual({});
+    expect(screen.getByTestId('filter-text')).toHaveValue('');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().filters).toEqual({});
+  });
+
+  it('a refused name stays, with the reason; Escape leaves the name and not the filter', async () => {
     useAppStore.setState({ filters: { q: 'pay' } });
     vi.mocked(api.createSavedFilter).mockRejectedValue(new Error('You already have a filter called "Mine"'));
-    render(<Saved />);
     await openPanel();
-    fireEvent.click(screen.getByTestId('save-filter'));
-    fireEvent.change(await screen.findByTestId('saved-filter-name'), { target: { value: 'Mine' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    press('Save this filter');
+    typeName('Mine');
+    press('Save');
     expect((await screen.findByRole('alert')).textContent).toContain('already have');
     expect(screen.getByTestId('saved-filter-name')).toHaveValue('Mine');
+    fireEvent.keyDown(screen.getByTestId('saved-filter-name'), { key: 'Escape' });
+    expect(screen.queryByTestId('saved-filter-name')).toBeNull();
+    expect(screen.getByTestId('filter-panel')).toBeInTheDocument();
   });
 
   it('whoever can only read saves only for themselves', async () => {
     useAuthStore.setState({ status: { user: { role: 'viewer' } } } as never);
     useAppStore.setState({ filters: { q: 'pay' } });
-    render(<Saved />);
     await openPanel();
-    fireEvent.click(screen.getByTestId('save-filter'));
-    await screen.findByTestId('saved-filter-name');
+    press('Save this filter');
     expect(screen.queryByTestId('saved-filter-team')).toBeNull();
   });
 
-  it('renames', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({})]);
+  it('renames one, and shares it', async () => {
+    has(saved({}));
     vi.mocked(api.updateSavedFilter).mockResolvedValue(saved({ name: 'New' }));
-    render(<Saved />);
     await openPanel();
-    fireEvent.click(await screen.findByLabelText('Rename Urgent'));
-    const input = await screen.findByTestId('saved-filter-name');
-    expect(input).toHaveValue('Urgent');
-    fireEvent.change(input, { target: { value: 'New' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.updateSavedFilter).toHaveBeenCalledWith('s', 'f1', { name: 'New', shared: false }));
-  });
-
-  it('asks before deleting one, and says if it is the team\'s', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ shared: true })]);
-    vi.mocked(api.deleteSavedFilter).mockResolvedValue({ deleted: true, id: 'f1' });
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(await screen.findByLabelText('Delete Urgent'));
-    expect(api.deleteSavedFilter).not.toHaveBeenCalled();
-    expect(screen.getByTestId('saved-filter-confirm').textContent).toContain('for the whole team');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(api.deleteSavedFilter).toHaveBeenCalledWith('s', 'f1'));
-  });
-
-  it('one that cannot be changed offers no way to', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ shared: true, mine: false, canChange: false })]);
-    render(<Saved />);
-    await openPanel();
-    await screen.findByRole('button', { name: /Urgent/ });
-    expect(screen.queryByLabelText('Rename Urgent')).toBeNull();
-    expect(screen.queryByLabelText('Delete Urgent')).toBeNull();
-  });
-
-  it('of two that say the same, shows the one chosen', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ id: 'a', name: 'First' }), saved({ id: 'b', name: 'Second' })]);
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Second' }));
-    await waitFor(() => expect(screen.getByTestId('saved-filters-button').textContent).toContain('Second'));
-    expect(screen.getByTestId('saved-filters-button')).toHaveFocus();
-  });
-
-  it('what matches one of the team can still be kept as your own', async () => {
-    useAppStore.setState({ filters: { priority: ['urgent'] } });
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ shared: true, mine: false, canChange: false })]);
-    render(<Saved />);
-    await openPanel();
-    await screen.findByRole('button', { name: /^Urgent/ });
-    expect(screen.getByTestId('save-filter')).toBeInTheDocument();
-  });
-
-  it('the owner can share one they kept', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({})]);
-    vi.mocked(api.updateSavedFilter).mockResolvedValue(saved({ shared: true }));
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(await screen.findByLabelText('Rename Urgent'));
-    fireEvent.click(await screen.findByTestId('saved-filter-team'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.updateSavedFilter).toHaveBeenCalledWith('s', 'f1', { name: 'Urgent', shared: true }));
+    choose('Urgent', 'Rename');
+    expect(screen.getByTestId('saved-filter-name')).toHaveValue('Urgent');
+    typeName('New');
+    fireEvent.click(screen.getByTestId('saved-filter-team'));
+    press('Save');
+    await waitFor(() => expect(api.updateSavedFilter).toHaveBeenCalledWith('s', 'f1', { name: 'New', shared: true }));
   });
 
   it('an admin only renames one of someone else', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({ shared: true, mine: false, canChange: true })]);
+    has(saved({ shared: true, mine: false }));
     vi.mocked(api.updateSavedFilter).mockResolvedValue(saved({ name: 'New' }));
-    render(<Saved />);
     await openPanel();
-    fireEvent.click(await screen.findByLabelText('Rename Urgent'));
+    choose('Urgent', 'Rename');
     expect(screen.queryByTestId('saved-filter-team')).toBeNull();
-    fireEvent.change(await screen.findByTestId('saved-filter-name'), { target: { value: 'New' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    typeName('New');
+    press('Save');
     await waitFor(() => expect(api.updateSavedFilter).toHaveBeenCalledWith('s', 'f1', { name: 'New' }));
   });
 
-  it('the dialog says what it is for', async () => {
-    useAppStore.setState({ filters: { q: 'pay' } });
-    render(<Saved />);
-    await openPanel();
-    fireEvent.click(screen.getByTestId('save-filter'));
-    expect(await screen.findByRole('dialog', { name: 'Save filter' })).toBeInTheDocument();
+  it('asks before deleting one, and says if it is the team\'s', async () => {
+    has(saved({ shared: true }));
+    vi.mocked(api.deleteSavedFilter).mockResolvedValue({ deleted: true, id: 'f1' });
+    const panel = await openPanel();
+    choose('Urgent', 'Delete filter');
+    expect(screen.getByTestId('saved-filter-confirm').textContent).toContain('for the whole team');
+    expect(screen.getByRole('button', { name: 'Keep' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Keep' })).toHaveAccessibleDescription('Delete “Urgent” for the whole team?');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep' }), { key: 'Escape' });
+    expect(panel).toBeInTheDocument();
+    expect(screen.queryByTestId('saved-filter-confirm')).toBeNull();
+    expect(api.deleteSavedFilter).not.toHaveBeenCalled();
+    choose('Urgent', 'Delete filter');
+    has();
+    press('Delete');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Saved' })).toBeNull());
+    expect(api.deleteSavedFilter).toHaveBeenCalledWith('s', 'f1');
+    expect(panel).toHaveFocus();
   });
 
-  it('says so when they could not be loaded, rather than that there are none', async () => {
+  it('one that cannot be changed offers no way to, and can still be kept as your own', async () => {
+    useAppStore.setState({ filters: { priority: ['urgent'] } });
+    has(saved({ shared: true, mine: false, canChange: false }));
+    await openPanel();
+    expect(row('Urgent')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More for Urgent' })).toBeNull();
+    expect(screen.getByTestId('save-filter')).toBeInTheDocument();
+  });
+
+  it('a press in the menu of one does not close the filter', async () => {
+    has(saved({}));
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'More for Urgent' }));
+    fireEvent.pointerDown(screen.getByRole('menuitem', { name: 'Rename' }));
+    expect(screen.getByTestId('filter-panel')).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    expect(screen.queryByTestId('filter-panel')).toBeNull();
+  });
+
+  it('says so when they could not be loaded', async () => {
     vi.mocked(api.getSavedFilters).mockRejectedValue(new Error('down'));
-    render(<Saved />);
-    const panel = await openPanel();
-    await waitFor(() => expect(panel.textContent).toContain('could not be loaded'));
+    expect((await openPanel()).textContent).toContain('could not be loaded');
   });
 
   it('an answer from before a deletion does not bring it back', async () => {
     let early: (value: SavedFilter[]) => void = () => {};
-    vi.mocked(api.getSavedFilters).mockResolvedValueOnce([saved({})]);
+    has(saved({}));
     vi.mocked(api.deleteSavedFilter).mockResolvedValue({ deleted: true, id: 'f1' });
-    render(<Saved />);
-    await waitFor(() => expect(api.getSavedFilters).toHaveBeenCalledTimes(1));
+    render(<FilterBar />);
+    await act(async () => {});
     vi.mocked(api.getSavedFilters).mockReturnValueOnce(new Promise((resolve) => { early = resolve; }));
-    await openPanel();
-    vi.mocked(api.getSavedFilters).mockResolvedValue([]);
-    await waitFor(() => expect(screen.getByLabelText('Delete Urgent')).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Delete Urgent'));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Urgent' })).toBeNull());
+    fireEvent.click(screen.getByTestId('filter-button'));
+    has();
+    choose('Urgent', 'Delete filter');
+    press('Delete');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Saved' })).toBeNull());
     await act(async () => { early([saved({})]); });
-    expect(screen.queryByRole('button', { name: 'Urgent' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Saved' })).toBeNull();
+  });
+
+  it('with the last filter removed while naming it, there is nothing to save', async () => {
+    useAppStore.setState({ filters: { priority: ['high'] } });
+    await openPanel();
+    press('Save this filter');
+    typeName('Mine');
+    press('High');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('a change answered when already in another space does not bring what the first one has', async () => {
+    let answer: () => void = () => {};
+    vi.mocked(api.getSavedFilters).mockImplementation(async (space) => (space === 's' ? [saved({})] : []));
+    vi.mocked(api.deleteSavedFilter).mockReturnValue(new Promise((resolve) => { answer = () => resolve({ deleted: true, id: 'f1' }); }));
+    await openPanel();
+    choose('Urgent', 'Delete filter');
+    press('Delete');
+    await act(async () => useAppStore.setState({ activeSpaceId: 'other' }));
+    await act(async () => answer());
+    expect(screen.queryByRole('group', { name: 'Saved' })).toBeNull();
   });
 
   it('those of another space do not stay when moving to one', async () => {
-    vi.mocked(api.getSavedFilters).mockResolvedValue([saved({})]);
-    render(<Saved />);
+    has(saved({}));
     await openPanel();
-    await screen.findByRole('button', { name: 'Urgent' });
-    vi.mocked(api.getSavedFilters).mockResolvedValue([]);
-    act(() => useAppStore.setState({ activeSpaceId: 'other' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Urgent' })).toBeNull());
+    expect(row('Urgent')).toBeInTheDocument();
+    has();
+    await act(async () => useAppStore.setState({ activeSpaceId: 'other' }));
+    expect(screen.queryByRole('group', { name: 'Saved' })).toBeNull();
   });
 });
 
 describe('agent filters in the bar', () => {
   beforeEach(() => {
-    vi.mocked(api.getWorkerHarnesses).mockResolvedValue({ harnesses: [{ id: 'codex', label: 'Codex' }, { id: 'pi', label: 'pi' }], executor: false });
+    vi.mocked(api.getIssuePeople).mockResolvedValue({ assignees: ['Pam'], harnesses: ['codex'] });
     useAuthStore.setState({ people: [{ id: 'm1', name: 'Pam', email: '', role: 'member', active: true }], loadPeople: vi.fn(async () => {}) } as never);
     useAppStore.setState({ loadBoard: vi.fn(async () => {}) });
   });
@@ -586,7 +596,7 @@ describe('agent filters in the bar', () => {
   it('tells apart the tokens of the agent filters to remove them', () => {
     useAppStore.setState({ filters: { waiting: true, claimable: true } });
     render(<FilterBar />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Open to agents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Only what they may take' }));
     expect(useAppStore.getState().filters).toEqual({ waiting: true });
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Agents: Waiting for an answer' }));
     expect(useAppStore.getState().filters).toEqual({});
@@ -595,10 +605,10 @@ describe('agent filters in the bar', () => {
   it('chooses an agent and a member from the panel', async () => {
     render(<FilterBar />);
     fireEvent.click(screen.getByTestId('filter-button'));
-    await screen.findAllByLabelText('Codex');
-    fireEvent.click(screen.getAllByLabelText('Codex')[1]); // the second Codex: the first is the assignee, for any agent of Codex
-    fireEvent.click(screen.getAllByLabelText('Pam')[1]); // the second Pam: the first is an assignee
-    fireEvent.click(screen.getByLabelText('Open to agents'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Codex' }));
+    fireEvent.click(screen.getByTestId('more-filters'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pam' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Only what agents may take' }));
     expect(useAppStore.getState().filters).toEqual({ harness: ['codex'], workingFor: ['m1'], claimable: true });
     expect(screen.getByTestId('filter-token-harness').textContent).toContain('Codex');
     expect(screen.getByTestId('filter-token-workingFor').textContent).toContain('Pam');

@@ -31,7 +31,7 @@ interface ColumnProps {
   onDragOverTask?: (taskId: string | null, insertBefore: boolean) => void;
   /**
    * Keyboard/button reorder within a column (Alt+Arrow shortcut, and the
-   * CardActionMenu move-up/move-down buttons — shared by the keyboard and
+   * Move up and Move down of a card's «…» — shared by the keyboard and
    * touch-reorder features; see ADR-1 keyboard-card-reorder + ADR-1 touch-reorder).
    */
   onKeyboardReorder?: (taskId: string, column: ColumnType, direction: 'up' | 'down') => void;
@@ -136,9 +136,8 @@ export const Column = memo(function Column({ column, status, statuses = [], task
           It takes in the board's top padding (-mt-7, pt-8), so that no card shows above it once
           stuck: a shadow or a pseudo-element painting that band instead makes Chrome draw its text
           grey. 2px wider each side, as the list is, so no card's ring or shadow shows beside it.
-          Above the cards (a hovered or focused card rises only to z-5): any higher and, over a card
-          with a layer of its own, Chrome draws its text grey. Covering the column's
-          top, it draws the column's tint and ring there itself, the ring open at the bottom.
+          Above the cards: any higher and, over a card with a layer of its own, Chrome draws its
+          text grey. Covering the column's top, it draws the column's tint and ring there itself, the ring open at the bottom.
           contain:paint: without it Chrome squashes the names of two columns into one layer, with
           the gutter between them transparent, and draws their text grey; isolating each column
           instead greys the cards of some. It clips to the name's box: a popover or a focus ring

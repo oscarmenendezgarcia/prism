@@ -335,6 +335,10 @@ export const getIssueIds = (spaceId: string, { filters = {}, sort }: { filters?:
 export const getLabels = async (spaceId: string): Promise<string[]> =>
   (await apiFetch<{ labels: string[] }>(`/spaces/${spaceId}/issues/labels`)).labels;
 
+/** Who has issues in a space: assignees as written in them, and the harnesses of agents that work or worked on one. */
+export const getIssuePeople = (spaceId: string): Promise<{ assignees: string[]; harnesses: WorkerHarnessId[] }> =>
+  apiFetch(`/spaces/${spaceId}/issues/people`);
+
 export const getSavedFilters = async (spaceId: string): Promise<SavedFilter[]> =>
   (await apiFetch<{ filters: SavedFilter[] }>(`/spaces/${spaceId}/filters`)).filters;
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Header } from '../../src/components/layout/Header';
 import { TaskCard } from '../../src/components/board/TaskCard';
 import { TeamModal } from '../../src/components/modals/TeamModal';
@@ -38,11 +38,13 @@ describe('what each role sees', () => {
     expect(screen.getByRole('button', { name: /add new issue/i })).toBeInTheDocument();
   });
 
-  it('a viewer cannot drag a card or see its actions', () => {
+  it('a viewer cannot drag a card, and its menu only copies the link', () => {
     signIn('viewer');
     render(<TaskCard task={TASK} column="todo" />);
     expect(screen.getByTestId('task-card')).toHaveAttribute('draggable', 'false');
-    expect(screen.queryByTestId('hover-overlay')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('more'));
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['linkCopy link']);
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -54,7 +56,8 @@ describe('what each role sees', () => {
   ] as const)('a %s with %j can delete: %s', (role, over, expected) => {
     signIn(role);
     render(<TaskCard task={{ ...TASK, ...over }} column="todo" />);
-    expect(screen.queryAllByRole('button', { name: /delete/i }).length > 0).toBe(expected);
+    fireEvent.click(screen.getByTestId('more'));
+    expect(screen.queryByRole('menuitem', { name: /delete/i }) !== null).toBe(expected);
   });
 
   it('a viewer reads comments and cannot write one', () => {

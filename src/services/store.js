@@ -742,6 +742,16 @@ function createStore(dataDir, { github = null } = {}) {
       `SELECT DISTINCT l.value AS value FROM tasks t, json_each(t.labels) l
         WHERE t.space_id = ? AND t.labels IS NOT NULL ORDER BY l.value COLLATE NOCASE`
     ),
+    assigneesInUse: db.prepare(
+      `SELECT DISTINCT json_extract(assigned, '$') AS value FROM tasks
+        WHERE space_id = ? AND assigned IS NOT NULL ORDER BY value COLLATE NOCASE`
+    ),
+    // The same two places the filter by harness looks in.
+    harnessesInUse: db.prepare(
+      `SELECT tc.harness AS value FROM task_claims tc JOIN tasks t ON t.id = tc.task_id WHERE t.space_id = @spaceId
+        UNION SELECT json_extract(last_worker, '$.harness') FROM tasks WHERE space_id = @spaceId AND last_worker IS NOT NULL
+        ORDER BY value`
+    ),
     tasksByIds: db.prepare(
       `${TASK_SELECT} WHERE t.space_id = ? AND t.id IN (SELECT value FROM json_each(?)) ORDER BY t.number ASC`
     ),
@@ -1787,6 +1797,12 @@ function createStore(dataDir, { github = null } = {}) {
     return stmts.labelsInUse.all(spaceId).map((row) => row.value);
   }
 
+  /** Who has issues in a space: assignees as written in them, and harnesses of agents by id. */
+  function listIssuePeople(spaceId) {
+    const values = (rows) => rows.map((row) => row.value).filter(Boolean);
+    return { assignees: values(stmts.assigneesInUse.all(spaceId)), harnesses: values(stmts.harnessesInUse.all({ spaceId })) };
+  }
+
   /**
    * Change several issues at once: all of them or none. Each change goes to its history.
    * Moves as moveTask does, and leaves alone what already is as asked.
@@ -2238,6 +2254,7 @@ function createStore(dataDir, { github = null } = {}) {
     listIssues,
     listIssueIds,
     listLabels,
+    listIssuePeople,
     updateIssues,
     getColumnTotals,
     getTaskForPanel,
