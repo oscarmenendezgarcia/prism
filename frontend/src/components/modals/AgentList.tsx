@@ -142,7 +142,7 @@ function AgentRow({ agent, naming, onName, onRename, onDisconnect }: AgentRowPro
             />
           </label>
         ) : (
-          <p className="text-sm font-medium text-text-primary truncate">{agent.harnessLabel}{agent.label && <span className="text-text-secondary"> · {agent.label}</span>}</p>
+          <p className="text-sm font-medium text-text-primary break-words">{agent.harnessLabel}{agent.label && <span className="text-text-secondary"> · {agent.label}</span>}</p>
         )}
         <p className="text-xs text-text-secondary">{where} · {agent.lastUsedAt ? `Used ${formatRelativeTime(agent.lastUsedAt)}` : 'Not used yet'}</p>
         <Ending agent={agent} />

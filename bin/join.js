@@ -178,7 +178,7 @@ function installServer({ packageRoot, home }) {
 
 /** The file of the key of an agent in a place, for one Prism: its old key is never sent to another. */
 function keyFile({ home, origin, id, place, folder }) {
-  const hash = crypto.createHash('sha256').update([origin, id, place].join('\0')).digest('hex').slice(0, 8);
+  const hash = crypto.createHash('sha256').update([origin, id, place].join('\0')).digest('hex').slice(0, 32);
   const name = folder.replace(/[^\w.-]+/g, '-').slice(0, 40);
   return path.join(home, '.config', 'prism', `${id}-${name}-${hash}.token`);
 }
