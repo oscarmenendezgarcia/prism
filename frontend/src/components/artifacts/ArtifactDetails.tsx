@@ -1,25 +1,27 @@
-/** What there is to say of a video or an audio beside it: what its issue waits for, what it is, and `links`: its issues and its versions. */
+/** What there is to say of an artifact beside it: what its issue waits for, its notes, what it is, and `links`: its issues and its versions. */
 
 import { useRef, type ReactNode } from 'react';
 import { WaitPanel } from '@/components/board/WaitPanel';
 import type { VideoPlayer } from '@/hooks/useVideo';
+import type { VideoReview } from '@/hooks/useVideoReview';
 import type { ArtifactDetail } from '@/types';
 import { publishedLine } from '@/utils/artifacts';
 
-interface VideoDetailsProps {
+interface ArtifactDetailsProps {
   spaceId: string;
   artifact: ArtifactDetail;
-  player: VideoPlayer;
+  /** Of a video or an audio: how long it is, and its size. */
+  player?: VideoPlayer;
+  /** Null when there is nowhere to leave a note. Its review is answered beside this. */
+  review: VideoReview | null;
   links: ReactNode;
-  /** The notes of its review. */
   notes?: ReactNode;
-  /** The review is answered beside this. */
-  answeredBeside: boolean;
   /** What it waited for was answered. */
   onAnswered: () => void;
 }
 
-export function VideoDetails({ spaceId, artifact, player: { duration, width, height }, links, notes, answeredBeside, onAnswered }: VideoDetailsProps) {
+export function ArtifactDetails({ spaceId, artifact, player, review, links, notes, onAnswered }: ArtifactDetailsProps) {
+  const { duration = null, width = 0, height = 0 } = player ?? {};
   const { producer } = artifact;
   const container = useRef<HTMLDivElement>(null);
   // How long it is, in its place before the server knows it.
@@ -34,7 +36,8 @@ export function VideoDetails({ spaceId, artifact, player: { duration, width, hei
           wait={producer.waitingFor}
           spaceId={spaceId}
           taskId={producer.id}
-          answeredBeside={answeredBeside}
+          answeredBeside={Boolean(review?.wait)}
+          sentNotes={review?.sentOnAll}
           // What had the focus goes with it.
           onChanged={() => { onAnswered(); container.current?.focus(); }}
         />

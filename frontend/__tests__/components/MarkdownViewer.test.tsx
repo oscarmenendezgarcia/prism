@@ -406,3 +406,18 @@ describe('MarkdownViewer — a comment', () => {
     container.querySelectorAll('a').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'));
   });
 });
+
+describe('the lines of the file, for the notes on it', () => {
+  const lineOf = (text: string) => [...document.querySelectorAll('[data-line]')].filter((el) => el.textContent!.includes(text)).pop()?.getAttribute('data-line');
+  const FILE = ['---', 'a: 1', '---', '# Title', '', 'Some **strong** words', '', '```js', 'let code;', '```', '', '| a | b |', '|---|---|', '| c | cell |', '', '<div>html</div>', '', '- one', '- two'];
+
+  it.each([['\n', 'LF'], ['\r\n', 'CRLF']])('are told of each piece of text, also of HTML (%j, %s)', (end) => {
+    render(<MarkdownViewer content={FILE.join(end)} variant="prose" withLines />);
+    for (const text of ['Title', 'strong', 'let code', 'cell', 'html', 'two']) expect([text, lineOf(text)]).toEqual([text, String(FILE.findIndex((line) => line.includes(text)) + 1)]);
+  });
+
+  it('are in no other text', () => {
+    render(<MarkdownViewer content={FILE.join('\n')} variant="prose" />);
+    expect(document.querySelector('[data-line]')).toBeNull();
+  });
+});

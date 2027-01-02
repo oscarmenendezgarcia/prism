@@ -217,6 +217,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
     if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
     if (/data-testid="saved-filter-name"/.test(c.attrs) && /max-sm:pb-1 max-sm:-mb-1/.test(c.label)) return 'campo de 36 con su nombre encima en la misma <label>: con 4 px más debajo, la etiqueta llega a 44';
+    if (/data-testid="note-place"/.test(c.attrs)) return 'sitio de una nota: lo mueven las flechas del teclado, y con el dedo no hace nada';
     if (/^(textarea|input)$/.test(c.tag) && ZONE.test(c.label)) return 'campo de texto: la zona es la de su <label>, que lo enfoca';
     return null;
   }

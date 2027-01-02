@@ -13,6 +13,7 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import { CARDS, ISSUE, PLAN, PLAN_DETAIL, PLAN_V1_DETAIL, PLAN_V2, PLAN_V2_DETAIL, REPORT, SPACE, WIREFRAME, fresh } from '../helpers/artifacts';
+import { onA } from '../helpers/device';
 import type { ArtifactCard, ArtifactDetail } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -42,12 +43,13 @@ const withCards = (tasks: ArtifactCard[]): ArtifactDetail => ({
   ...PLAN_DETAIL, cards: { tasks, done: tasks.filter((t) => t.category === 'done').length, total: tasks.length },
 });
 const NEW_CARD: ArtifactCard = { id: 'task-5', key: 'ART-5', title: 'Recién creada', category: 'todo', statusId: 'todo', assigned: null, results: [] };
-const column = () => within(screen.getByRole('complementary', { name: 'Issues and versions' }));
+const column = () => within(screen.getByRole('complementary', { name: 'Details' }));
 const row = (name: RegExp) => column().getByRole('button', { name });
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.clearAllMocks();
+  onA('computer');
   useAppStore.setState(useAppStore.getInitialState());
   useAppStore.setState({ activeSpaceId: 'space-1', spaces: [SPACE], toast: null } as never);
   useAuthStore.setState({ status: { user: { id: 'me', name: 'Ana', role: 'member' } } } as never);
@@ -70,7 +72,6 @@ describe('the page of a document, left open', () => {
 
     expect(api.getArtifact).toHaveBeenLastCalledWith('space-1', PLAN.id, '"one"');
     expect(column().getByTestId('artifact-progress')).toHaveTextContent('2 of 5 done');
-    expect(screen.getByTestId('artifact-links-bar')).toHaveTextContent('2 of 5 done');
     expect(row(/Recién creada/)).toBeInTheDocument();
     expect(row(/MCP y contrato/)).toHaveTextContent('ART-2 · Done · Hefesto · made contrato.md');
   });
@@ -89,14 +90,14 @@ describe('the page of a document, left open', () => {
   it('a new version is announced under the document, which stays, and one press opens it', async () => {
     await show(<ArtifactPage />);
     const frame = screen.getByTestId('artifact-frame');
-    const region = screen.getAllByRole('status').find((el) => el.textContent === '')!;
+    const regions = screen.getAllByRole('status').filter((el) => el.textContent === '');
     vi.mocked(api.getArtifact).mockResolvedValue(fresh(PLAN_V1_DETAIL, '"two"'));
     await poll();
 
     const notice = screen.getByTestId('artifact-replaced');
     expect(notice).toHaveTextContent('Version 2 is here. This is still version 1.');
     // Where a screen reader was already listening, and after the document: it does not move.
-    expect(region).toContainElement(notice);
+    expect(regions.some((region) => region.contains(notice))).toBe(true);
     expect(frame.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('artifact-frame')).toBe(frame);
 
@@ -138,12 +139,13 @@ describe('the page of a document, left open', () => {
   });
 
   it('the sheet of the phone stays open while its list changes', async () => {
+    onA('phone');
     await show(<ArtifactPage />);
     fireEvent.click(screen.getByTestId('artifact-links-bar'));
-    const sheet = screen.getByRole('dialog', { name: 'Issues and versions' });
+    const sheet = screen.getByRole('dialog', { name: 'Details' });
     vi.mocked(api.getArtifact).mockResolvedValue(fresh(withCards([...CARDS, NEW_CARD]), '"two"'));
     await poll();
-    expect(screen.getByRole('dialog', { name: 'Issues and versions' })).toBe(sheet);
+    expect(screen.getByRole('dialog', { name: 'Details' })).toBe(sheet);
     expect(within(sheet).getByRole('button', { name: /Recién creada/ })).toBeInTheDocument();
   });
 
@@ -159,6 +161,7 @@ describe('the page of a document, left open', () => {
   });
 
   it('deleted by someone, says so and offers the way back, with nothing left to press on it', async () => {
+    onA('phone');
     await show(<ArtifactPage />);
     fireEvent.click(screen.getByTestId('artifact-links-bar'));
     vi.mocked(api.getArtifact).mockRejectedValue(new api.ApiError('Not found', 404, 'ARTIFACT_NOT_FOUND'));

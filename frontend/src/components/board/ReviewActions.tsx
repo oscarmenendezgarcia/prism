@@ -1,6 +1,6 @@
 /**
  * The answer to a review: the work is approved, with one press, or sent back with what has to change.
- * That is the notes someone took on its videos, when there are any, and otherwise what they write here.
+ * That is the notes someone took on what it made, when there are any, and otherwise what they write here.
  * Approving with notes not sent asks first: they would go nowhere.
  */
 
@@ -10,7 +10,7 @@ import { ANSWER_MAX, AnswerForm } from '@/components/board/AnswerForm';
 import { Button } from '@/components/shared/Button';
 import { useSend } from '@/hooks/useSend';
 import { answerReview, useReviewNotes } from '@/stores/useReviewNotes';
-import { countNotes, notesText, notesWouldBeLost } from '@/utils/reviewNotes';
+import { countNotes, notesText, notesWouldBeLost, type SentNotes } from '@/utils/reviewNotes';
 import { sideName } from '@/utils/waits';
 import type { IssueWait } from '@/types';
 
@@ -34,13 +34,15 @@ interface ReviewActionsProps {
   onChanged: () => void;
   /** How many things the issue made, where only one is on screen: all are approved. */
   results?: number;
+  /** The notes its issue has already, which those that go with this one are numbered after. */
+  sent?: SentNotes[];
   /** Across the whole of a narrow bar. */
   wide?: boolean;
   /** Beside the buttons. */
   children?: React.ReactNode;
 }
 
-export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait, spaceId, taskId, onChanged, results = 1, wide = false, children }: ReviewActionsProps) {
+export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait, spaceId, taskId, onChanged, results = 1, sent, wide = false, children }: ReviewActionsProps) {
   const { busy, send } = useSend(onChanged);
   const notes = useReviewNotes(taskId);
   const approveRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ export function ReviewActions({ state: { step, setStep, draft, setDraft }, wait,
   const width = wide ? 'flex-auto' : '';
   const approveWord = ['Approve', 'Approve', 'Approve both'][results] ?? `Approve all ${results}`;
 
-  const said = notesText(notes);
+  const said = notesText(notes, sent);
   const withNotes = hasNotes ? ` with ${countNotes(notes.length)}` : '';
 
   if (step === 'send-back') {
