@@ -128,7 +128,7 @@ describe('BoardEmptyState — accessibility', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     expect(screen.getByText(/A board for each project or team/i)).toBeInTheDocument();
     expect(screen.getByText(/Say what you want built/i)).toBeInTheDocument();
-    expect(screen.getByText(/Settings, in the account menu, has the steps/i)).toBeInTheDocument();
+    expect(screen.getByText(/Agents & API, in the account menu, has the steps/i)).toBeInTheDocument();
     expect(screen.queryByText(/\bRun\b/)).not.toBeInTheDocument(); // Prism 2 runs no agents
   });
 });

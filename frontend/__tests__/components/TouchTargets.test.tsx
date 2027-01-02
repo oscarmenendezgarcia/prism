@@ -168,7 +168,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/FilterPanel.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
-    'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
+    'components/layout/UserMenu.tsx', 'components/modals/AgentsModal.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
   const ZONE = /(^|[\s"'`])((max-sm|pointer-coarse):touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;

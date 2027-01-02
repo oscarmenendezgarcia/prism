@@ -1,5 +1,5 @@
 /**
- * Two sections of Settings: the API tokens of whoever is signed in, for scripts and MCP, and those of
+ * Two sections of Agents & API: the API tokens of whoever is signed in, for scripts and MCP, and those of
  * their agents (AgentTokens). They act as this person, never above their role, and each is shown once.
  */
 
@@ -27,7 +27,7 @@ export function ApiTokens() {
   const { listRef, focusList } = useListFocus();
   const isViewer = useAuthStore((s) => s.status?.user?.role === 'viewer');
   const showToast = useAppStore((s) => s.showToast);
-  // null until they arrive: whoever came for the theme is not told that they have none.
+  // null until they arrive: nobody is told that they have none.
   const [tokens, setTokens] = useState<ApiToken[] | null>(null);
   const [name, setName] = useState('');
   const [access, setAccess] = useState<ApiToken['access']>(isViewer ? 'read' : 'full');

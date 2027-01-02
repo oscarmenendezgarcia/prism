@@ -1,5 +1,5 @@
 /**
- * The account menu and its Settings: the theme and the API tokens, for everyone who can sign in.
+ * The account menu: the theme, in the menu itself, and the API tokens, for everyone who can sign in.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,60 +36,64 @@ beforeEach(() => {
   signIn('viewer');
 });
 
-const openSettings = async () => {
+const openMenu = () => {
   fireEvent.click(screen.getByTestId('user-menu'));
-  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' })); });
-  return screen.getByRole('dialog', { name: 'Settings' });
+  return screen.getByRole('menu', { name: 'Account' });
+};
+const openAgents = async () => {
+  openMenu();
+  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Agents & API' })); });
+  return screen.getByRole('dialog', { name: 'Agents & API' });
 };
 
-describe('Settings, in the account menu', () => {
+describe('the account menu', () => {
   it('shows the three themes with the chosen one marked, and applies and keeps another at once', async () => {
     render(<App />);
-    const themes = within(within(await openSettings()).getByRole('group', { name: 'Theme' })).getAllByRole('button');
-    expect(themes.map((b) => [b.getAttribute('aria-pressed'), b.textContent])).toEqual([
+    const themes = within(within(openMenu()).getByRole('group', { name: 'Theme' })).getAllByRole('menuitemradio');
+    expect(themes.map((b) => [b.getAttribute('aria-checked'), b.textContent])).toEqual([
       ['true', 'light_modeLight'], ['false', 'dark_modeDark'], ['false', 'brightness_autoSystem'],
     ]);
     fireEvent.click(themes[1]);
-    expect(themes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    expect(themes.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    expect(screen.getByRole('menu')).toBeInTheDocument(); // To see it, and choose again.
     expect(isDark()).toBe(true);
     expect(localStorage.getItem('prism-theme')).toBe('dark');
   });
 
-  it('System goes on following the device once Settings is closed, back in the account button', async () => {
+  it('System goes on following the device once the menu is closed, back in the account button', async () => {
     render(<App />);
-    fireEvent.click(within(await openSettings()).getByRole('button', { name: 'System' }));
+    screen.getByTestId('user-menu').focus();
+    fireEvent.click(within(openMenu()).getByRole('menuitemradio', { name: 'System' }));
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(screen.getByTestId('user-menu')).toHaveFocus();
     act(() => deviceChanges.forEach((change) => change({ matches: true })));
     expect(isDark()).toBe(true);
   });
 
   it.each<[Role, string[]]>([
-    ['viewer', ['Settings', 'Sign out']], ['member', ['Settings', 'Sign out']], ['admin', ['Settings', 'Team', 'Sign out']],
+    ['viewer', ['Agents & API', 'Sign out']], ['member', ['Agents & API', 'Sign out']], ['admin', ['Agents & API', 'Team', 'Sign out']],
   ])('is where the %s finds their API tokens: the menu has %j', async (role, items) => {
     signIn(role);
     render(<App />);
     fireEvent.click(screen.getByTestId('user-menu'));
     // Each item is its icon's name and its label.
     expect(screen.getAllByRole('menuitem').map((item) => item.lastChild?.textContent)).toEqual(items);
-    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Agents & API' })); });
     expect(screen.getByRole('region', { name: 'API tokens' })).toBeInTheDocument();
     // An agent never works for a viewer.
     expect(screen.queryAllByRole('region', { name: 'Agent tokens' })).toHaveLength(role === 'viewer' ? 0 : 1);
   });
 
-  it('keeps a token just made in sight, whatever else is changed, until Done', async () => {
+  it('keeps a token just made in sight until Done', async () => {
     const made: ApiToken = { id: 't', name: 'CI', access: 'read', createdAt: '', lastUsedAt: null, expiresAt: null, kind: 'personal' };
     vi.mocked(api.createApiToken).mockResolvedValue({ ...made, secret: 'prism_made_up' });
     render(<App />);
-    const settings = within(await openSettings());
-    fireEvent.change(settings.getByLabelText('What the token is for'), { target: { value: 'CI' } });
-    fireEvent.click(settings.getByRole('button', { name: 'New token' }));
-    expect(await settings.findByLabelText('New token')).toHaveValue('prism_made_up');
-    fireEvent.click(settings.getByRole('button', { name: 'Dark' }));
-    expect(settings.getByLabelText('New token')).toHaveValue('prism_made_up');
-    fireEvent.click(settings.getByRole('button', { name: 'Done' }));
-    expect(settings.queryByTestId('token-secret')).toBeNull();
+    const agents = within(await openAgents());
+    fireEvent.change(agents.getByLabelText('What the token is for'), { target: { value: 'CI' } });
+    fireEvent.click(agents.getByRole('button', { name: 'New token' }));
+    expect(await agents.findByLabelText('New token')).toHaveValue('prism_made_up');
+    fireEvent.click(agents.getByRole('button', { name: 'Done' }));
+    expect(agents.queryByTestId('token-secret')).toBeNull();
   });
 });

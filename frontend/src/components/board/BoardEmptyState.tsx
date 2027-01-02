@@ -76,7 +76,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
       n: 3,
       icon: 'smart_toy',
       title: 'Connect an agent',
-      body: 'Settings, in the account menu, has the steps. Then ask your agent to take the issue.',
+      body: 'Agents & API, in the account menu, has the steps. Then ask your agent to take the issue.',
       className: '[animation-delay:260ms]',
     },
   ];

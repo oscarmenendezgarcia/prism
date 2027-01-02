@@ -1,6 +1,6 @@
 /**
  * ThemeToggle — goes from each theme to the next: light -> dark -> system -> light.
- * For the pages before the app; once in, the theme is in Settings.
+ * For the pages before the app; once in, the theme is in the account menu.
  *
  * Pure UI component — all theme logic is delegated to useTheme hook.
  */
