@@ -215,6 +215,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
     if (/after:absolute after:-inset-1\.5|data-testid="filter-clear"/.test(c.attrs)) return 'chips de filtro y Clear: van en una fila hidden sm:flex, solo desde sm';
+    if (/data-testid="note-place"/.test(c.attrs)) return 'sitio de una nota: lo mueven las flechas del teclado, y con el dedo no hace nada';
     if (/^(textarea|input)$/.test(c.tag) && ZONE.test(c.label)) return 'campo de texto: la zona es la de su <label>, que lo enfoca';
     return null;
   }

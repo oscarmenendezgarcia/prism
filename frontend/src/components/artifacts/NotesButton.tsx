@@ -1,5 +1,5 @@
 /**
- * Shows the notes on a video or an audio, with what they are taken with, or takes it all out of the way.
+ * Shows the notes on an artifact, with what they are taken with, or takes it all out of the way.
  * It says how many there are, and a dot that somebody still has to get some of them.
  */
 

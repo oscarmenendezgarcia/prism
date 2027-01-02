@@ -1,6 +1,7 @@
 /**
- * The notes that people and agents left on a video or an audio, read from the comments of its issue: what
- * was asked for in a review, and what someone wrote with no review to answer. They follow what others write.
+ * The notes that people and agents left on a video, an audio, an image or a document, read from the comments
+ * of its issue: what was asked for in a review, and what someone wrote with no review to answer. They follow
+ * what others write.
  */
 
 import { useState } from 'react';
@@ -31,9 +32,13 @@ export function useSentNotes({ spaceId, producer, name, version, versions }: Art
   const notesOf = (of: { name: string; version: number }) => sent
     .filter((one) => one.version === of.version && one.name === of.name)
     .flatMap(({ notes }) => notes)
+    // Those on a place go as they were said, in one comment or in several, and before any that is not sent.
+    .map((note, i, all) => (note.place ? { ...note, second: i - all.length } : note))
     .sort(bySecond);
 
   return {
+    /** All of its issue, by what they are on. */
+    all: sent,
     /** Of this version, by second. */
     here: notesOf({ name, version }),
     /** Of those before it, the last first. */

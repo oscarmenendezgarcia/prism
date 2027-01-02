@@ -17,8 +17,15 @@ describe('isolatedDocument', () => {
     const doc = parse(HOSTILE);
     const [policy] = policies(doc);
     expect(policy.parentElement).toBe(doc.head);
-    expect([...doc.head.children].slice(0, 3).map((el) => el.tagName)).toEqual(['BASE', 'META', 'META']);
+    expect([...doc.head.children].slice(0, 4).map((el) => el.tagName)).toEqual(['BASE', 'META', 'META', 'SCRIPT']);
     expect(policy.compareDocumentPosition(doc.querySelector('script')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('puts what the notes need before any script of the document, in one that ends where it should', () => {
+    const scripts = [...parse(HOSTILE).querySelectorAll('script')].map((el) => el.textContent!);
+    expect(scripts).toHaveLength(2);
+    expect(scripts[0]).toContain('prism-reader');
+    expect(scripts[1]).toBe('1');
   });
 
   it('lets inline scripts, styles and embedded images be, and nothing reach the network', () => {
