@@ -392,6 +392,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   createSpace: async (name: string, workingDirectory?: string, key?: string) => {
     const newSpace = await api.createSpace(name, workingDirectory, key);
+    // There at once, for its name to take the place of the one before, and the keyboard to stay in it.
+    set((s) => ({ spaces: [...s.spaces, newSpace] }));
     get().setActiveSpace(newSpace.id);
     await get().loadSpaces();
     get().showToast('Space created.');

@@ -180,6 +180,22 @@ describe('loadSpaces', () => {
   });
 });
 
+describe('createSpace', () => {
+  it('goes to the new one, which is among the spaces from the start', async () => {
+    const before = { id: 's1', name: 'Website', createdAt: '', updatedAt: '' };
+    const made = { id: 's2', name: 'Winter', createdAt: '', updatedAt: '' };
+    useAppStore.setState({ spaces: [before], activeSpaceId: 's1' });
+    vi.mocked(api.createSpace).mockResolvedValue(made);
+    vi.mocked(api.getSpaces).mockResolvedValue([before, made]);
+    const unknown: string[] = [];
+    const stop = useAppStore.subscribe(({ spaces, activeSpaceId }) => { if (!spaces.some((s) => s.id === activeSpaceId)) unknown.push(activeSpaceId); });
+    await useAppStore.getState().createSpace('Winter');
+    stop();
+    expect(useAppStore.getState().activeSpaceId).toBe('s2');
+    expect(unknown).toEqual([]);
+  });
+});
+
 describe('loadBoard', () => {
   beforeEach(() => {
     // An ETag of an earlier test would be sent along.
