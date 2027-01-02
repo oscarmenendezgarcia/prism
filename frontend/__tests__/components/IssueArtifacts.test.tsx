@@ -159,11 +159,11 @@ describe('the detail of an issue from a document', () => {
     expect(screen.queryByLabelText(/replace the source/i)).not.toBeInTheDocument();
   });
 
-  it('Escape leaves it as it was, and the issue open', () => {
+  it.each([['the field', () => screen.getByLabelText(/replace the source/i)], ['Cancel', () => screen.getByRole('button', { name: 'Cancel' })]])('Escape on %s leaves it as it was, and the issue open', (_, at) => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
     choose(`More for ${PLAN.name}`, 'Replace…');
-    fireEvent.keyDown(screen.getByLabelText(/replace the source/i), { key: 'Escape' });
+    fireEvent.keyDown(at(), { key: 'Escape' });
     expect(screen.queryByLabelText(/replace the source/i)).not.toBeInTheDocument();
     expect(useAppStore.getState().detailTask).not.toBeNull();
     expect(document.activeElement).toHaveTextContent('Source');
@@ -210,6 +210,33 @@ describe('the detail of an issue with no document', () => {
     fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [file] } });
     await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { taskId: BARE.id, as: 'source' }, expect.any(Function)));
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
+  });
+
+  it('a source that ends uploading does not take the keyboard from a comment being written', async () => {
+    let uploaded: (answer: never) => void = () => {};
+    vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise((resolve) => { uploaded = resolve; }));
+    useAppStore.setState({ detailTask: BARE, detailLoaded: true } as never);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    add('Source document');
+    fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [new File(['# Plan'], 'plan.md', { type: 'text/markdown' })] } });
+    const comment = screen.getByPlaceholderText(/comment/i);
+    act(() => comment.focus());
+    await act(async () => { uploaded({ artifact: { ...WIREFRAME, id: 'art-3', name: 'plan.md' }, created: true, sameName: [] } as never); });
+    await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
+    expect(comment).toHaveFocus();
+  });
+
+  it('a second result is not ignored in silence while another uploads', async () => {
+    vi.mocked(api.uploadArtifact).mockClear();
+    vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise(() => {}));
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    const pick = (name: string) => fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['x'], name, { type: 'text/markdown' })] } });
+    pick('one.md');
+    pick('two.md');
+    expect(useAppStore.getState().toast?.message).toMatch(/two\.md was not uploaded/);
+    expect(api.uploadArtifact).toHaveBeenCalledOnce();
   });
 
   it('a file over 5 MB is not uploaded', () => {

@@ -966,7 +966,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? { ...withoutComments(updated), ...cardFields(t), ...derived(t) }
           : t)),
         detailTask: open?.id === taskId
-          ? { ...updated, ...derived(open), ...(!('parentId' in patch) && { parent: open.parent }) }
+          ? { ...updated, ...derived(open), progress: open.progress, ...(!('parentId' in patch) && { parent: open.parent }) }
           : open,
       });
 

@@ -37,7 +37,7 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
   const [saving, setSaving] = useState(false);
   const [limit, setLimit] = useState(CHILDREN_STEP);
   const [added, setAdded] = useState(0);
-  /** What a screen reader says of the last one added. */
+  /** What a screen reader says of the last one added, since «Add» was pressed. */
   const [news, setNews] = useState('');
   const [list, setList] = useState<{ tasks: Task[]; done: number; total: number } | null>(null);
 
@@ -87,6 +87,7 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
 
   const leave = () => {
     setTitle('');
+    setNews('');
     onLeave?.();
   };
 
@@ -132,12 +133,11 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
         </Button>
       )}
       {adding && (
-        <>
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') leave(); }} className="flex flex-col gap-1.5">
           <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
             <input
               type="text"
               autoFocus
-              data-escape-local
               {...unsent(title.trim() !== '' && !saving)}
               value={title}
               maxLength={200}
@@ -146,18 +146,15 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
               placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
               aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
               onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') { e.preventDefault(); void add(); }
-                if (e.key === 'Escape') { e.stopPropagation(); leave(); }
-              }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add(); } }}
               className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
             />
           </label>
           <p role="status" className="sr-only">{news}</p>
-          <button type="button" onClick={leave} className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors">
-            {added > 0 && !title.trim() ? 'Done' : 'Cancel'}
-          </button>
-        </>
+          <Button type="button" variant="ghost" size="sm" onClick={leave} className="self-start -ml-2 max-sm:touch-hit">
+            {news && !title.trim() ? 'Done' : 'Cancel'}
+          </Button>
+        </div>
       )}
     </div>
   );

@@ -169,6 +169,17 @@ describe('a note', () => {
     expect(listed()).toEqual(['0:07Too fast']);
   });
 
+  it('deleted while another is being written, the keyboard stays by its way back', async () => {
+    await open();
+    note(7, 'Too fast');
+    goTo(34);
+    fireEvent.click(screen.getByTestId('add-note'));
+    const gone = screen.getByRole('button', { name: 'Delete the note at 0:07' });
+    act(() => gone.focus());
+    fireEvent.click(gone);
+    expect(screen.getByRole('button', { name: 'Note deleted. Undo' })).toHaveFocus();
+  });
+
   it('emptied has its way back too when another is written instead of leaving it', async () => {
     await open();
     note(7, 'Too fast');

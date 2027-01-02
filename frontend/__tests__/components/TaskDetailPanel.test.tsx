@@ -30,6 +30,7 @@ vi.mock('../../src/api/client', () => ({
   getTaskForPanel:   vi.fn().mockResolvedValue(null),
   getChildren:       vi.fn().mockResolvedValue({ tasks: [], done: 0, total: 0 }),
   getTasksByIds:     vi.fn().mockResolvedValue({ tasks: [], total: 0 }),
+  apiFetch:          vi.fn(),
   createTask:        vi.fn(),
   moveTask:          vi.fn(),
   deleteTask:        vi.fn(),
@@ -943,6 +944,38 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(useAppStore.getState().detailTask).toBeNull());
     expect(api.deleteTask).toHaveBeenCalledWith('space-1', TASK.id);
+  });
+
+  it.each(['Sub-task', 'Depends on'])('Escape on the Cancel of %s closes that, and not the issue', async (what) => {
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    add(what);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(useAppStore.getState().detailTask).not.toBeNull();
+  });
+
+  it('does not say that nothing was found before looking', async () => {
+    let answer: (found: never) => void = () => {};
+    vi.mocked(api.apiFetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve as never; }));
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    add('Depends on');
+    fireEvent.change(screen.getByLabelText('Search issues to add as dependency'), { target: { value: 'zzz' } });
+    expect(screen.queryByText(/issues found/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(api.apiFetch).toHaveBeenCalled());
+    expect(screen.queryByText(/issues found/i)).not.toBeInTheDocument();
+    await act(async () => answer({ results: [], total: 0 } as never));
+    expect(screen.getByText('No issues found')).toBeInTheDocument();
+  });
+
+  it('finished elsewhere, it no longer looks for what to wait for', () => {
+    useAppStore.setState({ detailTask: TASK } as any);
+    render(<TaskDetailPanel />);
+    add('Depends on');
+    act(() => useAppStore.setState({ detailTask: { ...TASK, category: 'done' } } as any));
+    expect(screen.queryByTestId('depends-on-section')).not.toBeInTheDocument();
   });
 
   it('another issue does not open with what was asked for in this one', () => {

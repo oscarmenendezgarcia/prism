@@ -4,7 +4,7 @@
  * versions before this one.
  */
 
-import { type ReactNode, type RefObject } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { SECTION_LABEL } from '@/components/artifacts/ArtifactProgress';
 import { NoteNumber } from '@/components/artifacts/PlaceMark';
 import { Button } from '@/components/shared/Button';
@@ -90,6 +90,11 @@ interface ReviewNotesProps {
 
 export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes, isSending, stuck, sent, earlier, sentOnAll, writing, removed, save, remove, undo }, artifactId, second, placed, field, onShow, onEdit, onOpenVideo }: ReviewNotesProps) {
   const elsewhere = [...new Map(all.filter((note) => note.artifactId !== artifactId).map((note) => [note.artifactId, note])).values()];
+  // In the place of what was pressed, which went with the note; not from one being written.
+  const undoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!writing || document.activeElement === document.body) undoButton.current?.focus();
+  }, [removed.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // The one being written is in its field.
   const mine = notes.filter(({ id }) => id !== writing?.id);
   const listed: (LeftNote | VideoNote)[] = [...sent, ...mine].sort(bySecond);
@@ -135,8 +140,7 @@ export function ReviewNotes({ title, review: { issue, wait, mayWrite, all, notes
       {removed.length > 0 && (
         <p data-testid="notes-removed" className="flex items-center justify-between gap-2 text-[13px] text-text-secondary">
           {notesDeleted(removed.length)}
-          {/* In the place of what was pressed, which went with the note; not from one being written. */}
-          <Button key={removed.length} autoFocus={!writing} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(removed.length)}. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
+          <Button key={removed.length} ref={undoButton} variant="ghost" size="sm" className="pointer-coarse:touch-hit" aria-label={`${notesDeleted(removed.length)}. Undo`} onClick={() => { undo(); title.current?.focus(); }}>Undo</Button>
         </p>
       )}
       {field}

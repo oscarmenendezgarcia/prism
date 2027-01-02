@@ -353,6 +353,8 @@ describe('a description the board only has the beginning of', () => {
     vi.spyOn(api, 'getTaskForPanel').mockResolvedValue({ data: { ...TASK, description: FULL }, etag: '"v1"' });
     open();
     await waitFor(() => expect(description().value).toBe(FULL));
+    // The panel takes the focus a frame after opening: later than the typing, it would leave the field, which saves.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
     fireEvent.change(description(), { target: { value: 'Mine' } });
     vi.mocked(api.getTaskForPanel).mockResolvedValue({ data: { ...TASK, description: 'From Bea', updatedAt: 'later' }, etag: '"v2"' });
     await act(async () => { await useAppStore.getState().refreshDetail(); });

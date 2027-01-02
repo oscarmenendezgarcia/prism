@@ -230,6 +230,15 @@ describe('ChildIssues — adding', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('asked for again, there is nothing done yet', async () => {
+    const { rerender } = render(<ChildIssues task={ISSUE} spaceId="s1" adding />);
+    addChild('One');
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    rerender(<ChildIssues task={ISSUE} spaceId="s1" />);
+    rerender(<ChildIssues task={ISSUE} spaceId="s1" adding />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
   it('shows why it failed and keeps what was typed', async () => {
     vi.mocked(api.createTask).mockRejectedValue(new Error('Refused'));
     render(<Adding task={ISSUE} />);

@@ -14,6 +14,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/stores/useAppStore';
 import { apiFetch, getTasksByIds, updateTask } from '@/api/client';
 import type { Status, StatusCategory, Task } from '@/types';
+import { Button } from '@/components/shared/Button';
 import { keepFieldFocus } from '@/utils/touch';
 
 // Column pill styles
@@ -61,12 +62,14 @@ export function DependsOnSection({
   const [searchOpen,   setSearchOpen]   = useState(startsSearching);
   const [query,        setQuery]        = useState('');
   const [results,      setResults]      = useState<Task[]>([]);
+  /** What the results are of: until they are of what is written, nothing is said of how many there are. */
+  const [answered,     setAnswered]     = useState('');
   const [searching,    setSearching]    = useState(false);
   const [mutating,     setMutating]     = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
   const addRef    = useRef<HTMLButtonElement>(null);
-  const resultsRef = useRef<HTMLUListElement>(null);
+  const searchBlock = useRef<HTMLDivElement>(null);
   /** What a screen reader says of the last one added or removed. */
   const [news, setNews] = useState('');
   const [notLoaded, setNotLoaded] = useState<Task[]>([]);
@@ -118,12 +121,13 @@ export function DependsOnSection({
       searchRef.current?.focus();
       setQuery('');
       setResults([]);
+      setAnswered('');
     }
   }, [searchOpen]);
 
   // On a phone, what is found would be under the keyboard.
   useEffect(() => {
-    if (results.length > 0) resultsRef.current?.scrollIntoView?.({ block: 'nearest' });
+    if (results.length > 0) searchBlock.current?.scrollIntoView?.({ block: 'nearest' });
   }, [results]);
 
   // FTS search with debounce
@@ -145,6 +149,7 @@ export function DependsOnSection({
         if (!signal.aborted) {
           // Exclude self and already-added deps
           setResults(res.results.filter(t => t.id !== taskId && !dependsOn.includes(t.id)));
+          setAnswered(query.trim());
         }
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
@@ -158,8 +163,10 @@ export function DependsOnSection({
     return () => { clearTimeout(timer); abortRef.current?.abort(); };
   }, [query, searchOpen, spaceId, taskId, dependsOn]);
 
-  /** What was pressed goes: the keyboard stays here. */
-  const focusAdd = () => requestAnimationFrame(() => addRef.current?.focus());
+  // What was pressed goes: the keyboard stays here. Once the button is back, which is not by the next frame.
+  const [finished, setFinished] = useState(0);
+  const focusAdd = () => setFinished((n) => n + 1);
+  useEffect(() => { if (finished > 0) addRef.current?.focus(); }, [finished]);
 
   const leaveSearch = () => {
     setSearchOpen(false);
@@ -210,7 +217,8 @@ export function DependsOnSection({
     }
   }, [dependsOn, spaceId, taskId, mutating, onUpdated, showToast]);
 
-  const found = !query.trim() || searching ? '' : results.length === 1 ? '1 issue found' : `${results.length} issues found`;
+  const isAnswered = query.trim() !== '' && answered === query.trim();
+  const found = !isAnswered ? '' : results.length === 1 ? '1 issue found' : `${results.length} issues found`;
 
   return (
     <div className="flex flex-col gap-2" data-testid="depends-on-section">
@@ -283,16 +291,20 @@ export function DependsOnSection({
 
       {/* Search input */}
       {searchOpen && !disabled && (
-        <div className="flex flex-col gap-1 mt-1" data-testid="dep-search">
+        <div
+          ref={searchBlock}
+          data-escape-local
+          onKeyDown={(e) => { if (e.key === 'Escape') leaveSearch(); }}
+          className="flex flex-col gap-1 mt-1"
+          data-testid="dep-search"
+        >
           {/* A label, so that its thumb's zone on the phone focuses the field. */}
           <label className="relative block max-sm:touch-hit" onMouseDown={keepFieldFocus}>
             <input
               ref={searchRef}
-              data-escape-local
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') leaveSearch(); }}
               placeholder="Search issues to add…"
               className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
               aria-label="Search issues to add as dependency"
@@ -305,7 +317,7 @@ export function DependsOnSection({
           </label>
 
           {results.length > 0 && (
-            <ul ref={resultsRef} className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" aria-label="Search results">
+            <ul className="flex flex-col gap-0.5 max-h-[200px] overflow-y-auto border border-border/30 rounded-lg bg-surface-elevated shadow-md" aria-label="Search results">
               {results.map((t) => {
                 const known = depTaskMap.get(t.id);
                 return (
@@ -331,17 +343,11 @@ export function DependsOnSection({
             </ul>
           )}
 
-          {!searching && query.trim() && results.length === 0 && (
+          {isAnswered && results.length === 0 && (
             <p className="text-xs text-text-tertiary px-1">No issues found</p>
           )}
 
-          <button
-            type="button"
-            onClick={leaveSearch}
-            className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors"
-          >
-            Cancel
-          </button>
+          <Button type="button" variant="ghost" size="sm" onClick={leaveSearch} className="self-start -ml-2 max-sm:touch-hit">Cancel</Button>
         </div>
       )}
     </div>

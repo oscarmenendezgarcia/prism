@@ -8,7 +8,7 @@
 import { useRef, useState, type RefObject } from 'react';
 import * as api from '@/api/client';
 import { MoreMenu } from '@/components/shared/MoreMenu';
-import { Select, type SelectProps } from '@/components/shared/Select';
+import { Select } from '@/components/shared/Select';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
@@ -94,7 +94,7 @@ function useBusy<T extends string>() {
   };
 }
 
-interface SpaceArtifactSelectProps extends Pick<SelectProps, 'onKeyDown'> {
+interface SpaceArtifactSelectProps {
   spaceId: string;
   label: string;
   /** What it says with nothing chosen. */
@@ -106,7 +106,7 @@ interface SpaceArtifactSelectProps extends Pick<SelectProps, 'onKeyDown'> {
 }
 
 /** One of the artifacts of the space, listed only when someone reaches for them: it has just been asked for. */
-function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick, ...rest }: SpaceArtifactSelectProps) {
+function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick }: SpaceArtifactSelectProps) {
   const [space, setSpace] = useState<ArtifactListItem[] | null>(null);
   const load = () => {
     if (space) return;
@@ -130,7 +130,6 @@ function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick, ...
       aria-disabled={busy || undefined}
       className="h-8 pointer-coarse:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold border border-transparent text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
       autoFocus
-      {...rest}
     >
       <option value="">{prompt}</option>
       {!artifacts && <option value="" disabled>Loading…</option>}
@@ -162,11 +161,17 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
     { refreshOn: `${task.updatedAt} ${task.statusId}` },
   );
 
+  /** What was pressed goes with what it did: the keyboard stays here, unless it went on to something else. */
+  const keepFocus = () => {
+    const at = document.activeElement;
+    if (at === document.body || heading.current?.closest('section')?.contains(at)) heading.current?.focus();
+  };
+
   const upload = async (file: File) => {
     if (!begin('upload', `Uploading ${file.name}…`)) return;
     try {
       if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) {
-        heading.current?.focus();
+        keepFocus();
         onChanged();
       }
     } finally {
@@ -174,7 +179,6 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
     }
   };
 
-  /** What was pressed goes: the keyboard stays in the dialog. */
   const stopReplacing = () => {
     setReplacing(false);
     heading.current?.focus();
@@ -185,7 +189,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
     try {
       await api.updateTask(spaceId, task.id, { sourceArtifactId: artifactId });
       onSet();
-      heading.current?.focus();
+      keepFocus();
       onChanged();
     } catch (err) {
       useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not change the source.', 'error');
@@ -226,14 +230,13 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
       </div>
 
       {replacing && source && (
-        <div className="flex items-center gap-2" data-escape-local>
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') stopReplacing(); }} className="flex items-center gap-2">
           <SpaceArtifactSelect
             spaceId={spaceId}
             label="Replace the source with another artifact of this space"
             prompt="Replace with…"
             except={source.id}
             busy={busy !== null}
-            onKeyDown={(e) => { if (e.key === 'Escape') stopReplacing(); }}
             onPick={link}
           />
           <button type="button" onClick={stopReplacing} className={SMALL_ACTION}>Cancel</button>
