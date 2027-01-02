@@ -469,6 +469,20 @@ describe('on an image', () => {
     expect(mark()).not.toBe(before);
   });
 
+  it('one that is emptied is not sent, though its mark moved and it is still open', async () => {
+    await openImage();
+    tap(375, 300);
+    write('Too dark');
+    tap(500, 400);
+    write('Too close');
+    press('Edit note 1');
+    fireEvent.change(field(), { target: { value: '' } });
+    fireEvent.keyDown(screen.getByTestId('note-place'), { key: 'ArrowRight', shiftKey: true });
+    const said = await sendBack();
+    expect(said).toContain('Too close');
+    expect(said).not.toContain('Too dark');
+  });
+
   it('its marks move as it does when it gets larger, and by themselves with an arrow', async () => {
     await openImage();
     tap(375, 300);

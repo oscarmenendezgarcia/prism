@@ -163,7 +163,6 @@ describe('a note', () => {
     note(7, 'Too fast');
     press('Edit the note at 0:07');
     fireEvent.change(field(), { target: { value: '' } });
-    expect(localStorage.getItem('prism-review-notes')).toContain('Too fast');
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(listed()).toEqual([]);
     press('Note deleted. Undo');
@@ -244,6 +243,21 @@ describe('the answer', () => {
     await act(async () => press('Approve'));
     await waitFor(() => expect(screen.queryByTestId('add-note')).toBeNull());
     expect(screen.queryByTestId('review-notes')).toBeNull();
+  });
+
+  it('does not take one that was emptied and is still open, nor asks about it', async () => {
+    await open();
+    note(7, 'Too fast');
+    press('Edit the note at 0:07');
+    fireEvent.change(field(), { target: { value: '' } });
+    vi.mocked(api.getArtifact).mockResolvedValue(fresh(inReview({}, null), '"two"'));
+    await act(async () => press('Approve'));
+    expect(api.answerWait).toHaveBeenCalledWith('space-1', 'task-1', { approved: true });
+    // Nor is there a way back to it later, when it is left.
+    await waitFor(() => expect(screen.queryByTestId('add-note')).toBeNull());
+    fireEvent.click(notesButton());
+    expect(screen.queryByTestId('note-field')).toBeNull();
+    expect(screen.queryByTestId('notes-removed')).toBeNull();
   });
 
   it('that did not get there leaves the notes', async () => {

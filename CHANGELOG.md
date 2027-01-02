@@ -36,6 +36,7 @@
 
 ### Fixed
 - **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
+- **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (PB-140)
 
 ## [2.0.0-beta.4] — 2026-12-31
 
