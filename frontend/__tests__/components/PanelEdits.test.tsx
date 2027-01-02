@@ -353,6 +353,8 @@ describe('a description the board only has the beginning of', () => {
     vi.spyOn(api, 'getTaskForPanel').mockResolvedValue({ data: { ...TASK, description: FULL }, etag: '"v1"' });
     open();
     await waitFor(() => expect(description().value).toBe(FULL));
+    // The panel takes the focus a frame after opening: later than the typing, it would leave the field, which saves.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
     fireEvent.change(description(), { target: { value: 'Mine' } });
     vi.mocked(api.getTaskForPanel).mockResolvedValue({ data: { ...TASK, description: 'From Bea', updatedAt: 'later' }, etag: '"v2"' });
     await act(async () => { await useAppStore.getState().refreshDetail(); });
@@ -449,13 +451,13 @@ describe('an issue opened knowing little more than its name', () => {
   const STUB = { id: 'p1', key: 'WEB-2', title: 'Parent', type: 'chore', createdAt: '', updatedAt: '' } as Task;
   const WHOLE = {
     ...STUB, type: 'feature', statusId: 'todo', category: 'todo', priority: 'high', assigned: 'Bea', labels: ['ui', 'urgent'],
-    dependsOn: ['d1'], dueDate: '2030-01-02', estimate: 5, description: 'All of it',
+    dependsOn: ['d1'], dueDate: '2030-01-02', description: 'All of it',
   } as Task;
   const STATUSES = [{ id: 'todo', name: 'Todo', category: 'todo' as const }, { id: 'done', name: 'Done', category: 'done' as const }];
   const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
   const lockable = () => [
-    field(/^status$/i), field(/^priority$/i), field(/^type$/i), field(/^assignee$/i), field(/^epic$/i),
-    screen.getByLabelText('Add a label'), field(/^due date/i), field(/^estimate$/i),
+    field(/^status$/i), field(/^priority$/i), field(/^type$/i), field(/^assignee$/i), screen.getByRole('button', { name: 'Add to this issue' }),
+    screen.getByLabelText('Add a label'), field(/^due date/i),
   ];
 
   function open(answer: () => Promise<{ data: Task; etag: string } | null>) {
@@ -479,23 +481,21 @@ describe('an issue opened knowing little more than its name', () => {
     expect(title().readOnly).toBe(true);
     expect(description().readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: 'Add dependency' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('add-child-issue')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/comment/i)).not.toBeInTheDocument();
 
     await act(async () => { arrive({ data: WHOLE, etag: '"v"' }); });
     for (const el of lockable()) expect(el).toBeEnabled();
     expect(field(/^priority$/i).value).toBe('high');
     expect(field(/^type$/i).value).toBe('feature');
-    expect(field(/^estimate$/i).value).toBe('5');
     expect(field(/^due date/i).value).toBe('2030-01-02');
     expect(screen.getByText('ui')).toBeInTheDocument();
     expect(screen.getByTestId('dep-item')).toBeInTheDocument();
     expect(title().readOnly).toBe(false);
   });
 
-  it('does not say it has no dependencies or comments when it does not know yet', () => {
+  it('says nothing of its dependencies or comments when it does not know yet', () => {
     open(never);
-    expect(screen.queryByText('No dependencies')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('depends-on-section')).not.toBeInTheDocument();
     expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0);
   });
 
@@ -504,10 +504,7 @@ describe('an issue opened knowing little more than its name', () => {
     fireEvent.change(field(/^priority$/i), { target: { value: 'urgent' } });
     fireEvent.change(field(/^type$/i), { target: { value: 'bug' } });
     fireEvent.change(field(/^status$/i), { target: { value: 'done' } });
-    fireEvent.change(field(/^epic$/i), { target: { value: 'e' } });
     fireEvent.change(field(/^assignee$/i), { target: { value: 'Bea' } });
-    fireEvent.change(field(/^estimate$/i), { target: { value: '9' } });
-    fireEvent.blur(field(/^estimate$/i));
     fireEvent.change(field(/^due date/i), { target: { value: '2031-01-01' } });
     fireEvent.blur(field(/^due date/i));
     fireEvent.change(screen.getByLabelText('Add a label'), { target: { value: 'x' } });

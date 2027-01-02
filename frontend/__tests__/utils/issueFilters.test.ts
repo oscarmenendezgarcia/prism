@@ -61,6 +61,11 @@ describe('the address of the page', () => {
     expect(read.sort).toEqual(DEFAULT_SORT);
   });
 
+  it('opens an old link that sorts by something that is gone, in the usual order', () => {
+    const read = readLocation('?view=list&priority=high&sort=estimate&dir=asc');
+    expect(read).toMatchObject({ view: 'list', filters: { priority: ['high'] }, sort: DEFAULT_SORT });
+  });
+
   it('cuts text the server would refuse', () => {
     expect(readLocation(`?q=${'x'.repeat(300)}`).filters.q).toHaveLength(200);
   });

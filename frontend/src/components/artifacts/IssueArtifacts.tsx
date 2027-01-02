@@ -1,12 +1,13 @@
 /**
- * In the detail of an issue: the document it came from, above its description, with how the
- * other issues of that document are going; and what it produced, below. Each opens the page of
- * its artifact. Either can be uploaded from here; the source can also be one the space has. Both
- * follow what others do while the issue is open.
+ * In the detail of an issue: what it produced, and the document it came from, with how the other
+ * issues of that document are going. Each opens the page of its artifact. Either can be uploaded
+ * from here; the source can also be one the space has. Both follow what others do while the issue is
+ * open. With nothing to show they take no room: they begin in the «Add» of the issue.
  */
 
-import React, { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import * as api from '@/api/client';
+import { MoreMenu } from '@/components/shared/MoreMenu';
 import { Select } from '@/components/shared/Select';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
@@ -17,8 +18,8 @@ import { useAppStore } from '@/stores/useAppStore';
 import { artifactDisplayName, artifactKind, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactListItem, ArtifactRef, Task, VideoPicture } from '@/types';
 
-// At least 28px tall, and a thumb's zone on the phone: these are the only way to unlink a source and to replace it.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50 aria-disabled:cursor-wait press';
+// At least 28px tall, and a thumb's zone on the phone.
+const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 max-sm:touch-hit px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
@@ -90,24 +91,67 @@ function useBusy<T extends string>() {
       return true;
     },
     end: () => { setBusy(null); setStatus(''); },
-    idle: () => ({ 'aria-disabled': busy !== null || undefined }),
   };
 }
 
-/** The artifacts of the space, listed only when someone reaches for them. */
-function useSpaceArtifacts(spaceId: string) {
+interface SpaceArtifactSelectProps {
+  spaceId: string;
+  label: string;
+  /** What it says with nothing chosen. */
+  prompt: string;
+  /** The one it is already linked to. */
+  except?: string;
+  busy: boolean;
+  onPick: (artifactId: string, name: string) => void;
+}
+
+/** One of the artifacts of the space, listed only when someone reaches for them: it has just been asked for. */
+function SpaceArtifactSelect({ spaceId, label, prompt, except, busy, onPick }: SpaceArtifactSelectProps) {
   const [space, setSpace] = useState<ArtifactListItem[] | null>(null);
   const load = () => {
     if (space) return;
     api.listArtifacts(spaceId).then((fresh) => setSpace(fresh?.data.artifacts ?? [])).catch(() => setSpace([]));
   };
-  return { space, load };
+  const artifacts = space?.filter((a) => a.id !== except);
+  return (
+    <Select
+      inset={3}
+      icon="xs"
+      aria-label={label}
+      // The wrapper draws the pill: under a finger the select is taller than it (touch-pad).
+      wrapperClassName="rounded-full bg-surface-variant hover:bg-border"
+      value=""
+      onFocus={load}
+      onPointerDown={load}
+      onChange={(e) => {
+        const chosen = artifacts?.find((a) => a.id === e.target.value);
+        if (chosen) onPick(chosen.id, chosen.name);
+      }}
+      aria-disabled={busy || undefined}
+      className="h-8 pointer-coarse:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold border border-transparent text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      autoFocus
+    >
+      <option value="">{prompt}</option>
+      {!artifacts && <option value="" disabled>Loading…</option>}
+      {artifacts?.length === 0 && <option value="" disabled>{except ? 'This space has no other' : 'This space has none yet'}</option>}
+      {artifacts?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+    </Select>
+  );
 }
 
-export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
+interface IssueSourceProps extends IssueArtifactProps {
+  /** In sight without one, to choose it. */
+  asked: boolean;
+  /** It has none any more, and another can be chosen. */
+  onUnlinked: () => void;
+  /** None was chosen. */
+  onLeave: () => void;
+}
+
+export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, onUnlinked, onLeave }: IssueSourceProps) {
   const source = task.source ?? null;
-  const { busy, status, progress, setProgress, begin, end, idle } = useBusy<'upload' | 'link'>();
-  const { space, load } = useSpaceArtifacts(spaceId);
+  const { busy, status, progress, setProgress, begin, end } = useBusy<'upload' | 'link'>();
+  const [replacing, setReplacing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // What the document is, and how its issues are going. This one may be what changed.
@@ -117,22 +161,35 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
     { refreshOn: `${task.updatedAt} ${task.statusId}` },
   );
 
+  /** What was pressed goes with what it did: the keyboard stays here, unless it went on to something else. */
+  const keepFocus = () => {
+    const at = document.activeElement;
+    if (at === document.body || heading.current?.closest('section')?.contains(at)) heading.current?.focus();
+  };
+
   const upload = async (file: File) => {
     if (!begin('upload', `Uploading ${file.name}…`)) return;
     try {
-      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) onChanged();
+      if (await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'source' }, setProgress)) {
+        keepFocus();
+        onChanged();
+      }
     } finally {
       end();
     }
   };
 
-  const setSource = async (artifactId: string | null, name?: string) => {
-    if (!begin('link', artifactId ? `Linking ${name ?? 'the document'}…` : 'Unlinking…')) return;
+  const stopReplacing = () => {
+    setReplacing(false);
+    heading.current?.focus();
+  };
+
+  const setSource = async (artifactId: string | null, message: string, onSet: () => void) => {
+    if (!begin('link', message)) return;
     try {
       await api.updateTask(spaceId, task.id, { sourceArtifactId: artifactId });
-      if (artifactId) useAppStore.getState().showToast(`Linked ${name ?? 'the document'}.`, 'success');
-      // The button that was pressed is gone with the source: keep the keyboard in the dialog.
-      else heading.current?.focus();
+      onSet();
+      keepFocus();
       onChanged();
     } catch (err) {
       useAppStore.getState().showToast(err instanceof Error ? err.message : 'Could not change the source.', 'error');
@@ -141,9 +198,12 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
     }
   };
 
-  const linkFromSpace = (id: string) => {
-    void setSource(id, space?.find((a) => a.id === id)?.name);
+  const link = (artifactId: string, name: string) => {
+    if (replacing) stopReplacing();
+    void setSource(artifactId, `Linking ${name}…`, () => useAppStore.getState().showToast(`Linked ${name}.`, 'success'));
   };
+
+  if (!source && !(asked && canEdit)) return null;
 
   const cards = detail?.cards;
   const index = cards ? cards.tasks.findIndex((t) => t.id === task.id) : -1;
@@ -158,38 +218,30 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
       <div className="flex items-center justify-between gap-2 sm:min-h-7">
         <h3 id="issue-source-label" ref={heading} tabIndex={-1} className={`${SECTION_LABEL} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs`}>Source</h3>
         {canEdit && source && (
-          <div className="flex items-center gap-1">
-            <label className="sr-only" htmlFor="issue-source-replace">Replace the source with another artifact of this space</label>
-            <Select
-              wrapperClassName="rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-variant"
-              inset={2}
-              icon="xs"
-              id="issue-source-replace"
-              value=""
-              onFocus={load}
-              onPointerDown={load}
-              onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
-              aria-disabled={busy !== null || undefined}
-              className="h-7 pointer-coarse:touch-pad-7 max-w-[9rem] px-2 rounded-full text-xs font-semibold border border-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">Replace…</option>
-              {space === null && <option value="" disabled>Loading…</option>}
-              {space?.filter((a) => a.id !== source.id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </Select>
-            <button
-              type="button"
-              className={SMALL_ACTION}
-              onClick={() => { if (!busy) void setSource(null, source.name); }}
-              aria-label={`Unlink ${source.name}`}
-              aria-busy={busy === 'link' || undefined}
-              {...idle()}
-            >
-              <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">link_off</span>
-              Unlink
-            </button>
-          </div>
+          <MoreMenu
+            label={`More for ${source.name}`}
+            items={[
+              { id: 'replace', label: 'Replace…', icon: 'swap_horiz', disabled: busy !== null },
+              { id: 'unlink', label: 'Unlink', icon: 'link_off', disabled: busy !== null },
+            ]}
+            onSelect={(id) => (id === 'replace' ? setReplacing(true) : void setSource(null, 'Unlinking…', onUnlinked))}
+          />
         )}
       </div>
+
+      {replacing && source && (
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') stopReplacing(); }} className="flex items-center gap-2">
+          <SpaceArtifactSelect
+            spaceId={spaceId}
+            label="Replace the source with another artifact of this space"
+            prompt="Replace with…"
+            except={source.id}
+            busy={busy !== null}
+            onPick={link}
+          />
+          <button type="button" onClick={stopReplacing} className={SMALL_ACTION}>Cancel</button>
+        </div>
+      )}
 
       {source && last ? (
         <div className={CARD}>
@@ -213,32 +265,20 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
             </div>
           )}
         </div>
-      ) : canEdit ? (
-        <div className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
+      ) : (
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') onLeave(); }} className="rounded-[14px] border border-dashed border-border px-4 py-3.5 flex flex-col gap-2.5">
           <div>
             <p className="text-sm font-medium text-text-primary">No source document</p>
             <p className="text-xs text-text-secondary max-w-[60ch]">The plan or design this issue comes from. Link one and it shows here, with the other issues that came out of it.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="sr-only" htmlFor="issue-source-link">Link an artifact of this space</label>
-            <Select
-              inset={3}
-              icon="xs"
-              id="issue-source-link"
-              // The wrapper draws the pill: under a finger the select is taller than it (touch-pad).
-              wrapperClassName="rounded-full bg-surface-variant hover:bg-border"
-              value=""
-              onFocus={load}
-              onPointerDown={load}
-              onChange={(e) => { if (e.target.value) linkFromSpace(e.target.value); }}
-              aria-disabled={busy !== null || undefined}
-              className="h-8 pointer-coarse:touch-pad-8 min-w-0 max-w-full px-3 rounded-full text-xs font-semibold border border-transparent text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">Link one from this space…</option>
-              {space === null && <option value="" disabled>Loading…</option>}
-              {space?.length === 0 && <option value="" disabled>This space has none yet</option>}
-              {space?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </Select>
+            <SpaceArtifactSelect
+              spaceId={spaceId}
+              label="Link an artifact of this space"
+              prompt="Link one from this space…"
+              busy={busy !== null}
+              onPick={link}
+            />
             <UploadButton
               label="Upload"
               variant="secondary"
@@ -250,14 +290,17 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen }: Issue
             />
           </div>
         </div>
-      ) : (
-        <p className="text-xs text-text-tertiary">None</p>
       )}
     </section>
   );
 }
 
-export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: IssueArtifactProps) {
+interface IssueResultsProps extends IssueArtifactProps {
+  /** Where its file is chosen: the «Add» of the issue opens it. */
+  fileInput?: RefObject<HTMLInputElement | null>;
+}
+
+export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen, fileInput }: IssueResultsProps) {
   const { busy, status, progress, setProgress, begin, end } = useBusy<'upload'>();
   const { data, failed, refresh } = usePolled(`${spaceId}/${task.id}`, (etag) => api.listArtifacts(spaceId, task.id, etag), { refreshOn: task.updatedAt });
   const results = data?.artifacts ?? null;
@@ -266,7 +309,10 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
   const cards = results?.filter((a) => !a.picture || a.replacedBy) ?? [];
 
   const upload = async (file: File) => {
-    if (!begin('upload', `Uploading ${file.name}…`)) return;
+    if (!begin('upload', `Uploading ${file.name}…`)) {
+      useAppStore.getState().showToast(`${file.name} was not uploaded: wait for the other file to finish.`, 'info');
+      return;
+    }
     try {
       const answer = await uploadArtifactFile(spaceId, file, { taskId: task.id, as: 'result' }, setProgress);
       if (answer && !answer.alreadyResultOf) {
@@ -278,41 +324,47 @@ export function IssueResults({ spaceId, task, canEdit, onChanged, onOpen }: Issu
     }
   };
 
+  const isLoading = results === null && !failed && Boolean(task.resultCount);
+  const isEmpty = !busy && !failed && !isLoading && !results?.length;
+
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="issue-results-label" data-testid="issue-results">
+    <>
       <p role="status" className="sr-only">{status}</p>
-      <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
-      {failed ? (
-        <p className="text-xs text-text-secondary">The results could not be loaded yet.</p>
-      ) : results === null ? (
-        <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
-      ) : results.length === 0 ? (
-        <p className="text-xs text-text-secondary max-w-[60ch]">Nothing produced yet. A report, a screenshot, a video or an audio this issue delivers shows here.</p>
-      ) : (
-        <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
-          {stills.map(({ artifact, picture }) => (
-            <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
-          ))}
-          {cards.map((a) => (
-            <li key={a.id} className={`${CARD} w-full`}>
-              <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
-              {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
-            </li>
-          ))}
-        </ul>
-      )}
-      {canEdit && (
-        <UploadButton
-          label="Add result"
-          icon="add"
-          variant="ghost"
-          inputLabel="Upload what this issue produced"
-          inputTestId="artifact-result-input"
-          progress={busy === 'upload' ? progress : null}
-          onFile={(file) => { void upload(file); }}
-          className="self-start"
-        />
-      )}
-    </section>
+      {/* Empty, it is only out of sight: it has where the file is chosen. */}
+      <section hidden={isEmpty} className="flex flex-col gap-2" aria-labelledby="issue-results-label" data-testid="issue-results">
+        <h3 id="issue-results-label" className={SECTION_LABEL}>Results</h3>
+        {failed ? (
+          <p className="text-xs text-text-secondary">The results could not be loaded yet.</p>
+        ) : isLoading ? (
+          <div role="status" className="h-14 rounded-[14px] bg-surface-variant/60 animate-pulse"><span className="sr-only">Loading results</span></div>
+        ) : results && results.length > 0 && (
+          <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label="Results">
+            {stills.map(({ artifact, picture }) => (
+              <li key={artifact.id}><ResultStill spaceId={spaceId} artifact={artifact} picture={picture} onOpen={() => onOpen(artifact.id)} /></li>
+            ))}
+            {cards.map((a) => (
+              <li key={a.id} className={`${CARD} w-full`}>
+                <ArtifactCardButton spaceId={spaceId} artifact={a.replacedBy ?? a} onOpen={() => onOpen((a.replacedBy ?? a).id)} />
+                {a.replacedBy && <OwnVersion version={a.version} verb="made" onOpen={() => onOpen(a.id)} />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canEdit && (
+          <UploadButton
+            label="Add result"
+            // It is a button only while it says how far the file has got.
+            offered={busy !== null}
+            inputRef={fileInput}
+            variant="ghost"
+            inputLabel="Upload what this issue produced"
+            inputTestId="artifact-result-input"
+            progress={busy === 'upload' ? progress : null}
+            onFile={(file) => { void upload(file); }}
+            className="self-start"
+          />
+        )}
+      </section>
+    </>
   );
 }

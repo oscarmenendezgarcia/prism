@@ -1,11 +1,11 @@
 /**
- * In the detail of an issue, which keeps its usual layout: the document it came from above its
- * description, with how the other issues of that document are going, and what it produced below.
- * Each opens the page of its artifact; either can be uploaded or linked from here.
+ * In the detail of an issue: what it produced, below its description, and the document it came from,
+ * with how the other issues of that document are going. Each opens the page of its artifact; either can
+ * be uploaded or linked from here, and takes no room while there is none.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TaskDetailPanel } from '../../src/components/board/TaskDetailPanel';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
@@ -66,8 +66,14 @@ const stubWidth = (wide: boolean) => Object.defineProperty(window, 'matchMedia',
   }),
 });
 
+const choose = (button: string, item: string) => {
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+};
+const add = (what: string) => choose('Add to this issue', what);
+
 describe('the detail of an issue from a document', () => {
-  it('on a phone it is one column, in the order of the design: source, details, description, results', () => {
+  it('on a phone it is one column, in the order of the design: details, description, results, source', async () => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
     // The document is not shown inside the issue any more: it has its own page.
@@ -76,9 +82,10 @@ describe('the detail of an issue from a document', () => {
     expect(screen.queryByRole('tablist', { name: 'Issue sections' })).not.toBeInTheDocument();
     const description = screen.getByText('Description');
     const details = screen.getByTestId('detail-details');
-    expect(follows(source(), details)).toBe(true);
+    await within(results()).findByTestId('artifact-card');
     expect(follows(details, description)).toBe(true);
     expect(follows(description, results())).toBe(true);
+    expect(follows(results(), source())).toBe(true);
   });
 
   it('on a desktop the fields move to the column on the right and the left keeps the writing', () => {
@@ -86,19 +93,15 @@ describe('the detail of an issue from a document', () => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
     expect(screen.queryByTestId('detail-details')).not.toBeInTheDocument();
-    expect(follows(source(), screen.getByText('Description'))).toBe(true);
     expect(follows(screen.getByText('Description'), results())).toBe(true);
+    expect(follows(results(), source())).toBe(true);
     // The fields are there, just in the other column: status, assignee, priority, dates.
     expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
   });
 
-  it('says where it came from above its description, and where it stands among that document\'s issues', async () => {
+  it('says where it came from, and where it stands among that document\'s issues', async () => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
-    const description = screen.getByText('Description');
-    expect(follows(source(), description)).toBe(true);
-    expect(follows(description, results())).toBe(true);
-
     const card = within(source()).getByTestId('artifact-card');
     expect(card).toHaveTextContent(PLAN.name);
     expect(await within(card).findByText(/HTML · 77 KB · published by Iris/)).toBeInTheDocument();
@@ -134,8 +137,35 @@ describe('the detail of an issue from a document', () => {
   it('unlinks the source, and the keyboard stays in the dialog', async () => {
     useAppStore.setState({ detailTask: ISSUE } as never);
     render(<TaskDetailPanel />);
-    fireEvent.click(screen.getByRole('button', { name: `Unlink ${PLAN.name}` }));
+    choose(`More for ${PLAN.name}`, 'Unlink');
     await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith('space-1', ISSUE.id, { sourceArtifactId: null }));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Source'));
+    // With none, another can be chosen.
+    act(() => useAppStore.setState({ detailTask: { ...ISSUE, sourceArtifactId: null, source: undefined } } as never));
+    expect(source()).toHaveTextContent('No source document');
+  });
+
+  it('replaces the source with another of the space, and not with itself', async () => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    choose(`More for ${PLAN.name}`, 'Replace…');
+    const select = screen.getByLabelText(/replace the source/i);
+    expect(select).toHaveFocus();
+    await within(select).findByRole('option', { name: WIREFRAME.name });
+    expect(within(select).queryByRole('option', { name: PLAN.name })).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: WIREFRAME.id } });
+    await waitFor(() => expect(api.updateTask).toHaveBeenCalledWith('space-1', ISSUE.id, { sourceArtifactId: WIREFRAME.id }));
+    expect(screen.queryByLabelText(/replace the source/i)).not.toBeInTheDocument();
+  });
+
+  it.each([['the field', () => screen.getByLabelText(/replace the source/i)], ['Cancel', () => screen.getByRole('button', { name: 'Cancel' })]])('Escape on %s leaves it as it was, and the issue open', (_, at) => {
+    useAppStore.setState({ detailTask: ISSUE } as never);
+    render(<TaskDetailPanel />);
+    choose(`More for ${PLAN.name}`, 'Replace…');
+    fireEvent.keyDown(at(), { key: 'Escape' });
+    expect(screen.queryByLabelText(/replace the source/i)).not.toBeInTheDocument();
+    expect(useAppStore.getState().detailTask).not.toBeNull();
     expect(document.activeElement).toHaveTextContent('Source');
   });
 
@@ -145,35 +175,74 @@ describe('the detail of an issue from a document', () => {
     render(<TaskDetailPanel />);
     expect(within(source()).getByTestId('artifact-card')).toBeInTheDocument();
     expect(await within(results()).findByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /unlink/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /add result/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `More for ${PLAN.name}` })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to this issue' })).not.toBeInTheDocument();
   });
 });
 
 describe('the detail of an issue with no document', () => {
-  it('offers to link or upload its source, and says what results are', async () => {
+  it('has neither in sight, and offers both in «Add»', async () => {
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
+    await waitFor(() => expect(api.listArtifacts).toHaveBeenCalled());
+    expect(screen.queryByTestId('issue-source')).not.toBeInTheDocument();
+    expect(results()).not.toBeVisible();
+    add('Source document');
     expect(source()).toHaveTextContent('No source document');
     expect(within(source()).getByRole('button', { name: /upload/i })).toBeInTheDocument();
-    expect(within(source()).getByLabelText(/link an artifact of this space/i)).toBeInTheDocument();
-    expect(await within(results()).findByText(/nothing produced yet/i)).toBeInTheDocument();
-    expect(within(results()).getByRole('button', { name: /add result/i })).toBeInTheDocument();
+    expect(within(source()).getByLabelText(/link an artifact of this space/i)).toHaveFocus();
+  });
+
+  it('asks for the file of a result at once', () => {
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    const asked = vi.spyOn(screen.getByTestId<HTMLInputElement>('artifact-result-input'), 'click');
+    add('Result');
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it('uploading a source links it', async () => {
     vi.mocked(api.uploadArtifact).mockResolvedValue({ artifact: { ...WIREFRAME, id: 'art-3', name: 'plan.md' }, created: true, sameName: [] });
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
+    add('Source document');
     const file = new File(['# Plan'], 'plan.md', { type: 'text/markdown' });
     fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [file] } });
     await waitFor(() => expect(api.uploadArtifact).toHaveBeenCalledWith('space-1', file, { taskId: BARE.id, as: 'source' }, expect.any(Function)));
     await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
   });
 
+  it('a source that ends uploading does not take the keyboard from a comment being written', async () => {
+    let uploaded: (answer: never) => void = () => {};
+    vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise((resolve) => { uploaded = resolve; }));
+    useAppStore.setState({ detailTask: BARE, detailLoaded: true } as never);
+    render(<TaskDetailPanel />);
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    add('Source document');
+    fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [new File(['# Plan'], 'plan.md', { type: 'text/markdown' })] } });
+    const comment = screen.getByPlaceholderText(/comment/i);
+    act(() => comment.focus());
+    await act(async () => { uploaded({ artifact: { ...WIREFRAME, id: 'art-3', name: 'plan.md' }, created: true, sameName: [] } as never); });
+    await waitFor(() => expect(useAppStore.getState().toast?.message).toBe('Linked plan.md.'));
+    expect(comment).toHaveFocus();
+  });
+
+  it('a second result is not ignored in silence while another uploads', async () => {
+    vi.mocked(api.uploadArtifact).mockClear();
+    vi.mocked(api.uploadArtifact).mockImplementationOnce(() => new Promise(() => {}));
+    useAppStore.setState({ detailTask: BARE } as never);
+    render(<TaskDetailPanel />);
+    const pick = (name: string) => fireEvent.change(screen.getByTestId('artifact-result-input'), { target: { files: [new File(['x'], name, { type: 'text/markdown' })] } });
+    pick('one.md');
+    pick('two.md');
+    expect(useAppStore.getState().toast?.message).toMatch(/two\.md was not uploaded/);
+    expect(api.uploadArtifact).toHaveBeenCalledOnce();
+  });
+
   it('a file over 5 MB is not uploaded', () => {
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
+    add('Source document');
     fireEvent.change(screen.getByTestId('artifact-source-input'), { target: { files: [new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.html')] } });
     expect(api.uploadArtifact).not.toHaveBeenCalled();
     expect(useAppStore.getState().toast?.message ?? '').toMatch(/5 MB/);
@@ -182,6 +251,7 @@ describe('the detail of an issue with no document', () => {
   it('linking one of the space says so', async () => {
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
+    add('Source document');
     const select = screen.getByLabelText(/link an artifact of this space/i);
     // The space's documents are only listed when someone reaches for them.
     fireEvent.focus(select);

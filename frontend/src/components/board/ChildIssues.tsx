@@ -6,7 +6,6 @@ import React, { useEffect, useState } from 'react';
 import * as api from '@/api/client';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit } from '@/stores/useAuthStore';
 import { parentIssueOf, statusDotClass } from '@/utils/issues';
 import type { Task } from '@/types';
 import { keepFieldFocus } from '@/utils/touch';
@@ -20,12 +19,13 @@ const CHILDREN_MAX = 1000;
 interface ChildIssuesProps {
   task: Task;
   spaceId: string;
-  /** The whole issue is not here yet: it can be read, and nothing added to it. */
-  readOnly?: boolean;
+  /** One is being added, which begins in the «Add» of the issue. */
+  adding?: boolean;
+  /** No more are wanted. */
+  onLeave?: () => void;
 }
 
-export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProps) {
-  const canEdit = useCanEdit() && !readOnly;
+export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIssuesProps) {
   const boardVersion = useAppStore((s) => s.boardVersion);
   const openDetailPanel = useAppStore((s) => s.openDetailPanel);
   const loadBoard = useAppStore((s) => s.loadBoard);
@@ -33,12 +33,16 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
   const showToast = useAppStore((s) => s.showToast);
   const statuses = useAppStore((s) => s.spaces.find((sp) => sp.id === spaceId)?.statuses) ?? [];
 
-  const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(false);
   const [limit, setLimit] = useState(CHILDREN_STEP);
   const [added, setAdded] = useState(0);
+  /** What a screen reader says of the last one added, since «Add» was pressed. */
+  const [news, setNews] = useState('');
   const [list, setList] = useState<{ tasks: Task[]; done: number; total: number } | null>(null);
+
+  // Here and not on leaving: one may still be on its way then.
+  useEffect(() => { if (adding) setNews(''); }, [adding]);
 
   // A sub-task cannot have sub-tasks of its own. Nor something not known to be anything else.
   const canHaveChildren = parentIssueOf(task) === null;
@@ -64,7 +68,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
   const children = list?.tasks ?? [];
   const done = list?.done ?? 0;
   const total = list?.total ?? 0;
-  if (!canEdit && children.length === 0) return null;
+  if (!adding && children.length === 0) return null;
 
   const add = async () => {
     const trimmed = title.trim();
@@ -74,6 +78,7 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
       const created = await api.createTask(spaceId, { title: trimmed, type: isEpic ? 'feature' : 'chore', parentId: task.id });
       keepOnBoard(created.id);
       setTitle('');
+      setNews(`${created.key ?? 'Issue'} added`);
       setAdded((n) => n + 1);
       await loadBoard();
     } catch (err) {
@@ -81,6 +86,11 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
     } finally {
       setSaving(false);
     }
+  };
+
+  const leave = () => {
+    setTitle('');
+    onLeave?.();
   };
 
   return (
@@ -124,39 +134,29 @@ export function ChildIssues({ task, spaceId, readOnly = false }: ChildIssuesProp
           Show more
         </Button>
       )}
-      {!canEdit ? null : adding ? (
-        <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
-          <input
-            type="text"
-            autoFocus
-            data-escape-local
-            {...unsent(title.trim() !== '' && !saving)}
-            value={title}
-            maxLength={200}
-            disabled={saving}
-            placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
-            aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => { if (!title.trim()) setAdding(false); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); void add(); }
-              if (e.key === 'Escape') { e.stopPropagation(); setTitle(''); setAdding(false); }
-            }}
-            className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
-          />
-        </label>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setAdding(true)}
-          data-testid="add-child-issue"
-          className="self-start -ml-2 max-sm:touch-hit"
-        >
-          <span className="material-symbols-outlined text-sm leading-none" aria-hidden="true">add</span>
-          {isEpic ? 'Add issue' : 'Add sub-task'}
-        </Button>
+      {adding && (
+        <div data-escape-local onKeyDown={(e) => { if (e.key === 'Escape') leave(); }} className="flex flex-col gap-1.5">
+          <label className="flex max-sm:touch-hit" onMouseDown={keepFieldFocus}>
+            <input
+              type="text"
+              autoFocus
+              {...unsent(title.trim() !== '' && !saving)}
+              value={title}
+              maxLength={200}
+              // Not disabled, which would throw the focus away: the next one is written right after.
+              readOnly={saving}
+              placeholder={isEpic ? 'Title of the new issue' : 'Title of the sub-task'}
+              aria-label={isEpic ? 'New issue title' : 'New sub-task title'}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add(); } }}
+              className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60"
+            />
+          </label>
+          <p role="status" className="sr-only">{news}</p>
+          <Button type="button" variant="ghost" size="sm" onClick={leave} className="self-start -ml-2 max-sm:touch-hit">
+            {news && !title.trim() ? 'Done' : 'Cancel'}
+          </Button>
+        </div>
       )}
     </div>
   );

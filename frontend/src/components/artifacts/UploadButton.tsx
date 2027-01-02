@@ -3,14 +3,13 @@
  * got: a video takes its time.
  */
 
-import React, { useRef } from 'react';
+import React, { useRef, type RefObject } from 'react';
 import { Button } from '@/components/shared/Button';
 import { SteadyDigits } from '@/components/shared/SteadyDigits';
 import { ARTIFACT_ACCEPT } from '@/utils/artifacts';
 
 interface UploadButtonProps {
   label: string;
-  icon?: 'upload' | 'add';
   variant: 'secondary' | 'ghost';
   /** What the file is for, for whoever cannot see where the button is. */
   inputLabel: string;
@@ -22,11 +21,14 @@ interface UploadButtonProps {
   /** Something else is going on, and this waits for it. */
   waits?: boolean;
   onFile: (file: File) => void;
+  /** For what asks for the file from somewhere else. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   className?: string;
 }
 
-export function UploadButton({ label, icon = 'upload', variant, inputLabel, inputTestId, progress, offered = true, waits = false, onFile, className = '' }: UploadButtonProps) {
-  const input = useRef<HTMLInputElement>(null);
+export function UploadButton({ label, variant, inputLabel, inputTestId, progress, offered = true, waits = false, onFile, inputRef, className = '' }: UploadButtonProps) {
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   const uploading = progress !== null;
   const blocked = uploading || waits;
   return (
@@ -41,7 +43,7 @@ export function UploadButton({ label, icon = 'upload', variant, inputLabel, inpu
           aria-disabled={blocked || undefined}
           className={`max-sm:touch-hit aria-disabled:cursor-wait ${waits ? 'opacity-50' : ''} ${className}`}
         >
-          <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : icon}</span>
+          <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : 'upload'}</span>
           {uploading ? <SteadyDigits>{`Uploading… ${progress}%`}</SteadyDigits> : label}
         </Button>
       )}

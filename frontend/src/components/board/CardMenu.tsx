@@ -10,7 +10,7 @@ import { MoreMenu } from '@/components/shared/MoreMenu';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCanDelete, useCanEdit } from '@/stores/useAuthStore';
 import type { Task } from '@/types';
-import { copyText } from '@/utils/clipboard';
+import { copyAndSay } from '@/utils/clipboard';
 import { issueLink, statusDotClass } from '@/utils/issues';
 
 const MOVE_TO = 'to:';
@@ -35,13 +35,8 @@ export function CardMenu({ task, onMoveUp, onMoveDown }: CardMenuProps) {
   const busy = useAppStore((s) => s.mutatingTaskIds.has(task.id));
   const moveTask = useAppStore((s) => s.moveTask);
   const openDeleteTaskDialog = useAppStore((s) => s.openDeleteTaskDialog);
-  const showToast = useAppStore((s) => s.showToast);
   const canEdit = useCanEdit();
   const canDelete = useCanDelete(task);
-
-  const copyLink = async () => {
-    if (await copyText(issueLink(task.key!))) showToast('Link copied to clipboard', 'success');
-  };
 
   const items: ContextMenuItem[] = [
     ...(canEdit ? [
@@ -64,7 +59,7 @@ export function CardMenu({ task, onMoveUp, onMoveDown }: CardMenuProps) {
   const onSelect = (id: string) => {
     if (id === 'up') onMoveUp?.();
     else if (id === 'down') onMoveDown?.();
-    else if (id === 'link') void copyLink();
+    else if (id === 'link') void copyAndSay(issueLink(task.key!), 'Link');
     else if (id === 'delete') openDeleteTaskDialog(task);
     else if (id !== `${MOVE_TO}${task.statusId}`) {
       focusAfterMove(task.id);

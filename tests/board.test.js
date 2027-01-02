@@ -618,6 +618,8 @@ describe('GET /spaces/:id/board', () => {
       assert.equal(res.json.isBlocked, true);
       assert.equal(res.json.blockedByCount, 1);
       assert.deepEqual(res.json.parent, { id: parent.id, key: parent.key, title: 'Panel parent', type: 'feature' });
+      assert.deepEqual(res.json.progress, { done: 0, total: 0 });
+      assert.deepEqual((await json(port, 'GET', tasksUrl(`/${parent.id}?view=panel`))).json.progress, { done: 0, total: 1 });
       assert.deepEqual(res.json.attachments, [{ name: 'a.txt', type: 'text' }]);
       assert.equal('children' in res.json, false);
     });
