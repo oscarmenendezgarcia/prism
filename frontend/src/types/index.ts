@@ -824,6 +824,21 @@ export interface ApiToken {
   spaceIds?: string[] | null;
 }
 
+/** What a connected agent may reach: spaces, null for all of them, and for how many days. */
+export interface AgentReach { spaceIds: string[] | null; days: 30 | 90 | 365 }
+
+/** An agent that the link of a person has connected, and the issue it has taken, if any. */
+export interface ConnectedAgent {
+  id: string;
+  harness: WorkerHarnessId;
+  harnessLabel: string;
+  folder: string;
+  computer: string;
+  issue: { id: string; key: string; title: string } | null;
+}
+
+export interface AgentLinkStatus { id: string; expiresAt: string; used: boolean; agents: ConnectedAgent[] }
+
 export interface AgentTokenPayload {
   harness: WorkerHarnessId;
   label?: string;

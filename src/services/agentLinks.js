@@ -82,7 +82,7 @@ function createAgentLinks({ db, accounts }) {
     const link = stmts.get.get(id, userId);
     if (!link) return null;
     return {
-      id, expiresAt: link.expires_at,
+      id, expiresAt: link.expires_at, used: link.used_at !== null,
       agents: stmts.connected.all(id).map(({ task_id: taskId, number, title, space_key: spaceKey, ...agent }) => ({
         ...agent, harnessLabel: harnessLabel(agent.harness),
         issue: taskId ? { id: taskId, key: `${spaceKey}-${number}`, title } : null,

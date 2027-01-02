@@ -69,6 +69,8 @@ function removeMutatingId(prev: Set<string>, id: string): Set<string> {
 // Store shape
 // ---------------------------------------------------------------------------
 
+export type AccountDialog = 'agents' | 'connect' | 'team';
+
 interface AppState {
   // Spaces
   spaces: Space[];
@@ -159,6 +161,11 @@ interface AppState {
   /** What a Copy button could not copy, for ManualCopyModal; null when there is nothing. */
   manualCopy: string | null;
   setManualCopy: (text: string | null) => void;
+
+  // What the account menu opens. Connecting an agent is also opened from the empty board.
+  accountDialog: AccountDialog | null;
+  openAccountDialog: (dialog: AccountDialog) => void;
+  closeAccountDialog: () => void;
 
   // Space modal (create/rename)
   spaceModal: SpaceModalState | null;
@@ -779,6 +786,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   manualCopy: null,
   setManualCopy: (text) => set({ manualCopy: text }),
+
+  // ── Account dialogs ──────────────────────────────────────────────────────
+
+  accountDialog: null,
+  openAccountDialog: (accountDialog) => set({ accountDialog }),
+  closeAccountDialog: () => set({ accountDialog: null }),
 
   // ── Space modal ──────────────────────────────────────────────────────────
 

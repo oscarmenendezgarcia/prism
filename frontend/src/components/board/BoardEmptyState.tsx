@@ -42,6 +42,7 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
   const canEdit = useCanEdit();
   const isAdmin = useIsAdmin();
   const openSpaceModal = useAppStore((s) => s.openSpaceModal);
+  const openAccountDialog = useAppStore((s) => s.openAccountDialog);
 
   if (!canEdit) {
     return (
@@ -76,7 +77,11 @@ export function BoardEmptyState({ onCreateTask }: BoardEmptyStateProps) {
       n: 3,
       icon: 'smart_toy',
       title: 'Connect an agent',
-      body: 'Agents & API, in the account menu, has the steps. Then ask your agent to take the issue.',
+      body: (
+        <>
+          <button type="button" className={`${TEXT_ACTION} text-primary underline underline-offset-2`} onClick={() => openAccountDialog('connect')}>Connect one</button>: you copy one line and paste it into your agent.
+        </>
+      ),
       className: '[animation-delay:260ms]',
     },
   ];

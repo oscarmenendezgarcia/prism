@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
 import { UserMenu } from '../../src/components/layout/UserMenu';
+import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
 import type { ApiToken, Role } from '../../src/types';
@@ -20,6 +21,7 @@ const isDark = () => document.documentElement.classList.contains('dark');
 const signIn = (role: Role) => useAuthStore.setState({ status: { needsSetup: false, user: { id: 'u', name: 'Oscar', email: '', role, active: true } } } as never);
 
 beforeEach(() => {
+  useAppStore.setState({ accountDialog: null, showToast: vi.fn() } as never);
   vi.mocked(api.getApiTokens).mockResolvedValue([]);
   vi.mocked(api.getWorkerHarnesses).mockResolvedValue({ harnesses: [], executor: false });
   localStorage.clear();
@@ -80,9 +82,9 @@ describe('the account menu', () => {
     // Each item is its icon's name and its label.
     expect(screen.getAllByRole('menuitem').map((item) => item.lastChild?.textContent)).toEqual(items);
     await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Agents & API' })); });
-    expect(screen.getByRole('region', { name: 'API tokens' })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Make a token' })).toBeInTheDocument();
     // An agent never works for a viewer.
-    expect(screen.queryAllByRole('region', { name: 'Agent tokens' })).toHaveLength(role === 'viewer' ? 0 : 1);
+    expect(screen.queryAllByRole('button', { name: /Connect an agent/ })).toHaveLength(role === 'viewer' ? 0 : 1);
   });
 
   it('keeps a token just made in sight until Done', async () => {
@@ -90,7 +92,7 @@ describe('the account menu', () => {
     vi.mocked(api.createApiToken).mockResolvedValue({ ...made, secret: 'prism_made_up' });
     render(<App />);
     const agents = within(await openAgents());
-    fireEvent.change(agents.getByLabelText('What the token is for'), { target: { value: 'CI' } });
+    fireEvent.change(agents.getByLabelText('Name of the token'), { target: { value: 'CI' } });
     fireEvent.click(agents.getByRole('button', { name: 'New token' }));
     expect(await agents.findByLabelText('New token')).toHaveValue('prism_made_up');
     fireEvent.click(agents.getByRole('button', { name: 'Done' }));

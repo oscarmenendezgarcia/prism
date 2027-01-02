@@ -38,6 +38,8 @@ import type {
   AccountLink,
   ApiToken,
   AgentTokenPayload,
+  AgentLinkStatus,
+  AgentReach,
   WorkerHarnessId,
   Invite,
   Role,
@@ -191,6 +193,20 @@ export const setPhone = (phone: PushSubscriptionJSON): Promise<{ on: true }> =>
 
 export const deleteApiToken = (id: string): Promise<{ deleted: true; id: string }> =>
   apiFetch<{ deleted: true; id: string }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/** Another name for an agent of whoever is signed in. */
+export const renameAgent = (id: string, label: string): Promise<ApiToken> =>
+  apiFetch<ApiToken>(`/tokens/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ label }) });
+
+/** A link that connects an agent, for one use. Its code is given this once. */
+export const createAgentLink = (reach: AgentReach): Promise<{ id: string; code: string; expiresAt: string }> =>
+  apiFetch('/agent-links', { method: 'POST', body: JSON.stringify(reach) });
+
+/** What a link not used yet will give. The line already copied stays good. */
+export const changeAgentLink = (id: string, reach: AgentReach): Promise<unknown> =>
+  apiFetch(`/agent-links/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(reach) });
+
+export const getAgentLink = (id: string): Promise<AgentLinkStatus> => apiFetch<AgentLinkStatus>(`/agent-links/${encodeURIComponent(id)}`);
 
 export const getUsers = (): Promise<User[]> => apiFetch<User[]>('/users');
 

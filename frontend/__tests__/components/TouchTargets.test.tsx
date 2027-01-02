@@ -168,7 +168,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
     'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/FilterPanel.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
-    'components/layout/UserMenu.tsx', 'components/modals/AgentsModal.tsx',
+    'components/layout/UserMenu.tsx', 'components/modals/AgentList.tsx', 'components/modals/ConnectAgent.tsx', 'components/modals/AgentConnected.tsx', 'components/modals/CopyLine.tsx',
   ];
   const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
   const ZONE = /(^|[\s"'`])((max-sm|pointer-coarse):touch-hit(-y|-end|-up|-down|-flat)?|pointer-coarse:touch-pad-(\d+|\[[^\]]+\]))(?=[\s"'`]|$)/;
@@ -211,6 +211,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/type="file"/.test(c.attrs) && /className="hidden"/.test(c.attrs)) return 'input de fichero oculto: se abre desde un botón';
     if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>';
     if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra: la zona va en barButton.ts (abajo)';
+    if (/\$\{TEXT_ACTION\}/.test(c.attrs)) return 'acción escrita como texto: la zona va en actionList.ts (abajo)';
     if (/\$\{segment\(/.test(c.attrs)) return 'segmento: la zona va en segment.ts (abajo)';
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
@@ -338,6 +339,8 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     const base = /export const BAR_BUTTON =([^;]*);/.exec(bar)?.[1] ?? '';
     expect(base).toMatch(/(^|[\s'])max-sm:touch-hit(\s|')/);
     expect(base).not.toMatch(GROWS);
+    const text = readFileSync(resolve(process.cwd(), 'src/components/shared/actionList.ts'), 'utf8');
+    expect(/export const TEXT_ACTION =([^;]*);/.exec(text)?.[1]).toMatch(/(^|[\s'])max-sm:touch-hit(\s|')/);
   });
 
   it('la zona solo entra en el móvil (max-sm:) o, si cambia la caja del control, con un dedo (pointer-coarse:)', () => {

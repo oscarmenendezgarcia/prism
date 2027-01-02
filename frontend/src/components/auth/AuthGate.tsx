@@ -12,6 +12,8 @@ import { AccountLinkScreen, AuthLayout, SetupScreen, SignInScreen } from '@/comp
 const ROLE_CHECK_MS = 60_000;
 
 const LINK_PATH = /^\/(?:invite|reset)\/([^/]+)$/;
+/** The link inside the line that connects an agent, opened in a browser: it does nothing here, and is not used up. */
+const AGENT_LINK_PATH = '/c';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -28,11 +30,22 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [load]);
 
+  const [isAgentLink, setIsAgentLink] = useState(() => window.location.pathname === AGENT_LINK_PATH);
+
   /** Into the app, without the link in the address bar or the history. */
   const leaveLink = () => {
     window.history.replaceState(null, '', '/');
     setLinkToken(null);
+    setIsAgentLink(false);
   };
+
+  if (isAgentLink) {
+    return (
+      <AuthLayout title="This link connects an agent" hint="It does nothing in a browser. Paste the whole line that Prism gave you into your agent, or into a terminal in its folder.">
+        <Button variant="primary" onClick={leaveLink}>Go to Prism</Button>
+      </AuthLayout>
+    );
+  }
 
   if (failed) {
     return (

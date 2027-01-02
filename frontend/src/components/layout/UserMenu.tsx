@@ -3,13 +3,14 @@
  * the team, the theme, right there, and signing out.
  */
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ContextMenu } from '@/components/shared/ContextMenu';
 import { BAR_ICON } from '@/components/shared/barButton';
 import { SEGMENTS, segment } from '@/components/shared/segment';
 import { AgentsModal } from '@/components/modals/AgentsModal';
 import { TeamModal } from '@/components/modals/TeamModal';
 import { THEMES, useTheme } from '@/hooks/useTheme';
+import { useAppStore } from '@/stores/useAppStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { getGradient, getInitial } from '@/utils/avatar';
 
@@ -41,10 +42,16 @@ export function UserMenu() {
   const signOut = useAuthStore((s) => s.signOut);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [dialog, setDialog] = useState<'agents' | 'team' | null>(null);
+  const dialog = useAppStore((s) => s.accountDialog);
+  const { openAccountDialog, closeAccountDialog } = useAppStore.getState();
+  // What opened a dialog, such as a button of the empty board. An item of the menu is gone by the time it closes.
+  const openerRef = useRef<Element | null>(null);
+  useLayoutEffect(() => { if (dialog) openerRef.current ??= document.activeElement; }, [dialog]);
   const closeDialog = () => {
-    setDialog(null);
-    buttonRef.current?.focus();
+    const opener = openerRef.current;
+    openerRef.current = null;
+    closeAccountDialog();
+    (opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : buttonRef.current)?.focus();
   };
 
   if (!user) return null;
@@ -83,12 +90,12 @@ export function UserMenu() {
         ]}
         foot={<ThemeChoice />}
         onSelect={(id) => {
-          if (id === 'agents' || id === 'team') setDialog(id);
+          if (id === 'agents' || id === 'team') openAccountDialog(id);
           if (id === 'sign-out') void signOut();
         }}
         onClose={() => setAnchor(null)}
       />
-      {dialog === 'agents' && <AgentsModal onClose={closeDialog} />}
+      {(dialog === 'agents' || dialog === 'connect') && <AgentsModal connecting={dialog === 'connect'} onClose={closeDialog} />}
       {dialog === 'team' && <TeamModal onClose={closeDialog} />}
     </>
   );

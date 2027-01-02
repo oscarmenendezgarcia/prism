@@ -88,6 +88,15 @@ describe('AuthGate', () => {
     await waitFor(() => expect(setUp).toHaveBeenCalledWith(expect.objectContaining({ setupCode: 'fromlink' })));
   });
 
+  it('opened in a browser, the link that connects an agent says what it is for, and then lets go of its code', async () => {
+    window.history.replaceState(null, '', '/c#AAAAAAAAAAAAAAAAAAAAAA');
+    render(<AuthGate><p>board</p></AuthGate>);
+    expect(await screen.findByText('This link connects an agent')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Prism' }));
+    expect(window.location.pathname + window.location.hash).toBe('/');
+    expect(screen.queryByText('This link connects an agent')).toBeNull();
+  });
+
   it('accepts an invitation, and takes the link out of the address bar', async () => {
     window.history.replaceState(null, '', '/invite/tok123');
     vi.spyOn(api, 'getAuthStatus').mockResolvedValue(status());
