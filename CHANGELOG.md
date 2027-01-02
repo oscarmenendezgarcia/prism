@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **Connect an agent with one line.** In the account menu, *Agents & API* → *Connect an agent* gives you a line to paste
+  into Claude Code, Codex, pi or Hermes, or into a terminal in its folder. Prism tells you when it is connected, and the
+  issue it takes. You never see or copy a key; the line works once, for 30 minutes. There you can also rename or
+  disconnect each of your agents. Connecting one again from the same folder renews its key. (PB-141)
 - **What waits for you reaches your iPhone with Prism closed.** Add Prism to the Home Screen, open it from there and
   press *Turn on* under the bell: from then on, the questions of your agents and the work to review arrive as
   notifications, and each opens its issue. It needs iOS 18.4 and [an `https`
@@ -22,6 +26,9 @@
   it in its place. (PB-137)
 
 ### Changed
+- **The theme is in the account menu**, one tap away, and *Settings* is now *Agents & API*: your agents first, and the
+  tokens for scripts folded below. A token made there stops after 30 days, 90 or a year, no longer never, and one for an
+  agent works in every space: the line is how you choose them. Those you have go on as they were. (PB-140)
 - **A card moves to any status at once.** Everything that can be done to it is in its «…»: where to move it, up or down,
   copying its link and, last, deleting it. It was a row of arrows that moved it one column at a time, with Delete beside
   them. Whoever can only read finds the link there too. (PB-140)
@@ -42,6 +49,8 @@
   are linked, which each row says already. (PB-130)
 
 ### Fixed
+- **`prism init` does not write outside a project through its links.** If `.pi`, `.codex` or `.mcp.json` of a repository was
+  a symbolic link to somewhere else, `prism init` followed it. Now it says so and changes nothing. (PB-141)
 - **⌘K on a phone: a long space name no longer hides the title of the issue.** The name of the space is cut first. (PB-136)
 - **A note you empty is not sent.** Emptied and still open, it went with your answer as it was before. (PB-140)
 

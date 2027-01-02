@@ -9,6 +9,7 @@
  *   prism stop    [--data-dir <path>] [--force]
  *   prism init    [--data-dir <path>] [--force] [--no-start]
  *   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>] [...]
+ *   prism connect "<link>" [--profile <p>]
  *   prism update  [--no-update-check]
  *   prism doctor  [--data-dir <path>] [--json]
  *   prism doctor  --url <server url> --token-file <path> [--json]
@@ -37,6 +38,7 @@ Usage:
   prism stop    [--data-dir <path>] [--force]
   prism init    [--data-dir <path>] [--force] [--no-start]
   prism init    --harness <claude|hermes|pi|codex> --token-file <path> [--url <server url>]
+  prism connect "<link>"
   prism update
   prism doctor  [--data-dir <path>] [--json]
   prism doctor  --url <server url> --token-file <path> [--json]
@@ -54,10 +56,16 @@ prism init:
   Creates the data directory and starts the server.
   --no-start            Set everything up without starting the server
 
+prism connect "<link>":
+  Connects the agent of this folder with the line that Prism gives: account menu →
+  Agents & API → Connect an agent. Finds Claude Code, Codex, pi and Hermes, keeps the
+  key of each in a file only you can read, and never prints it. The link works once.
+  --profile <p>         Hermes: which of its profiles, when there are several
+
 prism init --harness <h> --token-file <path>:
-  Connects ONE agent: writes the Prism MCP server where its harness reads it for
+  Connects ONE agent, by hand: writes the Prism MCP server where its harness reads it for
   that agent alone, with the path of its token file (never the token). Make the
-  agent token in Prism (user menu → Settings → Agent tokens) and save it to a
+  agent token in Prism (account menu → Agents & API) and save it to a
   file only you can read: (umask 077; cat > ~/.config/prism/<agent>.token)
   --harness claude      --scope local (default: this project, in ~/.claude.json),
                         project (./.mcp.json) or user (every session of this user)
@@ -274,6 +282,20 @@ function runInit(flags) {
   require(path.join(__dirname, 'init.js')).run(flags);
 }
 
+function runConnect(flags) {
+  // npx runs this on computers that never had Prism.
+  if (Number(process.versions.node.split('.')[0]) < 22) {
+    process.stderr.write(`Prism needs Node.js 22 or newer, and this is ${process.version}. Nothing was used up: update it and run this again.\n`);
+    process.exitCode = 1;
+    return;
+  }
+  require(path.join(__dirname, 'join.js')).run(flags).then((code) => { process.exitCode = code; }, (err) => {
+    // Never the whole error: it can carry what was sent.
+    process.stderr.write(`Error: ${err.message}\n`);
+    process.exitCode = 1;
+  });
+}
+
 function runStop(flags) {
   require(path.join(__dirname, 'stop.js')).run(flags).catch(err => {
     process.stderr.write(`Error: ${err.message}\n`);
@@ -316,8 +338,8 @@ function runResetPassword(flags) {
   }
 
   // Fire-and-forget version check — must not block the main command
-  const { scheduleUpdateCheck } = require(path.join(__dirname, 'update-check.js'));
-  scheduleUpdateCheck(flags);
+  // `connect` comes from npx, which has just brought the newest.
+  if (subcommand !== 'connect') require(path.join(__dirname, 'update-check.js')).scheduleUpdateCheck(flags);
 
   switch (subcommand) {
     case 'start':
@@ -330,6 +352,10 @@ function runResetPassword(flags) {
 
     case 'init':
       runInit(flags);
+      break;
+
+    case 'connect':
+      runConnect(flags);
       break;
 
     case 'update':

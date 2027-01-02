@@ -12,6 +12,13 @@ import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 
 describe('BoardEmptyState — rendering', () => {
+  it('opens the way to connect an agent from its step', async () => {
+    render(<BoardEmptyState onCreateTask={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect one' }));
+    expect(useAppStore.getState().accountDialog).toBe('connect');
+    useAppStore.getState().closeAccountDialog();
+  });
+
   it('renders the section with aria-labelledby pointing to the title id', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     const section = screen.getByRole('region', { name: 'Your board is empty' });
@@ -128,7 +135,7 @@ describe('BoardEmptyState — accessibility', () => {
     render(<BoardEmptyState onCreateTask={vi.fn()} />);
     expect(screen.getByText(/A board for each project or team/i)).toBeInTheDocument();
     expect(screen.getByText(/Say what you want built/i)).toBeInTheDocument();
-    expect(screen.getByText(/Settings, in the account menu, has the steps/i)).toBeInTheDocument();
+    expect(screen.getByText(/you copy one line and paste it into your agent/i)).toBeInTheDocument();
     expect(screen.queryByText(/\bRun\b/)).not.toBeInTheDocument(); // Prism 2 runs no agents
   });
 });

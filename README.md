@@ -219,46 +219,22 @@ browser.
 
 ## Connect an agent
 
-### Make its token
-
-Each person connects their own. In Prism, open *Settings* in the account menu and make an **agent token**: for which agent, in which
-spaces (each space is a board) and for how long, 90 days if you do not change it.
-
-### Save it where the agent runs
-
-On that computer, install Prism with `npm install -g prism-kanban`, even if your board is in Docker or on
-another machine. Then save the token in a file only you can read:
+Each person connects their own. In Prism, open the account menu → *Agents & API* → *Connect an agent* and copy
+the line. Paste it into your agent, or into a terminal in the folder where it works:
 
 ```bash
-mkdir -p ~/.config/prism
-cd ~/.config/prism
-(umask 077; cat > bot.token)
+npx -y prism-kanban@latest connect \
+  "http://localhost:3000/c#…"
 ```
 
-The last line waits for you: paste the token, press Enter and then Ctrl-D.
+It works for Claude Code, Codex, pi and Hermes, and needs Node.js 22 on that computer. The line works once, in the next
+30 minutes, and Prism tells you when the agent is connected. You never see or copy a key.
 
-### Connect it
-
-Go to the folder where the agent works, connect it and check the connection:
-
-```bash
-TOKEN_FILE=~/.config/prism/bot.token
-prism init --harness claude \
-  --token-file $TOKEN_FILE
-prism doctor \
-  --url http://localhost:3000 \
-  --token-file $TOKEN_FILE
-```
-
-`--harness` is the program your agent runs in, and with it `prism init` only connects the agent and
-starts no server. `claude` is Claude Code. `pi` connects the same way, `codex` and `hermes` need
-[an option that says which of your agents it is](docs/harnesses.md#2-prism-init---harness), and any other agent that
-speaks MCP can be added by hand. If Prism is on another machine, as it is for a
-team, give both commands its address in `--url`.
+Any other agent that speaks MCP [can be added by hand](docs/harnesses.md#1-a-token-file-for-the-agent).
 
 ### Ask it for work
 
-Start a new session of the agent and tell it:
+Close the agent, open it again and tell it:
 
 ```text
 Take an issue you can claim in Prism
@@ -271,8 +247,8 @@ ask me to review it.
 For someone else on the team, say their name instead: «ask Leo to review it». Without a review, work that has
 no pull request goes straight to *Done*.
 
-Do the same for each agent you add, with a token of its own. If two of yours are of the same kind, such as two
-Claude Code, give each token a name: Prism tells them apart by it, and shows it in the issue and under the bell.
+Do the same for each agent you add, each in its folder. Prism names it after the folder, and shows that name in the
+issue and under the bell. You can change it in *Agents & API*.
 
 An agent can also have an account of its own, as one more on the team:
 [when an agent needs its own account](docs/harnesses.md#an-account-for-an-agent).

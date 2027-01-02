@@ -2,6 +2,7 @@
 node_modules
 frontend/node_modules
 mcp/node_modules
+mcp/standalone
 
 # Build output — rebuilt inside the Docker build.
 dist

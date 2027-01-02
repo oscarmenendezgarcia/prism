@@ -4,7 +4,8 @@
 /**
  * bin/prepare.js — npm `prepare` lifecycle hook
  *
- * Runs `npm ci && npm run build` inside frontend/ to produce dist/.
+ * Puts the MCP server in one file (bin/build-mcp.js), which takes a moment, and then
+ * runs `npm ci && npm run build` inside frontend/ to produce dist/.
  * Fast-path: skips the build when dist/index.html exists AND its mtime is
  * newer than all source files checked (frontend/src/**, frontend/index.html,
  * frontend/vite.config.ts, frontend/package-lock.json).
@@ -16,6 +17,7 @@
 const path             = require('path');
 const fs               = require('fs');
 const { spawnSync }    = require('child_process');
+const { buildMcp }     = require('./build-mcp.js');
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -99,6 +101,15 @@ function runInFrontend(command, args) {
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
+
+try {
+  buildMcp();
+  console.log('[prepare] MCP server built.');
+} catch (err) {
+  // Without the development dependencies there is nothing to publish, and the rest works.
+  if (err.code !== 'MODULE_NOT_FOUND') throw err;
+  console.warn('[prepare] No esbuild: the MCP server that `prism connect` copies was not built.');
+}
 
 if (isDistFresh()) {
   console.log('[prepare] dist/ up-to-date — skipping');

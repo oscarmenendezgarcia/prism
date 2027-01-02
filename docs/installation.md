@@ -104,11 +104,11 @@ Sets the server up. Safe to run again.
    link.
 3. Says how to connect each agent.
 
-It writes no MCP configuration. Each agent is connected on its own, with its own agent token in
-a file only you can read, where its harness reads it for that agent alone:
+It writes no MCP configuration. Each agent is connected on its own, [with one line that Prism gives
+you](harnesses.md#with-one-line). By hand, with its own agent token in a file only you can read:
 
 ```bash
-(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from user menu → Settings → Agent tokens
+(umask 077; cat > ~/.config/prism/ares.token)          # the agent token from account menu → Agents & API
 prism init --harness claude --token-file ~/.config/prism/ares.token            # from the agent's folder
 prism init --harness hermes --profile ares --token-file ~/.config/prism/ares.token
 prism init --harness pi --token-file ~/.config/prism/ares.token --url http://localhost:4000
@@ -168,8 +168,8 @@ proxy with HTTPS.
 For a team, open Prism at that address before you invite anyone from *Team*: the link of an invitation has
 the address you are using, and one with `localhost` only works on your computer.
 
-An agent on another machine needs that address too:
-`prism init --harness <h> --token-file <path> --url http://<address>:3000`.
+An agent on another machine needs that address too: open Prism there, and the line that connects the agent
+has it.
 
 ---
 
@@ -285,7 +285,8 @@ The MCP server, which runs next to each agent, reads its own:
 prism start [--port <n>] [--host <addr>] [--data-dir <path>] [--silent]
 prism stop [--force]                       # the server prism init started; waits up to 35 s, --force kills it
 prism init [--data-dir <path>] [--no-start]
-prism init --harness <h> --token-file <path> [--url <server url>]   # connect one agent
+prism connect "<link>"                      # connect the agent of this folder, with the line Prism gives
+prism init --harness <h> --token-file <path> [--url <server url>]   # the same, by hand
 prism reset-password <email>
 prism doctor [--json]                      # Node, git, better-sqlite3, claude (a warning unless PRISM_EXECUTOR=1), data dir, server
 prism doctor --url <server url> --token-file <path>   # the connection of an agent

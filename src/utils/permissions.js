@@ -21,7 +21,10 @@ const RULES = [
   // Their own, for anyone. What a filter of the team needs, the handler asks.
   ['POST',           /^\/api\/v1\/spaces\/[^/]+\/filters$/, 'viewer'],
   ['PUT DELETE',     /^\/api\/v1\/spaces\/[^/]+\/filters\/[^/]+$/, 'viewer'],
-  ['DELETE',         /^\/api\/v1\/tokens\/[^/]+$/, 'viewer'],
+  ['PATCH DELETE',   /^\/api\/v1\/tokens\/[^/]+$/, 'viewer'],
+  // A link that connects an agent of theirs. Only signed in, as all of this.
+  ['POST',           /^\/api\/v1\/agent-links$/, 'member'],
+  ['PATCH DELETE',   /^\/api\/v1\/agent-links\/[^/]+$/, 'member'],
   // Where to call an agent of theirs. Only signed in: no token gets to this (ACCOUNT_ROUTES).
   ['PUT',            /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'member'],
   ['DELETE',         /^\/api\/v1\/tokens\/[^/]+\/webhook$/, 'viewer'],
@@ -130,7 +133,7 @@ function agentMayRequest(user, method, urlPath) {
 }
 
 /** With a token, nothing that gives more access: only someone signed in manages accounts. */
-const ACCOUNT_ROUTES = /^\/api\/v1\/(tokens|invites|assignees|users\/|push)/;
+const ACCOUNT_ROUTES = /^\/api\/v1\/(tokens|agent-links|invites|assignees|users\/|push)/;
 
 /**
  * @param {string} method

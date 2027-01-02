@@ -95,7 +95,8 @@ const keysOfAgent = ({ member, harness, label, space }) => `SELECT k.id FROM api
   WHERE k.kind = 'agent' AND k.user_id = ${member} AND k.harness = ${harness} AND k.label IS ${label}
     AND (k.expires_at IS NULL OR k.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     AND (k.space_ids IS NULL OR ${space} IN (SELECT value FROM json_each(k.space_ids)))
-    AND ku.active = 1 AND ku.role != 'viewer'`;
+    AND ku.active = 1 AND ku.role != 'viewer'
+    AND (k.link_id IS NULL OR k.last_used_at IS NOT NULL)`;
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('base64url');
@@ -103,6 +104,9 @@ const newToken = () => crypto.randomBytes(32).toString('base64url');
 const API_TOKEN_PREFIX = 'prism_';
 /** Longer than an agent is allowed to run. */
 const RUN_TOKEN_HOURS = 2;
+/** How long a key made by a link waits for its agent to use it. The command that asks for it does at once. */
+const UNUSED_KEY_MS = 10 * 60 * 1000;
+const LABEL_MAX = 50;
 const inDays = (days) => new Date(Date.now() + days * DAY_MS).toISOString();
 
 /** @param {string} password */
@@ -144,9 +148,11 @@ const publicUser = (row) => ({
 
 /**
  * @param {import('better-sqlite3').Database} db
- * @param {{ onKeysDeleted?: () => void }} [on] - Called after deleting keys, to end what only they could go on with.
+ * @param {object} [on]
+ * @param {() => void} [on.onKeysDeleted] - Called after deleting keys, to end what only they could go on with.
+ * @param {(agent: { userId: string, harness: string, from: string|null, to: string }) => void} [on.onAgentRenamed]
  */
-function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
+function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {} } = {}) {
   const stmts = {
     countUsers:   db.prepare('SELECT COUNT(*) AS n FROM users'),
     listUsers:    db.prepare('SELECT * FROM users ORDER BY active DESC, name COLLATE NOCASE'),
@@ -159,12 +165,19 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
     countAdmins:  db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1`),
     dropUserLinks: db.prepare('DELETE FROM account_links WHERE user_id = ?'),
     insertToken:  db.prepare(`
-      INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at, expires_at, kind, harness, label, space_ids)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-    listTokens:   db.prepare('SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC'),
+      INSERT INTO api_tokens (id, token_hash, user_id, name, access, created_at, expires_at, kind, harness, label, space_ids, link_id, folder, computer, replaces)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    // Not one of a link that its agent has not used yet: nobody is connected with it.
+    listTokens:   db.prepare('SELECT * FROM api_tokens WHERE user_id = ? AND (link_id IS NULL OR last_used_at IS NOT NULL) ORDER BY created_at DESC'),
+    dropUnused:   db.prepare('DELETE FROM api_tokens WHERE link_id IS NOT NULL AND last_used_at IS NULL AND created_at < ?'),
+    getAgent:     db.prepare("SELECT * FROM api_tokens WHERE id = ? AND user_id = ? AND kind = 'agent'"),
+    hasAgent:     db.prepare("SELECT 1 FROM api_tokens WHERE kind = 'agent' AND user_id = ? AND harness = ? AND label = ?"),
+    renameAgent:  db.prepare("UPDATE api_tokens SET label = @to, name = @to WHERE kind = 'agent' AND user_id = @userId AND harness = @harness AND label IS @from"),
     findToken:    db.prepare('SELECT * FROM api_tokens WHERE token_hash = ?'),
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
-    dropToken:    db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?'),
+    setLabel:     db.prepare('UPDATE api_tokens SET label = @label, name = @label WHERE id = @id'),
+    // With it, the one that was to take its place and nobody has used.
+    dropToken:    db.prepare('DELETE FROM api_tokens WHERE user_id = @userId AND (id = @id OR (replaces = @id AND last_used_at IS NULL))'),
     dropTokens:   db.prepare('DELETE FROM api_tokens WHERE user_id = ?'),
     // What the agent has does not depend on the key it took it with.
     passOnClaims: db.prepare(`UPDATE task_claims AS c SET token_id = COALESCE((
@@ -177,6 +190,7 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
     findRunToken: db.prepare('SELECT * FROM run_tokens WHERE token_hash = ?'),
     dropRunToken: db.prepare('DELETE FROM run_tokens WHERE run_id = ?'),
     dropRunTokensOf: db.prepare('DELETE FROM run_tokens WHERE started_by_id = ?'),
+    dropAgentLinks: db.prepare('DELETE FROM agent_links WHERE user_id = ?'),
     dropLinksMadeBy: db.prepare('DELETE FROM account_links WHERE created_by_id = ?'),
     listNames:    db.prepare('SELECT name FROM users'),
     insertSession: db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, used_at, expires_at) VALUES (?, ?, ?, ?, ?)'),
@@ -314,6 +328,7 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
         stmts.setPassword.run(passwordHash, link.user_id);
         // Someone who needs this may be locked out for a reason: what was open closes.
         stmts.dropSessions.run(link.user_id);
+        stmts.dropAgentLinks.run(link.user_id);
         dropTokensOf(link.user_id);
         return publicUser(stmts.getUser.get(link.user_id));
       }
@@ -347,6 +362,7 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
         dropTokensOf(id);
         stmts.dropRunTokensOf.run(id);
       }
+      if (active === false || role === 'viewer') stmts.dropAgentLinks.run(id);
       if (wasActiveAdmin && !staysActiveAdmin) stmts.dropLinksMadeBy.run(id);
       return publicUser(stmts.getUser.get(id));
     })();
@@ -360,17 +376,79 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
 
   /**
    * @param {{ userId: string, name: string, access: 'full'|'read', days?: number|null,
-   *   kind?: 'personal'|'agent', harness?: string, label?: string|null, spaceIds?: string[]|null }} token
+   *   kind?: 'personal'|'agent', harness?: string, label?: string|null, spaceIds?: string[]|null,
+   *   link?: { id: string, folder: string, computer: string, replaces: string|null } }} token - `link`, for one
+   *   that a link makes: where its agent is, and the key it takes the place of once it is used.
    * @returns {object} The token as listed, and the secret, which is never shown again.
    */
-  function createApiToken({ userId, name, access, days, kind = 'personal', harness = null, label = null, spaceIds = null }) {
+  function createApiToken({ userId, name, access, days, kind = 'personal', harness = null, label = null, spaceIds = null, link = null }) {
     const secret = `${API_TOKEN_PREFIX}${newToken()}`;
     const id = crypto.randomUUID();
     stmts.insertToken.run(
       id, hashToken(secret), userId, name, access, new Date().toISOString(), days ? inDays(days) : null,
       kind, kind === 'agent' ? harness : null, kind === 'agent' ? label : null, kind === 'agent' && spaceIds ? JSON.stringify(spaceIds) : null,
+      link?.id ?? null, link?.folder ?? null, link?.computer ?? null, link?.replaces ?? null,
     );
     return { ...publicToken(stmts.findToken.get(hashToken(secret))), secret };
+  }
+
+  /** An agent is its person, its harness and its name, so two in folders called alike need two names. */
+  function freeLabel(userId, harness, wanted) {
+    for (let n = 1; ; n++) {
+      const end = n === 1 ? '' : ` ${n}`;
+      const label = [...wanted].slice(0, LABEL_MAX - end.length).join('') + end;
+      if (!stmts.hasAgent.get(userId, harness, label)) return label;
+    }
+  }
+
+  /**
+   * The key of an agent that a link connects. If it shows one it has used here, it is the same
+   * agent: it keeps its name, and with it its issues, and the old key goes when this one is used.
+   *
+   * @param {{ keys: string[] }} agent - `keys`, those it has here.
+   */
+  function createConnectedToken({ userId, harness, folder, computer, keys, linkId, days, spaceIds }) {
+    stmts.dropUnused.run(new Date(Date.now() - UNUSED_KEY_MS).toISOString());
+    const old = keys.map((key) => stmts.findToken.get(hashToken(key)))
+      .find((token) => token?.user_id === userId && token.kind === 'agent' && token.harness === harness && token.last_used_at);
+    return createApiToken({
+      // A new one has no name until it is used (firstUse).
+      userId, name: old?.name ?? folder, access: 'full', days, kind: 'agent', harness, label: old?.label ?? null, spaceIds,
+      link: { id: linkId, folder, computer, replaces: old?.id ?? null },
+    });
+  }
+
+  /**
+   * Call an agent another way, in every key it has and in what it is doing.
+   *
+   * @returns {object|{ error: string }} The token.
+   */
+  function renameAgent(id, userId, label) {
+    return db.transaction(() => {
+      const token = stmts.getAgent.get(id, userId);
+      if (!token) return { error: 'NOT_FOUND' };
+      if (token.label === label) return publicToken(token);
+      if (stmts.hasAgent.get(userId, token.harness, label)) return { error: 'NAME_TAKEN' };
+      const agent = { userId, harness: token.harness, from: token.label, to: label };
+      stmts.renameAgent.run(agent);
+      onAgentRenamed(agent);
+      return publicToken(stmts.getAgent.get(id, userId));
+    })();
+  }
+
+  /**
+   * The first time the key of a link is used, its agent has it: the one before is not needed, and a new
+   * agent gets a name that no other has.
+   *
+   * @returns {object} The token.
+   */
+  function firstUse(token) {
+    return db.transaction(() => {
+      if (!token.replaces) stmts.setLabel.run({ id: token.id, label: freeLabel(token.user_id, token.harness, token.folder) });
+      stmts.touchToken.run(new Date().toISOString(), token.id);
+      if (token.replaces) deleteApiToken(token.replaces, token.user_id);
+      return stmts.findToken.get(token.token_hash);
+    })();
   }
 
   /**
@@ -380,7 +458,7 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
   function deleteApiToken(id, userId) {
     return db.transaction(() => {
       stmts.passOnClaims.run({ id, userId });
-      const deleted = stmts.dropToken.run(id, userId).changes > 0;
+      const deleted = stmts.dropToken.run({ id, userId }).changes > 0;
       onKeysDeleted();
       return deleted;
     })();
@@ -401,11 +479,14 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
   function identityForToken(secret) {
     const tokenHash = hashToken(secret);
     const now = Date.now();
-    const personal = stmts.findToken.get(tokenHash);
+    let personal = stmts.findToken.get(tokenHash);
     if (personal) {
       const user = stmts.getUser.get(personal.user_id);
       if (user?.active !== 1 || (personal.expires_at && Date.parse(personal.expires_at) <= now)) return null;
-      if (!personal.last_used_at || now - Date.parse(personal.last_used_at) > SESSION_TOUCH_MS) {
+      const unused = personal.link_id && !personal.last_used_at;
+      if (unused && now - Date.parse(personal.created_at) > UNUSED_KEY_MS) return null;
+      if (unused) personal = firstUse(personal);
+      else if (!personal.last_used_at || now - Date.parse(personal.last_used_at) > SESSION_TOUCH_MS) {
         stmts.touchToken.run(new Date(now).toISOString(), personal.id);
       }
       const person = { ...publicUser(user), tokenExpiresAt: personal.expires_at };
@@ -448,6 +529,8 @@ function createAccounts(db, { onKeysDeleted = () => {} } = {}) {
     hasUsers,
     updateUser,
     createApiToken,
+    createConnectedToken,
+    renameAgent,
     identityForToken,
     createRunToken,
     endRunToken: (runId) => stmts.dropRunToken.run(runId),

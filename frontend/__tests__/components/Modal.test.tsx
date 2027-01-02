@@ -184,6 +184,17 @@ describe('Modal — who has the keyboard once it closes', () => {
   });
 });
 
+describe('Modal — Tab stays inside', () => {
+  it.each([[false, 'More'], [true, 'Hidden']])('with something folded at the end, unfolded: %s', (unfolded, last) => {
+    render(<Modal open onClose={vi.fn()}><button>First</button><details open={unfolded}><summary>More</summary><button>Hidden</button></details></Modal>);
+    screen.getByText('First').focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByText(last)).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByText('First')).toHaveFocus();
+  });
+});
+
 describe('ModalBody', () => {
   it('scrolls within what the header and the footer leave of the visible window', () => {
     render(<ModalBody><p>body</p></ModalBody>);
