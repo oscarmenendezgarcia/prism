@@ -3,7 +3,7 @@
  * whoever is signed in, never above their role, and each is shown once.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import * as api from '@/api/client';
 import { ACTION_LIST, TEXT_ACTION, useListFocus } from '@/components/shared/actionList';
 import { Button } from '@/components/shared/Button';
@@ -16,6 +16,8 @@ import { AGENT_DAYS, TOKEN_FIELD, TokenSecret } from './TokenSecret';
 
 /** What a token is for: a script, by what it may do, or an agent of some harness. */
 type Purpose = ApiToken['access'] | WorkerHarnessId;
+
+const Code = ({ children }: { children: ReactNode }) => <code className="font-mono text-xs [overflow-wrap:anywhere]">{children}</code>;
 
 interface ScriptTokensProps {
   /** All of them: an agent has its own row somewhere else. */
@@ -62,7 +64,8 @@ export function ScriptTokens({ tokens, onChanged }: ScriptTokensProps) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text-secondary">
-        Save the token in a file only you can read. An agent gets its path in <code className="font-mono text-xs">PRISM_TOKEN_FILE</code>; a script sends it as <code className="font-mono text-xs">Authorization: Bearer</code>. It works in your name, in every space: treat it like a password.
+        Save the token in a file only you can read: it {isViewer ? 'reads what you can' : 'works in your name, in every space'}. A script sends it as <Code>Authorization: Bearer</Code>.
+        {!isViewer && <> An agent gets the path of the file in <Code>PRISM_TOKEN_FILE</Code> and <Code>{window.location.origin}/api/v1</Code> in <Code>KANBAN_API_URL</Code>.</>}
       </p>
       {secret && <TokenSecret key={secret} secret={secret} onDone={() => { setSecret(null); focusList(); }} />}
       <form aria-label="Make a token" className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void create(); }}>

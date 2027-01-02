@@ -47,6 +47,7 @@ export function AgentsModal({ connecting, onClose }: AgentsModalProps) {
         <div ref={boxRef} tabIndex={-1} role="group" aria-labelledby={titleId} className="flex flex-col gap-5 scroll-mt-5 outline-hidden">
           {step === 'list' && <AgentList />}
           {step === 'connect' && link && <ConnectAgent code={link.code} reach={reach} onReach={change} slow={slow} />}
+          {step === 'connect' && !link && !failed && <p role="status" className="text-sm text-text-secondary">Making your line…</p>}
           {step === 'connect' && failed && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-text-primary">Prism could not make the line.</p>

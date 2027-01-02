@@ -20,6 +20,8 @@ const { plainLine } = require('../utils/plainText');
 const CONNECTS = ['claude-code', 'codex', 'pi', 'hermes'];
 const LINK_ROUTE = /^\/api\/v1\/agent-links\/([^/]+)$/;
 const PLACE_MAX = 50;
+/** The one it uses, and another whose answer was lost. */
+const KEYS_MAX = 2;
 
 const WRONG_CODES_WINDOW_MS = 60 * 60 * 1000;
 const WRONG_CODES_PER_ADDRESS = 20;
@@ -37,8 +39,8 @@ function whoAsks({ agents, computer }) {
   if (new Set(agents.map((agent) => agent.harness)).size !== agents.length) return null;
   return {
     computer: plainLine(computer, PLACE_MAX) || 'Unknown computer',
-    agents: agents.map(({ harness, folder, replaces }) => ({
-      harness, folder: plainLine(folder, PLACE_MAX) || 'agent', replaces: typeof replaces === 'string' ? replaces : null,
+    agents: agents.map(({ harness, folder, keys }) => ({
+      harness, folder: plainLine(folder, PLACE_MAX) || 'agent', keys: Array.isArray(keys) ? keys.filter((key) => typeof key === 'string').slice(0, KEYS_MAX) : [],
     })),
   };
 }

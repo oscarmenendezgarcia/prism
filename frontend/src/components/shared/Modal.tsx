@@ -129,8 +129,8 @@ export function Modal({
     const handleTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || !overlayRef.current) return;
       const list = Array.from(overlayRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      ));
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      )).filter((el) => !el.closest('details:not([open]) > :not(summary)'));
       if (list.length === 0) return;
       const first = list[0];
       const last = list[list.length - 1];

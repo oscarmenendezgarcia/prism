@@ -41,7 +41,7 @@ export function AgentConnected({ agents, onDisconnect, onClose }: AgentConnected
   };
   const disconnect = () => attempt(async () => {
     await onDisconnect();
-    showToast('Disconnected. Here is a new line', 'success');
+    showToast('Disconnected', 'success');
   });
   const see = (key: string) => attempt(async () => {
     const task = await api.getIssue(key);

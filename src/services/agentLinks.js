@@ -121,21 +121,21 @@ function createAgentLinks({ db, accounts }) {
    * Change a link for a key for each agent. All in one go: of two that come at once, one gets them.
    *
    * @param {string} code
-   * @param {{ agents: Array<{ harness: string, folder: string, replaces?: string }>, computer: string }} who -
-   *   `replaces` is the key the agent had, which it shows to have the new one take its place.
-   * @returns {{ error: string }|{ agents: Array<{ harness: string, label: string, token: string }> }}
+   * @param {{ agents: Array<{ harness: string, folder: string, keys: string[] }>, computer: string }} who -
+   *   `keys` are those the agent has, which it shows to have the new one take their place.
+   * @returns {{ error: string }|{ agents: Array<{ harness: string, token: string }> }}
    */
   const use = (code, { agents, computer }) => db.transaction(() => {
     const { error, link, person } = open(code);
     if (error) return { error };
     stmts.use.run(new Date().toISOString(), link.id);
     return {
-      agents: agents.map(({ harness, folder, replaces }) => {
+      agents: agents.map(({ harness, folder, keys }) => {
         const made = accounts.createConnectedToken({
-          userId: person.id, harness, folder, computer, replaces, linkId: link.id, days: link.days,
+          userId: person.id, harness, folder, computer, keys, linkId: link.id, days: link.days,
           spaceIds: link.space_ids ? JSON.parse(link.space_ids) : null,
         });
-        return { harness, label: made.label, token: made.secret };
+        return { harness, token: made.secret };
       }),
     };
   })();

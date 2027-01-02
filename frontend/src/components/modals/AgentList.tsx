@@ -35,16 +35,21 @@ export function AgentList() {
   const [naming, setNaming] = useState<string | null>(null);
   const agents = tokens?.filter((token) => token.kind === 'agent') ?? [];
 
-  const refresh = useCallback(() => api.getApiTokens().then(setTokens).catch(toastError), []);
+  const refresh = useCallback(async () => {
+    const now = await api.getApiTokens().catch(toastError);
+    if (now) setTokens(now);
+    return now;
+  }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const rename = async (agent: ApiToken, label: string) => {
+  const rename = async (agent: ApiToken, label: string, byKey: boolean) => {
     setNaming(null);
     if (label && label !== agent.label) {
       await api.renameAgent(agent.id, label).catch(toastError);
       await refresh();
     }
-    if (document.activeElement === document.body) focusList();
+    // Out of the field with the mouse or Tab, the focus is already somewhere else.
+    if (byKey) focusList();
   };
   const disconnect = async (agent: ApiToken) => {
     try {
@@ -53,9 +58,9 @@ export function AgentList() {
     } catch (err) {
       toastError(err);
     }
-    await refresh();
-    if (listRef.current) focusList();
-    else addRef.current?.focus();
+    const now = await refresh();
+    if (now && !now.some((token) => token.kind === 'agent')) addRef.current?.focus();
+    else focusList();
   };
 
   // An agent never works for a viewer: what they have here is for scripts.
@@ -64,7 +69,7 @@ export function AgentList() {
   return (
     <>
       <div>
-        <div className="flex items-center justify-between gap-3 max-[400px]:flex-col max-[400px]:items-start">
+        <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start">
           <p className="text-sm text-text-secondary">
             {tokens && (agents.length > 0 ? 'They work in your name.' : 'An agent takes issues from the board and works on them in your name.')}
           </p>
@@ -81,7 +86,7 @@ export function AgentList() {
                 agent={agent}
                 naming={naming === agent.id}
                 onName={() => setNaming(agent.id)}
-                onRename={(label) => void rename(agent, label)}
+                onRename={(label, byKey) => void rename(agent, label, byKey)}
                 onDisconnect={() => void disconnect(agent)}
               />
             ))}
@@ -106,12 +111,13 @@ interface AgentRowProps {
   naming: boolean;
   onName: () => void;
   /** With the same name, or none, it keeps the one it has. */
-  onRename: (label: string) => void;
+  onRename: (label: string, byKey: boolean) => void;
   onDisconnect: () => void;
 }
 
 function AgentRow({ agent, naming, onName, onRename, onDisconnect }: AgentRowProps) {
   const spaces = useAppStore((s) => s.spaces);
+  const byKey = useRef(false);
   const name = [agent.harnessLabel, agent.label].filter(Boolean).join(' · ');
   const where = agent.spaceIds?.map((id) => spaces.find((space) => space.id === id)?.name ?? 'Deleted space').join(', ') ?? 'Every space';
 
@@ -126,11 +132,11 @@ function AgentRow({ agent, naming, onName, onRename, onDisconnect }: AgentRowPro
               defaultValue={agent.label ?? ''}
               maxLength={50}
               aria-label={`Name of ${name}`}
-              onFocus={(e) => e.target.select()}
-              onBlur={(e) => onRename(e.target.value.trim())}
+              onFocus={(e) => { byKey.current = false; e.target.select(); }}
+              onBlur={(e) => onRename(e.target.value.trim(), byKey.current)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = ''; }
-                if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+                if (e.key === 'Enter' || e.key === 'Escape') { byKey.current = true; e.currentTarget.blur(); }
               }}
               className={`${TOKEN_FIELD} w-full`}
             />
@@ -138,7 +144,7 @@ function AgentRow({ agent, naming, onName, onRename, onDisconnect }: AgentRowPro
         ) : (
           <p className="text-sm font-medium text-text-primary truncate">{agent.harnessLabel}{agent.label && <span className="text-text-secondary"> · {agent.label}</span>}</p>
         )}
-        <p className="text-xs text-text-secondary truncate">{where} · {agent.lastUsedAt ? `Used ${formatRelativeTime(agent.lastUsedAt)}` : 'Not used yet'}</p>
+        <p className="text-xs text-text-secondary">{where} · {agent.lastUsedAt ? `Used ${formatRelativeTime(agent.lastUsedAt)}` : 'Not used yet'}</p>
         <Ending agent={agent} />
       </div>
       <MoreMenu

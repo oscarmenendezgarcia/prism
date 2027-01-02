@@ -149,8 +149,8 @@ async function chooseAgents({ env, home, cwd, ask, profile }) {
   const not = [];
   for (const id of found) {
     try {
-      // What is set up for the home folder is for no project, or for all of them.
-      if (AGENTS[id].ofFolder && !inside.length && fs.realpathSync(cwd) === fs.realpathSync(home)) throw new Error('this is your home folder. Go to the one where the agent works.');
+      // There, Codex and pi have what is for every folder; Claude Code, run from there, a project like any other.
+      if (AGENTS[id].ofFolder && (!inside.length || AGENTS[id].asksTrust) && fs.realpathSync(cwd) === fs.realpathSync(home)) throw new Error('this is your home folder. Go to the one where the agent works.');
       ready.push({ id, ...AGENTS[id], ...AGENTS[id].target({ env, home, cwd, profile }) });
     } catch (err) {
       not.push(`${AGENTS[id].label}: ${err.message}`);
@@ -209,7 +209,8 @@ async function prepare(agents, { origin, host, home, packageRoot, nodePath, ask 
 }
 
 function originOf(url) {
-  try { return new URL(url).origin; } catch { return String(url); }
+  // What is not an address was written by who knows who, and an agent may be reading.
+  try { return new URL(url).origin; } catch { return 'another address'; }
 }
 
 /** Whether Prism takes a key. Asked again if the answer is lost; null if none comes. */
@@ -217,31 +218,30 @@ async function takesKey(origin, key) {
   for (let tries = 0; tries < 3; tries++) {
     if (tries) await new Promise((resolve) => setTimeout(resolve, 500));
     const { status, json } = await request(origin, '/auth/status', { token: key }).catch(() => ({}));
-    if (status === 200) return Boolean(json?.user?.agent);
+    if (status === 200 && json) return Boolean(json.user?.agent);
     if (status === 401 || status === 403) return false;
   }
   return null;
 }
 
+const freshFile = (file) => `${file}.new`;
+
 /**
- * Its key and its configuration. What it had stays until Prism takes the new key, which ends the old
- * one. So, if no answer comes, the new one is the one to keep.
- *
- * @returns {Promise<boolean>} Whether Prism said that it works.
+ * Its key and its configuration, once Prism has taken the key. Until then the agent has what it had.
+ * If no answer comes, the key stays aside: the next time it shows that Prism knows this agent.
  */
 async function finish({ file, configure }, key, origin) {
-  const fresh = `${file}.new`;
-  try {
-    fs.rmSync(fresh, { force: true });
-    fs.writeFileSync(fresh, `${key}\n`, { mode: 0o600, flag: 'wx' });
-    const taken = await takesKey(origin, key);
-    if (taken === false) throw new Error('Prism did not take its key.');
-    fs.renameSync(fresh, file);
-    configure();
-    return taken === true;
-  } finally {
-    fs.rmSync(fresh, { force: true });
+  const fresh = freshFile(file);
+  fs.rmSync(fresh, { force: true });
+  fs.writeFileSync(fresh, `${key}\n`, { mode: 0o600, flag: 'wx' });
+  const taken = await takesKey(origin, key);
+  if (taken === null) throw new Error('Prism stopped answering.');
+  if (!taken) {
+    fs.rmSync(fresh);
+    throw new Error('Prism did not take its key.');
   }
+  fs.renameSync(fresh, file);
+  configure();
 }
 
 const shortPath = (file, home) => (file === home || file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file);
@@ -274,7 +274,7 @@ async function run(flags = {}) {
 
     const keys = await askPrism(link, 'use', {
       code: link.code, computer: (flags.hostname || os.hostname()).replace(/\.(local|lan|home)$/i, ''),
-      agents: agents.map(({ id, folder, file }) => ({ harness: id, folder, replaces: readKey(file) })),
+      agents: agents.map(({ id, folder, file }) => ({ harness: id, folder, keys: [freshFile(file), file].map(readKey).filter(Boolean) })),
     }).catch((err) => { throw err instanceof Stop ? err : new Stop('The connection was cut halfway. Make a new link in Prism and run that one.'); });
 
     const done = [];
@@ -282,8 +282,8 @@ async function run(flags = {}) {
       const key = Array.isArray(keys.agents) ? keys.agents.find((k) => k?.harness === agent.id)?.token : null;
       try {
         if (!KEY.test(key ?? '')) throw new Error('Prism gave no key for it.');
-        const checked = await finish(agent, key, link.origin);
-        say(checked ? `✓ ${agent.label} connected` : `${agent.label} is set up, but Prism stopped answering. If it does not see Prism, make a new link and run that one.`);
+        await finish(agent, key, link.origin);
+        say(`✓ ${agent.label} connected`);
         done.push(agent);
       } catch (err) {
         fail(`${agent.label} is not connected: ${err.message}\nMake a new link in Prism and run that one.`);

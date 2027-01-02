@@ -35,7 +35,7 @@ export function ConnectAgent({ code, reach, onReach, slow }: ConnectAgentProps) 
       <Reach reach={reach} onReach={onReach} />
       <div className="border-t border-border-subtle pt-4 flex flex-col gap-1" role="status">
         <p className="flex items-center gap-2.5 text-sm font-medium text-text-primary">
-          <span className="w-2 h-2 rounded-full bg-success-dot motion-safe:animate-run-pulse flex-shrink-0" aria-hidden="true" />
+          <span className="w-2 h-2 rounded-full bg-success-dot animate-run-pulse flex-shrink-0" aria-hidden="true" />
           Waiting for your agent…
         </p>
         {slow && (
@@ -61,8 +61,8 @@ function Reach({ reach: { spaceIds, days }, onReach }: ReachProps) {
 
   const toggle = (id: string) => {
     const next = chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id];
-    // At least one. All of them is every space, also those to come.
-    if (next.length > 0) onReach({ days, spaceIds: next.length === spaces.length ? null : next });
+    // All of them is every space, also those to come.
+    onReach({ days, spaceIds: next.length === spaces.length ? null : next });
   };
 
   return (
@@ -86,7 +86,7 @@ function Reach({ reach: { spaceIds, days }, onReach }: ReachProps) {
             <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-4">
               {spaces.map((space) => (
                 <label key={space.id} className="flex items-center gap-2 min-h-8 pointer-coarse:min-h-touch text-sm text-text-primary cursor-pointer min-w-0">
-                  <input type="checkbox" checked={chosen.includes(space.id)} onChange={() => toggle(space.id)} className="accent-primary flex-shrink-0" />
+                  <input type="checkbox" checked={chosen.includes(space.id)} disabled={chosen.length === 1 && chosen[0] === space.id} onChange={() => toggle(space.id)} className="accent-primary flex-shrink-0" />
                   <span className="truncate">{space.name}</span>
                 </label>
               ))}

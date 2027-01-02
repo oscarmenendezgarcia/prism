@@ -102,6 +102,11 @@ describe('your agents', () => {
     expect(api.deleteApiToken).toHaveBeenCalledWith('a1');
     expect(showToast).toHaveBeenCalledWith('Codex disconnected', 'success');
     expect(screen.getByRole('list', { name: 'Your agents' })).toHaveFocus();
+    vi.mocked(api.getApiTokens).mockResolvedValue([]);
+    fireEvent.click(screen.getByRole('button', { name: 'More for Codex · tower' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect' }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: /Connect an agent/ })).toHaveFocus();
   });
 });
 
@@ -117,7 +122,7 @@ describe('connecting one', () => {
     await connect();
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Docs' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Web' }));
+    expect(screen.getByRole('checkbox', { name: 'Web' })).toBeDisabled();
     await act(async () => { fireEvent.change(screen.getByRole('combobox'), { target: { value: '30' } }); });
     expect(vi.mocked(api.changeAgentLink).mock.calls).toEqual([['l1', { spaceIds: ['s1'], days: 90 }], ['l1', { spaceIds: ['s1'], days: 30 }]]);
     expect(screen.getByText(/It will work in your name, in Web, for 30 days/)).toBeInTheDocument();
@@ -178,14 +183,19 @@ describe('connecting one', () => {
   });
 
   it('makes another line when this one ran out, or was used and nobody came', async () => {
+    vi.useFakeTimers();
     await connect();
     status([], { expired: true });
     await poll();
+    expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/line expired/), 'success');
     expect(line()).toContain('code-2');
     // Somebody has a key, and does not use it: it must not be used later, unseen.
     status([{ ...claude, ready: false }]);
-    for (let i = 0; i < 4; i++) await poll();
+    await poll();
+    act(() => { vi.advanceTimersByTime(44_000); });
+    await poll();
     expect(line()).toContain('code-2');
+    act(() => { vi.advanceTimersByTime(2_000); });
     await poll();
     expect(api.deleteAgentLink).toHaveBeenCalledWith('l2');
     expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/was used, but its agent did not connect/), 'error');

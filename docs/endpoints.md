@@ -228,7 +228,7 @@ What `prism connect` uses ([`harnesses.md`](harnesses.md#with-one-line)). A link
 | GET | `/api/v1/agent-links/:id` | `{ id, used, expired, agents }`: the agents it has given a key to, each with its `harness`, `harnessLabel`, `folder`, `computer`, whether it is `ready` (it has used the key) and the `issue` it has taken, or null |
 | DELETE | `/api/v1/agent-links/:id` | Ends the link and every key it gave |
 | POST | `/api/v1/agent-links/look` | `{ code }` → `{ person }`, without using it. No session: the code is enough |
-| POST | `/api/v1/agent-links/use` | `{ code, computer, agents: [{ harness, folder, replaces? }] }` → `{ agents: [{ harness, token }] }`, one for each. `replaces` is the key the agent had: it is the same agent, and that key ends when the new one is used. A new key that nobody uses in 10 minutes is deleted |
+| POST | `/api/v1/agent-links/use` | `{ code, computer, agents: [{ harness, folder, keys? }] }` → `{ agents: [{ harness, token }] }`, one for each. `keys` are those the agent has there, two at most: with one it has used, it is the same agent, and that key ends when the new one is used. A new key that nobody uses in 10 minutes is deleted |
 
 `look` and `use` answer 404 `LINK_UNKNOWN`, 410 `LINK_USED` or 410 `LINK_EXPIRED`. After 20 unknown codes in an hour, an address gets 429 `TOO_MANY_ATTEMPTS` for the next unknown ones; a good link always works.
 

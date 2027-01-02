@@ -14,8 +14,8 @@ import { toastError } from '@/utils/toastError';
 
 /** After this, whoever waits is told what may be missing. */
 const SLOW_MS = 60_000;
-/** Used, and no agent in so many polls: its command could not finish, or it was not theirs. */
-const POLLS_TO_FINISH = 5;
+/** Used, and no agent after this: its command could not finish, or it was not theirs. It tries for half a minute. */
+const TO_FINISH_MS = 45_000;
 
 const DEFAULT_REACH: AgentReach = { spaceIds: null, days: 90 };
 
@@ -47,18 +47,26 @@ export function useAgentLink(on: boolean) {
   useEffect(() => {
     if (!link) return undefined;
     let live = true;
-    let usedPolls = 0;
+    let usedAt = 0;
+    let seen = false;
     const ask = async () => {
       // One that fails says nothing: the next poll asks again.
       const status = await api.getAgentLink(link.id).catch(() => null);
       if (!live || !status) return;
-      if (status.agents.some((agent) => agent.ready)) setAgents(status.agents);
-      else if (status.used && ++usedPolls >= POLLS_TO_FINISH) {
+      if (status.agents.some((agent) => agent.ready)) {
+        seen = true;
+        setAgents(status.agents);
+      } else if (status.used) {
+        usedAt ||= Date.now();
+        if (seen || Date.now() - usedAt < TO_FINISH_MS) return;
         // Whoever has its keys must not use them later, unseen.
         if (!await api.deleteAgentLink(link.id).catch(() => null)) return;
         useAppStore.getState().showToast('That line was used, but its agent did not connect. Here is a new one', 'error');
         void make();
-      } else if (!status.used && status.expired) void make();
+      } else if (status.expired) {
+        useAppStore.getState().showToast('That line expired. Here is a new one', 'success');
+        void make();
+      }
     };
     const stop = onPoll(() => void ask());
     return () => { live = false; stop(); };

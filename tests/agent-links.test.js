@@ -8,6 +8,7 @@
 
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs   = require('fs');
 const os   = require('os');
 const path = require('path');
@@ -38,9 +39,10 @@ const connect = async (who, agent = CLAUDE, link = {}) => {
   const { code } = await makeLink(who, link);
   const made = (await use(code, [agent])).json.agents[0];
   assert.ok(await works(made.token));
-  return made;
+  return { ...made, label: labelOf(made.token) };
 };
 const agentsOf = async (who) => (await as(who)('GET', '/tokens')).json.filter((t) => t.kind === 'agent');
+const labelOf = (token) => db.prepare('SELECT label FROM api_tokens WHERE token_hash = ?').get(createHash('sha256').update(token).digest('hex'))?.label;
 const errorOf = ({ status, json }) => [status, json.error?.code];
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -169,10 +171,11 @@ describe('using it', () => {
   test('what the agent may do is what any agent may, and its texts come clean', async () => {
     const { code } = await makeLink(ana);
     const { json } = await use(code, [{ harness: 'hermes', folder: 'a\u202eb\n\u001b[31mc' + 'x'.repeat(90) }], ' mac\u2028book ');
-    const [{ token, label }] = json.agents;
+    const [{ token }] = json.agents;
+    const { user } = (await as(token)('GET', '/auth/status')).json;
+    const label = labelOf(token);
     assert.equal(label, plainLine(label, 50));
     assert.ok(label.startsWith('a b [31mc') && [...label].length === 50);
-    const { user } = (await as(token)('GET', '/auth/status')).json;
     assert.equal(user.role, 'member', 'never an admin, as its person');
     assert.equal((await as(token)('GET', '/tokens')).status, 403);
     assert.equal(db.prepare('SELECT computer FROM api_tokens WHERE label = ?').get(label).computer, 'mac book');
@@ -216,10 +219,10 @@ describe('the key it gives', () => {
   });
 
   test('one not used yet takes no name, and keeps nothing of an agent that was disconnected', async () => {
-    const { id } = { ...(await connect(ana, { harness: 'hermes', folder: 'called' })), id: (await agentsOf(ana)).find((t) => t.label === 'called').id };
+    await connect(ana, { harness: 'hermes', folder: 'called' });
+    const { id } = (await agentsOf(ana)).find((t) => t.label === 'called');
     await as(ana)('PUT', `/tokens/${id}/webhook`, { url: 'https://example.com/hook', key: 'k'.repeat(20) });
-    const { secret } = { secret: (await use((await makeLink(ana)).code, [{ harness: 'hermes', folder: 'called' }])).json.agents[0].token };
-    assert.ok(secret);
+    await use((await makeLink(ana)).code, [{ harness: 'hermes', folder: 'called' }]);
     await as(ana)('DELETE', `/tokens/${id}`);
     const again = await connect(ana, { harness: 'hermes', folder: 'called' });
     assert.equal(again.label, 'called');
@@ -228,11 +231,11 @@ describe('the key it gives', () => {
 
   test('nobody uses it in ten minutes: it stops', async () => {
     const { code } = await makeLink(ana);
-    const { token, label } = (await use(code, [{ harness: 'pi', folder: 'late' }])).json.agents[0];
-    db.prepare('UPDATE api_tokens SET created_at = ? WHERE label = ?').run(ago(11), label);
+    const { token } = (await use(code, [{ harness: 'pi', folder: 'late' }])).json.agents[0];
+    db.prepare('UPDATE api_tokens SET created_at = ? WHERE name = ?').run(ago(11), 'late');
     assert.ok(!(await works(token)));
     await connect(ana, { harness: 'pi', folder: 'other' });
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM api_tokens WHERE label = ?').get(label).n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM api_tokens WHERE name = ?').get('late').n, 0);
   });
 
   test('connecting it again: the old key goes when the new one is used, and not before', async () => {
@@ -243,8 +246,8 @@ describe('the key it gives', () => {
     await as(ana)('PATCH', `/tokens/${id}`, { label: 'Night shift' });
 
     const { code } = await makeLink(ana);
-    const second = (await use(code, [{ harness: 'claude-code', folder: 'again', replaces: first.token }])).json.agents[0];
-    assert.equal(second.label, 'Night shift', 'the name its person gave it');
+    const second = (await use(code, [{ harness: 'claude-code', folder: 'again', keys: [first.token] }])).json.agents[0];
+    assert.equal(labelOf(second.token), 'Night shift', 'the name its person gave it');
     assert.ok(await works(first.token), 'the answer may have been lost');
     assert.ok(await works(second.token));
     assert.ok(!(await works(first.token)));
@@ -257,8 +260,8 @@ describe('the key it gives', () => {
   test('a key of somebody else, or of another harness, is not replaced', async () => {
     const hers = await connect(bea, { harness: 'codex', folder: 'hers' });
     const mine = await connect(ana, { harness: 'codex', folder: 'mine' });
-    await connect(ana, { harness: 'codex', folder: 'new', replaces: hers.token });
-    await connect(ana, { harness: 'pi', folder: 'new', replaces: mine.token });
+    await connect(ana, { harness: 'codex', folder: 'new', keys: [hers.token] });
+    await connect(ana, { harness: 'pi', folder: 'new', keys: [mine.token] });
     assert.ok(await works(hers.token));
     assert.ok(await works(mine.token));
   });
@@ -267,6 +270,28 @@ describe('the key it gives', () => {
     const one = await connect(bea, { harness: 'claude-code', folder: 'site' });
     const two = await connect(bea, { harness: 'claude-code', folder: 'site' });
     assert.deepEqual([one.label, two.label], ['site', 'site 2']);
+  });
+
+  test('also when both got their keys before either used it', async () => {
+    const keys = [];
+    for (let i = 0; i < 2; i++) keys.push((await use((await makeLink(bea)).code, [{ harness: 'pi', folder: 'twin' }])).json.agents[0].token);
+    for (const key of keys) assert.ok(await works(key));
+    assert.deepEqual(keys.map(labelOf), ['twin', 'twin 2']);
+  });
+
+  test('after a try that did not finish, the next one is still the same agent, and ends the key it used', async () => {
+    const first = await connect(ana, { harness: 'codex', folder: 'retry' });
+    const lost = (await use((await makeLink(ana)).code, [{ harness: 'codex', folder: 'retry', keys: [first.token] }])).json.agents[0].token;
+    const last = await connect(ana, { harness: 'codex', folder: 'retry', keys: [lost, first.token] });
+    assert.equal(last.label, 'retry');
+    assert.ok(!(await works(first.token)) && !(await works(lost)));
+  });
+
+  test('disconnecting an agent also ends the key that was to take the place of its own', async () => {
+    const first = await connect(ana, { harness: 'codex', folder: 'gone' });
+    const next = (await use((await makeLink(ana)).code, [{ harness: 'codex', folder: 'gone', keys: [first.token] }])).json.agents[0].token;
+    await as(ana)('DELETE', `/tokens/${(await agentsOf(ana)).find((t) => t.label === 'gone').id}`);
+    assert.ok(!(await works(next)));
   });
 });
 

@@ -171,11 +171,13 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
     listTokens:   db.prepare('SELECT * FROM api_tokens WHERE user_id = ? AND (link_id IS NULL OR last_used_at IS NOT NULL) ORDER BY created_at DESC'),
     dropUnused:   db.prepare('DELETE FROM api_tokens WHERE link_id IS NOT NULL AND last_used_at IS NULL AND created_at < ?'),
     getAgent:     db.prepare("SELECT * FROM api_tokens WHERE id = ? AND user_id = ? AND kind = 'agent'"),
-    hasAgent:     db.prepare("SELECT 1 FROM api_tokens WHERE kind = 'agent' AND user_id = ? AND harness = ? AND label = ? AND (link_id IS NULL OR last_used_at IS NOT NULL)"),
+    hasAgent:     db.prepare("SELECT 1 FROM api_tokens WHERE kind = 'agent' AND user_id = ? AND harness = ? AND label = ?"),
     renameAgent:  db.prepare("UPDATE api_tokens SET label = @to, name = @to WHERE kind = 'agent' AND user_id = @userId AND harness = @harness AND label IS @from"),
     findToken:    db.prepare('SELECT * FROM api_tokens WHERE token_hash = ?'),
     touchToken:   db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?'),
-    dropToken:    db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?'),
+    setLabel:     db.prepare('UPDATE api_tokens SET label = @label, name = @label WHERE id = @id'),
+    // With it, the one that was to take its place and nobody has used.
+    dropToken:    db.prepare('DELETE FROM api_tokens WHERE user_id = @userId AND (id = @id OR (replaces = @id AND last_used_at IS NULL))'),
     dropTokens:   db.prepare('DELETE FROM api_tokens WHERE user_id = ?'),
     // What the agent has does not depend on the key it took it with.
     passOnClaims: db.prepare(`UPDATE task_claims AS c SET token_id = COALESCE((
@@ -400,16 +402,18 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
   }
 
   /**
-   * The key of an agent that a link connects. If it shows the one it had here, it is the same
+   * The key of an agent that a link connects. If it shows one it has used here, it is the same
    * agent: it keeps its name, and with it its issues, and the old key goes when this one is used.
+   *
+   * @param {{ keys: string[] }} agent - `keys`, those it has here.
    */
-  function createConnectedToken({ userId, harness, folder, computer, replaces, linkId, days, spaceIds }) {
+  function createConnectedToken({ userId, harness, folder, computer, keys, linkId, days, spaceIds }) {
     stmts.dropUnused.run(new Date(Date.now() - UNUSED_KEY_MS).toISOString());
-    const shown = replaces ? stmts.findToken.get(hashToken(replaces)) : null;
-    const old = shown?.user_id === userId && shown.kind === 'agent' && shown.harness === harness ? shown : null;
-    const label = old?.label ?? freeLabel(userId, harness, folder);
+    const old = keys.map((key) => stmts.findToken.get(hashToken(key)))
+      .find((token) => token?.user_id === userId && token.kind === 'agent' && token.harness === harness && token.last_used_at);
     return createApiToken({
-      userId, name: label, access: 'full', days, kind: 'agent', harness, label, spaceIds,
+      // A new one has no name until it is used (firstUse).
+      userId, name: old?.name ?? folder, access: 'full', days, kind: 'agent', harness, label: old?.label ?? null, spaceIds,
       link: { id: linkId, folder, computer, replaces: old?.id ?? null },
     });
   }
@@ -432,11 +436,18 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
     })();
   }
 
-  /** The first time the key of a link is used, its agent has it: the one before is not needed. */
+  /**
+   * The first time the key of a link is used, its agent has it: the one before is not needed, and a new
+   * agent gets a name that no other has.
+   *
+   * @returns {object} The token.
+   */
   function firstUse(token) {
-    db.transaction(() => {
+    return db.transaction(() => {
+      if (!token.replaces) stmts.setLabel.run({ id: token.id, label: freeLabel(token.user_id, token.harness, token.folder) });
       stmts.touchToken.run(new Date().toISOString(), token.id);
       if (token.replaces) deleteApiToken(token.replaces, token.user_id);
+      return stmts.findToken.get(token.token_hash);
     })();
   }
 
@@ -447,7 +458,7 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
   function deleteApiToken(id, userId) {
     return db.transaction(() => {
       stmts.passOnClaims.run({ id, userId });
-      const deleted = stmts.dropToken.run(id, userId).changes > 0;
+      const deleted = stmts.dropToken.run({ id, userId }).changes > 0;
       onKeysDeleted();
       return deleted;
     })();
@@ -468,13 +479,13 @@ function createAccounts(db, { onKeysDeleted = () => {}, onAgentRenamed = () => {
   function identityForToken(secret) {
     const tokenHash = hashToken(secret);
     const now = Date.now();
-    const personal = stmts.findToken.get(tokenHash);
+    let personal = stmts.findToken.get(tokenHash);
     if (personal) {
       const user = stmts.getUser.get(personal.user_id);
       if (user?.active !== 1 || (personal.expires_at && Date.parse(personal.expires_at) <= now)) return null;
       const unused = personal.link_id && !personal.last_used_at;
       if (unused && now - Date.parse(personal.created_at) > UNUSED_KEY_MS) return null;
-      if (unused) firstUse(personal);
+      if (unused) personal = firstUse(personal);
       else if (!personal.last_used_at || now - Date.parse(personal.last_used_at) > SESSION_TOUCH_MS) {
         stmts.touchToken.run(new Date(now).toISOString(), personal.id);
       }
