@@ -24,6 +24,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
+import { AddMenu, IssueMenu, type IssuePart } from '@/components/board/IssueMenus';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isUnderDialog } from '@/utils/dialogs';
@@ -43,7 +44,6 @@ import { IssueResults, IssueSource } from '@/components/artifacts/IssueArtifacts
 import { SECTION_LABEL } from '@/components/artifacts/ArtifactProgress';
 import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { MarkdownViewer } from '@/components/shared/MarkdownViewer';
-import { copyText } from '@/utils/clipboard';
 import { formatTimestamp } from '@/utils/formatTimestamp';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import { duration, ease, prefersReducedMotion } from '@/utils/motion';
@@ -137,7 +137,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
   /** With room for a column beside the main one, the fields go there; on a phone, all is one column. */
   const wide = useMediaQuery(WIDE_LAYOUT);
-  const [isCopied, setIsCopied]                 = useState(false);
+  /** What was asked for in «Add»: in sight though there is nothing in it yet. */
+  const [asked, setAsked]                       = useState<IssuePart[]>([]);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
 
@@ -153,6 +154,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const titleInputRef    = useRef<HTMLTextAreaElement | null>(null);
   const descTextareaRef  = useRef<HTMLTextAreaElement | null>(null);
   const descViewRef      = useRef<HTMLDivElement | null>(null);
+  const addButtonRef     = useRef<HTMLButtonElement | null>(null);
+  const resultInputRef   = useRef<HTMLInputElement | null>(null);
   /** A click on the rendered description waiting to become an edit. */
   const descClickTimer   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Element that triggered the panel open — focus returns here on close. */
@@ -171,6 +174,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
     clearTimeout(descClickTimer.current);
     setLocalDueDate(detailTask.dueDate ?? '');
     setActivityTab('comments');
+    setAsked([]);
     setLocalDependsOn(detailTask.dependsOn ?? []);
 
     savedTitle.current    = detailTask.title;
@@ -437,17 +441,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
     [detailTask, addComment],
   );
 
-  const handleCopyKey = useCallback(async (key: string) => {
-    if (!(await copyText(key))) return;
-    setIsCopied(true);
-    showToast(`${key} copied to clipboard`, 'success');
-    setTimeout(() => setIsCopied(false), 2000);
-  }, [showToast]);
-
-  const handleCopyLink = useCallback(async (key: string) => {
-    if (await copyText(`${window.location.origin}${window.location.pathname}?issue=${key}`)) showToast('Link copied to clipboard', 'success');
-  }, [showToast]);
-
   /**
    * Attachment click handler.
    * - .md files: fetch content then open MarkdownModal directly (one click).
@@ -483,7 +476,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
   // Kept up to date by the store while the panel is open, loaded on the board or not.
   const issue: Task = detailTask;
-  const column = issue.category;
   const isEpic = issue.type === 'epic';
   const parentIssue = parentIssueOf(issue);
   const epics = allEpics.filter((epic) => epic.id !== issue.id);
@@ -492,6 +484,18 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const comments = (detailTask.comments ?? []).filter((comment) => !askedNow.has(comment.id));
   const saveIssue = (patch: UpdateTaskPayload) => {
     if (detailLoaded) void updateTask(issue.id, patch);
+  };
+
+  const ask = (part: IssuePart) => setAsked((parts) => [...parts, part]);
+  /** It was left with nothing in it: it goes, and the keyboard to where it came from. */
+  const putAway = (part: IssuePart) => {
+    setAsked((parts) => parts.filter((p) => p !== part));
+    requestAnimationFrame(() => { if (document.activeElement === document.body) addButtonRef.current?.focus(); });
+  };
+  const setParent = (parentId: string | null) => {
+    saveIssue({ parentId });
+    // Its field stays to choose another: what is being used does not go.
+    if (!parentId) ask('epic');
   };
 
   const refreshIssue = () => { void useAppStore.getState().refreshDetail(); void useAppStore.getState().loadBoard(); };
@@ -544,24 +548,19 @@ export function TaskDetailPanel(): React.ReactElement | null {
   };
 
 
-  // ── The fields, in the column beside on a wide screen, in the one column on a phone ──
-  const fieldClass = FIELD;
+  // ── The fields: in the column beside on a wide screen, in the one column on a phone ──
   const statusNow = statuses.find((st) => st.id === issue.statusId);
   // The agent that holds the issue (or delivered it) for the person it is assigned to.
   const agentOfIssue = detailTask.worker ?? detailTask.lastWorker;
   const holder = agentOfIssue && agentOfIssue.member.name === localAssigned ? agentOfIssue : null;
-  const workerPanel = (
-              <WorkerPanel
-                task={detailTask}
-                spaceId={activeSpaceId}
-                canEdit={canEdit && detailLoaded}
-                onChanged={refreshIssue}
-              />
-  );
-  const keyFields = (
+  const isEditable = canEdit && detailLoaded;
+  const details = (
     <>
+              <WorkerPanel task={detailTask} spaceId={activeSpaceId} canEdit={isEditable} onChanged={refreshIssue} />
+              {/* A viewer sees every field and can change none, but can open the attachments below. */}
+              <fieldset disabled={!isEditable} className={`min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3.5 ${agentOfIssue ? 'mt-5' : ''}`}>
               {/* Status */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-status" className={SIDE_LABEL}>Status</label>
                 <div className={FIELD_VALUE}>
                   {statusNow && <span className={`w-[9px] h-[9px] rounded-full flex-shrink-0 ${statusDotClass(statusNow, statuses)}`} aria-hidden="true" />}
@@ -578,7 +577,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </div>
 
               {/* Priority */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-priority" className={SIDE_LABEL}>Priority</label>
                 <div className={FIELD_VALUE}>
                   <span className="material-symbols-outlined text-lg leading-none flex-shrink-0 text-text-primary" aria-hidden="true">{priorityOf(issue.priority).icon}</span>
@@ -595,7 +594,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </div>
 
               {/* Type */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-type" className={SIDE_LABEL}>Type</label>
                 {/* The type is its pill, as on the card. */}
                 <div className={FIELD_VALUE}>
@@ -614,7 +613,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               </div>
 
               {/* Assignee */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-assigned" className={SIDE_LABEL}>Assignee</label>
                 <div className={FIELD_VALUE}>
                   {holder && <WorkerMark worker={holder} />}
@@ -628,28 +627,26 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   />
                 </div>
               </div>
-    </>
-  );
-  const moreFields = (
-    <>
               {/* Who has to approve it */}
               {!isEpic && (
-                <div className={fieldClass}>
+                <div className={FIELD}>
                   <label htmlFor="detail-reviewer" className={SIDE_LABEL}>Reviewer</label>
-                  <ReviewerSelect
-                    id="detail-reviewer"
-                    task={detailTask}
-                    spaceId={activeSpaceId}
-                    className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
-                    emptyClassName={`${DETAIL_FIELD_BASE} text-text-tertiary font-medium! ${DETAIL_SELECT}`}
-                    onChanged={refreshIssue}
-                  />
+                  <div className={FIELD_VALUE}>
+                    <ReviewerSelect
+                      id="detail-reviewer"
+                      task={detailTask}
+                      spaceId={activeSpaceId}
+                      className={`${DETAIL_FIELD_CLASS} ${DETAIL_SELECT}`}
+                      emptyClassName={`${DETAIL_FIELD_BASE} text-text-tertiary font-medium! ${DETAIL_SELECT}`}
+                      onChanged={refreshIssue}
+                    />
+                  </div>
                 </div>
               )}
 
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
-                <div className={`${fieldClass} ${wide ? '' : 'col-span-2'}`}>
+                <div className={`${FIELD} ${wide ? '' : 'col-span-2'}`}>
                   <span className={SIDE_LABEL}>Sub-task of</span>
                   <div className="flex items-center gap-2">
                     <button
@@ -664,26 +661,29 @@ export function TaskDetailPanel(): React.ReactElement | null {
                         {parentIssue.title}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      aria-label="Make it an issue of its own"
-                      title="Make it an issue of its own"
-                      onClick={() => saveIssue({ parentId: null })}
-                      className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
-                    >
-                      <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-label="Make it an issue of its own"
+                        title="Make it an issue of its own"
+                        onClick={() => setParent(null)}
+                        className="flex-shrink-0 max-sm:touch-hit-end max-sm:touch-hit-flat text-text-disabled hover:text-error disabled:opacity-40 transition-colors duration-fast"
+                      >
+                        <span className="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">close</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              ) : (
-                <div className={fieldClass}>
+              ) : (issue.parentId || asked.includes('epic')) && (
+                <div className={FIELD}>
                   <label htmlFor="detail-epic" className={SIDE_LABEL}>Epic</label>
                   <Select
                     inset={0}
                     wrapperClassName="self-start"
                     id="detail-epic"
+                    autoFocus={asked.includes('epic')}
                     value={issue.parentId ?? ''}
-                    onChange={(e) => saveIssue({ parentId: e.target.value || null })}
+                    onChange={(e) => setParent(e.target.value || null)}
                     className={`${issue.parentId ? DETAIL_FIELD_CLASS : `${DETAIL_FIELD_BASE} text-text-tertiary font-medium!`} ${DETAIL_SELECT}`}
                   >
                     <option value="">None</option>
@@ -693,7 +693,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
               ))}
 
               {/* Labels */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-labels" className={SIDE_LABEL}>Labels</label>
                 <LabelsInput
                   id="detail-labels"
@@ -705,24 +705,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 />
               </div>
 
-              {/* Whether agents may take it */}
-              <div className={fieldClass}>
-                <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
-                <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer max-sm:touch-hit">
-                  <input
-                    id="detail-agents-allowed"
-                    type="checkbox"
-                    data-testid="agents-allowed"
-                    checked={detailTask.agentsAllowed !== false}
-                    onChange={(e) => { void updateTask(detailTask.id, { agentsAllowed: e.target.checked }); }}
-                    className="accent-primary"
-                  />
-                  Allow agents
-                </label>
-              </div>
-
               {/* Due date */}
-              <div className={fieldClass}>
+              <div className={FIELD}>
                 <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
                   Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
                 </label>
@@ -743,32 +727,49 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   )}
                 </div>
               </div>
-    </>
-  );
-  const dependsOnField = (
-    <>
-              {/* Depends on — QOL-3.
-                  Always rendered: the field has its own "No dependencies" empty state.
-                  When the issue is done it is read-only — a finished issue is not
-                  waiting on anyone, but the record of what it waited for is worth reading. */}
+
+              {/* Whether agents may take it: in sight when they may not, which is said in its «…». */}
+              {(issue.agentsAllowed === false || asked.includes('agents')) && (
+                <div className={FIELD}>
+                  <label htmlFor="detail-agents-allowed" className={SIDE_LABEL}>Agents</label>
+                  <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer max-sm:touch-hit">
+                    <input
+                      id="detail-agents-allowed"
+                      type="checkbox"
+                      data-testid="agents-allowed"
+                      checked={issue.agentsAllowed !== false}
+                      onChange={(e) => {
+                        ask('agents');
+                        saveIssue({ agentsAllowed: e.target.checked });
+                      }}
+                      className="accent-primary"
+                    />
+                    Allow agents
+                  </label>
+                </div>
+              )}
+              </fieldset>
+
+              {/* What it waits for. Done, it is waiting on nobody: what it waited for can only be read. */}
+              {(localDependsOn.length > 0 || asked.includes('dependencies')) && (
               <div className="mt-3 pt-4 border-t border-border">
                 <DependsOnSection
                   spaceId={activeSpaceId}
                   taskId={detailTask.id}
                   dependsOn={localDependsOn}
-                  disabled={column === 'done' || !detailLoaded}
-                  loading={!detailLoaded}
+                  disabled={issue.category === 'done' || !isEditable}
+                  startsSearching={asked.includes('dependencies')}
+                  onLeave={() => putAway('dependencies')}
                   onUpdated={(newDeps) => {
                     setLocalDependsOn(newDeps);
                     // Refresh board so isBlocked is recalculated for all tasks
                     useAppStore.getState().loadBoard();
+                    if (newDeps.length === 0) ask('dependencies');
                   }}
                 />
               </div>
-    </>
-  );
-  const attachmentsList = (
-    <>
+              )}
+
               {/* Attachments */}
               {detailTask.attachments && detailTask.attachments.length > 0 && (
                 <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border" data-testid="attachments-section">
@@ -854,31 +855,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
             className="outline-none flex-1 min-h-0 flex flex-col bg-surface rounded-modal"
           >
           {/* ── Header ────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-2 h-14 pl-6 pr-3 border-b border-border-subtle flex-shrink-0">
-            {issue.key && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleCopyKey(issue.key!)}
-                  aria-label={`Copy key ${issue.key}`}
-                  title="Copy key"
-                  data-testid="detail-key"
-                  className="inline-flex items-center gap-1 h-7 max-sm:touch-hit px-2.5 rounded-full bg-surface-variant text-[12.5px] font-bold tabular-nums text-text-secondary flex-shrink-0 hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press"
-                >
-                  {issue.key}
-                  <span className="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">{isCopied ? 'check' : 'content_copy'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCopyLink(issue.key!)}
-                  aria-label="Copy link to this issue"
-                  title="Copy link"
-                  className="w-9 h-9 max-sm:touch-hit flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-variant hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary press flex-shrink-0"
-                >
-                  <span className="material-symbols-outlined text-lg leading-none" aria-hidden="true">link</span>
-                </button>
-              </>
-            )}
+          <div className="flex items-center gap-2.5 h-14 pl-6 pr-3 border-b border-border-subtle flex-shrink-0">
+            {issue.key && <span data-testid="detail-key" className="text-[13.5px] font-bold tabular-nums whitespace-nowrap text-text-secondary">{issue.key}</span>}
             <div className="flex-1" />
             {detailTask.createdAt && (
               <time
@@ -889,6 +867,17 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 Created {formatRelativeTime(detailTask.createdAt)}
               </time>
             )}
+            {canEdit && (
+              <AddMenu
+                ref={addButtonRef}
+                task={issue}
+                asked={asked}
+                disabled={!detailLoaded}
+                onAdd={ask}
+                onAddResult={() => resultInputRef.current?.click()}
+              />
+            )}
+            {issue.key && <IssueMenu task={issue} canEdit={isEditable} />}
             {closeButton}
           </div>
 
@@ -941,37 +930,11 @@ export function TaskDetailPanel(): React.ReactElement | null {
 
               {issue.prUrl && <PullRequestPanel key={`pull-request-${issue.id}`} task={{ ...issue, prUrl: issue.prUrl }} spaceId={activeSpaceId} />}
 
-              {/* Where it came from, above what it says */}
-              <IssueSource
-                key={`source-${issue.id}`}
-                spaceId={activeSpaceId}
-                task={issue}
-                canEdit={canEdit && detailLoaded}
-                onChanged={refreshIssue}
-                onOpen={openArtifactPage}
-              />
-
-              {/* On a phone the fields come here, the four most used first, as a grid. */}
+              {/* On a phone the fields come here. */}
               {!wide && (
-                <section className="flex flex-col gap-3" aria-labelledby="detail-details-label" data-testid="detail-details">
-                  <h3 id="detail-details-label" className={SECTION_LABEL}>Details</h3>
-                  {workerPanel}
-                  <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3.5">
-                    {keyFields}
-                  </fieldset>
-                  <details className="group">
-                    <summary className="inline-flex items-center gap-1 min-h-8 pointer-coarse:min-h-6 pointer-coarse:touch-hit pointer-coarse:touch-hit-down pointer-coarse:group-open:touch-hit-flat rounded-xs text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
-                      <span className="material-symbols-outlined text-[16px] leading-none transition-transform duration-fast group-open:rotate-90" aria-hidden="true">chevron_right</span>
-                      More details
-                    </summary>
-                    <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0 mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
-                      {moreFields}
-                    </fieldset>
-                    <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0">
-                      {dependsOnField}
-                    </fieldset>
-                    {attachmentsList}
-                  </details>
+                <section aria-labelledby="detail-details-label" data-testid="detail-details">
+                  <h3 id="detail-details-label" className={`${SECTION_LABEL} mb-3`}>Details</h3>
+                  {details}
                 </section>
               )}
 
@@ -1036,12 +999,32 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 key={`results-${issue.id}`}
                 spaceId={activeSpaceId}
                 task={issue}
-                canEdit={canEdit && detailLoaded}
+                canEdit={isEditable}
                 onChanged={refreshIssue}
                 onOpen={openArtifactPage}
+                fileInput={resultInputRef}
               />
 
-              <ChildIssues key={issue.id} task={issue} spaceId={activeSpaceId} readOnly={!detailLoaded} />
+              <ChildIssues
+                key={issue.id}
+                task={issue}
+                spaceId={activeSpaceId}
+                readOnly={!detailLoaded}
+                adding={asked.includes('child')}
+                onLeave={() => putAway('child')}
+              />
+
+              {/* Where it came from */}
+              <IssueSource
+                key={`source-${issue.id}`}
+                spaceId={activeSpaceId}
+                task={issue}
+                canEdit={isEditable}
+                onChanged={refreshIssue}
+                onOpen={openArtifactPage}
+                asked={asked.includes('source')}
+                onUnlinked={() => ask('source')}
+              />
 
               {/* Comments and history */}
               <div className="border-t border-border pt-5">
@@ -1084,16 +1067,7 @@ export function TaskDetailPanel(): React.ReactElement | null {
             {wide && (
               // «B · Papel»: the panel of the prototype, 404px (and its border) with 22px of margin.
               <div className="w-[405px] flex-shrink-0 border-l border-border-subtle bg-background overflow-y-auto px-[22px] pt-5 pb-6 flex flex-col">
-                {workerPanel}
-                {/* A viewer sees every field and can change none, but can open the attachments below. */}
-                <fieldset disabled={!canEdit || !detailLoaded} className={`min-w-0 m-0 p-0 border-0 grid grid-cols-2 gap-x-4 gap-y-3.5 ${detailTask.worker || detailTask.lastWorker ? 'mt-5' : ''}`}>
-                  {keyFields}
-                  {moreFields}
-                </fieldset>
-                <fieldset disabled={!canEdit || !detailLoaded} className="min-w-0 m-0 p-0 border-0">
-                  {dependsOnField}
-                </fieldset>
-                {attachmentsList}
+                {details}
               </div>
             )}
           </div>

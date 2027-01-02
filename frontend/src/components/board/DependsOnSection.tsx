@@ -1,12 +1,13 @@
 /**
  * DependsOnSection — "Depends on" field in TaskDetailPanel.
  *
- * Shows the list of dependency tasks with their column status.
+ * Shows the list of dependency tasks with their column status. An issue with none has it once it is asked
+ * for in its «Add», with the search open.
  * [+] button opens an inline FTS search to add deps.
  * [×] button removes a dep.
  * Calls PUT /tasks/:id with merged/filtered dependsOn.
  *
- * Read-only when the issue is done.
+ * Read-only when the issue is done, and for whoever can only read.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -35,8 +36,10 @@ interface DependsOnSectionProps {
   taskId: string;
   dependsOn: string[];
   disabled?: boolean;
-  /** The issue is not here yet, so what it depends on is not known. */
-  loading?: boolean;
+  /** It appears to look for one. */
+  startsSearching?: boolean;
+  /** The search was left with nothing chosen. */
+  onLeave?: () => void;
   /** Called after a successful update so the parent can refresh. */
   onUpdated: (newDependsOn: string[]) => void;
 }
@@ -46,7 +49,8 @@ export function DependsOnSection({
   taskId,
   dependsOn,
   disabled = false,
-  loading = false,
+  startsSearching = false,
+  onLeave,
   onUpdated,
 }: DependsOnSectionProps) {
   const tasks = useAppStore((s) => s.tasks);
@@ -54,7 +58,7 @@ export function DependsOnSection({
   const showToast = useAppStore((s) => s.showToast);
   const statuses: Status[] = useAppStore((s) => s.spaces.find((sp) => sp.id === spaceId)?.statuses) ?? [];
 
-  const [searchOpen,   setSearchOpen]   = useState(false);
+  const [searchOpen,   setSearchOpen]   = useState(startsSearching);
   const [query,        setQuery]        = useState('');
   const [results,      setResults]      = useState<Task[]>([]);
   const [searching,    setSearching]    = useState(false);
@@ -145,6 +149,12 @@ export function DependsOnSection({
     return () => { clearTimeout(timer); abortRef.current?.abort(); };
   }, [query, searchOpen, spaceId, taskId, dependsOn]);
 
+  const leaveSearch = () => {
+    setSearchOpen(false);
+    setQuery('');
+    onLeave?.();
+  };
+
   const handleAdd = useCallback(async (depId: string) => {
     if (mutating) return;
     setMutating(true);
@@ -205,7 +215,7 @@ export function DependsOnSection({
 
       {/* Dep list */}
       {dependsOn.length === 0 ? (
-        <p className="text-[12px] text-text-tertiary italic">{loading ? 'Loading…' : 'No dependencies'}</p>
+        !searchOpen && <p className="text-[12px] text-text-tertiary italic">No dependencies</p>
       ) : (
         <ul className="flex flex-col gap-1" aria-label="Dependencies">
           {dependsOn.map((depId) => {
@@ -261,7 +271,7 @@ export function DependsOnSection({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); setQuery(''); } }}
+              onKeyDown={(e) => { if (e.key === 'Escape') leaveSearch(); }}
               placeholder="Search issues to add…"
               className="w-full px-3 py-2 rounded-lg bg-surface/60 border border-border/40 text-sm text-text-primary placeholder:text-text-tertiary/50 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/60 transition-ui duration-fast ease-default"
               aria-label="Search issues to add as dependency"
@@ -306,7 +316,7 @@ export function DependsOnSection({
 
           <button
             type="button"
-            onClick={() => { setSearchOpen(false); setQuery(''); }}
+            onClick={leaveSearch}
             className="text-[11px] max-sm:touch-hit text-text-secondary hover:text-text-primary self-start transition-colors"
           >
             Cancel

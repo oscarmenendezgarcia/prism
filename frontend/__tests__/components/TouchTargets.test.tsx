@@ -166,7 +166,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   const FILES = [
     'components/board/TaskDetailPanel.tsx', 'components/board/CommentsSection.tsx', 'components/board/ChildIssues.tsx',
     'components/board/DependsOnSection.tsx', 'components/artifacts/IssueArtifacts.tsx', 'components/artifacts/ArtifactsView.tsx',
-    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx',
+    'components/artifacts/ArtifactPage.tsx', 'components/artifacts/NoteField.tsx', 'components/artifacts/NoteMarks.tsx', 'components/artifacts/VersionNews.tsx', 'components/artifacts/NextResult.tsx', 'components/board/ReviewActions.tsx', 'components/board/AnswerOptions.tsx', 'components/layout/SavedFilters.tsx', 'components/shared/MoreMenu.tsx', 'components/board/IssueMenus.tsx',
     'components/layout/FilterBar.tsx', 'components/layout/FilterPanel.tsx', 'components/layout/Header.tsx', 'components/layout/Notifications.tsx', 'components/layout/NotificationRow.tsx', 'components/layout/ThemeToggle.tsx',
     'components/layout/UserMenu.tsx', 'components/modals/SettingsModal.tsx',
   ];
@@ -189,7 +189,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
   function controls(file: string) {
     const src = read(file);
     const out: Array<{ at: string; tag: string; attrs: string; classes: string; label: string }> = [];
-    for (const m of src.matchAll(/<(button|select|input|textarea|a|Button|Select)\b(?=[\s>])/g)) {
+    for (const m of src.matchAll(/<(button|select|input|textarea|a|Button|Select|MenuButton)\b(?=[\s>])/g)) {
       const line = src.slice(src.lastIndexOf('\n', m.index!) + 1, m.index!);
       if (/^\s*(\/\/|\*|\/\*)/.test(line) || line.includes('{/*')) continue;
       const rest = src.slice(m.index! + 1, m.index! + 1200);
@@ -211,6 +211,7 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     if (/type="file"/.test(c.attrs) && /className="hidden"/.test(c.attrs)) return 'input de fichero oculto: se abre desde un botón';
     if (/type="(checkbox|radio)"/.test(c.attrs)) return 'casilla: se toca su <label>';
     if (/\$\{BAR_BUTTON\}/.test(c.attrs)) return 'botón de la barra: la zona va en barButton.ts (abajo)';
+    if (/className=\{className\}/.test(c.attrs)) return 'botón de un menú: la zona la trae quien lo usa (MenuButton)';
     if (/\$\{segment\(/.test(c.attrs)) return 'segmento: la zona va en segment.ts (abajo)';
     if (/text-\[13\.5px\] font-bold text-text-primary truncate text-left/.test(c.classes)) return 'nombre en la tabla de la Biblioteca, que solo se ve desde md';
     if (/hidden md:flex|hidden sm:flex|sm:flex hidden/.test(c.classes)) return 'solo se ve desde sm';
@@ -351,13 +352,10 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     const src = read('components/board/TaskDetailPanel.tsx');
     expect(constant(src, 'DETAIL_FIELD_BASE')).toMatch(/(^|\s)h-6(\s[^]*)?\spointer-coarse:touch-pad-6(\s|$)/);
     expect(constant(src, 'FIELD_VALUE')).toMatch(/(^|\s)min-h-6(\s|$)/);
-    // «More details» crece hacia abajo, no sobre la fila de campos de encima; abierto, no pisa la de debajo.
-    expect(/<summary className="([^"]*)"/.exec(src)![1]).toContain('pointer-coarse:touch-hit pointer-coarse:touch-hit-down pointer-coarse:group-open:touch-hit-flat');
   });
 
   it('lo que tiene fondo no cambia de tamaño a la vista: ni borde de relleno ni altura de 44', () => {
     for (const [file, marker] of [
-      ['components/board/TaskDetailPanel.tsx', 'data-testid="detail-key"'],
       ['components/board/TaskDetailPanel.tsx', 'data-testid={`activity-tab-${tab}`}'],
       ['components/artifacts/ArtifactsView.tsx', 'data-testid={`artifacts-filter-${id}`}'],
     ]) {
@@ -369,13 +367,13 @@ describe('Lo que se toca en el móvil tiene la zona de un pulgar, sin crecer a l
     const type = controls('components/board/TaskDetailPanel.tsx').find((c) => c.attrs.includes('id="detail-type"'));
     expect(type!.classes).toContain('pointer-coarse:rounded-touch-pill');
     // La píldora de «Link one from this space…» la pinta su envoltorio, y el select no lleva fondo.
-    const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('id="issue-source-link"'));
-    expect(link!.attrs).toMatch(/wrapperClassName="rounded-full bg-surface-variant hover:bg-border"/);
+    const link = controls('components/artifacts/IssueArtifacts.tsx').find((c) => c.attrs.includes('aria-label={label}'));
+    expect(link!.attrs).toMatch(/wrapperClassName="self-start rounded-full bg-surface-variant hover:bg-border"/);
     expect(link!.classes).not.toMatch(/(^|[\s:])bg-/);
     // Los dos <select> con fondo: el borde transparente se devuelve con margen (touch-pad-*).
     for (const [file, marker, pad] of [
       ['components/board/TaskDetailPanel.tsx', 'id="detail-type"', 'pointer-coarse:touch-pad-[21px]'],
-      ['components/artifacts/IssueArtifacts.tsx', 'id="issue-source-link"', 'pointer-coarse:touch-pad-8'],
+      ['components/artifacts/IssueArtifacts.tsx', 'aria-label={label}', 'pointer-coarse:touch-pad-8'],
     ]) {
       const control = controls(file).find((c) => c.attrs.includes(marker));
       expect(control!.classes, marker).toContain(pad);

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChildIssues } from '../../src/components/board/ChildIssues';
@@ -49,8 +50,13 @@ beforeEach(() => {
   } as never);
 });
 
+/** With one being added, as «Add» in the issue leaves it. */
+function Adding({ task: parent }: { task: Task }) {
+  const [adding, setAdding] = useState(true);
+  return <ChildIssues task={parent} spaceId="s1" adding={adding} onLeave={() => setAdding(false)} />;
+}
+
 function addChild(title: string) {
-  fireEvent.click(screen.getByTestId('add-child-issue'));
   const input = screen.getByRole('textbox');
   fireEvent.change(input, { target: { value: title } });
   fireEvent.keyDown(input, { key: 'Enter' });
@@ -77,11 +83,14 @@ describe('ChildIssues — listing', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
-  it('heads an issue with no sub-tasks without a count', async () => {
+  it('takes no room in an issue with no sub-tasks, until one is being added', async () => {
     const lone = task('lone');
-    render(<ChildIssues task={lone} spaceId="s1" />);
-    expect(await screen.findByText('Sub-tasks')).toBeInTheDocument();
-    expect(screen.queryAllByTestId('child-issue')).toHaveLength(0);
+    const { container, rerender } = render(<ChildIssues task={lone} spaceId="s1" />);
+    await waitFor(() => expect(api.getChildren).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+    rerender(<ChildIssues task={lone} spaceId="s1" adding />);
+    expect(screen.getByText('Sub-tasks')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New sub-task title' })).toHaveFocus();
   });
 
   it('shows the status of each child, and strikes out the done ones', async () => {
@@ -146,75 +155,72 @@ describe('ChildIssues — listing', () => {
   it('keeps what it added on the board, even past the limit of its column', async () => {
     const keepOnBoard = vi.fn();
     useAppStore.setState({ keepOnBoard } as never);
-    render(<ChildIssues task={EPIC} spaceId="s1" />);
+    render(<Adding task={EPIC} />);
     addChild('New issue');
     await waitFor(() => expect(keepOnBoard).toHaveBeenCalledWith('new'));
   });
 
   it('lists what was added without waiting for the board', async () => {
-    render(<ChildIssues task={EPIC} spaceId="s1" />);
+    render(<Adding task={EPIC} />);
     await screen.findAllByTestId('child-issue');
     vi.mocked(api.getChildren).mockClear();
     addChild('New issue');
     await waitFor(() => expect(api.getChildren).toHaveBeenCalled());
   });
 
-  it('does render for an issue directly in an epic', () => {
+  it('does render for an issue directly in an epic', async () => {
     render(<ChildIssues task={ISSUE} spaceId="s1" />);
-    expect(screen.getByTestId('child-issues')).toBeInTheDocument();
+    expect(await screen.findByTestId('child-issues')).toBeInTheDocument();
   });
 });
 
 describe('ChildIssues — adding', () => {
   it('adds a feature under an epic', async () => {
-    render(<ChildIssues task={EPIC} spaceId="s1" />);
+    render(<Adding task={EPIC} />);
     addChild('  New issue  ');
     await waitFor(() => expect(api.createTask).toHaveBeenCalledWith('s1', { title: 'New issue', type: 'feature', parentId: 'epic' }));
     await waitFor(() => expect(loadBoard).toHaveBeenCalled());
   });
 
   it('adds a chore as a sub-task of an issue', async () => {
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
+    render(<Adding task={ISSUE} />);
     addChild('New sub-task');
     await waitFor(() => expect(api.createTask).toHaveBeenCalledWith('s1', { title: 'New sub-task', type: 'chore', parentId: 'issue' }));
   });
 
-  it('words the button for what it adds', () => {
-    const { unmount } = render(<ChildIssues task={EPIC} spaceId="s1" />);
-    expect(screen.getByTestId('add-child-issue')).toHaveTextContent('Add issue');
+  it('says what it adds', () => {
+    const { unmount } = render(<Adding task={EPIC} />);
+    expect(screen.getByRole('textbox', { name: 'New issue title' })).toBeInTheDocument();
     unmount();
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
-    expect(screen.getByTestId('add-child-issue')).toHaveTextContent('Add sub-task');
+    render(<Adding task={ISSUE} />);
+    expect(screen.getByRole('textbox', { name: 'New sub-task title' })).toBeInTheDocument();
   });
 
   it('empties the field after adding, ready for the next', async () => {
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
+    render(<Adding task={ISSUE} />);
     addChild('One');
     await waitFor(() => expect(loadBoard).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''));
-    expect(screen.getByRole('textbox')).toBeEnabled();
+    expect(screen.getByRole('textbox')).toHaveFocus();
   });
 
   it('adds nothing with a blank title', () => {
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
+    render(<Adding task={ISSUE} />);
     addChild('   ');
     expect(api.createTask).not.toHaveBeenCalled();
   });
 
   it('closes the field on Escape without adding', () => {
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
-    fireEvent.click(screen.getByTestId('add-child-issue'));
+    render(<Adding task={ISSUE} />);
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'Never mind' } });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByTestId('add-child-issue')).toBeInTheDocument();
     expect(api.createTask).not.toHaveBeenCalled();
   });
 
   it('closes an empty field on blur, and keeps one with text', () => {
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
-    fireEvent.click(screen.getByTestId('add-child-issue'));
+    render(<Adding task={ISSUE} />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep me' } });
     fireEvent.blur(screen.getByRole('textbox'));
     expect(screen.getByRole('textbox')).toHaveValue('Keep me');
@@ -225,7 +231,7 @@ describe('ChildIssues — adding', () => {
 
   it('shows why it failed and keeps what was typed', async () => {
     vi.mocked(api.createTask).mockRejectedValue(new Error('Refused'));
-    render(<ChildIssues task={ISSUE} spaceId="s1" />);
+    render(<Adding task={ISSUE} />);
     addChild('Keep me');
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Refused', 'error'));
     expect(screen.getByRole('textbox')).toHaveValue('Keep me');

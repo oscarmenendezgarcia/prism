@@ -223,12 +223,12 @@ describe('the library, left open', () => {
 });
 
 describe('an issue, left open', () => {
-  const props = { spaceId: 'space-1', task: ISSUE, canEdit: false, onChanged: vi.fn(), onOpen: vi.fn() };
+  const props = { spaceId: 'space-1', task: ISSUE, canEdit: false, onChanged: vi.fn(), onOpen: vi.fn(), asked: false, onUnlinked: vi.fn() };
 
   it('shows a result an agent adds, which does not touch the issue itself', async () => {
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [], used: 0, quota: 1 }, '"one"'));
     await show(<IssueResults {...props} />);
-    expect(screen.getByText(/Nothing produced yet/)).toBeInTheDocument();
+    expect(screen.getByTestId('issue-results')).not.toBeVisible();
     vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [REPORT], used: 0, quota: 1 }, '"two"'));
     await poll();
     expect(screen.getByRole('button', { name: /informe\.md/ })).toBeInTheDocument();

@@ -29,6 +29,10 @@
   one of those is on. It offers only the people and the agents that have issues in the space, and the saved filters are
   inside it, in place of a button of their own. *On behalf of* is now *Works for*; *Idle for*, *No activity for*; and
   *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (PB-140)
+- **A shorter issue.** Nothing empty takes room: a sub-task, a result, the epic, what it depends on and its source
+  document are in *Add*, at the top, until it has them. Its «…» copies its link or its key, keeps agents away from it
+  and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
+  details* is gone. (PB-140)
 - **The estimate is gone from the screen**: from the issue, the list and the history. What was saved stays, and the API
   and the MCP still take it, so an agent that sends it does not fail. A link that sorted by it opens in the usual order.
   (PB-140)

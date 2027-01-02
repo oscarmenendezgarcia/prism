@@ -683,6 +683,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await api.deleteTask(activeSpaceId, taskId);
       showToast('Issue deleted');
+      if (get().detailTask?.id === taskId) get().closeDetailPanel();
       await loadBoard();
     } catch (err) {
       showToast((err as Error).message, 'error');
