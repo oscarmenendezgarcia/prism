@@ -2,13 +2,14 @@
  * In the detail of an issue: what it produced, and the document it came from, with how the other
  * issues of that document are going. Each opens the page of its artifact. Either can be uploaded
  * from here; the source can also be one the space has. Both follow what others do while the issue is
- * open. With nothing to show they take no room: they begin in the «Add» of the issue.
+ * open. With nothing to show they take no room: they begin under the description.
  */
 
 import { useRef, useState, type RefObject } from 'react';
 import * as api from '@/api/client';
 import { MoreMenu } from '@/components/shared/MoreMenu';
 import { Select } from '@/components/shared/Select';
+import { SMALL_ACTION } from '@/components/shared/smallAction';
 import { UploadButton } from '@/components/artifacts/UploadButton';
 import { uploadArtifactFile } from '@/components/artifacts/uploadArtifactFile';
 import { ProgressBar, SECTION_LABEL, doneLabel } from '@/components/artifacts/ArtifactProgress';
@@ -18,8 +19,6 @@ import { useAppStore } from '@/stores/useAppStore';
 import { artifactDisplayName, artifactKind, countByStatus, publishedLine } from '@/utils/artifacts';
 import type { Artifact, ArtifactListItem, ArtifactRef, Task, VideoPicture } from '@/types';
 
-// At least 28px tall, and a thumb's zone on the phone.
-const SMALL_ACTION = 'inline-flex items-center gap-1 min-h-7 max-sm:touch-hit px-2.5 rounded-full text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary press';
 // «B · Papel»: a document is a sheet of paper, as a card on the board.
 const CARD = 'rounded-[14px] bg-surface shadow-card overflow-hidden';
 const CARD_ROW = 'w-full flex items-center gap-3 max-sm:touch-hit px-3.5 py-3 text-left hover:bg-surface-sunken focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors duration-fast';
@@ -296,7 +295,7 @@ export function IssueSource({ spaceId, task, canEdit, onChanged, onOpen, asked, 
 }
 
 interface IssueResultsProps extends IssueArtifactProps {
-  /** Where its file is chosen: the «Add» of the issue opens it. */
+  /** Where its file is chosen: the «Result» under the description opens it. */
   fileInput?: RefObject<HTMLInputElement | null>;
 }
 

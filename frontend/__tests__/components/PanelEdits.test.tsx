@@ -456,7 +456,7 @@ describe('an issue opened knowing little more than its name', () => {
   const STATUSES = [{ id: 'todo', name: 'Todo', category: 'todo' as const }, { id: 'done', name: 'Done', category: 'done' as const }];
   const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
   const lockable = () => [
-    field(/^status$/i), field(/^priority$/i), field(/^type$/i), field(/^assignee$/i), screen.getByRole('button', { name: 'Add to this issue' }),
+    field(/^status$/i), field(/^priority$/i), field(/^type$/i), field(/^assignee$/i), screen.getByRole('button', { name: 'Add: Result' }),
     screen.getByLabelText('Add a label'), field(/^due date/i),
   ];
 

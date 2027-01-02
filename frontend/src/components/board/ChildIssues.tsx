@@ -19,7 +19,7 @@ const CHILDREN_MAX = 1000;
 interface ChildIssuesProps {
   task: Task;
   spaceId: string;
-  /** One is being added, which begins in the «Add» of the issue. */
+  /** One is being added, which begins under the description. */
   adding?: boolean;
   /** No more are wanted. */
   onLeave?: () => void;
@@ -37,7 +37,7 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
   const [saving, setSaving] = useState(false);
   const [limit, setLimit] = useState(CHILDREN_STEP);
   const [added, setAdded] = useState(0);
-  /** What a screen reader says of the last one added, since «Add» was pressed. */
+  /** What a screen reader says of the last one added, since they began to be added. */
   const [news, setNews] = useState('');
   const [list, setList] = useState<{ tasks: Task[]; done: number; total: number } | null>(null);
 

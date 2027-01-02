@@ -70,7 +70,7 @@ const choose = (button: string, item: string) => {
   fireEvent.click(screen.getByRole('button', { name: button }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
-const add = (what: string) => choose('Add to this issue', what);
+const add = (what: string) => fireEvent.click(screen.getByRole('button', { name: `Add: ${what}` }));
 
 describe('the detail of an issue from a document', () => {
   it('on a phone it is one column, in the order of the design: details, description, results, source', async () => {
@@ -176,12 +176,12 @@ describe('the detail of an issue from a document', () => {
     expect(within(source()).getByTestId('artifact-card')).toBeInTheDocument();
     expect(await within(results()).findByRole('button', { name: /informe\.md/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `More for ${PLAN.name}` })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add to this issue' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument();
   });
 });
 
 describe('the detail of an issue with no document', () => {
-  it('has neither in sight, and offers both in «Add»', async () => {
+  it('has neither in sight, and offers both under the description', async () => {
     useAppStore.setState({ detailTask: BARE } as never);
     render(<TaskDetailPanel />);
     await waitFor(() => expect(api.listArtifacts).toHaveBeenCalled());

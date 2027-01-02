@@ -24,7 +24,8 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useCanEdit } from '@/stores/useAuthStore';
 import { LabelsInput } from '@/components/shared/LabelsInput';
 import { AssigneeSelect } from '@/components/shared/AssigneeSelect';
-import { AddMenu, IssueMenu, type IssuePart } from '@/components/board/IssueMenus';
+import { AddContent, AddFields, type IssuePart } from '@/components/board/AddToIssue';
+import { IssueMenu } from '@/components/board/IssueMenu';
 import { ChildIssues } from '@/components/board/ChildIssues';
 import { IssueHistory } from '@/components/board/IssueHistory';
 import { isUnderDialog } from '@/utils/dialogs';
@@ -137,8 +138,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const [localDependsOn, setLocalDependsOn]     = useState<string[]>([]);
   /** With room for a column beside the main one, the fields go there; on a phone, all is one column. */
   const wide = useMediaQuery(WIDE_LAYOUT);
-  /** What was asked for in «Add»: in sight though there is nothing in it yet. */
+  /** What was asked for: in sight though there is nothing in it yet. */
   const [asked, setAsked]                       = useState<IssuePart[]>([]);
+  /** The last one left with nothing in it: what offers it takes the keyboard back. */
+  const [returned, setReturned]                 = useState<IssuePart | null>(null);
   /** Index of attachment currently being fetched for direct .md → reader opening. */
   const [loadingAttachmentIndex, setLoadingAttachmentIndex] = useState<number | null>(null);
 
@@ -154,12 +157,14 @@ export function TaskDetailPanel(): React.ReactElement | null {
   const titleInputRef    = useRef<HTMLTextAreaElement | null>(null);
   const descTextareaRef  = useRef<HTMLTextAreaElement | null>(null);
   const descViewRef      = useRef<HTMLDivElement | null>(null);
-  const addButtonRef     = useRef<HTMLButtonElement | null>(null);
   const resultInputRef   = useRef<HTMLInputElement | null>(null);
   /** A click on the rendered description waiting to become an edit. */
   const descClickTimer   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Element that triggered the panel open — focus returns here on close. */
   const triggerRef       = useRef<Element | null>(null);
+
+  // Once: what comes back later for another reason does not take the keyboard.
+  useEffect(() => { if (returned) setReturned(null); }, [returned]);
 
   // ── Sync local state when detailTask changes ─────────────────────────────
 
@@ -490,10 +495,10 @@ export function TaskDetailPanel(): React.ReactElement | null {
     // What answers late is of the issue it was asked in.
     if (useAppStore.getState().detailTask?.id === issue.id) setAsked((parts) => (parts.includes(part) ? parts : [...parts, part]));
   };
-  /** It was left with nothing in it: it goes, and the keyboard to the «Add» it came from. */
+  /** It was left with nothing in it: it goes, and what offers it is back. */
   const putAway = (part: IssuePart) => {
     setAsked((parts) => parts.filter((p) => p !== part));
-    requestAnimationFrame(() => { if (document.activeElement === document.body) addButtonRef.current?.focus(); });
+    setReturned(part);
   };
   const setParent = (parentId: string | null) => {
     saveIssue({ parentId });
@@ -647,6 +652,42 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               )}
 
+              {/* Labels */}
+              <div className={FIELD}>
+                <label htmlFor="detail-labels" className={SIDE_LABEL}>Labels</label>
+                <LabelsInput
+                  id="detail-labels"
+                  labels={issue.labels ?? []}
+                  inputClassName={DETAIL_INPUT_CLASS}
+                  chipsClassName=""
+                  plain
+                  onChange={(labels) => saveIssue({ labels })}
+                />
+              </div>
+
+              {/* Due date */}
+              <div className={FIELD}>
+                <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
+                  Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
+                </label>
+                {/* A date takes no placeholder, so None is drawn over it. With the focus
+                    its own format comes back, to type over it; high contrast always shows that one. */}
+                <div className={`relative ${FIELD_VALUE}`}>
+                  <input
+                    id="detail-due"
+                    type="date"
+                    value={localDueDate}
+                    onChange={(e) => setLocalDueDate(e.target.value)}
+                    onBlur={handleDueDateBlur}
+                    className={`peer w-full ${DETAIL_FIELD_BASE} ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'} ${localDueDate ? '' : 'not-focus:text-transparent'}`}
+                    title={isOverdue(issue) ? 'Overdue' : undefined}
+                  />
+                  {!localDueDate && (
+                    <span aria-hidden="true" className="absolute pointer-events-none text-field font-medium text-text-tertiary peer-focus:hidden peer-disabled:opacity-40 forced-colors:hidden">None</span>
+                  )}
+                </div>
+              </div>
+
               {/* Epic, or the issue this is a sub-task of */}
               {!isEpic && parentIssue !== undefined && (parentIssue ? (
                 <div className={`${FIELD} ${wide ? '' : 'col-span-2'}`}>
@@ -699,42 +740,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 </div>
               ))}
 
-              {/* Labels */}
-              <div className={FIELD}>
-                <label htmlFor="detail-labels" className={SIDE_LABEL}>Labels</label>
-                <LabelsInput
-                  id="detail-labels"
-                  labels={issue.labels ?? []}
-                  inputClassName={DETAIL_INPUT_CLASS}
-                  chipsClassName=""
-                  plain
-                  onChange={(labels) => saveIssue({ labels })}
-                />
-              </div>
-
-              {/* Due date */}
-              <div className={FIELD}>
-                <label htmlFor="detail-due" className={`${SIDE_LABEL} ${isOverdue(issue) ? 'text-error' : ''}`}>
-                  Due date{isOverdue(issue) && <span className="sr-only"> (overdue)</span>}
-                </label>
-                {/* A date takes no placeholder, so None is drawn over it. With the focus
-                    its own format comes back, to type over it; high contrast always shows that one. */}
-                <div className={`relative ${FIELD_VALUE}`}>
-                  <input
-                    id="detail-due"
-                    type="date"
-                    value={localDueDate}
-                    onChange={(e) => setLocalDueDate(e.target.value)}
-                    onBlur={handleDueDateBlur}
-                    className={`peer w-full ${DETAIL_FIELD_BASE} ${isOverdue(issue) ? 'text-error font-semibold' : 'text-text-primary'} ${localDueDate ? '' : 'not-focus:text-transparent'}`}
-                    title={isOverdue(issue) ? 'Overdue' : undefined}
-                  />
-                  {!localDueDate && (
-                    <span aria-hidden="true" className="absolute pointer-events-none text-field font-medium text-text-tertiary peer-focus:hidden peer-disabled:opacity-40 forced-colors:hidden">None</span>
-                  )}
-                </div>
-              </div>
-
               {/* Whether agents may take it: in sight when they may not, which is said in its «…». */}
               {(issue.agentsAllowed === false || asked.includes('agents')) && (
                 <div className={FIELD}>
@@ -755,6 +760,8 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   </label>
                 </div>
               )}
+
+              {canEdit && <AddFields task={issue} asked={asked} returned={returned} onAdd={ask} />}
               </fieldset>
 
               {/* What it waits for. Done, it is waiting on nobody: what it waited for can only be read. */}
@@ -874,16 +881,6 @@ export function TaskDetailPanel(): React.ReactElement | null {
                 Created {formatRelativeTime(detailTask.createdAt)}
               </time>
             )}
-            {canEdit && (
-              <AddMenu
-                ref={addButtonRef}
-                task={issue}
-                asked={asked}
-                disabled={!detailLoaded}
-                onAdd={ask}
-                onAddResult={() => resultInputRef.current?.click()}
-              />
-            )}
             {issue.key && <IssueMenu task={issue} canEdit={isEditable} />}
             {closeButton}
           </div>
@@ -998,6 +995,16 @@ export function TaskDetailPanel(): React.ReactElement | null {
                   >
                     <MarkdownViewer content={localDescription} allowImages={false} />
                   </div>
+                )}
+                {canEdit && (
+                  <AddContent
+                    task={issue}
+                    asked={asked}
+                    returned={returned}
+                    disabled={!detailLoaded}
+                    onAdd={ask}
+                    onAddResult={() => resultInputRef.current?.click()}
+                  />
                 )}
               </div>
 
