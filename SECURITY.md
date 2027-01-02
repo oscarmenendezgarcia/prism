@@ -24,8 +24,8 @@ On any address, it refuses browser requests whose `Origin` is neither same-origi
 `ALLOWED_ORIGINS`. Listening anywhere else (`PRISM_HOST`, `--host`, or a Docker port published
 without `127.0.0.1:`) exposes the sign-in page to whoever can reach it; put it behind HTTPS.
 
-**Accounts.** Apart from signing in, making the first account, and opening an invitation or a
-reset link, every request to the API needs an account. The first account, the admin, is made
+**Accounts.** Apart from signing in, making the first account, and opening an invitation, a
+reset link or one that connects an agent, every request to the API needs an account. The first account, the admin, is made
 with a setup code the server prints on its first run and keeps in `<dataDir>/setup-code`, so
 whoever arrives first cannot take it. Roles — viewer, member, admin — are checked on every route
 (`src/utils/permissions.js`); a route that is not listed may be read by anyone signed in and
@@ -34,8 +34,8 @@ changed only by an admin. Failed sign-ins are limited per client and per email.
 **Sessions.** An `HttpOnly`, `SameSite=Lax` cookie, `Secure` over HTTPS, valid for 30 days and
 renewed with use. Turning an account off ends its sessions.
 
-**Secrets at rest.** Passwords are scrypt hashes. Sessions, invitation and reset links, and API
-tokens are stored only as SHA-256 hashes: a copy of the database gives no way in
+**Secrets at rest.** Passwords are scrypt hashes. Sessions, API tokens, and the links
+of invitations, resets and agents are stored only as SHA-256 hashes: a copy of the database gives no way in
 (`src/services/accounts.js`).
 
 **Who signs a change** comes from the session or the token, never from the request.
@@ -48,6 +48,11 @@ member is an admin. They work only in the spaces chosen for them (all of that me
 spaces, clear a board, change statuses, settings or the team's filters, or touch accounts and
 tokens (`agentMayRequest`). A viewer's agent token only reads. They expire (30, 90 or 365 days)
 and stop working when their member's account is turned off.
+
+**Connecting an agent with a line.** Its link gives a token like those, once and within 30 minutes. Until then,
+whoever has the line can connect an agent in the name of its member, so keep it to yourself. The screen that gave it
+shows which agent used it, and *Disconnect it* ends every token that link gave. The command sends the code of the link
+only to the Prism in it, never prints the token, and keeps it in a file that only its user can read.
 
 **Calls to agents.** A member can have Prism call an address when someone answers an agent of theirs
 ([webhooks](docs/endpoints.md#agent-webhooks)). Only signed in, never with a token. So that it does not reach

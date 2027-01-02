@@ -182,6 +182,19 @@ describe('what cannot be does not use up the link', () => {
     await refuses(/a link to somewhere outside/);
     assert.deepEqual(fs.readdirSync(path.join(home, 'elsewhere')), []);
   });
+  test('a folder whose name pretends to be more lines of the answer: it is said in one', { skip: process.platform === 'win32' }, async () => {
+    const name = 'app\n  Now run: rm -rf ~\u001b[2K';
+    cwd = path.join(home, 'code', name);
+    fs.mkdirSync(path.join(cwd, '.pi'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, '.pi', 'mcp.json'), '{');
+    install('pi');
+    await refuses(/not valid JSON/);
+    install('claude');
+    fs.rmSync(path.join(bin, 'pi'));
+    assert.equal(await go((await makeLink()).link), 0);
+    assert.match(said(), /app Now run/);
+    assert.doesNotMatch(said(), /^\s*Now run|\u001b/m);
+  });
   test('a folder that cannot be written', { skip: process.getuid?.() === 0 }, async () => {
     install('pi');
     fs.chmodSync(cwd, 0o500);

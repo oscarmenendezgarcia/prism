@@ -41,6 +41,9 @@ const REFUSED = {
 /** What stops it, said to the person. */
 class Stop extends Error {}
 
+/** Why something failed. It may name a folder, which somebody else may have named. */
+const whyOf = (err) => plainLine(err.message, 500);
+
 const folderTarget = (cwd) => ({ place: fs.realpathSync(cwd), folder: path.basename(cwd) });
 
 /**
@@ -153,7 +156,7 @@ async function chooseAgents({ env, home, cwd, ask, profile }) {
       if (AGENTS[id].ofFolder && (!inside.length || AGENTS[id].asksTrust) && fs.realpathSync(cwd) === fs.realpathSync(home)) throw new Error('this is your home folder. Go to the one where the agent works.');
       ready.push({ id, ...AGENTS[id], ...AGENTS[id].target({ env, home, cwd, profile }) });
     } catch (err) {
-      not.push(`${AGENTS[id].label}: ${err.message}`);
+      not.push(`${AGENTS[id].label}: ${whyOf(err)}`);
     }
   }
   if (!ready.length) throw new Stop(`${not.join('\n')}\n${NOT_USED_UP}`);
@@ -244,7 +247,7 @@ async function finish({ file, configure }, key, origin) {
   configure();
 }
 
-const shortPath = (file, home) => (file === home || file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file);
+const shortPath = (file, home) => plainLine(file === home || file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file);
 
 /**
  * @param {object} flags
@@ -269,7 +272,7 @@ async function run(flags = {}) {
     for (const why of not) say(`Left out ${why}`);
     const agents = await prepare(chosen, {
       ...link, home, ask, packageRoot: flags.packageRoot || path.resolve(__dirname, '..'), nodePath: flags.nodePath || process.execPath,
-    }).catch((err) => { throw err instanceof Stop ? err : new Stop(`${err.message}\n${NOT_USED_UP}`); });
+    }).catch((err) => { throw err instanceof Stop ? err : new Stop(`${whyOf(err)}\n${NOT_USED_UP}`); });
     if (!agents.length) { say('Nothing was changed, and the link still works.'); return 0; }
 
     const keys = await askPrism(link, 'use', {
@@ -286,7 +289,7 @@ async function run(flags = {}) {
         say(`✓ ${agent.label} connected`);
         done.push(agent);
       } catch (err) {
-        fail(`${agent.label} is not connected: ${err.message}\nMake a new link in Prism and run that one.`);
+        fail(`${agent.label} is not connected: ${whyOf(err)}\nMake a new link in Prism and run that one.`);
       }
     }
     if (done.length) {
