@@ -51,7 +51,7 @@ export function StatusesEditor({ rows, onChange, counts, removed, moves, onRemov
   // A row goes with the «…» it was removed from: the keyboard goes to the one in its place.
   useEffect(() => {
     if (removedAt.current === null) return;
-    const left = root.current!.querySelectorAll<HTMLElement>('[data-testid="more"]');
+    const left = root.current!.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]');
     left[Math.min(removedAt.current, left.length - 1)]?.focus();
     removedAt.current = null;
   }, [rows.length]);

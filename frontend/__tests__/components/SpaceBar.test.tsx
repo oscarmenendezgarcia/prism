@@ -84,7 +84,17 @@ describe('SpaceBar', () => {
     expect(menu.getAllByRole('menuitemradio')).toHaveLength(3);
     expect(menu.queryByRole('menuitem')).toBeNull();
     expect(menu.queryByRole('separator')).toBeNull();
-    await waitFor(() => expect(menu.getByRole('menuitemradio', { name: 'Website' })).toHaveFocus());
+    await waitFor(() => expect(menu.getByRole('menuitemradio', { name: 'Workshop' })).toHaveFocus());
+  });
+
+  it('on one that is not among them yet, the menu still goes to the others, and has no settings', () => {
+    useAppStore.setState({ activeSpaceId: 'made-elsewhere' });
+    render(<SpaceBar />);
+    expect(title()).toHaveAccessibleName('Spaces');
+    const menu = openMenu();
+    expect(menu.queryByRole('menuitem', { name: 'Space settings' })).toBeNull();
+    fireEvent.click(menu.getByRole('menuitemradio', { name: 'Website' }));
+    expect(title()).toHaveAccessibleName('Space: Website');
   });
 
   it('before the spaces arrive, there is no title without a name', () => {

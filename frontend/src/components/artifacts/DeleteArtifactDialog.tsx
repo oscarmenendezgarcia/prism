@@ -5,7 +5,7 @@
  * one of them adds a version, and it is no longer only of whoever was deleting it.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import * as api from '@/api/client';
 import { IssueRow } from '@/components/artifacts/ArtifactLinks';
 import { DeleteDialog } from '@/components/shared/DeleteDialog';

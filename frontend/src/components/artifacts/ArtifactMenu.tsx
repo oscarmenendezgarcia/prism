@@ -69,6 +69,7 @@ export function ArtifactMenu({ artifact, onNewIssue, onDelete, onOpenVersion, on
             inputTestId="artifact-version-input"
             inputRef={input}
             progress={progress}
+            short
             onFile={(file) => { void upload(file); }}
           />
         </>

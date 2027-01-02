@@ -23,10 +23,12 @@ interface UploadButtonProps {
   onFile: (file: File) => void;
   /** For what asks for the file from somewhere else. */
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** On a phone, only how far it has got: what is beside it needs the room. */
+  short?: boolean;
   className?: string;
 }
 
-export function UploadButton({ label, variant, inputLabel, inputTestId, progress, offered = true, waits = false, onFile, inputRef, className = '' }: UploadButtonProps) {
+export function UploadButton({ label, variant, inputLabel, inputTestId, progress, offered = true, waits = false, onFile, inputRef, short = false, className = '' }: UploadButtonProps) {
   const own = useRef<HTMLInputElement>(null);
   const input = inputRef ?? own;
   const uploading = progress !== null;
@@ -44,7 +46,7 @@ export function UploadButton({ label, variant, inputLabel, inputTestId, progress
           className={`max-sm:touch-hit aria-disabled:cursor-wait ${waits ? 'opacity-50' : ''} ${className}`}
         >
           <span className={`material-symbols-outlined text-[16px] leading-none ${uploading ? 'animate-spin' : ''}`} aria-hidden="true">{uploading ? 'progress_activity' : 'upload'}</span>
-          {uploading ? <SteadyDigits>{`Uploading… ${progress}%`}</SteadyDigits> : label}
+          {uploading ? <><span className={short ? 'max-sm:sr-only' : ''}>Uploading… </span><SteadyDigits>{`${progress}%`}</SteadyDigits></> : label}
         </Button>
       )}
       <input

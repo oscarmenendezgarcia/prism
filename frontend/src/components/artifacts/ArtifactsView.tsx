@@ -143,7 +143,7 @@ export function ArtifactsView() {
                     if (e.key === 'Enter' && isTouch()) e.currentTarget.blur();
                   }}
                   placeholder="Search here…"
-                  aria-label="Find an artifact by its name, its issue or who added it"
+                  aria-label="Search here for an artifact by its name, its issue or who added it"
                   maxLength={200}
                   autoComplete="off"
                   spellCheck={false}
@@ -264,7 +264,7 @@ export function ArtifactsView() {
                         data-id={artifact.id}
                         onClick={() => open(artifact)}
                         data-testid="artifact-row"
-                        className="group cursor-pointer hover:[&:has(td:hover)>td]:bg-surface-sunken"
+                        className="cursor-pointer hover:[&:has(td:hover)>td]:bg-surface-sunken"
                       >
                         {/* In the row of its first file, but of all of them: it opens none, nor lights up that row. */}
                         {i === 0 && (
