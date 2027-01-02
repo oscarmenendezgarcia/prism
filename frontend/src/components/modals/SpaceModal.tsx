@@ -1,9 +1,9 @@
 /**
- * Space modal — handles both 'create' and 'rename' modes.
- * ADR-002: replaces #space-modal-overlay and the openSpaceModal() logic in spaces.js.
+ * A new space, or the settings of one. What is seldom set is under «More settings»; deleting the space, last.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { getColumnTotals, updateSpaceStatuses, validateDirectory } from '@/api/client';
 import type { Status } from '@/types';
 import { StatusesEditor, StatusRow, toStatusRows } from './StatusesEditor';
@@ -11,7 +11,7 @@ import type { ApiError } from '@/api/client';
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
 import { useAppStore } from '@/stores/useAppStore';
-import { unsent } from '@/utils/unsent';
+import { goAsking, unsent } from '@/utils/unsent';
 
 const SPACE_NAME_MAX    = 100;
 const TITLE_ID          = 'space-modal-title';
@@ -27,6 +27,8 @@ export function SpaceModal() {
   const closeModal = useAppStore((s) => s.closeSpaceModal);
   const createSpace = useAppStore((s) => s.createSpace);
   const renameSpace = useAppStore((s) => s.renameSpace);
+  const openDeleteSpaceDialog = useAppStore((s) => s.openDeleteSpaceDialog);
+  const isOnlySpace = useAppStore((s) => s.spaces.length <= 1);
 
   const [name, setName] = useState('');
   const [workingDirectory, setWorkingDirectory] = useState('');
@@ -39,6 +41,9 @@ export function SpaceModal() {
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [statusError, setStatusError] = useState('');
+  const [more, setMore] = useState(false);
+  const moreId = useId();
+  const moreRef = useRef<HTMLDivElement>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const isOpen = spaceModal?.open ?? false;
@@ -58,6 +63,7 @@ export function SpaceModal() {
       setMoves({});
       setCounts({});
       setStatusError('');
+      setMore(false);
       if (mode === 'rename' && space) {
         getColumnTotals(space.id)
           .then(setCounts)
@@ -78,6 +84,15 @@ export function SpaceModal() {
     setStatusError('');
     // Issues cannot go to a status that is also going.
     setMoves(Object.fromEntries(Object.entries(moves).filter(([, target]) => target !== row.id)));
+  }
+
+  /** Its field may be folded away. */
+  function refuseDirectory(message: string) {
+    flushSync(() => {
+      setDirectoryError(message);
+      setMore(true);
+    });
+    moreRef.current?.querySelector('input')?.focus();
   }
 
   async function handleSubmit() {
@@ -110,12 +125,12 @@ export function SpaceModal() {
         try {
           const checked = await validateDirectory(wd);
           if (!checked.isGitRepo) {
-            setDirectoryError('This folder is not a git repository. Agents need one to work in.');
+            refuseDirectory('This folder is not a git repository. Agents need one to work in.');
             return;
           }
           wd = checked.path;
         } catch (err) {
-          setDirectoryError((err as Error).message);
+          refuseDirectory((err as Error).message);
           return;
         }
       }
@@ -164,11 +179,7 @@ export function SpaceModal() {
       </ModalHeader>
 
       <ModalBody className="flex flex-col gap-4">
-        <p className="text-sm text-text-secondary">
-          {mode === 'create'
-            ? 'Give your space a name to organize your issues.'
-            : 'Change the settings of this space.'}
-        </p>
+        {mode === 'create' && <p className="text-sm text-text-secondary">Give your space a name to organize your issues.</p>}
 
         <div {...unsent(isChanged && !submitting)}>
           <label htmlFor="space-name-input" className="block text-sm font-medium text-text-primary mb-1.5">
@@ -233,28 +244,59 @@ export function SpaceModal() {
         )}
 
         <div>
-          <label htmlFor="space-wd-input" className="block text-sm font-medium text-text-primary mb-1.5">
-            Working directory <span className="text-text-tertiary font-normal">(optional)</span>
-          </label>
-          <input
-            id="space-wd-input"
-            className={`${inputClass} ${directoryError ? 'border-error ring-1 ring-error' : ''}`}
-            type="text"
-            placeholder="e.g. /Users/me/projects/my-app"
-            value={workingDirectory}
-            onChange={(e) => { setWorkingDirectory(e.target.value); setDirectoryError(''); }}
-            autoComplete="off"
-            aria-describedby="space-wd-hint"
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(); } }}
-          />
-          {directoryError && (
-            <span className="text-xs text-error mt-1 block" role="alert">{directoryError}</span>
+          <button
+            type="button"
+            aria-expanded={more}
+            aria-controls={moreId}
+            onClick={() => {
+              flushSync(() => setMore(!more));
+              moreRef.current?.scrollIntoView({ block: 'nearest' });
+            }}
+            className="flex items-center gap-1 h-control max-sm:touch-hit pointer-coarse:touch-hit -ml-1 pr-2 rounded-sm text-sm font-medium text-text-secondary hover:text-text-primary press focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className={`material-symbols-outlined text-lg leading-none transition-transform duration-fast ease-out ${more ? 'rotate-90' : ''}`} aria-hidden="true">chevron_right</span>
+            More settings
+          </button>
+          {more && (
+            <div ref={moreRef} id={moreId} className="mt-2">
+              <label htmlFor="space-wd-input" className="block text-sm font-medium text-text-primary mb-1.5">
+                Working directory <span className="text-text-tertiary font-normal">(optional)</span>
+              </label>
+              <input
+                id="space-wd-input"
+                className={`${inputClass} ${directoryError ? 'border-error ring-1 ring-error' : ''}`}
+                type="text"
+                placeholder="e.g. /Users/me/projects/my-app"
+                value={workingDirectory}
+                onChange={(e) => { setWorkingDirectory(e.target.value); setDirectoryError(''); }}
+                autoComplete="off"
+                aria-describedby="space-wd-hint"
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(); } }}
+              />
+              {directoryError && (
+                <span className="text-xs text-error mt-1 block" role="alert">{directoryError}</span>
+              )}
+              <span id="space-wd-hint" className="text-xs text-text-tertiary mt-1 block">
+                A git repository on the computer that runs Prism. Only for issues with files attached by their path.
+              </span>
+            </div>
           )}
-          <span id="space-wd-hint" className="text-xs text-text-tertiary mt-1 block">
-            A git repository on the computer that runs Prism. Only for issues with files attached by their path.
-          </span>
         </div>
 
+        {mode === 'rename' && space && (
+          <Button
+            type="button"
+            variant="ghost-danger"
+            className="self-start -ml-4 max-sm:touch-hit pointer-coarse:touch-hit"
+            disabled={isOnlySpace}
+            onClick={() => goAsking(() => {
+              closeModal();
+              openDeleteSpaceDialog(space);
+            })}
+          >
+            Delete space
+          </Button>
+        )}
       </ModalBody>
 
       <ModalFooter>

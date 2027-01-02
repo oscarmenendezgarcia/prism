@@ -12,7 +12,6 @@ vi.mock('../../src/api/client', () => ({
   createSpace:          vi.fn(),
   renameSpace:          vi.fn(),
   deleteSpace:          vi.fn(),
-  updateSpace:          vi.fn(),
   getTasks:             vi.fn(),
   getBoard: vi.fn(),
   getColumnTotals:      vi.fn(),
@@ -178,6 +177,22 @@ describe('loadSpaces', () => {
     const toast = useAppStore.getState().toast;
     expect(toast).not.toBeNull();
     expect(toast?.type).toBe('error');
+  });
+});
+
+describe('createSpace', () => {
+  it('goes to the new one, which is among the spaces from the start', async () => {
+    const before = { id: 's1', name: 'Website', createdAt: '', updatedAt: '' };
+    const made = { id: 's2', name: 'Winter', createdAt: '', updatedAt: '' };
+    useAppStore.setState({ spaces: [before], activeSpaceId: 's1' });
+    vi.mocked(api.createSpace).mockResolvedValue(made);
+    vi.mocked(api.getSpaces).mockResolvedValue([before, made]);
+    const unknown: string[] = [];
+    const stop = useAppStore.subscribe(({ spaces, activeSpaceId }) => { if (!spaces.some((s) => s.id === activeSpaceId)) unknown.push(activeSpaceId); });
+    await useAppStore.getState().createSpace('Winter');
+    stop();
+    expect(useAppStore.getState().activeSpaceId).toBe('s2');
+    expect(unknown).toEqual([]);
   });
 });
 
@@ -534,17 +549,19 @@ describe('modal open/close actions', () => {
     expect(modal).toMatchObject({ open: true, mode: 'rename', space });
   });
 
-  it('closeSpaceModal', () => {
-    useAppStore.getState().openSpaceModal('create');
+  it('closeSpaceModal keeps what it was of, which is still there while it goes away', () => {
+    const space = { id: 's1', name: 'Test', createdAt: '', updatedAt: '' };
+    useAppStore.getState().openSpaceModal('rename', space);
     useAppStore.getState().closeSpaceModal();
-    expect(useAppStore.getState().spaceModal).toBeNull();
+    expect(useAppStore.getState().spaceModal).toEqual({ open: false, mode: 'rename', space });
   });
 
   it('openDeleteSpaceDialog / closeDeleteSpaceDialog', () => {
-    useAppStore.getState().openDeleteSpaceDialog('s1');
-    expect(useAppStore.getState().deleteSpaceDialog).toMatchObject({ open: true, spaceId: 's1' });
+    const space = { id: 's1', name: 'Test', createdAt: '', updatedAt: '' };
+    useAppStore.getState().openDeleteSpaceDialog(space);
+    expect(useAppStore.getState().deleteSpaceDialog).toEqual({ open: true, space });
     useAppStore.getState().closeDeleteSpaceDialog();
-    expect(useAppStore.getState().deleteSpaceDialog).toBeNull();
+    expect(useAppStore.getState().deleteSpaceDialog).toEqual({ open: false, space });
   });
 });
 
@@ -569,166 +586,5 @@ describe('showToast', () => {
     vi.advanceTimersByTime(3001);
     expect(useAppStore.getState().toast).toBeNull();
     vi.useRealTimers();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Space pinning actions
-// ---------------------------------------------------------------------------
-
-const SAMPLE_SPACES = [
-  { id: 's1', name: 'Alpha',  pinned: false, createdAt: '', updatedAt: '' },
-  { id: 's2', name: 'Beta',   pinned: true,  pinnedRank: 0, createdAt: '', updatedAt: '' },
-  { id: 's3', name: 'Gamma',  pinned: true,  pinnedRank: 1, createdAt: '', updatedAt: '' },
-];
-
-describe('pinSpace', () => {
-  it('calls updateSpace with pinned=true and rank = max(existing ranks) + 1', async () => {
-    vi.mocked(api.updateSpace).mockResolvedValue({
-      id: 's1', name: 'Alpha', pinned: true, pinnedRank: 2, createdAt: '', updatedAt: '',
-    });
-    vi.mocked(api.getSpaces).mockResolvedValue(SAMPLE_SPACES);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1' });
-
-    await useAppStore.getState().pinSpace('s1');
-
-    expect(api.updateSpace).toHaveBeenCalledWith('s1', { pinned: true, pinnedRank: 2 });
-  });
-
-  it('uses rank 0 when no spaces are currently pinned', async () => {
-    const noPinned = [
-      { id: 's1', name: 'A', pinned: false, createdAt: '', updatedAt: '' },
-    ];
-    vi.mocked(api.updateSpace).mockResolvedValue({
-      id: 's1', name: 'A', pinned: true, pinnedRank: 0, createdAt: '', updatedAt: '',
-    });
-    vi.mocked(api.getSpaces).mockResolvedValue(noPinned);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: noPinned, activeSpaceId: 's1' });
-
-    await useAppStore.getState().pinSpace('s1');
-
-    expect(api.updateSpace).toHaveBeenCalledWith('s1', { pinned: true, pinnedRank: 0 });
-  });
-
-  it('calls loadSpaces after pinning', async () => {
-    const updatedSpaces = [
-      ...SAMPLE_SPACES,
-      { id: 's1', name: 'Alpha', pinned: true, pinnedRank: 2, createdAt: '', updatedAt: '' },
-    ];
-    vi.mocked(api.updateSpace).mockResolvedValue(updatedSpaces[0] as any);
-    vi.mocked(api.getSpaces).mockResolvedValue(updatedSpaces);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1' });
-
-    await useAppStore.getState().pinSpace('s1');
-
-    expect(api.getSpaces).toHaveBeenCalled();
-  });
-
-  it('shows an error toast and does not throw when the API fails', async () => {
-    vi.mocked(api.updateSpace).mockRejectedValue(new Error('boom'));
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1', toast: null });
-
-    await useAppStore.getState().pinSpace('s1');
-
-    expect(useAppStore.getState().toast?.type).toBe('error');
-  });
-});
-
-describe('unpinSpace', () => {
-  it('calls updateSpace with pinned=false and pinnedRank=null', async () => {
-    vi.mocked(api.updateSpace).mockResolvedValue({
-      id: 's2', name: 'Beta', pinned: false, createdAt: '', updatedAt: '',
-    });
-    vi.mocked(api.getSpaces).mockResolvedValue(SAMPLE_SPACES);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's2' });
-
-    await useAppStore.getState().unpinSpace('s2');
-
-    expect(api.updateSpace).toHaveBeenCalledWith('s2', { pinned: false, pinnedRank: null });
-  });
-
-  it('calls loadSpaces after unpinning', async () => {
-    vi.mocked(api.updateSpace).mockResolvedValue({
-      id: 's2', name: 'Beta', pinned: false, createdAt: '', updatedAt: '',
-    });
-    vi.mocked(api.getSpaces).mockResolvedValue(SAMPLE_SPACES);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's2' });
-
-    await useAppStore.getState().unpinSpace('s2');
-
-    expect(api.getSpaces).toHaveBeenCalled();
-  });
-
-  it('shows an error toast and does not throw when the API fails', async () => {
-    vi.mocked(api.updateSpace).mockRejectedValue(new Error('boom'));
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's2', toast: null });
-
-    await useAppStore.getState().unpinSpace('s2');
-
-    expect(useAppStore.getState().toast?.type).toBe('error');
-  });
-});
-
-describe('reorderPinnedSpaces', () => {
-  it('applies optimistic reorder before API calls resolve', () => {
-    vi.mocked(api.updateSpace).mockImplementation(
-      () => new Promise(() => {}), // never resolves
-    );
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1' });
-
-    // Don't await — check optimistic update synchronously after the set
-    useAppStore.getState().reorderPinnedSpaces(['s3', 's2']);
-
-    const { spaces } = useAppStore.getState();
-    // s3 and s2 should now be first (in that order), s1 last
-    expect(spaces[0].id).toBe('s3');
-    expect(spaces[1].id).toBe('s2');
-  });
-
-  it('calls updateSpace for each id with its new rank', async () => {
-    vi.mocked(api.updateSpace).mockResolvedValue({} as any);
-    vi.mocked(api.getSpaces).mockResolvedValue(SAMPLE_SPACES);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1' });
-
-    await useAppStore.getState().reorderPinnedSpaces(['s3', 's2']);
-
-    expect(api.updateSpace).toHaveBeenCalledWith('s3', { pinned: true, pinnedRank: 0 });
-    expect(api.updateSpace).toHaveBeenCalledWith('s2', { pinned: true, pinnedRank: 1 });
-  });
-
-  it('calls loadSpaces after all updates resolve', async () => {
-    vi.mocked(api.updateSpace).mockResolvedValue({} as any);
-    vi.mocked(api.getSpaces).mockResolvedValue(SAMPLE_SPACES);
-    vi.mocked(api.getBoard).mockResolvedValue(boardAnswer({ todo: [], 'in-progress': [], done: [] }));
-
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1' });
-
-    await useAppStore.getState().reorderPinnedSpaces(['s3', 's2']);
-
-    expect(api.getSpaces).toHaveBeenCalled();
-  });
-
-  it('rolls back the optimistic order and shows an error toast when persistence fails', async () => {
-    vi.mocked(api.updateSpace).mockRejectedValue(new Error('boom'));
-    useAppStore.setState({ spaces: SAMPLE_SPACES, activeSpaceId: 's1', toast: null });
-
-    await useAppStore.getState().reorderPinnedSpaces(['s3', 's2']);
-
-    // Order restored to the original; UI must not diverge from the server.
-    expect(useAppStore.getState().spaces.map((s) => s.id)).toEqual(SAMPLE_SPACES.map((s) => s.id));
-    expect(useAppStore.getState().toast?.type).toBe('error');
   });
 });

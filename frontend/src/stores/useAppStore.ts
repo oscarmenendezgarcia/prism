@@ -8,7 +8,6 @@
 
 import { create } from 'zustand';
 import * as api from '@/api/client';
-import { updateSpace as apiUpdateSpace } from '@/api/client';
 import type {
   ArtifactOrigin,
   ArtifactPageState,
@@ -79,12 +78,6 @@ interface AppState {
   createSpace: (name: string, workingDirectory?: string, key?: string) => Promise<void>;
   renameSpace: (id: string, name: string, workingDirectory?: string, key?: string) => Promise<void>;
   deleteSpace: (id: string) => Promise<void>;
-  /** Pin a space — appends it to the pinned zone with the next available rank. */
-  pinSpace: (id: string) => Promise<void>;
-  /** Unpin a space — removes it from the pinned zone. */
-  unpinSpace: (id: string) => Promise<void>;
-  /** Persist a new order for the pinned zone. Optimistic local update first. */
-  reorderPinnedSpaces: (orderedIds: string[]) => Promise<void>;
 
   // Tasks
   /** The cards loaded of each column: not all there are. See columnTotals. */
@@ -167,7 +160,7 @@ interface AppState {
 
   // Delete space dialog
   deleteSpaceDialog: DeleteSpaceDialogState | null;
-  openDeleteSpaceDialog: (spaceId: string) => void;
+  openDeleteSpaceDialog: (space: Space) => void;
   closeDeleteSpaceDialog: () => void;
 
   // Delete issue dialog
@@ -399,6 +392,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   createSpace: async (name: string, workingDirectory?: string, key?: string) => {
     const newSpace = await api.createSpace(name, workingDirectory, key);
+    // There at once, for its name to take the place of the one before, and the keyboard to stay in it.
+    set((s) => ({ spaces: [...s.spaces, newSpace] }));
     get().setActiveSpace(newSpace.id);
     await get().loadSpaces();
     get().showToast('Space created.');
@@ -427,63 +422,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     await loadSpaces();
     showToast(`Space "${spaceName}" deleted.`);
-  },
-
-  // ── Space pinning ────────────────────────────────────────────────
-
-  pinSpace: async (id: string) => {
-    const { spaces, showToast } = get();
-    const maxRank = Math.max(
-      -1,
-      ...spaces.filter((s) => s.pinned).map((s) => s.pinnedRank ?? -1),
-    );
-    try {
-      await apiUpdateSpace(id, { pinned: true, pinnedRank: maxRank + 1 });
-      await get().loadSpaces();
-    } catch (err) {
-      showToast(`Failed to pin space: ${(err as Error).message}`, 'error');
-    }
-  },
-
-  unpinSpace: async (id: string) => {
-    const { showToast } = get();
-    try {
-      await apiUpdateSpace(id, { pinned: false, pinnedRank: null });
-      await get().loadSpaces();
-    } catch (err) {
-      showToast(`Failed to unpin space: ${(err as Error).message}`, 'error');
-    }
-  },
-
-  reorderPinnedSpaces: async (orderedIds: string[]) => {
-    const { showToast } = get();
-    // Snapshot for rollback if persistence fails after the optimistic update.
-    const prevSpaces = get().spaces;
-
-    // Optimistic: reorder local state immediately so the UI snaps without a
-    // round-trip. Non-pinned spaces retain their positions after the pinned block.
-    set((state) => {
-      const idxMap = new Map(orderedIds.map((id, i) => [id, i]));
-      const pinned    = orderedIds
-        .map((id) => state.spaces.find((s) => s.id === id))
-        .filter(Boolean) as Space[];
-      const nonPinned = state.spaces.filter((s) => !idxMap.has(s.id));
-      return { spaces: [...pinned, ...nonPinned] };
-    });
-
-    try {
-      // Persist each rank in parallel.
-      await Promise.all(
-        orderedIds.map((id, rank) =>
-          apiUpdateSpace(id, { pinned: true, pinnedRank: rank }),
-        ),
-      );
-      await get().loadSpaces();
-    } catch (err) {
-      // Roll back the optimistic reorder so the UI never diverges from the server.
-      set({ spaces: prevSpaces });
-      showToast(`Failed to reorder spaces: ${(err as Error).message}`, 'error');
-    }
   },
 
   // ── Tasks ───────────────────────────────────────────────────────────────
@@ -786,14 +724,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   spaceModal: null,
   openSpaceModal: (mode, space) =>
     set({ spaceModal: { open: true, mode, space } }),
-  closeSpaceModal: () => set({ spaceModal: null }),
+  closeSpaceModal: () => set((s) => ({ spaceModal: s.spaceModal && { ...s.spaceModal, open: false } })),
 
   // ── Delete space dialog ──────────────────────────────────────────────────
 
   deleteSpaceDialog: null,
-  openDeleteSpaceDialog: (spaceId) =>
-    set({ deleteSpaceDialog: { open: true, spaceId } }),
-  closeDeleteSpaceDialog: () => set({ deleteSpaceDialog: null }),
+  openDeleteSpaceDialog: (space) => set({ deleteSpaceDialog: { open: true, space } }),
+  closeDeleteSpaceDialog: () => set((s) => ({ deleteSpaceDialog: s.deleteSpaceDialog && { ...s.deleteSpaceDialog, open: false } })),
 
   deleteTaskDialog: null,
   openDeleteTaskDialog: (task) => set({ deleteTaskDialog: { open: true, task } }),

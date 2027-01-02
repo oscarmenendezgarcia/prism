@@ -1,5 +1,5 @@
 /**
- * Button component with 7 variants for the Apple-inspired design system.
+ * Button component with 8 variants for the Apple-inspired design system.
  * ADR-002: replaces .btn .btn-primary etc. CSS classes.
  * ADR-003 §8.6: bg-error token for danger, icon variant w-8 h-8, no hardcoded hex.
  * Every variant gives way when pressed (`press`: scale 0.97, 100ms ease-out), not only the filled ones.
@@ -7,7 +7,7 @@
 
 import React from 'react';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon' | 'tonal' | 'outlined';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ghost-danger' | 'icon' | 'tonal' | 'outlined';
 type ButtonSize = 'sm' | 'md';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -47,6 +47,9 @@ const variantClasses: Record<Exclude<ButtonVariant, 'icon'>, string> = {
     'font-semibold bg-transparent text-text-primary border border-border hover:bg-surface-variant disabled:border-border disabled:text-text-disabled disabled:opacity-50',
   danger:
     'font-semibold bg-error text-surface hover:bg-error-hover disabled:bg-surface-variant disabled:text-text-disabled disabled:opacity-50',
+  // What opens the question, where nothing is deleted yet.
+  'ghost-danger':
+    'font-semibold bg-transparent text-error hover:bg-error-container disabled:bg-transparent disabled:text-text-disabled',
 };
 
 // Icon variant is fixed-size (32px) and self-contained — size prop does not apply.

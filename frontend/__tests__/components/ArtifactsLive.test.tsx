@@ -118,10 +118,11 @@ describe('the page of a document, left open', () => {
 
   it('a file being chosen when another version arrives is not lost: whoever chose it is told', async () => {
     await show(<ArtifactPage />);
-    const input = column().getByTestId('artifact-version-input');
+    const input = screen.getByTestId('artifact-version-input');
     vi.mocked(api.getArtifact).mockResolvedValue(fresh(PLAN_V1_DETAIL, '"two"'));
     await poll();
-    expect(column().queryByRole('button', { name: /New version/ })).toBeNull();
+    fireEvent.click(screen.getByTestId('more'));
+    expect(screen.queryByRole('menuitem', { name: 'Upload new version' })).toBeNull();
     vi.mocked(api.uploadArtifact).mockRejectedValue(new Error('It was already replaced.'));
     fireEvent.change(input, { target: { files: [new File(['x'], 'plan.html')] } });
     await act(() => vi.advanceTimersByTimeAsync(0));

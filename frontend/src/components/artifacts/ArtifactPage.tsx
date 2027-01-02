@@ -13,7 +13,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '@/api/client';
 import { ArtifactViewer } from '@/components/artifacts/ArtifactViewer';
 import { ArtifactLinks, LinksBar } from '@/components/artifacts/ArtifactLinks';
-import { DeleteArtifactButton, DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
+import { ArtifactMenu } from '@/components/artifacts/ArtifactMenu';
+import { DeleteArtifactDialog } from '@/components/artifacts/DeleteArtifactDialog';
 import { ArtifactVersions, ReplacedNotice } from '@/components/artifacts/ArtifactVersions';
 import { AudioRoom } from '@/components/artifacts/AudioRoom';
 import { DocRoom } from '@/components/artifacts/DocRoom';
@@ -27,7 +28,6 @@ import { useMediaQuery, WIDE_LAYOUT } from '@/hooks/useMediaQuery';
 import { usePolled } from '@/hooks/usePolled';
 import { useVisibleArea } from '@/hooks/useVisibleArea';
 import { useAppStore } from '@/stores/useAppStore';
-import { useCanEdit } from '@/stores/useAuthStore';
 import { isUnderDialog } from '@/utils/dialogs';
 import { publishedLine, taskOfCard } from '@/utils/artifacts';
 import { closeAsking, goAsking } from '@/utils/unsent';
@@ -57,7 +57,6 @@ export function ArtifactPage(): React.ReactElement | null {
   const page = useAppStore((s) => s.artifactPage);
   const spaceId = useAppStore((s) => s.activeSpaceId);
   const createOpen = useAppStore((s) => s.createModalOpen);
-  const canEdit = useCanEdit();
   const [sheetAsked, setSheetAsked] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -152,16 +151,9 @@ export function ArtifactPage(): React.ReactElement | null {
   const links = shown && (
     <div className="flex flex-col gap-6">
       <ArtifactLinks artifact={shown} cameFrom={cameFrom} onOpenIssue={openIssue} onOpenArtifact={openAnother} />
-      <ArtifactVersions artifact={shown} canEdit={canEdit} onOpen={openAnother} onRefused={refresh} />
+      <ArtifactVersions artifact={shown} onOpen={openAnother} />
     </div>
   );
-  const newIssueButton = canEdit && shown && (
-    <Button variant="secondary" size="sm" className="max-sm:touch-hit" onClick={newIssue} data-testid="artifact-new-issue">
-      <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">add</span>
-      New issue from this {isVideo ? 'video' : isAudio ? 'audio' : 'document'}
-    </Button>
-  );
-
   const back = (
     <button
       type="button"
@@ -184,7 +176,7 @@ export function ArtifactPage(): React.ReactElement | null {
       >
         <span className={BAR_ICON} aria-hidden="true">download</span>
       </a>
-      {shown.canDelete && <DeleteArtifactButton name={shown.name} onClick={() => setDeleteOpen(true)} />}
+      <ArtifactMenu key={shown.id} artifact={shown} onNewIssue={newIssue} onDelete={() => setDeleteOpen(true)} onOpenVersion={openAnother} onRefused={refresh} />
     </>
   );
 
@@ -196,7 +188,7 @@ export function ArtifactPage(): React.ReactElement | null {
     wasOld: opened.old,
     back,
     actions,
-    links: <>{links}{newIssueButton && <div>{newIssueButton}</div>}</>,
+    links,
     onOpenVersion: openAnother,
     onAnswered: refresh,
   };
@@ -260,7 +252,6 @@ export function ArtifactPage(): React.ReactElement | null {
             {shown && (
               <aside className="hidden lg:flex flex-col w-[380px] flex-shrink-0 border-l border-border-subtle bg-background" aria-label="Issues and versions">
                 <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5">{links}</div>
-                {newIssueButton && <div className="px-5 py-3 border-t border-border-subtle flex-shrink-0">{newIssueButton}</div>}
               </aside>
             )}
           </div>
@@ -270,7 +261,6 @@ export function ArtifactPage(): React.ReactElement | null {
 
           <BottomSheet open={sheetOpen} onClose={() => setSheetAsked(false)} label="Issues and versions">
             <div className="px-4 pt-2 pb-4">{links}</div>
-            {newIssueButton && <div className="px-4 pb-4">{newIssueButton}</div>}
           </BottomSheet>
         </>
       )}

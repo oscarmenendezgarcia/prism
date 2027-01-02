@@ -157,7 +157,7 @@ export function TeamModal({ onClose }: { onClose: () => void }) {
                   {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </Select>
                 <div className="flex items-center gap-3 sm:w-44 sm:justify-end">
-                  {user.active && <button type="button" className={LINK} onClick={() => { void resetLink(user); }}>Reset link</button>}
+                  {user.active && <button type="button" className={LINK} onClick={() => { void resetLink(user); }}>Password link</button>}
                   {user.id !== me?.id && (
                     user.active
                       ? <button type="button" className={DANGER_LINK} onClick={() => { void change(() => api.updateUser(user.id, { active: false })); }}>Deactivate</button>

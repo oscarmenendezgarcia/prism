@@ -1,12 +1,11 @@
 /**
- * Deleting a document, from its page or from the library: what the dialog says before, who is
+ * Deleting a document, from its page: what the dialog says before, who is
  * offered it (the server says), and what is on screen after. One that issues come from only says which they are.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ArtifactPage } from '../../src/components/artifacts/ArtifactPage';
-import { ArtifactsView } from '../../src/components/artifacts/ArtifactsView';
 import { useAppStore } from '../../src/stores/useAppStore';
 import * as api from '../../src/api/client';
 import { ISSUE, PLAN, PLAN_DETAIL, PLAN_V1_DETAIL, PLAN_V2, REPORT, REPORT_DETAIL, SPACE, WIREFRAME, WIREFRAME_DETAIL, fresh } from '../helpers/artifacts';
@@ -32,11 +31,12 @@ async function askOnPage(detail: ArtifactDetail, origin: ArtifactOrigin = { kind
   answerWith(detail);
   useAppStore.getState().openArtifact(detail.id, origin);
   render(<ArtifactPage />);
-  const bin = await screen.findByRole('button', { name: `Delete ${detail.name}` });
+  const more = await screen.findByRole('button', { name: `More for ${detail.name}` });
   // It takes the keyboard on the frame after it opens.
   await waitFor(() => expect(screen.getByTestId('artifact-page')).toHaveFocus());
-  bin.focus();
-  fireEvent.click(bin);
+  more.focus();
+  fireEvent.click(more);
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }));
   if (detail.cards.total === 0) await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
 }
 
@@ -135,58 +135,30 @@ describe('from its page', () => {
     await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Close' })).toHaveFocus());
   });
 
-  it('whoever may not is not offered it', async () => {
-    answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
+  it('nothing can be deleted before it is known what goes with it', async () => {
+    answerWith(WIREFRAME_DETAIL);
     useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
     render(<ArtifactPage />);
-    await screen.findByRole('link', { name: `Download ${WIREFRAME.name}` });
-    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
-  });
-});
-
-describe('from the library', () => {
-  const ask = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Delete ${name}` }));
-
-  it('deletes it without opening it, and the list goes on without it', async () => {
-    answerWith(WIREFRAME_DETAIL);
-    render(<ArtifactsView />);
-    await ask(WIREFRAME.name);
-    expect(useAppStore.getState().artifactPage).toBeNull();
-    await waitFor(() => expect(confirm()).not.toHaveAttribute('aria-disabled'));
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT], used: 0, quota: 1 }));
-    fireEvent.click(confirm());
-    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  });
-
-  it('nothing can be deleted before it is known what goes with it', async () => {
+    const more = await screen.findByRole('button', { name: `More for ${WIREFRAME.name}` });
     vi.mocked(api.getArtifact).mockRejectedValue(new Error('offline'));
-    render(<ArtifactsView />);
-    await ask(REPORT.name);
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete document' }));
     await waitFor(() => expect(dialog()).toHaveTextContent('Prism could not check what uses it.'));
     fireEvent.click(confirm());
     expect(api.deleteArtifact).not.toHaveBeenCalled();
   });
 
-  it('says so when someone deleted it before', async () => {
-    vi.mocked(api.getArtifact).mockRejectedValue(new api.ApiError('Not found', 404, 'ARTIFACT_NOT_FOUND'));
-    render(<ArtifactsView />);
-    await ask(REPORT.name);
-    await waitFor(() => expect(dialog()).toHaveTextContent('Someone has already deleted it.'));
+  it('Cancel gives the keyboard back to the «…»', async () => {
+    await askOnPage(WIREFRAME_DETAIL);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: `More for ${WIREFRAME.name}` })).toHaveFocus());
   });
 
-  it('is offered in the rows of what they may delete', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, { ...REPORT, canDelete: false }], used: 0, quota: 1 }));
-    render(<ArtifactsView />);
-    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
-    expect(screen.getAllByRole('button', { name: /^Delete/ }).map((b) => b.getAttribute('aria-label'))).toEqual([`Delete ${PLAN.name}`]);
-  });
-
-  it('with nothing they may delete, there is no column for it', async () => {
-    vi.mocked(api.listArtifacts).mockResolvedValue(fresh({ artifacts: [PLAN, REPORT].map((a) => ({ ...a, canDelete: false })), used: 0, quota: 1 }));
-    render(<ArtifactsView />);
-    await waitFor(() => expect(screen.getAllByTestId('artifact-row')).toHaveLength(2));
-    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Delete' })).toBeNull();
+  it('whoever may not is not offered it', async () => {
+    answerWith({ ...WIREFRAME_DETAIL, canDelete: false });
+    useAppStore.getState().openArtifact(WIREFRAME.id, { kind: 'artifacts' });
+    render(<ArtifactPage />);
+    fireEvent.click(await screen.findByRole('button', { name: `More for ${WIREFRAME.name}` }));
+    expect(screen.queryByRole('menuitem', { name: /^Delete/ })).toBeNull();
   });
 });

@@ -30,10 +30,6 @@ export interface Space {
   /** Where an agent's finished work lands. */
   finishStatusId?: string;
   workingDirectory?: string;
-  /** true when the space is pinned in SpaceTabs (always visible, never in overflow). */
-  pinned?: boolean;
-  /** zero-based position within the pinned zone. Absent for non-pinned spaces. */
-  pinnedRank?: number;
   /** What follows the agent when it finishes a task. */
   hooks?: SpaceHooks;
   createdAt: string;
@@ -694,10 +690,10 @@ export interface SpaceModalState {
   space?: Space;
 }
 
-/** Delete-space dialog state. */
+/** Delete-space dialog state. Closed, it keeps the space: its name stays while the dialog goes away. */
 export interface DeleteSpaceDialogState {
   open: boolean;
-  spaceId: string;
+  space: Space;
 }
 
 /** Delete issue dialog state. Closed, it keeps the issue: its name stays while the dialog goes away. */

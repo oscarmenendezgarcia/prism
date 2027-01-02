@@ -5,7 +5,7 @@
  *
  * It grows from the control that opened it (transform-origin at the anchor's centre), always whole on
  * the screen if it fits there, and it closes when what is under it moves. It is a real menu for the
- * keyboard: focus goes to its first item, ↑/↓/Home/End move through the items,
+ * keyboard: focus goes to the item that is on, or to the first, ↑/↓/Home/End move through the items,
  * Tab or Escape close it, and focus goes back to whatever opened it.
  */
 
@@ -69,7 +69,7 @@ function placeOf(menu: HTMLElement, anchor: DOMRect, alignEnd: boolean) {
 
 /** The press that closes a menu does not also open the card behind it. On another control, it does what it says. */
 function onlyCloses(pressed: Element) {
-  if (pressed.closest('button, a[href], input, select, textarea, label, summary, [role="tab"]')) return;
+  if (pressed.closest('button, a[href], input, select, textarea, label, summary')) return;
   const swallow = (e: MouseEvent) => e.stopPropagation();
   window.addEventListener('click', swallow, { capture: true, once: true });
   // That press may have ended in no click, as when it scrolls: what comes next is another.
@@ -154,8 +154,9 @@ export function ContextMenu({ open, anchorRect, items, onSelect, onClose, label,
         ?.closest<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"])')
       : null;
     const opener = focusedNow ?? underAnchor ?? null;
-    menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
     const menu = menuRef.current;
+    // Where they are now, in a long list of spaces too; or the first.
+    (menu?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ?? menu?.querySelector<HTMLElement>(ITEM_SELECTOR))?.focus();
     return () => {
       const focused = document.activeElement;
       const lost = !focused || focused === document.body || focused === document.documentElement
