@@ -31,12 +31,12 @@ interface AddRowProps<T extends string> {
 
 function AddRow<T extends string>({ label, offers, returned, disabled, className, onAdd }: AddRowProps<T>) {
   const shown = offers.filter(({ offered }) => offered);
-  // The one pressed goes, and the next takes its place under the finger.
+  // The one pressed goes, and the next takes its place under the finger: it neither counts nor takes the keyboard.
   const ignoreStrayTaps = useNoStrayTaps(shown.map(({ id }) => id).join());
   if (shown.length === 0) return null;
 
   return (
-    <div role="group" aria-label={label} onClickCapture={ignoreStrayTaps} className={`flex flex-wrap gap-y-4 -ml-2.5 ${className}`}>
+    <div role="group" aria-label={label} onMouseDownCapture={ignoreStrayTaps} onClickCapture={ignoreStrayTaps} className={`flex flex-wrap gap-y-4 -ml-2.5 ${className}`}>
       {shown.map(({ id, label: what }) => (
         <button
           key={id}
