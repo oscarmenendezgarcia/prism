@@ -87,7 +87,7 @@ function createClaimHandlers({ store, spaceId, present }) {
   /** The agent that asks, or the answer that it must be one. */
   function workerOf(req, res, body) {
     const worker = readWorker(req, { ...body, harness: body.harness ?? 'other' });
-    if (!worker) sendError(res, 403, 'AGENT_TOKEN_REQUIRED', 'Only an agent token can do this. A member makes one in Settings, Agent tokens.');
+    if (!worker) sendError(res, 403, 'AGENT_TOKEN_REQUIRED', 'Only an agent token can do this. A member connects one in Agents & API, in the account menu.');
     return worker;
   }
 

@@ -12,8 +12,8 @@ Claude Code, Codex, OpenCode, pi, Hermes — in [`docs/harnesses.md`](../docs/ha
 
 ## Connecting it
 
-An agent acts as the member its token belongs to, so it needs an **agent token**: in Prism,
-*user menu → Settings → Agent tokens*, for the harness and the spaces it may work in. Then:
+With one line: in Prism, account menu → *Agents & API* → *Connect an agent*. By hand, an agent acts as the
+member its token belongs to, so it needs an **agent token**, made in *Agents & API* too. Then:
 
 ```bash
 (umask 077; cat > ~/.config/prism/ares.token)    # paste the agent token

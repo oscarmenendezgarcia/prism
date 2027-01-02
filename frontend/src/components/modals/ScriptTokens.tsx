@@ -77,7 +77,7 @@ export function ScriptTokens({ tokens, onChanged }: ScriptTokensProps) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Name"
           aria-label="Name of the token"
-          className={`${TOKEN_FIELD} flex-1 min-w-[140px]`}
+          className={`${TOKEN_FIELD} flex-1 min-w-[120px]`}
         />
         {!isViewer && (
           <Select inset={2} value={purpose} onChange={(e) => setPurpose(e.target.value as Purpose)} aria-label="What it is for" className={TOKEN_FIELD}>

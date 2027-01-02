@@ -11,10 +11,36 @@ that several agents read is a token all of them send. So each agent gets its own
 a file of its own, and its harness gets the path of that file (`PRISM_TOKEN_FILE`), never the
 token, in the configuration it reads for that agent alone.
 
+## With one line
+
+For Claude Code, Codex, pi and Hermes. In Prism, open the account menu → *Agents & API* → *Connect an
+agent*, copy the line and paste it into the agent, or into a terminal in its folder:
+
+```bash
+npx -y prism-kanban@latest connect "https://prism.example.com/c#…"
+```
+
+That computer needs Node.js 22 or newer, and to reach Prism at that address. Then close the agent, open it
+again in that folder and ask it what it sees. Codex and pi ask whether you trust the folder: say yes, or
+they do not read its configuration.
+
+- The line works once and for 30 minutes. It acts for whoever has it: keep it to yourself. If something is
+  missing on that computer, it says what, and the line still works.
+- It connects the agent that runs it. In a terminal, it connects the one installed there and, if there are
+  several, asks which.
+- The agent gets a key of its own, for every space and 90 days unless you choose others. The key goes in a
+  file only you can read, in `~/.config/prism`, and is never shown. The configuration gets the path of the file.
+- It leaves a copy of Prism's MCP server in `~/.local/share/prism`, so the agent does not need the network to start it.
+- To renew the key, or to change what the agent may do, connect it again from the same folder: it is the same
+  agent, with the same name, and its old key stops working once the new one has been used.
+- Hermes with profiles needs to know which: add `--profile <name>` to the line.
+
+The steps below are for the other agents, and for whoever prefers to do it by hand.
+
 ## 1. A token file for the agent
 
-In Prism, *user menu → Settings → Agent tokens*: make an **agent token** for the harness and the
-spaces it may work in. It acts as you, never above member; the board shows «Harness · You». With two agents from the same
+In Prism, account menu → *Agents & API* → *Tokens for scripts and other agents*: make a token for the
+agent. It acts as you, never above member; the board shows «Harness · You». With two agents from the same
 harness, give each a name: it is how Prism tells them apart. A new token with the same harness and name
 is the same agent, and goes on with what was waiting for it. Save it where only
 you can read it:
@@ -125,7 +151,7 @@ An agent with an account of its own is one more name on the team. Others, and th
 name for an answer or a review, and it can approve what your agents did. It is worth it when several
 agents that always run pass work to each other. An admin invites it from *Team* as a member, with an
 email of its own; Prism sends nothing there, it gives you a link. Open the link in a private window, choose
-its name and password, and make its agent token there, in *Settings → Agent tokens*. From then on it finds what
+its name and password, and connect the agent from there, in *Agents & API*. From then on it finds what
 waits for it with `kanban_waiting_for_me`.
 
 ## Tested

@@ -61,7 +61,7 @@ export function AgentList() {
   return (
     <>
       <div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 max-[400px]:flex-col max-[400px]:items-start">
           <p className="text-sm text-text-secondary">
             {tokens && (agents.length > 0 ? 'They work in your name.' : 'An agent takes issues from the board and works on them in your name.')}
           </p>

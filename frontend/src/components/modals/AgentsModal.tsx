@@ -42,7 +42,7 @@ export function AgentsModal({ connecting, onClose }: AgentsModalProps) {
         <ModalTitle id={titleId}>{title}</ModalTitle>
       </ModalHeader>
       <ModalBody className="pb-6">
-        <div ref={boxRef} tabIndex={-1} role="group" aria-labelledby={titleId} className="flex flex-col gap-5 outline-hidden">
+        <div ref={boxRef} tabIndex={-1} role="group" aria-labelledby={titleId} className="flex flex-col gap-5 scroll-mt-5 outline-hidden">
           {step === 'list' && <AgentList />}
           {step === 'connect' && link && <ConnectAgent code={link.code} reach={reach} onReach={change} slow={slow} />}
           {step === 'connected' && <AgentConnected agents={agents} onDisconnected={restart} onClose={onClose} />}
