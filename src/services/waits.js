@@ -260,6 +260,8 @@ function waitForOne({ questions, ...wait }, questionId) {
 function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHistory, tell }) {
   const stmts = {
     get:   db.prepare(`SELECT ${WAIT_COLUMNS} FROM task_waits tw WHERE tw.task_id = ?`),
+    rename: ['member', 'from'].map((side) => db.prepare(`UPDATE task_waits SET ${side}_label = @to
+      WHERE ${side}_id = @userId AND ${side}_harness = @harness AND ${side}_label IS @from`)),
     set:   db.prepare(`INSERT OR REPLACE INTO task_waits (task_id, kind, member_id, member_name, member_harness, member_label,
         from_id, from_name, from_harness, from_label, text, question_id, created_at)
       VALUES (@taskId, @kind, @memberId, @memberName, @memberHarness, @memberLabel, @fromId, @fromName, @fromHarness, @fromLabel, @text, @questionId, @now)`),
@@ -552,7 +554,12 @@ function createWaits({ db, getTask, getStatuses, moveTask, addComment, recordHis
     };
   }
 
-  return { get, set, comment, ask, waitForProcess, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, dueReviewer, approvalProblem, answer, listFor };
+  /** An agent has another name: what waits for it, and what it waits for, goes on being its. */
+  function renameAgent(agent) {
+    for (const rename of stmts.rename) rename.run(agent);
+  }
+
+  return { get, set, renameAgent, comment, ask, waitForProcess, endWithClaim, endOnClaim, endOnAssign, endOnMove, sentBackProblem, release, dueReviewer, approvalProblem, answer, listFor };
 }
 
 module.exports = {

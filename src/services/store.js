@@ -17,6 +17,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
 const { ACCOUNTS_SQL, API_TOKENS_SQL, createAccounts } = require('./accounts');
+const { AGENT_LINKS_SQL, createAgentLinks } = require('./agentLinks');
 const { addColumns } = require('../utils/addColumns');
 const { harnessLabel, workerSnapshot } = require('../utils/workerHarnesses');
 const { isQuiet } = require('../utils/lease');
@@ -466,6 +467,8 @@ function statusSlug(name, isTaken) {
 function addAgentSchema(db) {
   // The access of a token has a CHECK that cannot change, so a kind is a column of its own.
   addColumns(db, 'api_tokens', { kind: `TEXT NOT NULL DEFAULT 'personal'`, harness: 'TEXT', label: 'TEXT', space_ids: 'TEXT' });
+  // Of a key made by a link (agentLinks.js): which, where its agent is, and the key it takes the place of.
+  addColumns(db, 'api_tokens', { link_id: 'TEXT', folder: 'TEXT', computer: 'TEXT', replaces: 'TEXT' });
   addColumns(db, 'tasks', { last_worker: 'TEXT', pr_url: 'TEXT', agents_allowed: 'INTEGER NOT NULL DEFAULT 1' });
   // Who acted, typed (utils/requestActor.js): from the session or token, never from the request.
   // Columns and backfill together: a start that dies halfway leaves neither.
@@ -570,6 +573,7 @@ function createStore(dataDir, { github = null } = {}) {
   db.exec(SCHEMA_SQL);
   db.exec(ACCOUNTS_SQL);
   db.exec(API_TOKENS_SQL);
+  db.exec(AGENT_LINKS_SQL);
   addAgentSchema(db);
   addWaitsSchema(db);
   addWebhooksSchema(db);
@@ -579,7 +583,11 @@ function createStore(dataDir, { github = null } = {}) {
   addPullRequestSchema(db);
   // Last, so that what has it is whole. A database of a newer version keeps its own.
   if (db.pragma('user_version', { simple: true }) < SCHEMA_VERSION) db.pragma(`user_version = ${SCHEMA_VERSION}`);
-  const accounts = createAccounts(db, { onKeysDeleted: () => { claims.endKeylessClaims(); webhooks.dropKeyless(); } });
+  const accounts = createAccounts(db, {
+    onKeysDeleted: () => { claims.endKeylessClaims(); webhooks.dropKeyless(); },
+    onAgentRenamed: (agent) => { claims.renameAgent(agent); waits.renameAgent(agent); webhooks.renameAgent(agent); },
+  });
+  const agentLinks = createAgentLinks({ db, accounts });
 
   console.log(`[store] open — WAL mode confirmed, schema ready (${dbPath})`);
 
@@ -2289,6 +2297,7 @@ function createStore(dataDir, { github = null } = {}) {
     push,
     // People
     accounts,
+    agentLinks,
     assignees,
     renameAssignee,
     // The ⌘K bar, in shadow mode

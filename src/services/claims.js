@@ -64,6 +64,15 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
     openDeps: db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE column != 'done' AND id IN (SELECT value FROM json_each(?))`),
     setLast:  db.prepare('UPDATE tasks SET last_worker = ?, pr_url = COALESCE(?, pr_url), updated_at = ? WHERE id = ?'),
     inSpace:  db.prepare('SELECT 1 FROM tasks WHERE space_id = ? AND id = ?'),
+    rename: [
+      'UPDATE task_claims SET label = @to WHERE member_id = @userId AND harness = @harness AND label IS @from',
+      `UPDATE tasks SET last_worker = json_set(last_worker, '$.label', @to)
+        WHERE last_worker ->> '$.member.id' = @userId AND last_worker ->> 'harness' = @harness AND last_worker ->> 'label' IS @from`,
+      `UPDATE task_claims SET taken_from = (SELECT json_group_array(CASE
+          WHEN p.value ->> 'memberId' = @userId AND p.value ->> 'harness' = @harness AND p.value ->> 'label' IS @from
+          THEN json_set(p.value, '$.label', @to) ELSE json(p.value) END) FROM json_each(taken_from) p)
+        WHERE taken_from IS NOT NULL`,
+    ].map((sql) => db.prepare(sql)),
     lost:     db.prepare(`
       SELECT tc.*, t.title, t.number, s.key AS space_key, s.name AS space_name
       FROM task_claims tc JOIN tasks t ON t.id = tc.task_id JOIN spaces s ON s.id = tc.space_id
@@ -414,7 +423,12 @@ function createClaims({ db, getTask, getStatuses, moveTask, updateTask, recordHi
       text: lostText(claim), since: claim.claimed_at,
     }));
 
-  return { claim, progress, block, submit, askReview, release, renewClaims, endKeylessClaims, endClaimOnMove, listLost };
+  /** What is kept of an agent that now has another name: what it holds, what it did last and what it lost. */
+  function renameAgent(agent) {
+    for (const rename of stmts.rename) rename.run(agent);
+  }
+
+  return { claim, progress, block, submit, askReview, release, renewClaims, renameAgent, endKeylessClaims, endClaimOnMove, listLost };
 }
 
 module.exports = { createClaims, pullRequestOf };
