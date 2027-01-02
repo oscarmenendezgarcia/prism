@@ -1886,6 +1886,7 @@ function createStore(dataDir, { github = null } = {}) {
     return {
       ...task,
       ...blockedFields(task, doneAmong(spaceId, task.dependsOn ?? [])),
+      progress: progressById(spaceId, [task.id]).get(task.id) ?? { done: 0, total: 0 },
       ...(parent && { parent: { id: parent.id, key: rowToTask(parent).key, title: parent.title, type: parent.type } }),
     };
   }

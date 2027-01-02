@@ -548,7 +548,7 @@ describe('uploading one', () => {
     expect(button).toHaveTextContent('Uploading… 42%');
     expect(button).toHaveAttribute('aria-busy', 'true');
     await act(async () => finish({ artifact: { ...REPORT, ...CLIP, view: 'video' }, created: true, sameName: [] }));
-    expect(screen.getByRole('button', { name: 'Add result' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Uploading/ })).not.toBeInTheDocument();
   });
 
   it.each([

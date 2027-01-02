@@ -290,8 +290,6 @@ export interface Task {
   parentId?: string | null;
   /** As YYYY-MM-DD. */
   dueDate?: string | null;
-  /** In points. */
-  estimate?: number | null;
   rank?: number;           // positional order within column (QOL-1)
   description?: string;
   assigned?: string;
@@ -524,7 +522,7 @@ export type BarAction =
   | { tool: 'kanban_update_task'; args: { spaceId: string; id: string; assigned?: string; labels?: string[] } }
   | { tool: 'kanban_move_task'; args: { spaceId: string; id: string; to: string } }
   | { tool: 'kanban_add_comment'; args: { spaceId: string; taskId: string; text: string; type: 'note' } }
-  | { tool: 'kanban_find_issues'; args: { spaceId: string; sort?: ListSortField; dir?: ListSort['dir'] } & Pick<IssueFilters, 'status' | 'assignee' | 'type' | 'priority' | 'label' | 'due' | 'q' | 'harness'> };
+  | { tool: 'kanban_find_issues'; args: { spaceId: string; sort?: string; dir?: ListSort['dir'] } & Pick<IssueFilters, 'status' | 'assignee' | 'type' | 'priority' | 'label' | 'due' | 'q' | 'harness'> };
 
 export type FindAction = Extract<BarAction, { tool: 'kanban_find_issues' }>;
 /** The ones that change something, so a person accepts them first. */
@@ -567,7 +565,7 @@ export interface BarAnswer {
   problem?: BarProblem;
 }
 
-export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'agent' | 'signal' | 'epic' | 'estimate' | 'due' | 'updated' | 'created';
+export type ListSortField = 'key' | 'title' | 'status' | 'priority' | 'assignee' | 'type' | 'agent' | 'signal' | 'epic' | 'due' | 'updated' | 'created';
 
 export interface ListSort {
   field: ListSortField;
@@ -633,7 +631,6 @@ export interface CreateTaskPayload {
   labels?: string[];
   parentId?: string;
   dueDate?: string;
-  estimate?: number;
   /** Optional dependency task IDs. Server validates existence + no cycles. */
   dependsOn?: string[];
   /** The artifact of the space it comes from. */
@@ -663,7 +660,6 @@ export interface UpdateTaskPayload {
   /** null removes it from its epic or parent. */
   parentId?: string | null;
   dueDate?: string | null;
-  estimate?: number | null;
   /** The artifact it came from; null unlinks it. */
   sourceArtifactId?: string | null;
   /**

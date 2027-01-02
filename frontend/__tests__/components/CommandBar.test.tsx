@@ -9,6 +9,7 @@ import { GlobalSearchModal } from '../../src/components/modals/GlobalSearchModal
 import { useAppStore } from '../../src/stores/useAppStore';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import * as api from '../../src/api/client';
+import { DEFAULT_SORT } from '../../src/utils/issueFilters';
 import type { BarAction, BarAnswer, BarIssue, SearchResult, Space, User } from '../../src/types';
 
 vi.mock('../../src/api/client', async (original) => ({
@@ -299,6 +300,12 @@ describe('a search', () => {
     expect(onClose).toHaveBeenCalled();
     expect(api.acceptSuggestion).not.toHaveBeenCalled();
     expect(api.rejectSuggestion).not.toHaveBeenCalled();
+  });
+
+  it('in an order the list has no column for, is in the usual one', async () => {
+    suggests({ tool: 'kanban_find_issues', args: { spaceId: 'ops', sort: 'estimate', dir: 'asc' } }, null);
+    await askFor('the smallest first');
+    expect(useAppStore.getState().listSort).toEqual(DEFAULT_SORT);
   });
 });
 

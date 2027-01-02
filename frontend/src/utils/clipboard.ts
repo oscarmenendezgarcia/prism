@@ -46,3 +46,8 @@ export async function copyText(text: string): Promise<boolean> {
   useAppStore.getState().setManualCopy(text);
   return false;
 }
+
+/** The same, and it says what was copied: «Link copied to clipboard». */
+export async function copyAndSay(text: string, what: string): Promise<void> {
+  if (await copyText(text)) useAppStore.getState().showToast(`${what} copied to clipboard`, 'success');
+}

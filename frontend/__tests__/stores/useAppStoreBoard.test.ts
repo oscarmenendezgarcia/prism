@@ -397,7 +397,7 @@ describe('the panel', () => {
     const saved = useAppStore.getState().tasks.todo[0];
     expect(saved).toMatchObject({ title: 'New', epic: { id: 'e', title: 'E' }, parentKey: 'K-1', progress: { done: 1, total: 3 }, isBlocked: true });
     expect(saved).not.toHaveProperty('comments');
-    expect(useAppStore.getState().detailTask).toMatchObject({ title: 'New', isBlocked: true, parent: { id: 'p' } });
+    expect(useAppStore.getState().detailTask).toMatchObject({ title: 'New', isBlocked: true, parent: { id: 'p' }, progress: { done: 1, total: 3 } });
   });
 
   it('on a change of parent, asks the board what the card now shows', async () => {

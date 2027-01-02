@@ -38,8 +38,6 @@ describe('IssueHistory — lines', () => {
     ['title', 'Old', 'New', 'You changed title Old → New'],
     ['labels', 'a, b', 'a', 'You changed labels a, b → a'],
     ['labels', 'a', null, 'You changed labels a to none'],
-    ['estimate', null, '3', 'You changed estimate 3'],
-    ['estimate', '0', '3', 'You changed estimate 0 → 3'],
     ['dueDate', '2020-03-04', '2021-05-06', 'You changed due date Mar 4, 2020 → May 6, 2021'],
     ['dueDate', '2020-03-04', null, 'You changed due date Mar 4, 2020 to none'],
     ['parentId', 'WEB-1', 'WEB-2', 'You changed parent WEB-1 → WEB-2'],
@@ -50,6 +48,14 @@ describe('IssueHistory — lines', () => {
     ['somethingNew', 'x', 'y', 'You changed somethingNew x → y'],
   ])('%s from %s to %s', async (field, oldValue, newValue, expected) => {
     expect(await lineFor(entry(field, oldValue, newValue))).toBe(expected);
+  });
+});
+
+describe('IssueHistory — estimate', () => {
+  it('is not said: nothing on screen has it', async () => {
+    vi.mocked(getTaskHistory).mockResolvedValue({ history: [entry('estimate', null, '3'), entry('priority', null, 'low')] } as never);
+    render(<IssueHistory spaceId="s" taskId="t" />);
+    expect(await screen.findAllByTestId('history-entry')).toHaveLength(1);
   });
 });
 

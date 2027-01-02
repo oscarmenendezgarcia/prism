@@ -135,13 +135,15 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
   };
 
   const open = (next: Writing) => {
+    // One that was emptied goes as it does on leaving it: with a way back.
+    const emptied = writing?.before && writing.text.trim() === '' ? [writing.before] : [];
     // In a review the one before waits with the rest.
     if (!wait) finish();
     player?.stop();
     // Whatever happens to the review meanwhile, what is being written stays in sight.
     setAsked(true);
     setWriting(next);
-    setRemoved([]);
+    setRemoved(emptied);
     setNews('');
   };
 
@@ -177,12 +179,10 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
     },
     write: (text) => {
       if (!writing) return;
-      const { id, before } = writing;
       setWriting({ ...writing, text });
       if (text.trim() !== '') keep({ ...writing, text });
-      // Emptied, one that was there is deleted on leaving it, with a way back.
-      else if (before) keepNote(issue.id, before);
-      else dropNote(issue.id, id);
+      // Emptied, no answer takes it, though it is still open. Leaving it has a way back to one that was there.
+      else dropNote(issue.id, writing.id);
     },
     finish,
     leave,
@@ -197,6 +197,7 @@ export function useVideoReview(artifact: ArtifactDetail, player?: VideoPlayer): 
       setRemoved([]);
     },
     settle: () => {
+      setWriting(null);
       setRemoved([]);
       setAsked(null);
     },
