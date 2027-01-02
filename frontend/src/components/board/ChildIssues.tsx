@@ -41,6 +41,9 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
   const [news, setNews] = useState('');
   const [list, setList] = useState<{ tasks: Task[]; done: number; total: number } | null>(null);
 
+  // Here and not on leaving: one may still be on its way then.
+  useEffect(() => { if (adding) setNews(''); }, [adding]);
+
   // A sub-task cannot have sub-tasks of its own. Nor something not known to be anything else.
   const canHaveChildren = parentIssueOf(task) === null;
 
@@ -87,7 +90,6 @@ export function ChildIssues({ task, spaceId, adding = false, onLeave }: ChildIss
 
   const leave = () => {
     setTitle('');
-    setNews('');
     onLeave?.();
   };
 

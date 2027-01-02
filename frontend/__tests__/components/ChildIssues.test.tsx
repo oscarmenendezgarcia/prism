@@ -230,6 +230,17 @@ describe('ChildIssues — adding', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('left while one is saved and asked for again, there is nothing done yet', async () => {
+    let created: (task: Task) => void = () => {};
+    vi.mocked(api.createTask).mockImplementationOnce(() => new Promise((resolve) => { created = resolve; }));
+    const { rerender } = render(<ChildIssues task={ISSUE} spaceId="s1" adding />);
+    addChild('One');
+    rerender(<ChildIssues task={ISSUE} spaceId="s1" />);
+    await act(async () => created(task('one')));
+    rerender(<ChildIssues task={ISSUE} spaceId="s1" adding />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
   it('asked for again, there is nothing done yet', async () => {
     const { rerender } = render(<ChildIssues task={ISSUE} spaceId="s1" adding />);
     addChild('One');

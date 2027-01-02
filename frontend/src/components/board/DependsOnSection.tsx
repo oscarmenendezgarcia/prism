@@ -133,7 +133,7 @@ export function DependsOnSection({
   // FTS search with debounce
   useEffect(() => {
     if (!searchOpen) return;
-    if (!query.trim()) { setResults([]); return; }
+    if (!query.trim()) { setResults([]); setAnswered(''); return; }
 
     abortRef.current?.abort();
     abortRef.current = new AbortController();

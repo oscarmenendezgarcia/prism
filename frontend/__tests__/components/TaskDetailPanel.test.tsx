@@ -968,6 +968,11 @@ describe('TaskDetailPanel — nothing empty takes room', () => {
     expect(screen.queryByText(/issues found/i)).not.toBeInTheDocument();
     await act(async () => answer({ results: [], total: 0 } as never));
     expect(screen.getByText('No issues found')).toBeInTheDocument();
+    // The same words again, once cleared, are looked for again.
+    vi.mocked(api.apiFetch).mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.change(screen.getByLabelText('Search issues to add as dependency'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Search issues to add as dependency'), { target: { value: 'zzz' } });
+    expect(screen.queryByText('No issues found')).not.toBeInTheDocument();
   });
 
   it('finished elsewhere, it no longer looks for what to wait for', () => {
