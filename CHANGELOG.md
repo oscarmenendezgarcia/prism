@@ -9,17 +9,21 @@ copy and nothing to configure. And what waits for you reaches your iPhone with P
 - **Your data opens as it is**, if you come from any beta of 2.0.0, and there is nothing to set.
 - **The agents you have go on as they are**, with the key they have. You do not need to connect them again. (#356)
 - ***Settings* is now *Agents & API***, in the account menu, and the theme is in that menu too. (#356)
-- **Prism now calls Apple**, at `*.push.apple.com`, only for whoever turns notifications on in their iPhone. The key that
-  signs them is a new file in the data directory, `push-key`: whoever copies the whole directory copies it too. (#347)
+- **Prism now calls Apple**, at `*.push.apple.com`, only to tell an iPhone where notifications are on. And it makes a new
+  file in the data directory when it starts, `push-key`, which signs them: whoever copies the whole directory copies it
+  too. (#347)
 - **If you go back to beta.4**, your data opens there too, and the agents connected with a line go on working. Nobody gets
-  notifications meanwhile, and the notes on words or on a place of an image show as plain text. (#347, #353, #356)
+  notifications meanwhile, and the notes on words or on a place of an image show as plain text: send first those you have
+  half done. (#347, #353, #356)
 - If you come from 1.7, read the notes of [2.0.0-beta.2](#200-beta2--2026-12-26) first: 2.0 does not open that data.
 
 ### Added
 - **Connect an agent with one line.** In the account menu, *Agents & API* → *Connect an agent* gives you a line to paste
   into Claude Code, Codex, pi or Hermes, or into a terminal in its folder. Prism tells you when it is connected, and the
   issue it takes. You never see or copy a key; the line works once, for 30 minutes. There you can also rename or
-  disconnect each of your agents. Connecting one again from the same folder renews its key. (#356)
+  disconnect each of your agents. Connecting one again from the same folder renews its key. The computer of the agent
+  needs Node.js 22 and npm; the key stays there in `~/.config/prism`, and a copy of the MCP server in
+  `~/.local/share/prism`. (#356)
 - **What waits for you reaches your iPhone with Prism closed.** Add Prism to the Home Screen, open it from there and
   press *Turn on* under the bell: from then on, the questions of your agents and the work to review arrive as
   notifications, and each opens its issue. It needs iOS 18.4 and [an `https`
@@ -51,7 +55,7 @@ copy and nothing to configure. And what waits for you reaches your iPhone with P
   *Open to agents*, *Only what agents may take*. Links and saved filters work as before. (#354)
 - **A shorter issue.** Nothing empty takes room: a sub-task, a result, the epic, what it depends on and its source
   document are in *Add*, at the top, until it has them. Its «…» copies its link or its key, keeps agents away from it
-  and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
+  (it was *Allow agents*) and deletes it, which could only be done from its card. Who reviews it is in sight on a phone too, where *More
   details* is gone. (#357)
 - **The estimate is gone from the screen**: from the issue, the list and the history. What was saved stays, and the API
   and the MCP still take it, so an agent that sends it does not fail. A link that sorted by it opens in the usual order.

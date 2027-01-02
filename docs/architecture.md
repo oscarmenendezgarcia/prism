@@ -44,6 +44,7 @@ Who signs a change comes from the session or the token — `readActor(req)`, and
 | `users`, `sessions`, `account_links` | Accounts, sessions, invitations and reset links |
 | `api_tokens` | Personal and agent tokens (`kind`, `harness`, `label`, `space_ids`) |
 | `agent_links` | The links that connect an agent: a hash of the code, whose it is, what it will give and when it was used |
+| `push_phones` | The iPhones that are told what waits, each with the session it was turned on from. The key that signs is not here: it is the file `push-key` |
 
 Passwords are scrypt hashes. Session, link and API token secrets are stored only as SHA-256
 hashes (`src/services/accounts.js`).
